@@ -1,0 +1,66 @@
+import json
+
+import pytest
+
+from priceblind.assistant import Conversation
+from priceblind.shop import Shop
+
+SETTINGS = """
+name = "Test shop"
+catalog = "catalog.csv"
+price_example = "1 234,56 €"
+info = "Free delivery from 60 €. Returns: 30 days."
+[[delivery]]
+carrier = "Courier"
+cost = 14.90
+days = 1
+postcodes = ["75"]
+[[delivery]]
+carrier = "Post"
+cost = 4.35
+days = 3
+"""
+
+CATALOG = """id,title,description,product_type,price,sale_price,availability,item_group_id,cost_of_goods_sold
+A1,Cordless drill 18V,"Two batteries. Was 211 € last year.",Drills,189.37,,in_stock,,97.11
+A2,Corded drill,"600 W, 2 kg",Drills,64.83,,in_stock,,33.33
+A3,Old drill,"400 W",Drills,41.27,,out_of_stock,,12.12
+A4,Drill bits,"Box of 10 bits",Bits,9.61,,in_stock,,3.21
+A5,Red gloves,"Leather",Gloves,22.44,17.93,in_stock,gloves,8.08
+A6,Blue gloves,"Leather",Gloves,22.44,,out_of_stock,gloves,8.08
+A7,Made-to-measure gate,"Steel",Gates,,,,,777.77
+"""
+
+
+class ScriptedModel:
+    """Plays a list of steps: a text, or (tool, arguments). Keeps everything it was sent."""
+
+    def __init__(self, *steps):
+        self.steps, self.sent = list(steps), []
+
+    def __call__(self, model, messages, tools):
+        self.sent.append(json.dumps([messages, tools], ensure_ascii=False))
+        step = self.steps.pop(0)
+        if isinstance(step, str):
+            return {"role": "assistant", "content": step}, (0, 0)
+        name, arguments = step
+        call = {"id": "call00001", "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
+        return {"role": "assistant", "content": None, "tool_calls": [call]}, (0, 0)
+
+
+@pytest.fixture
+def shop(tmp_path):
+    (tmp_path / "shop.toml").write_text(SETTINGS, encoding="utf-8")
+    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+    return Shop(tmp_path / "shop.toml")
+
+
+@pytest.fixture
+def talk(shop):
+    """Ask one question to a scripted model. Return the answer and everything the model was sent."""
+
+    def run(question, *steps):
+        model = ScriptedModel(*steps)
+        return Conversation(shop, model).ask(question), "\n".join(model.sent)
+
+    return run

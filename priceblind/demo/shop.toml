@@ -1,0 +1,45 @@
+# A fictional coffee shop. Copy this file to start your own.
+# A line that starts with # is off: remove the # to turn it on.
+
+name = "Tamper & Kettle"
+catalog = "catalog.csv"               # .csv, .tsv, .txt or .xml, next to this file
+language = "en"                       # words written by the program: "en" or "fr"
+price_example = "1,234.56 €"          # how a price looks on your site: "1 234,56 €", "€1,234.56"...
+
+# max_age_hours = 26                  # show no price when the catalogue file is older than this
+# max_questions_per_day = 1000        # protects your bill
+# site = "https://www.your-shop.com"  # the site that shows the chat box, exactly as in the address bar
+# link_tags = "utm_source=assistant"  # added to product links, so that your analytics can count the sales
+# log = "questions.jsonl"             # one line per question, needed for `priceblind report`
+
+# What the assistant may say about the shop itself. Short sentences: it can only repeat them.
+info = """
+Returns: 30 days, unopened coffee only. Return shipping is free for faulty items.
+Warranty: 2 years on every machine and grinder.
+Shop: 12 rue des Capucins, Lyon, open Tuesday to Saturday, 10:00 to 19:00.
+Delivery is free from 60 €.
+Orders, invoices, complaints: hello@example.com. The assistant cannot see orders.
+"""
+
+# Everything below belongs to a [section]. Keep the settings above.
+
+# [model]
+# url = "https://api.mistral.ai/v1"
+# name = "mistral-small-latest"
+# key_env = "MISTRAL_API_KEY"         # the NAME of the environment variable that holds the key
+
+[[delivery]]
+carrier = "Bike courier, Lyon only"
+cost = 6.90
+days = 1
+postcodes = ["690"]                   # beginning of the postcode; leave out for everywhere
+
+[[delivery]]
+carrier = "Pick-up point"
+cost = 3.90
+days = 3
+
+[[delivery]]
+carrier = "Home delivery"
+cost = 5.90
+days = 2

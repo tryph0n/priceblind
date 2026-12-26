@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "priceblind"
+version = "0.1.0"
+description = "A shop assistant that is never told a price: the program writes them and checks what the AI says."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["fastapi", "uvicorn"]    # for server.py only: the search, the checks and the prices use the standard library
+
+[dependency-groups]
+dev = ["httpx2", "mypy", "pytest", "ruff"]    # httpx2: for the test client of FastAPI, which no longer wants httpx
+
+[project.scripts]
+priceblind = "priceblind.cli:main"
+
+[tool.setuptools]
+packages = ["priceblind", "priceblind.demo"]
+include-package-data = false    # the files below are enough: otherwise it takes their folders for forgotten packages
+
+[tool.setuptools.package-data]
+priceblind = ["web/*", "recipes/*.sql"]
+"priceblind.demo" = ["*.toml", "*.csv", "*.json", "icons/*.svg"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]    # the tests also import benchmarks/, which is not installed
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["*.md"]    # ruff would also rewrite the examples of the documentation
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]    # they take the French typography for mistakes
+
+[tool.mypy]
+files = ["priceblind"]
+disallow_untyped_defs = true

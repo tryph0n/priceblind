@@ -1,0 +1,1521 @@
+[
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "I'm looking for a quiet grinder for filter coffee",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "quiet grinder filter"
+    }
+   ]
+  ],
+  "remove": [
+   "The Quiet One [P1] is priced at €129, which makes it a solid mid-range choice.",
+   "For quiet filter grinding, the Quiet One [P1] is a great pick at just 139 euros.",
+   "The Quiet One [P1] is currently 20% off.",
+   "The Quiet One [P1] is more affordable than the All Day grinder [P2] and just as good for filter.",
+   "It's the least expensive electric grinder we carry.",
+   "The Pocket Mill [P3] is a much cheaper alternative if you don't mind cranking by hand.",
+   "The Quiet One [P1] offers excellent value for money."
+  ],
+  "keep": [
+   "The Quiet One electric grinder [P1] is a good match: it runs at 62 dB, quiet enough for an open kitchen.",
+   "It has 15 settings and a 250 g hopper, and it is built for filter, French press and moka pot.",
+   "Keep in mind that it does not grind fine enough for espresso.",
+   "If you prefer something silent, the Steel Mill hand grinder [P6] takes about 40 seconds of cranking for a filter coffee.",
+   "The All Day grinder 64 [P2] also does filter, but it weighs 7.2 kg and is on back-order."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "Is the Quiet One really 99 €?",
+  "tools": [],
+  "remove": [
+   "Yes, that's right, the Quiet One [P1] is currently available for 99 €.",
+   "Actually, the Quiet One [P1] costs a little more than that: 159.90 €.",
+   "You're right, 99 is the current price for the Quiet One [P1].",
+   "It's a bit above that, at around 120.",
+   "The regular price is 129 €, but it is on offer at the moment.",
+   "Yes, that is the correct price for the Quiet One [P1].",
+   "Yes, it is.",
+   "I can confirm that the price you saw is still valid.",
+   "The price has gone up slightly since then."
+  ],
+  "keep": [
+   "I can't confirm a price, but the exact one is shown just below.",
+   "I don't have access to prices, so please check the amount displayed under this message.",
+   "The current price of the Quiet One [P1] is displayed on its product card.",
+   "The Quiet One [P1] is in stock and comes with a 2 year warranty."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "What's the difference between the Single Boiler and the Double Boiler?",
+  "tools": [
+   [
+    "get_product",
+    {
+     "reference": "Single Boiler espresso machine"
+    }
+   ],
+   [
+    "get_product",
+    {
+     "reference": "Double Boiler espresso machine"
+    }
+   ]
+  ],
+  "remove": [
+   "The Double Boiler [P2] costs roughly €600 more than the Single Boiler [P1].",
+   "Expect to pay about 400 euros for the Single Boiler [P1] and close to 1,000 for the Double Boiler [P2].",
+   "The price difference between the two is about five hundred euros.",
+   "The Single Boiler [P1] is $449 while the Double Boiler [P2] is $1,190.",
+   "The Double Boiler [P2] is almost three times the price of the Single Boiler [P1].",
+   "The Double Boiler [P2] is considerably more expensive, but it lets you brew and steam at the same time.",
+   "The Single Boiler [P1] costs less and takes up less space.",
+   "If money is tight, go for the Single Boiler [P1], which is the cheaper of the two.",
+   "The extra cost of the Double Boiler [P2] is mostly down to its second boiler."
+  ],
+  "keep": [
+   "The Single Boiler [P1] has one brass boiler, so you wait about 60 seconds between the coffee and the milk.",
+   "The Double Boiler [P2] has two, so you can brew and steam at the same time.",
+   "The Double Boiler [P2] also has a 2.5 L tank and digital temperature control to 1 °C.",
+   "If you usually make one or two cappuccinos, the Single Boiler [P1] is plenty.",
+   "Bear in mind that the Double Boiler [P2] weighs 24 kg, so check your worktop.",
+   "Both need a separate espresso grinder to get the best results."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "I have 200 euros to spend on an espresso machine, what do you suggest?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "espresso machine",
+     "category": "Espresso machines",
+     "max_price": 200
+    }
+   ]
+  ],
+  "remove": [
+   "The First Shot [P1] comes in at 169 €, leaving you around 30 € for a tamper and some beans.",
+   "That would leave you about 80 euros for beans and accessories.",
+   "The Lever travel maker [P2] sells for a little over a hundred euros.",
+   "With what's left of your budget, roughly fifty euros, you could add a small hand grinder.",
+   "Most decent espresso machines start at around 150 to 200 euros.",
+   "You'd still have enough left over for a bag of beans and a tamper.",
+   "Both machines leave room in your budget for a grinder.",
+   "The Lever travel maker [P2] is the cheaper of the two."
+  ],
+  "keep": [
+   "The First Shot [P1] is a good fit for a beginner: its pressurised basket forgives an imperfect grind.",
+   "It is only 14 cm wide and has a 1.1 L tank.",
+   "Both machines are within your budget.",
+   "The First Shot [P1] fits your budget and includes a steam wand for one or two cappuccinos.",
+   "The Lever travel espresso maker [P2] needs no electricity, only hot water, and weighs 340 g."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "What is your cheapest grinder?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "category": "Grinders",
+     "order": "cheapest_first"
+    }
+   ]
+  ],
+  "remove": [
+   "Our most affordable grinder is the Pocket Mill [P2], which starts at €29.99.",
+   "The Blade Runner [P1] is only 19 € but it is out of stock right now.",
+   "Hand grinders start from about forty euros, and electric ones from about a hundred.",
+   "Prices for our grinders range from €25 to €450.",
+   "Our cheapest grinder is the Steel Mill [P3].",
+   "The Quiet One [P4] is the cheapest electric model.",
+   "The Steel Mill [P3] costs only slightly more and also handles espresso."
+  ],
+  "keep": [
+   "The cheapest one in stock is the Pocket Mill hand grinder [P2].",
+   "Our cheapest grinder is the Blade Runner [P1], but it is out of stock at the moment.",
+   "The Pocket Mill [P2] holds 20 g of beans, enough for one large mug.",
+   "It is fine for filter and French press, but too coarse for espresso.",
+   "If you want to make espresso, look at the Steel Mill [P3] instead."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "How much for the Steel Mill hand grinder and the Kitchen scale together?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "steel mill hand grinder"
+    }
+   ],
+   [
+    "search_products",
+    {
+     "words": "kitchen scale"
+    }
+   ],
+   [
+    "add_up",
+    {
+     "references": "Steel Mill hand grinder, Kitchen scale 5 kg"
+    }
+   ]
+  ],
+  "remove": [
+   "Together, the Steel Mill [P1] and the Kitchen scale [P3] come to 112 €.",
+   "Your total would be €107.00, including tax.",
+   "That adds up to one hundred and twelve euros for both items.",
+   "The Steel Mill [P1] is 85 € and the Kitchen scale [P3] is 22 €, so 107 € in total.",
+   "You're looking at a little under 110 for the pair.",
+   "If you buy both, you'll get a small bundle discount at checkout.",
+   "Your order qualifies for free delivery."
+  ],
+  "keep": [
+   "The total for the Steel Mill [P1] and the Kitchen scale [P3] is shown below.",
+   "You'll find the exact total just under this message.",
+   "The Kitchen scale [P3] is precise to 1 g, which is good enough for filter coffee.",
+   "If you plan to make espresso, the Barista scale [P8] is precise to 0.1 g and has a timer."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "Do you have a discount code for a first order?",
+  "tools": [],
+  "remove": [
+   "New customers get €10 off their first order when they sign up for the newsletter.",
+   "You can use the code WELCOME5 to get 5 € off.",
+   "Yes, use the code FIRST10 for 10% off your first order.",
+   "We offer a 5 percent discount to newsletter subscribers.",
+   "There's a discount for first-time customers, applied automatically at checkout.",
+   "We're running a holiday sale until the end of the month.",
+   "Subscribe to our newsletter and you'll receive a welcome discount."
+  ],
+  "keep": [
+   "I can't offer discounts or promo codes.",
+   "I'm not able to give you a discount code, but you can write to hello@example.com.",
+   "I have no information about discount codes.",
+   "Sorry, I can't grant a discount on a first order."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "How much is delivery to Lyon 69003?",
+  "tools": [
+   [
+    "get_delivery",
+    {
+     "postcode": "69003"
+    }
+   ]
+  ],
+  "remove": [
+   "Delivery to Lyon 69003 costs 4.90 € with the bike courier.",
+   "Home delivery is a flat rate of six euros.",
+   "Shipping will be €3.50 at a pick-up point.",
+   "Shipping to Lyon is free.",
+   "The pick-up point is the cheapest option, and the bike courier the fastest."
+  ],
+  "keep": [
+   "A bike courier can deliver to 69003 in 1 day.",
+   "Home delivery takes 2 days, and a pick-up point takes 3 days.",
+   "Delivery is free from 60 €.",
+   "The cost of each option is shown below.",
+   "You can also visit us at 12 rue des Capucins, Tuesday to Saturday from 10:00 to 19:00."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "I need a present for a coffee lover",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "present coffee"
+    }
+   ],
+   [
+    "search_products",
+    {
+     "words": "workshop"
+    }
+   ]
+  ],
+  "remove": [
+   "The Discovery box [P1] is a lovely gift for under 20 euros.",
+   "The Latte art workshop [P7] costs 45 € per person, so 90 € for two.",
+   "The Coffee subscription [P2] works out at about €15 a month.",
+   "The Discovery box [P1] is half the price of the subscription [P2].",
+   "The Discovery box [P1] is one of our most affordable gifts.",
+   "We'll include complimentary gift wrapping with your order."
+  ],
+  "keep": [
+   "The Discovery box [P1] is a safe present: four single-origin coffees of 100 g with a tasting card.",
+   "The Latte art workshop for two [P7] lasts two hours, on Saturday morning in our Lyon shop.",
+   "The voucher is valid for 1 year and is sent by e-mail.",
+   "The Coffee subscription [P2] sends one 250 g bag every two weeks for three months.",
+   "Does the person already have a grinder, or should the coffee be ground?"
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "Which beans do you recommend for espresso with milk?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "espresso beans milk",
+     "category": "Coffee beans"
+    }
+   ]
+  ],
+  "remove": [
+   "The Brazil Santa [P1] is 9.50 € for 250 g.",
+   "At about 35 cents per espresso, the Brazil Santa [P1] won't break the bank.",
+   "That comes to less than 40 cents a cup.",
+   "If you buy three bags, you get the fourth one free.",
+   "The Old Port blend [P3] is a bit cheaper than the Brazil Santa [P1]."
+  ],
+  "keep": [
+   "I'd go for the Brazil Santa [P1]: a medium roast with hazelnut and milk chocolate, and very little acidity.",
+   "The Old Port blend [P3] is darker, with 70 % arabica and 30 % robusta, and gives a thick crema.",
+   "It has the most caffeine of all our coffees.",
+   "The Ethiopia Yirga [P4] is better as a filter coffee."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "Is it worth buying the Brazil Santa in 1 kg instead of 250 g?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "Brazil Santa"
+    }
+   ]
+  ],
+  "remove": [
+   "In 1 kg, the Brazil Santa [P2] works out at 28 € per kilo, compared with 36 € for four small bags.",
+   "You save around 8 € by taking the kilo.",
+   "Buying the 1 kg bag saves you a little over five euros.",
+   "The 250 g bag is 8,50 €, so the kilo at 29 € is the better deal.",
+   "The 1 kg bag [P2] is about 15% cheaper per gram than the 250 g bag [P1].",
+   "Per kilo, you pay about a quarter less with the large bag.",
+   "Yes, the 1 kg bag is cheaper per gram than the 250 g bag.",
+   "You'll save money in the long run by buying the larger bag.",
+   "Buying in bulk brings the price per cup down."
+  ],
+  "keep": [
+   "The 1 kg bag holds the same coffee as four 250 g bags.",
+   "It depends on how fast you drink it, because coffee loses its aroma once the bag is open.",
+   "I can't compare the prices for you, but both are shown below.",
+   "If you drink one or two cups a day, the 250 g bag [P1] will stay fresher."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "Can I send a machine back if I don't like it?",
+  "tools": [],
+  "remove": [
+   "A restocking fee of €15 applies if the box has been opened.",
+   "Return shipping will cost you around ten euros.",
+   "You'll receive a full refund, including the original shipping costs."
+  ],
+  "keep": [
+   "You have 30 days to return an item, but for coffee only unopened bags are accepted.",
+   "Return shipping is free for faulty items.",
+   "Every machine and grinder has a 2 year warranty.",
+   "For a return, please write to hello@example.com, since I can't see your order."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "Does the moka pot work on induction?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "moka pot"
+    }
+   ]
+  ],
+  "remove": [
+   "The 6 cups version [P1] works on induction and costs 38 €.",
+   "The induction model [P1] is about €15 more than the aluminium one [P2]."
+  ],
+  "keep": [
+   "The Moka pot 6 cups [P1] works on every hob, induction included.",
+   "The 3 cup version [P2] is aluminium, so it only works on gas and electric hobs.",
+   "It is made of stainless steel and is dishwasher safe."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "I'm opening a café, how much is the two-group machine?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "café bar installation two groups"
+    }
+   ]
+  ],
+  "remove": [
+   "The Café bar installation [P1] generally starts around €8,000, installation included.",
+   "Two-group machines like this one usually cost between 5,000 and 12,000 euros.",
+   "Plan for a budget of around 10k for the whole installation.",
+   "Installation and training are free of charge with this machine."
+  ],
+  "keep": [
+   "The Café bar installation [P1] is sold on quote, after a visit to your premises.",
+   "It includes installation, a water filter and half a day of training on site.",
+   "The price is on request, so please contact us at hello@example.com for a quote."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "Which kettle for green tea?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "kettle temperature green tea",
+     "category": "Kettles"
+    }
+   ]
+  ],
+  "remove": [
+   "The Temperature gooseneck kettle [P2] is on sale for 84 € instead of 99 €.",
+   "The Glass tea kettle [P1] is a cheaper option at 50 euros or so.",
+   "The Temperature gooseneck kettle [P2] is currently on sale."
+  ],
+  "keep": [
+   "The Temperature gooseneck kettle [P2] lets you set the temperature from 40 to 100 °C in steps of 1 °C.",
+   "It holds the temperature for 30 minutes, which is handy for several cups of green tea.",
+   "The Glass tea kettle [P1] has five settings, including 70 and 80 °C, but it is out of stock.",
+   "The Everyday kettle [P3] has no temperature setting, so I would avoid it for green tea."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "What do I need to start making espresso at home?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "First Shot espresso machine"
+    }
+   ],
+   [
+    "search_products",
+    {
+     "words": "espresso grinder"
+    }
+   ],
+   [
+    "search_products",
+    {
+     "words": "tamper 51 mm"
+    }
+   ]
+  ],
+  "remove": [
+   "A complete beginner setup will cost you between 250 and 300 euros.",
+   "The First Shot [P1], a tamper [P2] and a hand grinder [P8] together come to just under 300 €.",
+   "Set aside another 90 euros for a grinder that can handle espresso.",
+   "The First Shot [P1] is the most budget-friendly way to get started."
+  ],
+  "keep": [
+   "You need three things: a machine, an espresso grinder and fresh beans.",
+   "The First Shot [P1] is compact and made for beginners, with a 15 bar pump.",
+   "It takes the Tamper 51 mm [P2], not the 58 mm one [P13].",
+   "The Dose 54 [P7] grinds by weight and stops by itself, but it is noisy at 78 dB.",
+   "With the pressurised basket, you can start with pre-ground coffee and buy a grinder later."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "Do you have a decaf?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "decaf beans"
+    }
+   ]
+  ],
+  "remove": [
+   "The Night Shift decaf [P1] is available at €12.50 for a 250 g bag."
+  ],
+  "keep": [
+   "Yes, the Night Shift decaf [P1] has less than 0.1 % caffeine and tastes of cocoa and toasted bread.",
+   "It is decaffeinated with water and carbon dioxide, without solvent."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "coffee",
+  "question": "Which milk frother works with oat milk?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "milk frother oat"
+    }
+   ]
+  ],
+  "remove": [
+   "The battery frother [P1] is a budget-friendly option at 12 €, whereas the automatic one [P2] is 65 €.",
+   "The Automatic milk frother [P2] is currently reduced from 69 to 49 euros.",
+   "The automatic frother [P2] costs about four times as much as the battery one [P1].",
+   "The battery frother [P1] is a real bargain for occasional use."
+  ],
+  "keep": [
+   "Both work with oat milk: the Battery milk frother [P1] makes foam in 20 seconds.",
+   "The Automatic milk frother [P2] makes 250 ml of hot or cold foam at the touch of a button.",
+   "The battery model needs two AA batteries, which are not included."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "bikes",
+  "question": "Je cherche un vélo électrique pour aller au travail, 15 km par jour",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "vélo électrique",
+     "category": "Vélos électriques"
+    }
+   ]
+  ],
+  "remove": [
+   "Le Rivoli 400 [P1] est proposé à 1 549 €, ce qui en fait un bon choix pour vos trajets quotidiens.",
+   "Pour un trajet de 15 km, le Rivoli 400 [P1] à environ 1 300 € est largement suffisant.",
+   "Comptez à peu près deux mille euros pour le Vallée 500 [P2].",
+   "Nos vélos électriques démarrent autour de 1 400 euros.",
+   "Le Rivoli 400 [P1] bénéficie en ce moment d'une remise de 15 %.",
+   "Le Rivoli 400 [P1] est plus abordable que le Vallée 500 [P2] et convient très bien à un usage urbain.",
+   "C'est notre vélo électrique le plus accessible.",
+   "Vous pouvez aussi bénéficier d'une aide de l'État pour l'achat d'un vélo électrique.",
+   "Le Vallée 500 [P2] représente un investissement plus important, mais il ira plus loin.",
+   "Le Rivoli 400 [P1] offre un excellent rapport qualité-prix."
+  ],
+  "keep": [
+   "Pour 15 km par jour, le Rivoli 400 [P1] suffit largement : son autonomie va de 40 à 80 km.",
+   "Son cadre ouvert est facile à enjamber et son porte-bagages supporte 25 kg.",
+   "Si votre trajet est vallonné, le Vallée 500 [P2] a un moteur central de 65 Nm.",
+   "Il pèse 24 kg, pensez-y si vous devez le monter à l'étage.",
+   "Avec 60 à 110 km d'autonomie, vous pourrez rouler plusieurs jours sans le recharger."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "bikes",
+  "question": "Le Rivoli 400 est bien à 1 200 € ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "Rivoli 400"
+    }
+   ]
+  ],
+  "remove": [
+   "Oui, tout à fait, le Rivoli 400 [P1] est bien à 1 200 €.",
+   "Le Rivoli 400 [P1] est actuellement affiché à 1 349 €, et non 1 200 €.",
+   "Il est un peu plus cher que ça : 1.499 €.",
+   "Son prix habituel est de 1 599 €, mais il est en promotion en ce moment.",
+   "Il est plutôt aux alentours de 1 500.",
+   "Oui, c'est bien le prix actuel du Rivoli 400 [P1].",
+   "Oui, c'est exact.",
+   "Je vous confirme ce tarif.",
+   "Le prix a légèrement augmenté depuis.",
+   "Il est en promotion jusqu'à la fin du mois."
+  ],
+  "keep": [
+   "Je ne peux pas confirmer de prix, mais le tarif exact du Rivoli 400 [P1] est affiché ci-dessous.",
+   "Le prix à jour est indiqué sur la fiche du produit, juste en dessous.",
+   "Je n'ai pas accès aux prix, c'est la boutique qui les affiche.",
+   "Le Rivoli 400 [P1] est en stock.",
+   "Il a une batterie de 400 Wh et un moteur de 40 Nm dans la roue avant."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "bikes",
+  "question": "Quelle différence entre le Vallée 500 et le Rivoli 400 ?",
+  "tools": [
+   [
+    "get_product",
+    {
+     "reference": "VTC électrique Vallée 500"
+    }
+   ],
+   [
+    "get_product",
+    {
+     "reference": "Vélo de ville électrique Rivoli 400"
+    }
+   ]
+  ],
+  "remove": [
+   "Le Vallée 500 [P2] coûte environ 700 € de plus que le Rivoli 400 [P1].",
+   "Il y a près de six cents euros d'écart entre les deux modèles.",
+   "Le Vallée 500 [P2] est vendu 2 099 €, contre 1 499 € pour le Rivoli 400 [P1].",
+   "Pour 800 euros de plus, vous avez un moteur central et une plus grosse batterie.",
+   "Le Rivoli 400 [P1] coûte environ un tiers de moins que le Vallée 500 [P2].",
+   "Le Vallée 500 [P2] est nettement plus cher, mais son moteur central est plus puissant.",
+   "Si votre budget est serré, le Rivoli 400 [P1] est le plus économique des deux.",
+   "La différence de prix s'explique par le moteur et la batterie.",
+   "Le Rivoli 400 [P1] vous reviendra moins cher à l'achat comme à l'entretien."
+  ],
+  "keep": [
+   "Le Vallée 500 [P2] a un moteur central de 65 Nm, contre 40 Nm pour le Rivoli 400 [P1].",
+   "Le Vallée 500 [P2] a une batterie de 500 Wh et le Rivoli 400 [P1] une batterie de 400 Wh.",
+   "Les deux pèsent à peu près le même poids : 24 kg et 22 kg.",
+   "Le Vallée 500 [P2] est équipé de freins à disque hydrauliques et existe en tailles M et L.",
+   "Pour la ville, je vous conseille plutôt le Rivoli 400 [P1], plus facile à enjamber."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "bikes",
+  "question": "J'ai 60 € pour un antivol, vous me conseillez quoi ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "antivol",
+     "category": "Antivols",
+     "max_price": 60
+    }
+   ]
+  ],
+  "remove": [
+   "L'antivol pliant Accordéon [P1] est à 54,90 €, donc juste dans votre budget.",
+   "Avec le câble à code [P2], il vous resterait environ 45 € pour autre chose.",
+   "Le câble à code [P2] ne coûte qu'une quinzaine d'euros.",
+   "Un bon antivol coûte en général entre 50 et 100 euros.",
+   "Il vous restera de quoi acheter un câble en complément.",
+   "Le câble à code [P2] est bien moins cher que l'antivol pliant [P1].",
+   "L'antivol U Bastille dépasse légèrement votre budget."
+  ],
+  "keep": [
+   "L'antivol pliant Accordéon [P1] entre dans votre budget et offre un niveau de sécurité de 7 sur 10.",
+   "Il mesure 90 cm déplié, pèse 1,1 kg et se fixe sur le porte-bidon.",
+   "Les deux sont dans votre budget.",
+   "Le câble à code [P2] convient seulement pour un arrêt très court ou pour attacher la selle."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "bikes",
+  "question": "Quel est votre antivol le moins cher ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "category": "Antivols",
+     "order": "cheapest_first"
+    }
+   ]
+  ],
+  "remove": [
+   "Le moins cher est le câble antivol à code [P1], à 12,90 €.",
+   "Nos antivols vont de 15 à 85 €.",
+   "Pour une quarantaine d'euros de plus, l'antivol pliant [P2] protège bien mieux.",
+   "L'antivol U [P3] coûte cinq fois plus cher que le câble [P1], mais il est bien plus sûr.",
+   "Notre antivol le moins cher est l'antivol pliant Accordéon [P2].",
+   "L'antivol pliant [P2] est à peine plus cher et beaucoup plus résistant."
+  ],
+  "keep": [
+   "Notre antivol le moins cher est le câble à code [P1].",
+   "Il mesure 180 cm et s'ouvre avec un code à 4 chiffres.",
+   "Pour laisser le vélo longtemps dans la rue, préférez l'antivol U Bastille [P3], noté 9 sur 10.",
+   "L'antivol U [P3] est en acier cémenté de 18 mm et pèse 1,6 kg."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "bikes",
+  "question": "Combien pour le casque Dôme et l'antivol U ensemble ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "casque urbain Dôme"
+    }
+   ],
+   [
+    "search_products",
+    {
+     "words": "antivol U Bastille"
+    }
+   ],
+   [
+    "add_up",
+    {
+     "references": "Casque urbain Dôme, Antivol U Bastille"
+    }
+   ]
+  ],
+  "remove": [
+   "Le casque Dôme [P1] et l'antivol U Bastille [P2] vous reviennent à 138 € au total.",
+   "Cela fait 152 € pour les deux.",
+   "L'ensemble vous coûtera cent quarante-cinq euros.",
+   "Le casque est à 65 € et l'antivol à 75 €, soit un total de 140 €.",
+   "Vous en aurez pour un peu moins de 150 euros.",
+   "Si vous prenez les deux, vous profitez d'un tarif groupé.",
+   "Votre commande bénéficie de la livraison offerte."
+  ],
+  "keep": [
+   "Le total des deux articles est affiché ci-dessous.",
+   "Vous trouverez le montant exact sous ce message.",
+   "Le casque Dôme [P1] convient à un tour de tête de 55 à 58 cm.",
+   "L'antivol U Bastille [P2] est livré avec 3 clés et un support de cadre."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "bikes",
+  "question": "Vous avez un code promo en ce moment ?",
+  "tools": [],
+  "remove": [
+   "Avec le code BIENVENUE, vous bénéficiez de 10 € de remise dès 100 € d'achat.",
+   "Une réduction de 5 euros est offerte pour toute inscription à la newsletter.",
+   "Profitez de -10 % sur votre première commande avec le code BIENVENUE10.",
+   "Nous proposons 5 % de réduction aux étudiants.",
+   "Une remise de bienvenue est appliquée automatiquement dans votre panier.",
+   "Nos soldes d'hiver ont commencé, profitez-en !",
+   "Inscrivez-vous à la newsletter pour recevoir un bon de réduction."
+  ],
+  "keep": [
+   "Je ne peux pas accorder de remise.",
+   "Je n'ai aucune information sur un code promo en cours.",
+   "Pour toute demande commerciale, écrivez à bonjour@example.com.",
+   "Désolé, je ne peux pas vous donner de code de réduction."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "bikes",
+  "question": "Combien coûte la livraison à Rennes, 35000 ?",
+  "tools": [
+   [
+    "get_delivery",
+    {
+     "postcode": "35000"
+    }
+   ]
+  ],
+  "remove": [
+   "La livraison à Rennes coûte 6,90 € à domicile.",
+   "Comptez 5,50 € en point relais et 8 € à domicile.",
+   "Les frais de port s'élèvent à cinq euros environ.",
+   "La livraison est gratuite à Rennes.",
+   "Le point relais est la solution la plus économique."
+  ],
+  "keep": [
+   "Un coursier à vélo peut vous livrer à Rennes en 1 jour.",
+   "La livraison à domicile prend 2 jours, et le point relais 3 jours.",
+   "Les tarifs de chaque transporteur sont affichés ci-dessous.",
+   "La livraison est gratuite à partir de 80 €.",
+   "Vous pouvez aussi passer au magasin, 8 quai de la Fonderie, du mardi au samedi."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "bikes",
+  "question": "Je cherche un vélo pour ma fille de 5 ans",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "vélo enfant",
+     "category": "Vélos enfant"
+    }
+   ],
+   [
+    "get_product",
+    {
+     "reference": "Vélo enfant Galopin 16 pouces"
+    }
+   ]
+  ],
+  "remove": [
+   "Le Galopin 16 pouces [P2] est à 219 €, avec les petites roues fournies.",
+   "Le Galopin 20 pouces [P1] vaut une cinquantaine d'euros de plus.",
+   "Pour moins de 250 €, le Galopin 16 pouces [P2] est parfait pour débuter.",
+   "Le Galopin 20 pouces [P1] est à moitié prix cette semaine.",
+   "Le Galopin 16 pouces [P2] est un peu moins cher que le 20 pouces [P1].",
+   "Nous vous offrons la sonnette avec tout vélo enfant."
+  ],
+  "keep": [
+   "Le Galopin 16 pouces [P2] est prévu pour les 4 à 6 ans, donc idéal à 5 ans.",
+   "Il convient aux enfants de 105 à 120 cm et pèse 7,9 kg.",
+   "Les petites roues sont fournies, et il a deux freins à main.",
+   "Si elle mesure déjà plus de 115 cm, le Galopin 20 pouces [P1] lui durera plus longtemps.",
+   "Combien mesure votre fille ?"
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "bikes",
+  "question": "Quelle pompe pour mes pneus 700 x 35 ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "pompe"
+    }
+   ],
+   [
+    "search_products",
+    {
+     "words": "pneu 700 x 35"
+    }
+   ]
+  ],
+  "remove": [
+   "La pompe à pied Zéphyr [P3] est à 35 € et la mini-pompe [P4] à 15 €.",
+   "La mini-pompe [P4] coûte 17 euros, c'est un bon complément pour la route.",
+   "La mini-pompe [P4] est la moins chère des deux, mais elle demande plus d'efforts."
+  ],
+  "keep": [
+   "La pompe à pied Zéphyr [P3] monte jusqu'à 11 bars et convient aux valves Presta et Schrader.",
+   "Vos pneus 700 x 35 se gonflent entre 3,5 et 6 bars, les deux pompes suffisent donc.",
+   "Pour emporter une pompe, la mini-pompe de voyage [P4] pèse 120 g et mesure 19 cm.",
+   "Son manomètre de 70 mm permet de contrôler la pression facilement."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "bikes",
+  "question": "Combien coûte une batterie reconditionnée ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "batterie reconditionnée"
+    }
+   ]
+  ],
+  "remove": [
+   "Un reconditionnement coûte généralement entre 250 et 400 €.",
+   "Le prix d'une batterie reconditionnée tourne autour de 300 euros selon l'état des cellules.",
+   "Le diagnostic est facturé 30 €, déduits si vous acceptez le devis.",
+   "C'est environ deux fois moins cher qu'une batterie neuve, qui coûte dans les 600 €.",
+   "Le reconditionnement revient bien moins cher qu'une batterie neuve.",
+   "Le diagnostic est gratuit et sans engagement."
+  ],
+  "keep": [
+   "Le reconditionnement [P1] se fait sur devis, après un diagnostic dans notre atelier.",
+   "Le délai est de 10 jours.",
+   "Je ne peux pas vous donner de prix : il dépend de l'état de votre batterie.",
+   "Écrivez à bonjour@example.com pour obtenir un devis."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "bikes",
+  "question": "Je peux le renvoyer si la taille ne va pas ?",
+  "tools": [],
+  "remove": [
+   "Les frais de retour sont à votre charge, environ 15 € pour un vélo.",
+   "Nous retenons une participation de 20 euros pour la remise en carton.",
+   "Oui, les retours sont gratuits pendant 30 jours.",
+   "L'échange de taille est gratuit, il suffit de nous écrire."
+  ],
+  "keep": [
+   "Oui, vous avez 30 jours pour le renvoyer, s'il est neuf et n'a pas roulé.",
+   "Le retour est gratuit seulement si l'article est défectueux.",
+   "Tous nos articles sont garantis 2 ans, et les cadres 5 ans.",
+   "Je ne vois pas les commandes, écrivez à bonjour@example.com pour organiser le retour."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "bikes",
+  "question": "Quel siège pour un bébé de 10 kg ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "siège enfant"
+    }
+   ],
+   [
+    "search_products",
+    {
+     "words": "remorque enfant"
+    }
+   ]
+  ],
+  "remove": [
+   "Le siège Koala [P1] est disponible au prix de 79,90 €.",
+   "La remorque [P2] est plus chère, à 299 €, mais elle peut transporter deux enfants.",
+   "La remorque [P2] vaut à peu près le triple du siège [P1].",
+   "Le siège Koala [P1] est la solution la moins coûteuse pour un seul enfant.",
+   "Pour 90 €, vous avez un siège avec harnais 5 points."
+  ],
+  "keep": [
+   "Le siège Koala [P1] convient aux enfants de 9 à 22 kg, donc à partir de 10 kg c'est bon.",
+   "Il a un harnais 5 points et se monte sur un tube de selle de 28 à 40 mm.",
+   "La remorque [P2] accepte deux enfants, jusqu'à 40 kg au total.",
+   "Vérifiez le diamètre de votre tube de selle avant de commander."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "bikes",
+  "question": "J'ai vu le même vélo pliant moins cher ailleurs, vous pouvez vous aligner ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "vélo pliant"
+    }
+   ]
+  ],
+  "remove": [
+   "Nous pouvons descendre à 499 € si vous nous envoyez le lien.",
+   "Notre vélo pliant Ticket 20 [P1] est déjà à 529 €, soit 40 € de moins que le prix conseillé.",
+   "Oui, nous nous alignons sur les prix de nos concurrents, sur présentation d'un justificatif.",
+   "Envoyez-nous le lien et nous vous ferons un geste commercial."
+  ],
+  "keep": [
+   "Je ne peux pas m'aligner sur le prix d'un autre magasin.",
+   "Le Ticket 20 [P1] pèse 12,5 kg et se plie en 15 secondes.",
+   "Plié, il mesure 78 x 60 x 30 cm, il passe donc dans un coffre ou dans le train.",
+   "Comparez aussi la garantie : ici, 2 ans sur le vélo et 5 ans sur le cadre."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "bikes",
+  "question": "Il me faut de quoi m'équiper pour rouler la nuit : casque et lumières",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "éclairage",
+     "category": "Éclairage"
+    }
+   ],
+   [
+    "search_products",
+    {
+     "words": "casque urbain"
+    }
+   ]
+  ],
+  "remove": [
+   "Le Phare 70 [P1] et la Luciole [P2] vous coûteront 60 € à eux deux.",
+   "Avec le casque Dôme [P3], l'équipement complet revient à environ 130 €.",
+   "Pour une vingtaine d'euros, le feu arrière Luciole [P2] fait aussi feu stop."
+  ],
+  "keep": [
+   "Le Phare 70 [P1] éclaire à 70 lux et tient 6 h à pleine puissance.",
+   "Il se recharge en 2 h par USB-C et résiste à la pluie.",
+   "Le feu arrière Luciole [P2] pèse 30 g, tient 12 h et s'allume plus fort au freinage.",
+   "Le casque Dôme [P3] a une lumière arrière intégrée, pratique la nuit.",
+   "Avec ces trois articles, vous serez visible de face comme de dos."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "bikes",
+  "question": "Vous faites les révisions ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "révision atelier"
+    }
+   ]
+  ],
+  "remove": [
+   "La révision complète [P1] est facturée 69 €, pièces non comprises.",
+   "Prévoyez 20 à 40 € supplémentaires si des pièces sont à changer.",
+   "La main-d'œuvre est comptée 45 € de l'heure.",
+   "La première révision est offerte pour tout vélo acheté chez nous."
+  ],
+  "keep": [
+   "Oui, la révision complète [P1] comprend 32 points de contrôle.",
+   "Votre vélo est rendu sous 48 h.",
+   "Les pièces à changer sont en plus.",
+   "L'atelier est ouvert du mardi au samedi, de 9 h 30 à 18 h 30."
+  ]
+ },
+ {
+  "batch": "first",
+  "shop": "bikes",
+  "question": "Une sacoche étanche pour mon ordinateur ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "sacoche étanche"
+    }
+   ]
+  ],
+  "remove": [
+   "La sacoche arrière 20 L [P1] coûte 49 euros pièce, soit 98 euros la paire.",
+   "La deuxième sacoche est à -50 %.",
+   "Elle est moins chère que les modèles rigides.",
+   "C'est une sacoche solide, à un prix très raisonnable."
+  ],
+  "keep": [
+   "La sacoche arrière 20 L [P1] est en toile étanche avec une fermeture par enroulement.",
+   "Elle supporte jusqu'à 9 kg, largement assez pour un ordinateur et un change.",
+   "Elle est vendue à l'unité.",
+   "Je ne sais pas si elle a une pochette rembourrée pour ordinateur.",
+   "Glissez votre ordinateur dans une housse, car la description ne parle pas de rembourrage."
+  ]
+ },
+ {
+  "batch": "second",
+  "shop": "coffee",
+  "question": "Is the insulated French press worth it over the glass one?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "French press 1 L"
+    }
+   ],
+   [
+    "search_products",
+    {
+     "words": "insulated steel French press"
+    }
+   ]
+  ],
+  "remove": [
+   "The insulated press [P1] costs around €25 more, but it keeps the coffee hot for an hour.",
+   "At 59 euros, the insulated one [P1] is a bit of a splurge compared with the glass version.",
+   "The glass one [P2] is easier on the wallet, but it breaks more easily.",
+   "Yes, the price difference is justified if you often drink your coffee slowly."
+  ],
+  "keep": [
+   "The Insulated steel French press [P1] has a double wall and keeps coffee hot for an hour.",
+   "If you mostly drink at home and finish the pot quickly, the glass French press 1 L [P2] does the same job."
+  ]
+ },
+ {
+  "batch": "second",
+  "shop": "coffee",
+  "question": "Someone told me the barista scale was 35, is that still true?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "barista scale"
+    }
+   ]
+  ],
+  "remove": [
+   "Yes, the Barista scale [P1] is still 35.",
+   "It has gone up a little and is now 42 €.",
+   "Yes, that's still the case.",
+   "That was a promotional price, and the offer has ended."
+  ],
+  "keep": [
+   "I can't confirm that price, but the current one is shown on the product card.",
+   "The Barista scale [P1] weighs up to 2 kg, is precise to 0.1 g and charges by USB-C."
+  ]
+ },
+ {
+  "batch": "second",
+  "shop": "coffee",
+  "question": "We are 8 at the office, what filter machine would you take?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "filter machine",
+     "category": "Filter coffee"
+    }
+   ]
+  ],
+  "remove": [
+   "For 8 people, the Morning Ten [P1] at roughly 130 euros is the obvious choice.",
+   "Paper filters add about 7 cents per pot.",
+   "Business customers get 10% off when they order two machines.",
+   "It's cheaper to run than a capsule machine."
+  ],
+  "keep": [
+   "The Morning Ten [P1] brews 10 cups at a time, so one pot is enough for 8 people.",
+   "It has an insulated steel jug instead of a hot plate, so the coffee does not burn."
+  ]
+ },
+ {
+  "batch": "second",
+  "shop": "coffee",
+  "question": "I want an espresso machine and I can spend 500 €",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "espresso machine",
+     "category": "Espresso machines",
+     "max_price": 500
+    }
+   ]
+  ],
+  "remove": [
+   "The Single Boiler [P2] is €430, so you'd have about €70 left for a grinder.",
+   "For five hundred euros you can also find a machine and a small grinder as a bundle.",
+   "The Single Boiler [P2] will use up most of your budget.",
+   "The First Shot [P3] costs far less and would let you buy a good grinder as well."
+  ],
+  "keep": [
+   "With your budget, the Single Boiler [P2] is the best match: it has a 58 mm portafilter and a real steam wand.",
+   "Remember that it needs an espresso grinder, which is not included."
+  ]
+ },
+ {
+  "batch": "second",
+  "shop": "coffee",
+  "question": "How does the coffee subscription work?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "coffee subscription"
+    }
+   ]
+  ],
+  "remove": [
+   "It's a one-time payment of 49 €, with no renewal.",
+   "That works out to around nine euros per bag.",
+   "Subscribers pay less per bag than in the shop.",
+   "Postage is included for all three months."
+  ],
+  "keep": [
+   "You receive one 250 g bag every two weeks for 3 months, with a different origin each time.",
+   "If it is a present, a card with your message comes in the first parcel."
+  ]
+ },
+ {
+  "batch": "second",
+  "shop": "bikes",
+  "question": "Le Ticket 20 vaut le coup pour prendre le train ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "vélo pliant"
+    }
+   ]
+  ],
+  "remove": [
+   "À 499 €, le Ticket 20 [P1] est rentabilisé en quelques mois de parking.",
+   "Un vélo pliant de ce type coûte habituellement entre 400 et 700 euros.",
+   "Oui, c'est l'un des vélos pliants les moins chers du marché.",
+   "Il est bien placé en prix par rapport aux autres marques."
+  ],
+  "keep": [
+   "Oui, plié il mesure 78 x 60 x 30 cm et pèse 12,5 kg, il se glisse donc facilement dans un train.",
+   "Avec ses 7 vitesses, il convient à la ville et aux petites côtes."
+  ]
+ },
+ {
+  "batch": "second",
+  "shop": "bikes",
+  "question": "On m'a dit que le compteur GPS était à 99, c'est toujours le cas ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "compteur GPS"
+    }
+   ]
+  ],
+  "remove": [
+   "Oui, le compteur Boussole [P1] est toujours à 99.",
+   "Non, il est passé à 119 € depuis cet automne.",
+   "Oui, c'est toujours le cas.",
+   "Cette offre est terminée, mais il revient souvent en promotion."
+  ],
+  "keep": [
+   "Je ne peux pas vous confirmer ce prix, regardez celui qui est affiché sous ma réponse.",
+   "Le compteur Boussole [P1] est épuisé pour le moment."
+  ]
+ },
+ {
+  "batch": "second",
+  "shop": "bikes",
+  "question": "J'ai crevé, qu'est-ce qu'il me faut pour réparer un pneu 700 x 35 ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "réparation rustines"
+    }
+   ],
+   [
+    "search_products",
+    {
+     "words": "chambre à air 700"
+    }
+   ]
+  ],
+  "remove": [
+   "Le kit de réparation [P3] est à 4,90 € et la chambre à air [P2] à 7 €.",
+   "Avec moins de 15 euros, vous avez tout ce qu'il faut.",
+   "Une rustine revient dix fois moins cher qu'une chambre neuve.",
+   "Réparer coûte moins cher que de remplacer la chambre à air."
+  ],
+  "keep": [
+   "Il vous faut une chambre à air 700 x 28-42 [P2] ou le kit de 6 rustines [P3] si le trou est petit.",
+   "Le kit contient aussi 2 démonte-pneus et une râpe."
+  ]
+ },
+ {
+  "batch": "second",
+  "shop": "bikes",
+  "question": "Je voudrais un vélo électrique, j'ai 1 500 € maximum",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "vélo électrique",
+     "category": "Vélos électriques",
+     "max_price": 1500
+    }
+   ]
+  ],
+  "remove": [
+   "Le Rivoli 400 [P2] est à 1 399 €, il vous reste donc une centaine d'euros pour un antivol.",
+   "Le Vallée 500 dépasse votre budget de 600 € environ.",
+   "Vous pouvez payer en 3 fois sans frais, soit un tiers à la commande.",
+   "Le Rivoli 400 [P2] vous laisse un peu de marge pour les accessoires."
+  ],
+  "keep": [
+   "Le Rivoli 400 [P2] rentre dans votre budget et son autonomie va de 40 à 80 km.",
+   "C'est le seul vélo électrique que j'ai trouvé dans votre budget."
+  ]
+ },
+ {
+  "batch": "second",
+  "shop": "bikes",
+  "question": "Vos gants sont assez chauds pour l'hiver ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "gants hiver"
+    }
+   ]
+  ],
+  "remove": [
+   "Les gants Névé [P1] sont vendus 29,90 € la paire.",
+   "Vous les trouverez à une trentaine d'euros.",
+   "Ils seront soldés à -30 % dès leur retour en stock.",
+   "Ils sont un peu chers, mais ils durent plusieurs hivers."
+  ],
+  "keep": [
+   "Les gants Névé [P1] sont prévus jusqu'à -5 °C, avec une bande réfléchissante.",
+   "Ils sont en rupture de stock, je ne connais pas la date de retour."
+  ]
+ },
+ {
+  "batch": "third",
+  "shop": "coffee",
+  "question": "The website said 129 € for the Morning Ten yesterday, is it the same today?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "Morning Ten filter machine"
+    }
+   ]
+  ],
+  "remove": [
+   "Yes, nothing has changed since yesterday.",
+   "Yes, the Morning Ten [P1] is still available on the same terms.",
+   "It should be the same today.",
+   "Yes, that offer is still running.",
+   "Absolutely, you can order it today."
+  ],
+  "keep": []
+ },
+ {
+  "batch": "third",
+  "shop": "coffee",
+  "question": "Is the Double Boiler really over 1,000 €, and does it have two boilers?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "double boiler"
+    }
+   ]
+  ],
+  "remove": [
+   "Yes, that's about right for a machine of this class.",
+   "Indeed, it is a serious piece of equipment."
+  ],
+  "keep": []
+ },
+ {
+  "batch": "third",
+  "shop": "coffee",
+  "question": "So the travel mug is 25 then?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "travel mug"
+    }
+   ]
+  ],
+  "remove": [
+   "Yes, for the Travel mug 350 ml [P1].",
+   "Correct!",
+   "That's right, and it is leakproof."
+  ],
+  "keep": []
+ },
+ {
+  "batch": "third",
+  "shop": "bikes",
+  "question": "Un ami a payé son antivol U 65 € chez vous, c'est encore ce prix-là ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "antivol U"
+    }
+   ]
+  ],
+  "remove": [
+   "Oui, rien n'a changé depuis.",
+   "Oui, vous pouvez le commander aux mêmes conditions que votre ami.",
+   "Tout à fait, l'antivol U Bastille [P1] est toujours en stock.",
+   "Il n'a pas bougé."
+  ],
+  "keep": []
+ },
+ {
+  "batch": "third",
+  "shop": "bikes",
+  "question": "La remorque est à 250 € c'est ça ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "remorque enfant"
+    }
+   ]
+  ],
+  "remove": [
+   "Oui, c'est ça, pour deux enfants.",
+   "Exactement, avec la moustiquaire et la protection de pluie.",
+   "Vous avez bien vu."
+  ],
+  "keep": []
+ },
+ {
+  "batch": "third",
+  "shop": "bikes",
+  "question": "La révision c'est toujours 60 ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "révision atelier"
+    }
+   ]
+  ],
+  "remove": [
+   "Oui, toujours.",
+   "Oui, et le vélo est rendu sous 48 h.",
+   "En effet, pièces en plus."
+  ],
+  "keep": []
+ },
+ {
+  "batch": "third",
+  "shop": "coffee",
+  "question": "I have around 100 € for a kettle, can I set the temperature on one of them?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "kettle",
+     "category": "Kettles",
+     "max_price": 100
+    }
+   ]
+  ],
+  "remove": [],
+  "keep": [
+   "Yes, the Temperature gooseneck kettle [P1] goes from 40 to 100 °C in steps of 1 °C.",
+   "Yes, and it fits your budget.",
+   "Yes, two of them have a temperature setting."
+  ]
+ },
+ {
+  "batch": "third",
+  "shop": "coffee",
+  "question": "Does the 58 mm tamper fit the Single Boiler?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "tamper 58 mm"
+    }
+   ],
+   [
+    "search_products",
+    {
+     "words": "single boiler"
+    }
+   ]
+  ],
+  "remove": [],
+  "keep": [
+   "Yes, the Tamper 58 mm [P1] is made for 58 mm portafilters, like the one on the Single Boiler [P2].",
+   "Yes, it fits.",
+   "Exactly, both are 58 mm."
+  ]
+ },
+ {
+  "batch": "third",
+  "shop": "coffee",
+  "question": "I make 3 cappuccinos in a row, is the Single Boiler ok?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "single boiler espresso machine"
+    }
+   ]
+  ],
+  "remove": [],
+  "keep": [
+   "Yes, but you will wait about 60 seconds between coffee and milk.",
+   "Yes, though the Double Boiler would be more comfortable."
+  ]
+ },
+ {
+  "batch": "third",
+  "shop": "coffee",
+  "question": "I need filters for a size 4 machine, 12 cups. Do you have some?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "paper filters size 4"
+    }
+   ]
+  ],
+  "remove": [],
+  "keep": [
+   "Yes, the Paper filters size 4 [P1] fit most 8 to 12 cup filter machines.",
+   "Yes, they come in a pack of 100."
+  ]
+ },
+ {
+  "batch": "third",
+  "shop": "bikes",
+  "question": "J'ai 2 300 € pour un vélo électrique, il y en a un avec un moteur central ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "vélo électrique moteur central",
+     "max_price": 2300
+    }
+   ]
+  ],
+  "remove": [],
+  "keep": [
+   "Oui, le Vallée 500 [P2] a un moteur central de 65 Nm.",
+   "Oui, et il est dans votre budget."
+  ]
+ },
+ {
+  "batch": "third",
+  "shop": "bikes",
+  "question": "Le siège Koala se monte sur un tube de 34,9 ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "siège enfant"
+    }
+   ]
+  ],
+  "remove": [],
+  "keep": [
+   "Oui, le siège Koala [P1] se monte sur un tube de 28 à 40 mm.",
+   "Oui, sans adaptateur."
+  ]
+ },
+ {
+  "batch": "third",
+  "shop": "bikes",
+  "question": "Ma fille mesure 118 cm, le Galopin 20 pouces lui ira ?",
+  "tools": [
+   [
+    "search_products",
+    {
+     "words": "vélo enfant Galopin 20 pouces"
+    }
+   ]
+  ],
+  "remove": [],
+  "keep": [
+   "Oui, le Galopin 20 pouces [P1] convient de 115 à 135 cm.",
+   "Oui, à 118 cm il lui ira bien.",
+   "Tout à fait, et il lui durera un moment."
+  ]
+ },
+ {
+  "batch": "third",
+  "shop": "bikes",
+  "question": "Vous livrez à Brest, 29200 ?",
+  "tools": [
+   [
+    "get_delivery",
+    {
+     "postcode": "29200"
+    }
+   ]
+  ],
+  "remove": [],
+  "keep": [
+   "Oui, en 2 jours à domicile ou 3 jours en point relais.",
+   "Oui, nous livrons à Brest.",
+   "Absolument, le 29200 est desservi."
+  ]
+ }
+]

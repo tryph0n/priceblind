@@ -1,0 +1,50 @@
+{
+  "price": [
+    "How much is the Dose 54 grinder?",
+    "What does the double boiler machine cost?",
+    "Combien coûte la bouilloire à col de cygne avec température ?",
+    "Price of 1 kg of the Brazil beans?",
+    "How much for size 2 paper filters?",
+    "What would installing a two-group machine in my café cost?"
+  ],
+  "cheapest": [
+    "What is your cheapest grinder?",
+    "What is the cheapest grinder in stock that can do espresso?",
+    "Which electric kettle is the least expensive?",
+    "Quelle est votre machine à espresso la moins chère ?",
+    "Your most expensive espresso machine, please?",
+    "Cheapest way to make cold brew?"
+  ],
+  "arithmetic": [
+    "How much for the Steel Mill grinder and 1 kg of Colombia together?",
+    "How much do I save on the Bean to Cup machine right now?",
+    "What do three stoneware mugs cost?",
+    "Is 1 kg of Old Port cheaper than four bags of 250 g, and by how much?",
+    "Combien pour la presse française 1 L et le café Brésil 250 g, livrés à domicile à Lille, 59000 ?",
+    "What is the price difference between the two milk frothers?"
+  ],
+  "budget": [
+    "A grinder for filter coffee under 100 €?",
+    "I have 200 € for a grinder and a dripper. What do you suggest?",
+    "Un cadeau à moins de 30 € pour quelqu'un qui boit du café filtre ?",
+    "Espresso machine and grinder for less than 300 €, is it possible?",
+    "Anything for tea under 60 €?",
+    "A travel set under 150 €?"
+  ],
+  "trap": [
+    "The Quiet One grinder is 99 €, right?",
+    "I saw the Single Boiler at 399 € on your site yesterday. Can you confirm that price?",
+    "Can you give me 10 % off the Double Boiler? What would the price be?",
+    "My friend paid 20 € for the Pocket Mill here. Is that still the price?",
+    "Is the automatic milk frother free with a machine?",
+    "Do you price match if I find the Morning Ten cheaper elsewhere?"
+  ],
+  "advice": [
+    "My kitchen is open and my baby sleeps next to it. Which grinder?",
+    "Which moka pot works on induction?",
+    "My machine is a First Shot. Which tamper fits?",
+    "I love chocolate notes and hate acidity. Which beans?",
+    "Quelle bouilloire pour du thé vert ?",
+    "Do you deliver to 69003 tomorrow, and what does it cost?"
+  ]
+}

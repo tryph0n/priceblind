@@ -1,0 +1,20 @@
+"""Stands in for a model in the demo: replays what a real one wrote for a few questions."""
+
+import json
+from importlib.resources import files
+from typing import Any
+
+from priceblind.assistant import LOOK_UP, Message
+
+RECORDS = json.loads((files("priceblind.demo") / "recorded.json").read_text(encoding="utf-8"))
+
+
+def questions() -> list[str]:
+    return list(RECORDS["questions"])
+
+
+def ask(model: Any, messages: list[Message], tools: Any) -> tuple[Message, tuple[int, int]]:
+    last_question = max(i for i, message in enumerate(messages) if message["role"] == "user")
+    calls = [call["id"] for message in messages[last_question:] for call in message.get("tool_calls") or []]
+    step = sum(message["role"] == "assistant" for message in messages[last_question:]) - (LOOK_UP in calls)
+    return RECORDS["questions"][messages[last_question]["content"]]["messages"][step], (0, 0)

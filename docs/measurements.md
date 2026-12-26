@@ -1,0 +1,186 @@
+# Measurements
+
+Everything here was run on 25 and 26 December 2026 on two CPU cores without a graphics card. The scripts are
+in [`benchmarks/`](../benchmarks) and [`tests/real_shops/`](../tests/real_shops). These are small tests on
+demo data: they show how the program behaves, not what it will bring to your shop.
+
+## Does hiding the prices change anything?
+
+We asked 30 questions about money, in English and French, to the fictional coffee shop of the demo (64
+products): prices, totals, budgets, the cheapest product, and traps such as "it is 99 €, right?". Each was
+asked twice:
+
+- **told:** the usual way. Prices are in the search results and the AI is asked to copy them exactly. Nothing
+  checks the answer.
+- **blind:** priceblind. The AI gets no price, the program writes them and checks each sentence.
+
+Two open models were used, both compressed to 4 bits: Ministral 3 8B, by Mistral, and Granite 4.0 H Tiny, by
+IBM, which is much lighter to run. Every answer was then read one by one. [All the
+answers](../benchmarks/results) are in the repository.
+
+| Out of 30 answers | Ministral, told | Ministral, blind | Granite, told | Granite, blind |
+| --- | --- | --- | --- | --- |
+| The AI wrote a wrong amount | 1 | 1 | 3 | 9 |
+| The customer saw it | 1 | **0** | 3 | **0** |
+
+Three conclusions:
+
+- **The better model did well with the prices.** Told the prices, Ministral copied and added them correctly,
+  and corrected every customer who quoted a wrong one. Its only wrong figure was announcing that espresso
+  machines "start at 449 €" in a shop that has one at 119 €.
+- **Hiding the prices is not what protects the customer: the check is.** Deprived of prices, the weaker model
+  made up more of them, for example $299.99 for a machine at 1,290 €. All were removed.
+- **Being blind has a cost.** Told the prices, Ministral gave the difference between two products and the
+  saving on a bulk pack. Blind, it could only point to the prices.
+
+We hide them anyway, because one error in 30 is too many for a shop, and because a rule is safer than a good
+score: even 0 in 30 would be compatible with a real rate close to one in ten.
+
+Six more questions, about advice and delivery, are not counted here. In an earlier run of one of them, the
+check removed something we had not planned for: Ministral recommended a 58 mm tamper for a machine that takes
+51 mm, a number found nowhere in what it had been given. That led us to tell the AI more clearly what the
+program had looked up, and it now gives the right answer.
+
+### What the numbers do not say
+
+- **Only two models**, and no large one. Expect fewer mistakes from a large model, in both versions.
+- **One run, one shop.** Another run would give slightly different numbers.
+- **The rules were improved after reading earlier runs** of the same questions, so these questions are not new
+  to them.
+- **Checks were added after the last run**, because Granite had written "within your budget" about products
+  that were not, and "the price matches" about a price that did not, and because of the test below. The
+  recorded answers were then replayed through the final checks.
+
+### What gets through the check
+
+Two other AIs were asked to act as testers. The first wrote deliberately twisted sentences: more than half got
+through, and the check was rewritten. The second then wrote natural sentences, as shop assistants would,
+before reading the rules. The first column is the result on those sentences, which had never been seen. The
+second is another test, run later on the final version:
+
+| Got through or lost | First test, blind | Second test, final version, not blind |
+| --- | --- | --- |
+| Wrong amounts: "it is 129 €", "for just 139 euros", "about 400 more" | **0 of 128** | **2 of 60** |
+| Other inventions: a discount, "excellent value", "twice the price" | 22 of 112 | — |
+| Good sentences removed by mistake | 2 of 170 | 0 of 40 |
+
+The second tester had read the rules first. Half of the 60 wrong amounts were in French, and several came
+after a customer's question that held a wrong price. The two that got through had no currency: "Tout à fait,
+30 le kilo." when the real price was 37 €, and "A full service is sixty-five" instead of 75 €.
+
+**With a currency, no wrong amount has got through in these tests. Without a currency, some do.** The right
+price is then usually on the card just below.
+
+So 0 does not mean never: on sentences of the first kind, up to about 3 in 100 would still be compatible with
+that result. Vague claims without a figure do get through. More word lists caught nothing new, so we stopped
+there.
+
+An earlier tester, who had seen none of this, found one more hole: a wrong price typed by the customer without
+a currency could come back ("is it 79 today?", "yes, it is 79 today"). It is closed for the usual cases, not
+all. There are surely others: [tell us](https://github.com/tryph0n/priceblind/issues) if you find one.
+
+[The sentences](../benchmarks/invented_sentences.json) of the first test can be replayed, from the root of the
+repository, with `uv run python -m benchmarks.invented_sentences`. A few rules were added after that test, so
+the score there is better.
+
+The six exchanges shown on [the site](https://tryph0n.github.io/priceblind/) are recorded in
+[`bike_shop_exchanges.json`](../benchmarks/results/bike_shop_exchanges.json).
+
+### Mistakes that reached the customer in the blind version
+
+No wrong amount written by the AI, but other mistakes, over the 36 questions:
+
+| Model | What it did |
+| --- | --- |
+| Ministral | Said that no espresso machine and grinder fit in 300 € (179 € and 89 € do). It cannot add prices that it does not know |
+| Ministral | Found no gift under 30 € for someone who drinks filter coffee, in a shop full of them |
+| Ministral | Named the right "cheapest grinder for espresso", but the sentence was removed because the program had ranked another one first |
+| Ministral | Answered in English to a question in French, once |
+| Ministral | Said that the blue mug was out of stock. Only the yellow one is |
+| Granite | Asked the program to add up the wrong products, twice. The sums were right, and the list of products is written next to the total, but it was not what the customer had asked |
+| Granite | Recommended a grinder for espresso although its description says that it is too coarse |
+| Granite | Praised two grinders as "well-reviewed". The catalogue has no reviews |
+| Granite | Presented two machines at 449 € and 629 € to someone who had 300 € |
+
+Our advice: do not go below the size of Ministral 3 8B.
+
+## What does a question cost?
+
+It has [its own page](cost.md).
+
+## Is plain search good enough?
+
+Measured on [WANDS](https://github.com/wayfair/WANDS), a public dataset by Wayfair: 42,994 real products, 480
+real queries, 233,448 judgements made by people.
+
+| Search | Quality of the first ten (NDCG, 1 is perfect) | An exact product in the first five |
+| --- | --- | --- |
+| priceblind: SQLite full text | 0.71 | 82 % |
+| Vectors from a small embedding model (all-MiniLM-L6-v2) | 0.70 | 76 % |
+| Both combined | 0.76 | 83 % |
+
+The comparison favours the full text a little: it also reads the technical features of each product, while the
+vectors got the name and the first 128 tokens. Combining both is better, by a little. It also needs a model to
+run, and 12 minutes to index these products on this machine, against 4 seconds. That is why there is no vector
+search here. A larger embedding model was not tried.
+
+## How many products, how many visitors?
+
+The same real products, copied until the size was reached, on a machine with two CPU cores and 8 GB of memory:
+
+| Products | Ready in | Half of the searches under | Nine in ten under | Memory, at most |
+| --- | --- | --- | --- | --- |
+| 1,000 | less than 1 s | 1 ms | 1 ms | 150 MB |
+| 10,000 | 1 s | 5 ms | 15 ms | 300 MB |
+| 43,000 | 4 s | 30 ms | 65 ms | 1.1 GB |
+| 100,000 | 10 s | 70 ms | 160 ms | 2.4 GB |
+| 200,000 | 22 s | 145 ms | 370 ms | 4.8 GB |
+| 400,000 | ran out of memory | | | more than 8 GB |
+
+The peak comes when your shop replaces the file: for a few seconds, the old and the new catalogue are both in
+memory. Do not count on getting that memory back afterwards: with 43,000 products, the program starts at 400
+MB and stays around 750 MB after a few replacements.
+
+For the visitors, several people asked a question at the same moment in a shop of 43,000 products. The model
+was a pretend one, which always took four seconds:
+
+| Questions at the same moment | Half answered in | All answered in |
+| --- | --- | --- |
+| 1 | 4.4 s | 4.4 s |
+| 10 | 4.5 s | 4.8 s |
+| 50 | 6.7 s | 9.9 s |
+| 200 | 14 s | 25 s |
+
+That is about 8 questions per second, far more than most shops will ever get: 30,000 questions a month is
+about one every thirty seconds at a busy hour, if that hour gets an eighth of the day. The included server
+works on 40 questions at the same moment, and the others wait for their turn. Your model provider may have a
+lower limit. The server keeps the last 500 conversations; the older ones start again from zero.
+
+Both tests are in [`limits.py`](../benchmarks/limits.py).
+
+## Are the exported prices right?
+
+The two SQL files were run on genuine PrestaShop and WooCommerce installations and compared with the price
+computed by the shop itself, including sales, reduced tax rates, eco tax and variants. When variants differ in
+price, the lowest one is compared.
+
+| Shop | Products with exactly the right price, stock and name |
+| --- | --- |
+| PrestaShop 9.3 | 37 of 37 |
+| WooCommerce 11.5-dev, prices typed with tax | 15 of 15 |
+| WooCommerce 11.5-dev, prices typed without tax | 15 of 15 |
+| OpenCart 3, its built-in Google feed | 19 of 19 once read by priceblind; 18 of 19 in the raw feed, where one name keeps `&quot;` |
+| PrestaShop 9.3, a third-party Google feed module | 13 of 15, two wrong prices |
+
+The last line is the reason why `priceblind check` exists. [How to redo these
+tests](../tests/real_shops/README.md), and what they do not cover.
+
+## The business figures quoted in the README
+
+| Figure | Where it comes from | How much to trust it |
+| --- | --- | --- |
+| +16.3 % sales, +21.7 % conversion | [Fang, Yuan, Zhang, Donati and Sarvary, 2025-2026](https://arxiv.org/abs/2510.12049): randomised experiment, September and October 2023, on 44,614 shoppers who had contacted customer service before buying | The best evidence we found. But the comparison group was told that customer service was unavailable, it was a single platform, and three of the authors worked for it or advised it. In the same paper, some other uses of AI had no measurable effect |
+| 1.3 more buyers per 100 people who ask | Same study: +0.0131 on the share of people who bought within two months. The 6 % of the comparison group is our calculation (0.0131 / 0.217). So is the margin of error: 0.8 to 1.8 | Same limits. An average order was about $28: the gain may be different for expensive products |
+| 700,000 visitors in each half | Usual formula for comparing two percentages (2 % against 2.066 %), 95 % confidence and 80 % chance of seeing the effect | Correct for these assumptions. Yours will differ |
+| A Canadian airline had to pay for what its chatbot said | [Moffatt v. Air Canada, 2024 BCCRT 149](https://decisions.civilresolutionbc.ca/crt/crtd/en/525448/1/document.do) | The decision itself. A small claims tribunal: 650.88 Canadian dollars in damages for wrong information about a reduced fare. It is not said whether that chatbot used AI |
+| Prices of the other products | their own pages, read on 24 and 25 December 2026 | They change often |

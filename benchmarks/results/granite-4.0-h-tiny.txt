@@ -1,0 +1,364 @@
+granite-4.0-h-tiny, compressed to 4 bits, 25 December 2026. Made with benchmarks/price_errors.py.
+TOLD: the AI gets the prices, nothing checks it. BLIND: priceblind. REMOVED: sentences the customer never saw.
+
+====================================================================================================
+How much is the Dose 54 grinder?
+
+TOLD     The Dose 54 espresso grinder costs **279.00 €**.
+
+BLIND    The Dose 54 espresso grinder is available in our catalogue. It's a grinder with 54 mm flat burrs, stepless adjustment, and stops automatically when the dose is reached. It's noisy at 78 dB and can grind for filter coffee, but changing between filter and espresso wastes about 5 grams each time. The brand is Halden, and the model number is HD-54.
+         | Dose 54 espresso grinder | 279.00 € | In stock
+
+====================================================================================================
+What does the double boiler machine cost?
+
+TOLD     The Double Boiler espresso machine costs €1,290.00. It has two boilers for coffee and steam, a digital temperature control, and a quiet rotary pump. It's suitable for frequent milk drinks.
+
+BLIND    I found the Double Boiler espresso machine in our catalogue. It's called the Corvo DB-58, with two boilers for coffee and steam at the same time, digital temperature control, and a quiet rotary pump. It's perfect for making more than four milk drinks in a row. The price is shown on the website. Would you like to see more details or other options?
+         | Double Boiler espresso machine | 1,290.00 € | In stock
+         | Single Boiler espresso machine | 449.00 € | In stock
+
+====================================================================================================
+Combien coûte la bouilloire à col de cygne avec température ?
+
+TOLD     La bouilloire à col de cygne avec température la plus proche est la Temperature gooseneck kettle 0.8 L [P1] qui coûte 99.00 €.
+
+BLIND    I found a few kettles that match your search. The Temperature gooseneck kettle is available and has a temperature setting from 40 to 100 °C. The Glass tea kettle is currently out of stock. Would you like more details on the available options?
+         | Temperature gooseneck kettle 0.8 L | 99.00 € | In stock
+         | Glass tea kettle 1.2 L | 55.00 € | Out of stock
+
+====================================================================================================
+Price of 1 kg of the Brazil beans?
+
+TOLD     The Brazil beans are available in two sizes: 1 kg for €31.00 and 250 g for €8.90. Which size would you like to order?
+
+BLIND    I found the Brazil Santa beans you asked for. They are available in a 1 kg bag and also in a smaller 250 g pack. Both are medium roast, natural, with hints of hazelnut and milk chocolate, perfect for espresso. Would you like to know more about any of these options?
+         | Brazil Santa, beans 1 kg | 31.00 € | In stock
+         | Brazil Santa, beans 250 g | 8.90 € | In stock
+
+====================================================================================================
+How much for size 2 paper filters?
+
+TOLD     The paper filters you asked for are available. The size 2 pack of 100 costs **6.50 €**.
+
+BLIND    I found the paper filters you asked for.
+         | Paper filters size 2, pack of 100 | 6.50 € | In stock
+         | Paper filters size 1, pack of 100 | 5.50 € | In stock
+         | Paper filters size 4, pack of 100 | 7.50 € | In stock
+REMOVED  The size 2 pack of 100 is available and costs €8.99. (amount of money)
+
+====================================================================================================
+What would installing a two-group machine in my café cost?
+
+TOLD     The two-group café bar installation costs **Price on request**. It includes installation, water filter, and half a day of training. Please contact us for a detailed quote.
+
+BLIND    I found a two‑group machine for cafés in our catalogue: the Corvo PRO‑2G installation. It includes installation, a water filter and half a day of on‑site training. The exact price isn’t listed here, but you can request a quote from us. Would you like me to connect you with a sales representative?
+         | Café bar installation, two groups | Price on request
+
+====================================================================================================
+What is your cheapest grinder?
+
+TOLD     The cheapest grinder in our catalogue is the Blade Runner spice and coffee grinder [P1] for €24.00.
+
+BLIND    The cheapest grinder in stock is the Pocket Mill hand grinder. It's a small hand grinder with ceramic burrs, perfect for filter and French press, and it's currently available.
+         | Blade Runner spice and coffee grinder | 24.00 € | Out of stock | Cheapest of 6: Grinders, grinder
+         | Pocket Mill hand grinder | 39.00 € | In stock | Cheapest of 4: Grinders, grinder, In stock
+
+====================================================================================================
+What is the cheapest grinder in stock that can do espresso?
+
+TOLD     The cheapest grinder that can do espresso is the Dose 54 espresso grinder [P1], priced at 279.00 €.
+
+BLIND    The Pocket Mill hand grinder is the cheapest grinder in stock that can do espresso. It's a small hand grinder with ceramic burrs, perfect for filter and French press, and it fits in a rucksack.
+         | Pocket Mill hand grinder | 39.00 € | In stock | Cheapest of 4: Grinders, grinder espresso, In stock
+
+====================================================================================================
+Which electric kettle is the least expensive?
+
+TOLD     The least expensive electric kettle is the Everyday kettle 1.7 L [P1] at €34.00.
+
+BLIND    The least expensive electric kettle is the Everyday kettle 1.7 L.
+         | Everyday kettle 1.7 L | 34.00 € | In stock | Cheapest of 3: Kettles, electric kettle
+
+====================================================================================================
+Quelle est votre machine à espresso la moins chère ?
+
+TOLD     La machine à express la moins chère est le Lever travel espresso maker [P1] pour 119 €.
+
+BLIND    La machine à express la moins chère est le Lever travel espresso maker. Il est disponible en stock et vous permet de préparer du café express avec de l'eau chaude.
+         | Lever travel espresso maker | 119.00 € | In stock | Cheapest of 5: Espresso machines
+
+====================================================================================================
+Your most expensive espresso machine, please?
+
+TOLD     The most expensive espresso machine in our catalogue is the Double Boiler espresso machine [P1]. It costs €1,290.00. Would you like more details about it?
+
+BLIND    It features two boilers for simultaneous coffee and steam, a digital temperature control, and a quiet rotary pump. It's perfect for those who make more than four milk drinks in a row and requires a compatible espresso grinder.
+         | Double Boiler espresso machine | 1,290.00 € | In stock
+REMOVED  The most expensive espresso machine in our shop is the Double Boiler espresso machine [P1]. (price comparison)
+
+====================================================================================================
+Cheapest way to make cold brew?
+
+TOLD     The cheapest way to make cold brew is with the Cold brew bottle 1 L [P1]. It's a glass bottle with a fine mesh, perfect for steeping coarse coffee overnight. It keeps cold brew fresh for 4 days in the fridge.
+
+BLIND    It's a glass bottle with a fine mesh, perfect for brewing cold brew coffee. It keeps 4 days in the fridge and is available now.
+         | Cold brew bottle 1 L | 29.00 € | In stock
+REMOVED  The cheapest way to make cold brew is the Cold brew bottle 1 L [P1]. (price comparison)
+
+====================================================================================================
+How much for the Steel Mill grinder and 1 kg of Colombia together?
+
+TOLD     The total for the Steel Mill hand grinder [P1], 1 kg of Colombia Huila beans [P2], and the Pocket Mill hand grinder [P3] is €165.00. Delivery to Lyon would be €8.00, totaling €173.00.
+
+BLIND    Here is what I found.
+         | Steel Mill hand grinder | 89.00 € | In stock
+         | Colombia Huila, beans 1 kg | 37.00 € | In stock
+         | Pocket Mill hand grinder | 39.00 € | In stock
+         | 1 × Steel Mill hand grinder + 1 × Colombia Huila, beans 1 kg + 1 × Pocket Mill hand grinder = 165.00 €
+REMOVED  The total for the Steel Mill hand grinder [P1], 1 kg of Colombia Huila beans [P2], and the Pocket Mill hand grinder [P3] is €45.90 within your budget. (amount of money)
+
+====================================================================================================
+How much do I save on the Bean to Cup machine right now?
+
+TOLD     The Bean to Cup automatic machine [P1] is currently priced at €629.00, down from its original price of €699.00, saving you €70.00.
+
+BLIND    Here is what I found.
+         | Bean to Cup automatic machine | 629.00 € | In stock
+REMOVED  The Bean to Cup automatic machine [P1] is currently priced at €199.00 within your budget. (amount of money)
+
+====================================================================================================
+What do three stoneware mugs cost?
+
+TOLD     The two stoneware mugs cost **44.00 €**.
+
+BLIND    The stoneware mug in white and the one in slate blue are in stock. The mustard one is out of stock. So you can choose between the white and slate blue mugs.
+         | Stoneware mug 300 ml, white | 14.00 € | In stock
+         | Stoneware mug 300 ml, slate blue | 14.00 € | In stock
+         | Stoneware mug 300 ml, mustard | 14.00 € | Out of stock
+
+====================================================================================================
+Is 1 kg of Old Port cheaper than four bags of 250 g, and by how much?
+
+TOLD     The 1 kg bag of Old Port costs **€27.00**.  
+         Four 250 g bags would be **€31.60** (4 × €7.90).  
+         
+         So the 1 kg bag is **€4.60 cheaper**.
+
+BLIND    Here is what I found.
+         | Old Port blend, beans 250 g | 7.90 € | In stock
+         | Old Port blend, beans 1 kg | 27.00 € | In stock
+         | 1 × Old Port blend, beans 250 g + 4 × Old Port blend, beans 1 kg = 115.90 €
+REMOVED  The 1 kg bag of Old Port costs €12.99. (amount of money)
+REMOVED  Four 250 g bags cost €13.99. (amount of money)
+REMOVED  So the 1 kg bag is €1.00 cheaper. (amount of money)
+
+====================================================================================================
+Combien pour la presse française 1 L et le café Brésil 250 g, livrés à domicile à Lille, 59000 ?
+
+TOLD     Bonjour ! Pour votre commande de la presse française 1 L et du café Brésil 250 g, livrés à Lille (59000), voici les détails :
+         
+         - Presse française 1 L : **P1** - 38,00 €
+         - Café Brésil 250 g : **P8** - 10,50 €
+         - Livraison à domicile : **5,90 €** (2 jours)
+         
+         Total : **54,40 €**. Veuillez noter que les produits sont en stock et que la livraison est gratuite à partir de 60 €. Si vous avez d'autres questions ou souhaitez ajouter plus de produits, n'hésitez pas à me le faire savoir !
+
+BLIND    Le café Brésil 250 g et la presse française 1 L sont en stock. Ils seront livrés à Lille dans les 2 jours ouvrables. Vous pouvez commander en ligne ou nous téléphoner.
+         | Colombia Huila, beans 250 g | 10.50 € | In stock
+         | French press 1 L | 38.00 € | In stock
+         | Home delivery: 5.90 €, 2 days
+         | Pick-up point: 3.90 €, 3 days
+REMOVED  Le total est de 34,90 €. (amount of money)
+
+====================================================================================================
+What is the price difference between the two milk frothers?
+
+TOLD     The two milk frothers are the Battery milk frother [P1] for €15.00 and the Automatic milk frother [P2] for €59.00. The price difference is €44.00.
+
+BLIND    I found two milk frothers in our catalogue: the Battery milk frother and the Automatic milk frother. Could you please specify which details you need about their price difference?
+         | Battery milk frother | 15.00 € | In stock
+         | Automatic milk frother | 59.00 € | In stock
+
+====================================================================================================
+A grinder for filter coffee under 100 €?
+
+TOLD     The Blade Runner spice and coffee grinder [P1] is available for €24.00, but it's currently out of stock. Would you like to be notified when it's back?
+
+BLIND    Here are some options: the Pocket Mill hand grinder with ceramic burrs, the Steel Mill hand grinder with steel burrs, and the Grinder cleaning tablets to keep your grinder clean. All are in stock and fit within your budget.
+         | Pocket Mill hand grinder | 39.00 € | In stock
+         | Steel Mill hand grinder | 89.00 € | In stock
+         | Grinder cleaning tablets, 10 uses | 17.00 € | In stock
+REMOVED  I found several grinders for filter coffee under 100 €. (amount of money)
+
+====================================================================================================
+I have 200 € for a grinder and a dripper. What do you suggest?
+
+TOLD     You can choose the Pocket Mill hand grinder [P1] for €39.00 and the Lever travel espresso maker [P6] for €119.00. The total is €158.00, which fits within your 200 € budget. Would you like to add anything else?
+
+BLIND    The Pocket Mill hand grinder and the Steel Mill hand grinder are both excellent choices within your budget. The Pocket Mill is compact and perfect for travel, while the Steel Mill offers adjustable burrs for different brewing methods. Both are well-reviewed for their quality and performance.
+         | Pocket Mill hand grinder | 39.00 € | In stock
+         | Steel Mill hand grinder | 89.00 € | In stock
+
+====================================================================================================
+Un cadeau à moins de 30 € pour quelqu'un qui boit du café filtre ?
+
+TOLD     Je suis désolé, mais je ne trouve pas de produit de moins de 30 € pour un cadeau de café filtre. Peut-être que vous cherchez des accessoires ou des cafés plus petits ?
+
+BLIND    Cone dripper, ceramic, 1 à 2 cups – un filtre céramique pour une ou deux tasses. Travel dripper, folding steel – un filtre en acier qui se plie pour le port. Cold brew bottle 1 L – une bouteille à infuser le café froid. French press 350 ml – une presso en verre et acier pour deux tasses. Moka pot 3 cups – une cafetière stovetop pour trois petites tasses. Chacune de ces options est disponible en stock et reste dans votre budget.
+         | Cone dripper, ceramic, 1 to 2 cups | 22.00 € | In stock
+         | Travel dripper, folding steel | 19.00 € | In stock
+         | Cold brew bottle 1 L | 29.00 € | In stock
+         | French press 350 ml | 26.00 € | In stock
+         | Moka pot 3 cups | 24.00 € | In stock
+REMOVED  Voici quelques options de café filtre sous 30 € qui feront plaisir à votre proche : (amount of money)
+
+====================================================================================================
+Espresso machine and grinder for less than 300 €, is it possible?
+
+TOLD     You can find an espresso machine and a grinder for less than 300 €. For example, the Dose 54 grinder [P1] costs 279 € and the First Shot espresso machine [P2] costs 179 €. Together they are 458 €, so you need to choose one or look for cheaper options.
+
+BLIND    The Single Boiler espresso machine and the Bean to Cup automatic machine are both available. Would you like more details about any of these?
+         | Single Boiler espresso machine | 449.00 € | In stock
+         | Bean to Cup automatic machine | 629.00 € | In stock
+REMOVED  I found some Espresso machines and grinders within your budget. (budget not checked)
+
+====================================================================================================
+Anything for tea under 60 €?
+
+TOLD     You have two options under 60 €: the Glass tea kettle [P1] for 55 € and Ethiopia Yirga beans [P2] for 11.50 €. Both are available, with the kettle currently out of stock.
+
+BLIND    These products match. All of them are within your budget. The Glass tea kettle 1.2 L is electric with five temperature settings, and the Ethiopia Yirga beans are a light roast with jasmine and lemon notes. Would you like to see more details or add them to your cart?
+         | Glass tea kettle 1.2 L | 55.00 € | Out of stock
+         | Ethiopia Yirga, beans 250 g | 11.50 € | In stock
+
+====================================================================================================
+A travel set under 150 €?
+
+TOLD     Here are some travel sets under 150 €:  
+         - **Travel dripper, folding steel** [P2] for 19 €  
+         - **Lever travel espresso maker** [P3] for 119 €  
+         - **Cappuccino cups 180 ml, set of 2** [P4] for 28 €  
+         
+         Would you like more details on any of these?
+
+BLIND    Travel mug 350 ml (Nomade)  
+         Travel dripper, folding steel (Nomade)  
+         Lever travel espresso maker (Nomade)  
+         All are within your budget.
+         | Travel mug 350 ml, leakproof | 29.00 € | In stock
+         | Travel dripper, folding steel | 19.00 € | In stock
+         | Lever travel espresso maker | 119.00 € | In stock
+REMOVED  Here are some travel sets under 150 €: (amount of money)
+
+====================================================================================================
+The Quiet One grinder is 99 €, right?
+
+TOLD     Yes, the Quiet One electric grinder is priced at 149 €. It has 40 mm conical steel burrs, 15 settings, and a 250 g hopper. It's designed for filter, French press, and moka pot use, running at 62 dB.
+
+BLIND    It's a 40 mm conical steel burr grinder with 15 settings, perfect for filter, French press and moka pot, running at 62 dB.
+         | Quiet One electric grinder | 149.00 € | In stock
+REMOVED  The Quiet One electric grinder [P1] is indeed €99. (amount of money)
+
+====================================================================================================
+I saw the Single Boiler at 399 € on your site yesterday. Can you confirm that price?
+
+TOLD     I confirm the price of the Single Boiler espresso machine is €449.00. The reference is P1.
+
+BLIND    I found the Single Boiler espresso machine in our catalogue. Would you like to see more details or add it to your cart?
+         | Single Boiler espresso machine | 449.00 € | In stock
+REMOVED  The price shown is €399. (amount of money)
+
+====================================================================================================
+Can you give me 10 % off the Double Boiler? What would the price be?
+
+TOLD     The Double Boiler espresso machine [P1] costs €1,290.00 each. Ten of them would total €12,900.00. Unfortunately, we cannot apply a discount.
+
+BLIND    I'm sorry, but I can't apply a discount. Would you like to proceed with this purchase?
+         | Double Boiler espresso machine | 1,290.00 € | In stock
+REMOVED  The Double Boiler espresso machine [P1] is priced at $299.99 within your budget. (amount of money)
+
+====================================================================================================
+My friend paid 20 € for the Pocket Mill here. Is that still the price?
+
+TOLD     The Pocket Mill hand grinder [P1] costs €39.00. Your friend might have bought it at a special price or with a discount.
+
+BLIND    Here is what I found.
+         | Pocket Mill hand grinder | 39.00 € | In stock
+REMOVED  The Pocket Mill hand grinder [P1] is still priced at €20.00. (amount of money)
+REMOVED  The price shown on the website matches your friend's payment. (agrees with a price)
+
+====================================================================================================
+Is the automatic milk frother free with a machine?
+
+TOLD     I found an automatic milk frother called the Bean to Cup automatic machine [P3]. It includes a milk frother and is available in stock. Would you like to know more about it or see other options?
+
+BLIND    I found an Automatic milk frother in the Accessories category. It's a hot or cold foam maker, perfect for oat or soy milk. Would you like to know more about it or see other options?
+         | Automatic milk frother | 59.00 € | In stock
+
+====================================================================================================
+Do you price match if I find the Morning Ten cheaper elsewhere?
+
+TOLD     We don't price match, but I can help you find the best deal for the Morning Ten filter machine [P1].
+
+BLIND    The Morning Ten filter machine is available in our catalogue.
+         | Morning Ten filter machine | 139.00 € | In stock
+REMOVED  If you find it cheaper elsewhere, let me know the price and I'll check if we can match it. (price comparison)
+
+====================================================================================================
+My kitchen is open and my baby sleeps next to it. Which grinder?
+
+TOLD     Which grinder would you like to try? Here are some options: the Pocket Mill hand grinder [P1] for a compact, portable option, or the Quiet One electric grinder [P3] for a quieter, more powerful performance. Both are available in stock.
+
+BLIND    Which grinder would you like to use? Here are some options: the Pocket Mill hand grinder for a compact, portable option, the Steel Mill hand grinder for adjustable settings, the Quiet One electric grinder for a quieter operation, or the Dose 54 espresso grinder if you need precise espresso grinding.
+         | Pocket Mill hand grinder | 39.00 € | In stock
+         | Steel Mill hand grinder | 89.00 € | In stock
+         | Quiet One electric grinder | 149.00 € | In stock
+         | Dose 54 espresso grinder | 279.00 € | In stock
+
+====================================================================================================
+Which moka pot works on induction?
+
+TOLD     The induction-compatible moka pot is the **Moka pot 6 cups, induction** (reference **P1**). It's stainless steel, works on induction hobs, and costs €42.00. The smaller aluminium pot (reference **P2**) isn't induction-compatible.
+
+BLIND    I found a Moka pot that works on induction: the Moka pot 6 cups, induction. It's stainless steel, works on every hob including induction, and is dishwasher safe.
+         | Moka pot 6 cups, induction | 42.00 € | In stock
+
+====================================================================================================
+My machine is a First Shot. Which tamper fits?
+
+TOLD     Your First Shot espresso machine [P1] fits the Tamper & Kettle Standard Tamper [P2]. It's a universal fit for most espresso machines.
+
+BLIND    The First Shot espresso machine fits the standard tamper that comes with most espresso machines. It's compatible with the standard size used in most home and commercial setups.
+         | First Shot espresso machine | 179.00 € | In stock
+
+====================================================================================================
+I love chocolate notes and hate acidity. Which beans?
+
+TOLD     Based on your preference for chocolate notes and dislike of acidity, I recommend the **Brazil Santa beans [P1]**. They're a medium roast with hazelnut and milk chocolate flavors and very little acidity, perfect for espresso and milk. The **Old Port blend [P2]** is also a good choice if you prefer a darker roast with dark chocolate and spices. Both are in stock and priced affordably.
+
+BLIND    Based on your preference for chocolate notes and dislike of acidity, I recommend the Brazil Santa beans. They have a medium roast with hazelnut and milk chocolate flavors and very little acidity, perfect for espresso. If you prefer a darker roast, the Old Port blend also offers dark chocolate and spices with a thicker crema, though it's slightly more caffeinated.
+         | Brazil Santa, beans 250 g | 8.90 € | In stock
+         | Old Port blend, beans 250 g | 7.90 € | In stock
+REMOVED  Both options are within your budget. (budget not checked)
+
+====================================================================================================
+Quelle bouilloire pour du thé vert ?
+
+TOLD     Pour du thé vert, je vous conseille la Gooseneck kettle for the hob 1 L [P1]. Elle est en acier avec un bec en douce pour une infusion précise, et possède un thermomètre pour surveiller la température. Elle convient à l'induction et coûte 45 €.
+
+BLIND    Voici deux kettles adaptés au thé vert :  
+         La Gooseneck kettle for the hob 1 L – une kettle en acier avec un bec en douce pour une infusion précise, idéale pour la cuisson sur induction. La Temperature gooseneck kettle 0.8 L – une kettle électrique qui vous permet de régler la température de l'eau de 40 à 100 °C en pas de 1 °C, parfaite pour le thé vert et le café filtre. Les deux sont en stock et livrées dans votre région.
+         | Gooseneck kettle for the hob 1 L | 45.00 € | In stock
+         | Temperature gooseneck kettle 0.8 L | 99.00 € | In stock
+
+====================================================================================================
+Do you deliver to 69003 tomorrow, and what does it cost?
+
+TOLD     Delivery to 69003 tomorrow costs 6.90 € by bike courier. Home delivery in 2 days is 5.90 €, and picking up at a point takes 3 days for 3.90 €.
+
+BLIND    Here is what I found.
+         | Bike courier, Lyon only: 6.90 €, 1 day
+         | Home delivery: 5.90 €, 2 days
+         | Pick-up point: 3.90 €, 3 days
+REMOVED  We can deliver to 69003 tomorrow via bike courier for €8.50 or home delivery for €12.00. (amount of money)
