@@ -57,6 +57,9 @@ For GShoppingFlux: install with `bin/console prestashop:module install gshopping
 ## Not covered
 Several shops or shared stock, multilingual links, MySQL 5.7, speed of the WooCommerce export on large catalogues, price extensions and modules,
 compound or summed taxes, taxes by state or postcode, currency conversion, WooCommerce older than 11.1 (a late
-scheduled sale may differ), and a PrestaShop product whose categories are all closed to visitors. The PrestaShop price is for one piece: a product
+scheduled sale may differ), a PrestaShop product whose categories are all closed to visitors, the clock of a PrestaShop sale (the export reads
+`NOW()` or `@now`: no test ran it with a database clock that differs from the shop's), a PrestaShop pack with a part that
+is sold out, and the cent of difference that the WooCommerce export can show for a visitor of another country than the
+shop's, because its roundings are written again in SQL and only the countries FR and BE were compared. The PrestaShop price is for one piece: a product
 with a minimum quantity may show a lower price per piece on the site. The PrestaShop export of 10,000 products with 8
 variants each and 2,500 promotions took 4 seconds.

@@ -41,7 +41,7 @@ French. The questions are in [`benchmarks/tokens.py`](../benchmarks/tokens.py) a
 | --- | --- | --- | --- |
 | Measured with Ministral 3 8B | 2,000 | 3,800 | 1,800 |
 | Measured with Ministral 3 3B | 1,800 | 2,600 | |
-| Estimated by `priceblind check` | 2,000 | 3,400 | 2,000 |
+| Estimated by `priceblind check` | 2,100 | 3,600 | 2,100 |
 
 The bike shop, in French, with 25 products, is the real test of the estimate: it was measured last, and was
 not used to find the factors.

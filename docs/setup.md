@@ -1,5 +1,8 @@
 # Set it up on your shop
 
+This guide is for the person who looks after your site, with a terminal and a small server. The merchant's part is
+to write the text of `info` and to compare a dozen prices.
+
 Three steps: give it your catalogue, give it a model, put it on your page. You need Git and
 [uv](https://docs.astral.sh/uv/getting-started/installation/), which downloads the rest: Python, and the
 libraries of the small web server.
@@ -7,8 +10,15 @@ libraries of the small web server.
 ```bash
 git clone https://github.com/tryph0n/priceblind
 cd priceblind
-cp priceblind/demo/shop.toml shop.toml     # edit it: name, catalog, price_example, delivers_to, info
+cp priceblind/demo/shop.toml shop.toml
 ```
+
+This copy holds the settings of the demo shop. Go through all of it before you show it to anyone:
+
+- `name`, `catalog`, `price_example`, `delivers_to`, `info`: yours.
+- `language`: `"en"` or `"fr"`, for the words that the program writes itself.
+- `[[delivery]]`: customers see these costs as they are. Replace the three blocks of the demo, or delete them.
+- `max_age_hours`: off in the demo. [Turn it on](#keep-it-fresh).
 
 Put your catalogue next to `shop.toml`, under the name written after `catalog` (part 1 says how to get one).
 Then:
@@ -20,18 +30,27 @@ uv run priceblind check shop.toml
 Without uv, you need Python 3.11 or later: type `pip install .` in a virtual environment, then the same
 commands without `uv run`.
 
-In `info`, write each rule with the usual words of your customers ("Delivery is free from 60 €"): the AI can
-only repeat them, and a sentence that says it too differently is removed.
+In `info`, write one rule per line, with the usual words of your customers ("Delivery is free from 60 €"). On
+delivery, returns, warranty and discounts, the AI does not state your rules: the program shows your line, word for
+word, under the answer, and removes a sentence that gives the rule in other words. It knows the usual wordings only:
+"Students get a reduction." gets through. On any other subject, such as opening hours or payment, the AI answers from
+your text and your line is usually not shown: a false sentence without a figure ("We open on Sunday.") gets through.
+An amount that the AI writes itself is removed on every subject.
+
+The checks know English and French only. In another language, an amount next to a currency is still removed,
+but most false promises and price comparisons get through.
 
 Under each answer on delivery, the customer reads all your `[[delivery]]` options, with the `postcodes` of those
 that have some. The program does not ask for a country, and shows them all to everybody. Say where you deliver in
 `delivers_to`, for example "mainland France" or "France, Belgium and Luxembourg": the list then has the heading
 "Delivery (mainland France)". Without it, the heading is "Delivery (abroad: ask the shop first)". Without any
-`[[delivery]]`, there is no list and no heading: `check` warns you. If an option is for one country only, name the
-country in `carrier` ("Post, Belgium").
+`[[delivery]]`, there is no list and no heading, and `check` warns you that `delivers_to` is never shown. If an
+option is for one country only, name the country in `carrier` ("Post, Belgium").
 
-Supported currencies: euro (`€`), dollar (`$`), pound (`£`) and Swiss franc (`CHF`). Any other one in
-`price_example` is refused at the start, because the check would not recognise it in the sentences of the AI.
+Supported currencies: euro (`€`), dollar (`$`), pound (`£`) and Swiss franc (`CHF`). With any other one in
+`price_example`, the program does not start: it could not recognise a price in the sentences of the AI. It also
+refuses a catalogue whose prices name another currency than `price_example`. When the prices of the file name no
+currency, it cannot see the difference: compare a few with your site.
 
 ## 1. Give it your catalogue
 
@@ -45,8 +64,18 @@ If you advertise on Google Shopping, Meta or a price comparison site, you alread
 tab-separated). Point `catalog` at that file. This is the best option when the feed comes from your shop
 software, because the shop has already applied its own taxes and promotions.
 
+`catalog` takes a file, not a web address. If your feed has an address, download it next to `shop.toml`:
+
+```bash
+curl -fsSR -o feed.xml.new "https://www.your-shop.com/feed.xml" && mv feed.xml.new feed.xml
+```
+
+If the site answers with an error, the last good file stays in place.
+
 Feed modules make mistakes too. On a PrestaShop test shop, a third-party module gave 2 wrong prices out of 15
-for products with variants. That is what `check` is for.
+for products with variants. That is what `check` is for. If you send this feed to Google, Merchant Center also
+compares its prices with your product pages, for free, and [lists the wrong ones that it
+found](https://support.google.com/merchants/answer/12159029).
 
 ### PrestaShop or WooCommerce without a feed
 
@@ -71,10 +100,10 @@ with one line per variant.
 
 ### Anything else
 
-Make a CSV with one line per product. A spreadsheet is enough, and French or Windows formats are fine (`;`, `1
-299,00`, accents). The file must end with a line break, otherwise it is refused, because the export may have
-been cut. If yours is complete, add one: `echo >> catalog.csv`. For a home-made shop, ask your developer for
-one `SELECT` that returns these columns.
+Make a CSV with one line per product. A spreadsheet is enough, and French or Windows formats are fine (`;`,
+accents, the "Unicode text" of Excel). The first line holds the names of the columns. The file must end with a
+line break, otherwise it is refused, because the export may have been cut. If yours is complete, add one:
+`echo >> catalog.csv`. For a home-made shop, ask your developer for one `SELECT` that returns these columns.
 
 | Column | Needed | Example |
 | --- | --- | --- |
@@ -82,9 +111,9 @@ one `SELECT` that returns these columns.
 | `title` | yes | `Steel Mill hand grinder` |
 | `description` | strongly advised | what a good salesperson would say about it |
 | `product_type` | advised | `Grinders` |
-| `price` | no | `89.00`, final price, tax included, one currency for the whole file. Empty or zero means "price on request" |
-| `sale_price`, `sale_price_effective_date` | no | `79.00`, `2026-12-26T00:00+0100/2027-01-31T23:59+0100` |
-| `availability` | advised | `in_stock`, `out_of_stock`, `preorder`, `backorder` |
+| `price` | no | `89.00`, final price, tax included, one currency for the whole file. `1 299,00`, `1.299,00` and `€1,299.00` are read too; `1,299` alone is unclear, so the line is left out. Empty or zero means "price on request" |
+| `sale_price`, `sale_price_effective_date` | no | `79.00`, `2026-12-26T00:00+0100/2027-01-31T23:59+0100`. Without `+0100`, the time is read as UTC, [as Google does](https://support.google.com/merchants/answer/6324460) |
+| `availability` | advised | `in_stock`, `out_of_stock`, `preorder`, `backorder`. Empty counts as in stock, any other word does not |
 | `link`, `image_link` | advised | web addresses |
 | `item_group_id` | for variants | the same value for all sizes and colours of one product |
 | `price_is_from` | no | `yes` if `price` is the lowest of several |
@@ -99,15 +128,32 @@ other column is ignored: your purchase price can stay in the file, the program d
 uv run priceblind check shop.toml
 ```
 
-It lists the lines it could not read, then a dozen prices to compare by hand. If more than one line in ten is
-unreadable, the whole file is refused. This finds systematic mistakes, such as prices without tax. It cannot
-find one wrong price among thousands.
+It prints:
+
+- the lines left out, with the reason, and the columns read, ignored and missing. If more than one line in ten
+  is unreadable, the whole file is refused;
+- warnings: a stock status that it does not know, `max_age_hours` not set, or `delivers_to` without any
+  `[[delivery]]`;
+- a dozen prices to compare by hand. This finds systematic mistakes, such as prices without tax. It cannot find
+  one wrong price among thousands;
+- what customers will be told about your shop: name, language, delivery, `info`. Look for what is left of the
+  demo.
+
+An unknown setting, an incomplete `[[delivery]]` or a number between quotes stops the program at the start, with
+the reason.
 
 ### Keep it fresh
 
-Run the export every hour or every night with `cron`. The program notices the new file by itself. Set
-`max_age_hours` in the settings: if the export stops working, the assistant stops showing prices and sends
-people to the product page instead.
+Run the export or the download every hour with `cron`, from the account that owns the folder (`crontab -e`).
+The program notices the new file by itself. For a feed, 17 minutes past each hour:
+
+```cron
+17 * * * *  cd /home/priceblind/app && curl -fsSR -o feed.xml.new "https://www.your-shop.com/feed.xml" && mv feed.xml.new feed.xml
+```
+
+Set `max_age_hours` in the settings: if the export stops working, the assistant stops showing prices and sends
+people to the product page instead. With `-R`, the file keeps the date that your site gives to the feed. If
+your site gives none, the file gets the time of the download, and only a download that fails is noticed.
 
 ## 2. Give it a model
 
@@ -128,19 +174,26 @@ key_env = "MISTRAL_API_KEY"      # the name of the environment variable, not the
 | Your own machine | `http://localhost:11434/v1` (Ollama) or your llama.cpp or vLLM address | no `key_env`, nothing leaves your server |
 
 **Turn the reasoning off.** Many recent models think before they answer, and you pay for these hidden words.
-This work does not need them. [What it costs, model by model](cost.md), and [how to measure a model
-yourself](../benchmarks/LISEZMOI.md) (in French).
+This work does not need them. [What it costs, model by model](cost.md), and [how to try a model
+yourself](../benchmarks/README.md).
 
 **Set a monthly spending limit on your provider's site.** It is the only real cap: `max_questions_per_day`
 counts questions, not money.
 
 Only two open models running on a small machine were tested for this project ([results](measurements.md)). The
-table gives the documented addresses of the other providers; try yours with `uv run priceblind chat
-shop.toml`.
+table gives the documented addresses of the other providers. To try yours, give the key to the terminal (Linux
+and Mac: paste it, then Enter; it is not displayed), and start a conversation:
 
-Then ask it the twenty questions your customers really ask, before anyone else does.
+```bash
+read -rs MISTRAL_API_KEY && export MISTRAL_API_KEY
+uv run priceblind chat shop.toml
+```
+
+Ask it the twenty questions your customers really ask, before anyone else does.
 
 ## 3. Put it on your page
+
+Before you open the assistant to customers, read [when a model can open](going-live.md).
 
 ```bash
 uv run priceblind demo shop.toml       # for you: chat box and back room side by side
@@ -269,11 +322,12 @@ With Apache or Caddy, copy the same settings. They need an extra module for the 
 
 ```html
 <div id="priceblind"></div>
-<script src="https://assistant.your-shop.com/chat.js"></script>
+<script async src="https://assistant.your-shop.com/chat.js"></script>
 ```
 
-The box fills the width of its container and is at least 384 pixels high. Its style is isolated: your theme
-cannot break it, and it cannot break your theme.
+Keep `async`: without it, your page waits for the assistant's server, also when that server is down. The box
+fills the width of its container and is at least 384 pixels high. It takes the font of your page. The other
+styles of your theme do not leak into it, nor its styles into your page.
 
 ### From your own back end
 
@@ -303,13 +357,14 @@ These settings are already in the file, turned off. Keep them above the first `[
 ```toml
 link_tags = "utm_source=assistant"         # added to the product links
 log = "questions.jsonl"                    # one line per question
-max_questions_per_day = 1000               # protects your bill
+max_questions_per_day = 1000               # protects your bill: 1000 also when this line is off
 ```
 
 - Your analytics tool (Google Analytics, Matomo...) can then show the sales that started with a click in the
   assistant.
-- `uv run priceblind report shop.toml` lists what people looked for, and what they looked for that you do not
-  sell.
+- `uv run priceblind report shop.toml` lists what people looked for, and the searches whose words are never
+  together in one of your products, each with the nearest product. Either you do not sell it, or your
+  description uses other words.
 - The log keeps the search words chosen by the AI and the products shown. These words can repeat what the
   customer wrote, a name or an illness for example: treat this file as personal data.
 
@@ -334,9 +389,17 @@ This is not legal advice.
 - People must know that they are talking to an AI ([since 2 August
   2026](https://commission.europa.eu/news-and-media/news/safer-and-more-transparent-ai-2026-08-02_en)). The
   box says so at the top; keep that line.
-- E-mails, card numbers and phone numbers (French, British, American and international formats) are hidden
-  before the question goes to the model. Names and addresses are not. A part number that looks like a phone
-  number is hidden too, but the program still finds the product. Mention the assistant and your model provider
-  in your privacy policy.
+- E-mails, card numbers and phone numbers in their most usual French, British, American and international formats
+  are hidden before the question goes to the model. Names and addresses are not, nor a phone number written in
+  another way ("07700 900 123"). A part number that looks like a phone number is hidden too: the program then finds
+  the product only when its name holds this number and the question holds another word of the name. Mention the
+  assistant and your model provider in your privacy policy.
+- Mistral may train its models on these questions, with its free plan and with the paid one, until you opt out
+  ([by plan](https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models),
+  [how to opt out](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training)).
+  By default, [OpenAI](https://developers.openai.com/api/docs/guides/your-data) and
+  [Anthropic](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training) do not train on
+  what goes through their API; OpenAI keeps it for up to 30 days to look for abuse. (Pages read on 26 December
+  2026.)
 - You remain responsible for what your site displays, including the prices of the catalogue file. In France,
   for instance, a shop [must in principle honour the price it displays](https://www.inc-conso.fr/node/18571).
