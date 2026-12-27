@@ -33,6 +33,7 @@ from priceblind.shop import LABELS, Shop
         ('name = "Test shop"', 'name = "Test shop"\nsite = "https://example.com/shop"', "site must be like"),
         ('name = "Test shop"', 'name = "Test shop"\nsite = "https://example.com?x"', "site must be like"),
         ('name = "Test shop"', 'name = "Test shop"\nsite = "https://www.café.fr"', "its form in xn--"),
+        ('name = "Test shop"', 'name = "Test shop"\ncontact = 199001234', "contact must be a text between quotes"),
         ('name = "Test shop"', 'name = "Test shop"\nlanguage = "de"', "language must be one of en, fr"),
         ('"catalog.csv"', r'"C:\boutique\flux.csv"', "catalog must be a path between quotes, written with /"),
         ('price_example = "1 234,56 €"', "price_example = 1234.56", "price_example must be a text"),
@@ -169,3 +170,137 @@ def test_each_language_has_the_same_labels():
 
 def test_the_french_texts_use_the_typographic_apostrophe():
     assert [text for text in LABELS["fr"].values() if "'" in text] == []
+
+
+def price_answer(folder, question, example="1 234,56 €", language="en", price="1449.00"):
+    """What the program says of the price of its only product. The numbers in its name and description are no price."""
+    (folder / "catalog.csv").write_text(
+        f"id,title,description,price\n1,Rivoli 400,10 speeds and 2 lights,{price}\n", encoding="utf-8"
+    )
+    (folder / "shop.toml").write_text(
+        f'language = "{language}"\n{SETTINGS.replace("1 234,56 €", example)}', encoding="utf-8"
+    )
+    shop = Shop(folder / "shop.toml")
+    product = shop.catalog.products["1"]
+    return shop.price_answer(product, product.price, question)
+
+
+@pytest.mark.parametrize(
+    "language, question, sentence",
+    [
+        (
+            "en",
+            "Is it 1 200 €?",
+            "The price of “Rivoli 400” is 1\u00a0449,00\u00a0€, more than the 1\u00a0200,00\u00a0€ of your question.",
+        ),
+        (
+            "fr",
+            "Est-il à 1 200 € ?",
+            "Le prix de «\u00a0Rivoli 400\u00a0» est de 1\u00a0449,00\u00a0€,"
+            " soit plus que les 1\u00a0200,00\u00a0€ de votre question.",
+        ),
+        (
+            "fr",
+            "J’ai 2 000 €, est-ce un bon choix ?",
+            "Le prix de «\u00a0Rivoli 400\u00a0» est de 1\u00a0449,00\u00a0€,"
+            " soit moins que les 2\u00a0000,00\u00a0€ de votre question.",
+        ),
+        ("fr", "Il est à 1 449 € ?", "Le prix de «\u00a0Rivoli 400\u00a0» est de 1\u00a0449,00\u00a0€."),
+    ],
+    ids=["in English", "in French", "in French, a budget", "in French, the right price"],
+)
+def test_the_price_is_given_in_the_language_of_the_shop(tmp_path, language, question, sentence):
+    assert price_answer(tmp_path, question, language=language) == sentence
+
+
+@pytest.mark.parametrize(
+    "question, compared",
+    [
+        ("1200€?", "more than the 1 200,00 € of"),
+        ("€1200?", "more than the 1 200,00 € of"),
+        ("Is it 1\u202f200,00 €?", "more than the 1 200,00 € of"),
+        ("Does it cost 1200 euros?", "more than the 1 200,00 € of"),
+        ("Is it 1 449,01 €?", "less than the 1 449,01 € of"),
+        ("Is it 1449,00 €?", "is 1 449,00 €."),
+        ("1 200 € TTC ?", "more than the 1 200,00 € of"),
+        ("The Rivoli 400 à 1 200 €?", "more than the 1 200,00 € of"),
+        ("With its 10 speeds, 1 200 €?", "more than the 1 200,00 € of"),
+    ],
+    ids=[
+        "no space",
+        "currency before",
+        "a narrow space",
+        "currency in words",
+        "one cent more",
+        "the right price",
+        "with VAT",
+        "after the number of the model",
+        "beside a figure of the description",
+    ],
+)
+def test_an_amount_is_read_in_each_usual_form(tmp_path, question, compared):
+    assert compared in price_answer(tmp_path, question).replace("\u00a0", " ")
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Is it 1200?",
+        "Is it 1200 € or 1300 €?",
+        "Is it 1200 or 1300 €?",
+        "Is it 1200-1300 €?",
+        "Is it 1200 € or two thousand euros?",
+        "Is it 1200€50?",
+        "Is it 99 €/kg?",
+        "Is it 99 € a month?",
+        "Il est à 99 € par mois ?",
+        "3 Rivoli 400 for 1200 €?",
+        "Is it 1200 € for 2 of them?",
+        "Three of them for 1200 €?",
+        "Is it 2 x 600 €?",
+        "Is it 1'200 €?",
+        "Is it 1,200 €?",
+        "Is it 1200 € HT?",
+        "Is it 1200 € before tax?",
+        "Il est à 1200 € sans TVA ?",
+        "Is it $1200?",
+        "The Rivoli 400 200 €?",
+    ],
+    ids=[
+        "no currency",
+        "two amounts",
+        "two numbers and one currency",
+        "a range",
+        "an amount in words",
+        "cents after the currency",
+        "a price for a unit",
+        "a price for a unit in words",
+        "a price for a unit in French words",
+        "several items",
+        "as many items as a figure of the description",
+        "several items in words",
+        "a number of times",
+        "an unknown sign in the thousands",
+        "a comma that may be a decimal one",
+        "without VAT",
+        "without VAT, in words",
+        "without VAT, in French words",
+        "another currency",
+        "a model number that may be thousands",
+    ],
+)
+def test_nothing_is_compared_when_the_amount_is_not_certain(tmp_path, question):
+    assert price_answer(tmp_path, question) == ""
+
+
+@pytest.mark.parametrize(
+    "price, question, is_compared",
+    [
+        ("1449.00 CAD", "Is it $1,200.00?", True),
+        ("1449.00 CAD", "Is it $1,200.00 US?", False),
+        ("1449.00", "Is it 1200 USD?", False),
+    ],
+    ids=["the dollar of the shop", "another dollar", "a shop that does not say which dollar"],
+)
+def test_a_dollar_is_compared_only_with_the_same_dollar(tmp_path, price, question, is_compared):
+    assert bool(price_answer(tmp_path, question, example="$1,234.56", price=price)) == is_compared

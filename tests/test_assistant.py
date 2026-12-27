@@ -1,6 +1,9 @@
 import copy
 import json
 import os
+import re
+from datetime import UTC, datetime
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -8,7 +11,11 @@ from conftest import CATALOG, SETTINGS, ScriptedModel, shop_in
 
 from priceblind import assistant
 from priceblind.assistant import Conversation
+from priceblind.guard import subjects
 from priceblind.shop import Shop
+
+AMOUNT = re.compile(r"\d+,\d\d")
+CONTACT = "Call 01 99 00 12 34, Monday to Friday."
 
 
 def notes(answer):
@@ -432,6 +439,7 @@ def test_the_rules_of_the_shop_are_shown_word_for_word(shop, talk, question, ste
     "info, question, said, text",
     [
         ("", "Any promo code?", "Sorry, I cannot give a discount.", "{discount}"),
+        ("", "10 € off the corded drill?", "Take this one.", "Take this one.\n{discount}"),
         ("", "A drill?", "Take this one. I can lower it with a discount.", "Take this one.\n{discount}"),
         ("Members get 10 % off.", "Any promo code?", "Sorry, I cannot give a discount.", "{found}"),
         ("", "Is there a warranty?", "It is guaranteed for life.", "{no_rule}"),
@@ -450,6 +458,7 @@ def test_the_rules_of_the_shop_are_shown_word_for_word(shop, talk, question, ste
     ],
     ids=[
         "discount in the question",
+        "discount in money, which is no price to compare",
         "discount in a removed sentence",
         "the shop has a line on discounts",
         "no line on the question",
@@ -470,6 +479,156 @@ def test_the_rules_of_the_shop_are_shown_word_for_word(shop, talk, question, ste
 def test_the_program_answers_when_neither_the_ai_nor_the_shop_can(shop, talk, info, question, said, text):
     shop.info = info
     assert talk(question, said)[0]["text"] == text.format(said=said, **shop.labels)
+
+
+@pytest.mark.parametrize(
+    "question, steps, is_shown",
+    [
+        ("Can I talk to a person?", [("get_contact", {}), "Of course."], True),
+        ("When are you open?", ["I do not know."], True),
+        ("A zebra?", [("search_products", {"words": "zebra"}), "We have none."], True),
+        ("Is there a warranty?", ["It is guaranteed for life."], True),
+        ("Hello", [""], True),
+        ("How much is the Made-to-measure gate?", ["I do not know the price."], True),
+        ("Is the 99 € Corded drill quiet?", ["I do not know its noise level."], True),
+        ("Do you repair drills?", ["You should reach out to the team."], True),
+        ("Any promo code?", ["Please contact the sales team."], True),
+        ("Vous réparez les perceuses ?", ["Appelez-nous."], True),
+        ("Vous réparez les perceuses ?", ["Vous pouvez nous appeler."], True),
+        ("Hello", ["Hi."], False),
+        ("A drill?", [("search_products", {"words": "drill"}), "Here you are."], False),
+        ("How much is the Corded drill?", ["I cannot confirm the price."], False),
+        ("The Corded drill is 99 €, right?", ["I cannot confirm that."], False),
+        ("Can I return it?", ["I do not know the rule on returns."], False),
+        ("Can I return it?", [("search_products", {"words": "zebra"}), "Returns: 30 days."], False),
+        ("Any promo code?", ["Sorry, I cannot give a discount."], False),
+        ("Which drill is popular?", ["Customers of our shop often choose the cordless one."], False),
+        ("Laquelle plaît le plus ?", ["Nos clients nous demandent souvent la filaire."], False),
+        ("Is it dangerous?", ["Avoid contact with live wires."], False),
+        ("Which size is best?", ["Ask your staff which one they prefer."], False),
+        ("Which size is best?", ["Ask three people in a store and you get three answers."], False),
+        ("Thank you!", ["You are welcome, call us again."], False),
+    ],
+    ids=[
+        "the customer asks for it",
+        "the AI does not know",
+        "a search that finds nothing",
+        "the shop has no line on the question",
+        "no answer",
+        "a price on request",
+        "the AI does not know, and the program only writes the price",
+        "the AI sends the customer to the shop",
+        "the AI sends the customer to the shop, under the answer on discounts",
+        "the AI sends the customer to the shop, after a hyphen",
+        "the AI sends the customer to the shop, named before the verb",
+        "nothing to find",
+        "a product",
+        "a price that the card gives",
+        "a price that the program writes in its sentence",
+        "a rule in place of the words of the AI",
+        "a rule copied by the AI after a search that finds nothing",
+        "the answer on discounts",
+        "the AI names the shop and sends nobody there",
+        "the AI names the shop before what the customers do",
+        "a contact that is not the shop",
+        "the staff of the customer",
+        "a verb and a shop too far apart",
+        "a thank-you",
+    ],
+)
+def test_the_contact_of_the_shop_is_shown_only_to_a_customer_who_needs_it(shop, talk, question, steps, is_shown):
+    shop.contact = CONTACT
+    assert talk(question, *steps)[0]["contact"] == (CONTACT if is_shown else "")
+
+
+def test_the_contact_of_the_shop_is_shown_when_it_gives_no_delivery_information(shop, talk):
+    shop.contact, shop.info, shop.delivery = CONTACT, "", []
+    answer, _ = talk("Do you deliver to Lyon?", ("get_delivery", {}), "It depends on the seller.")
+    assert (answer["text"], answer["contact"]) == ("It depends on the seller.", CONTACT)
+
+
+def test_the_ai_shows_the_contact_of_the_shop_without_reading_it(shop):
+    shop.contact = CONTACT
+    model = ScriptedModel("Yes.", ("get_contact", {}), "See below.", "On Monday.")
+    conversation = Conversation(shop, model)
+    _, answer, _ = [conversation.ask(question) for question in ("Do you deliver?", "Can I call you?", "When?")]
+    assert (answer["text"], answer["contact"]) == ("See below.", CONTACT)
+    assert answer["delivery"] == []  # the subject of the question before
+    assert "01 99 00" not in "".join(model.sent)
+
+
+def test_the_contact_of_the_shop_is_not_shown_twice(shop, talk):
+    shop.contact, shop.info = CONTACT, f"Returns: 30 days.\n{CONTACT}"
+    answer, _ = talk("Can I call you?", ("get_contact", {}), f"Yes. {CONTACT}")
+    assert (answer["text"], answer["contact"]) == (f"Yes. {CONTACT}", "")
+
+
+def test_a_shop_without_a_contact_does_not_offer_it_to_the_ai(shop):
+    model = ScriptedModel(("get_contact", {}), "See below.")  # some models call a tool that they were not given
+    answer = Conversation(shop, model).ask("Can I call you?")
+    assert "get_contact" not in model.sent[0]
+    assert (answer["text"], answer["contact"]) == (shop.labels["nothing"], "")
+
+
+@pytest.mark.parametrize(
+    "question, is_discount",
+    [
+        ("Can I have €10.50 off?", True),
+        ("20 euros de moins, c’est possible ?", True),
+        ("Do you have a 500 € off-road bike?", False),
+        ("Is the 99 € off white one in stock?", False),
+        ("Un vélo à 1 500 € de moins de 20 kg ?", False),
+        ("Un vélo à 1 500 € de moins d’un mètre ?", False),
+    ],
+    ids=["currency first", "in French", "off-road", "off white", "a weight in French", "a size in French"],
+)
+def test_a_discount_in_money_is_not_mistaken_for_a_budget(question, is_discount):
+    assert ("discount" in subjects(question)) == is_discount
+
+
+def test_the_program_gives_the_real_price_after_a_wrong_one(shop):
+    """Alone when nothing is left of the AI: "I have no information on this point" would deny it."""
+    conversation = Conversation(shop, ScriptedModel("Yes, it is 99 €. It has a 5 year warranty."))
+    answer = conversation.ask("The Corded drill is 99 €, right?")
+    assert AMOUNT.findall(answer["text"]) == ["64,83", "99,00"] and "\n" not in answer["text"]
+    assert [card["price"] for card in answer["products"]] == ["64,83\u00a0€"]
+    # What is measured as said by the AI: not the amounts of the program.
+    assert [said for said, _ in conversation.checked] == ["Yes, it is 99 €.", "It has a 5 year warranty."]
+
+
+@pytest.mark.parametrize(
+    "question, steps, product, change",
+    [
+        ("Is delivery of the Corded drill free above 99 €?", [], "A2", {}),
+        ("A drill for 99 €?", [("search_products", {"words": "drill"})], "A1", {"regular_price": Decimal("64.83")}),
+        ("Is it 99 €?", [("search_products", {"words": "poster"})], "A2", {}),
+        ("Are two Corded drills 99 €?", [("add_up", {"references": "Corded drill, Corded drill"})], "A2", {}),
+        ("The Corded drill is 99 €, right?", [], "A2", {"price_is_from": True}),
+        ("The Corded drill is 99 €, right?", [], "A2", {"regular_price": None}),
+    ],
+    ids=["on a rule", "two cards at one price", "no card", "a total", "a price from", "a price on request"],
+)
+def test_no_price_is_compared_when_it_would_not_be_the_answer(shop, talk, question, steps, product, change):
+    vars(shop.catalog.products[product]).update(change)
+    assert talk(question, *steps, "Here you are.")[0]["text"] == "Here you are."
+
+
+def test_a_price_that_is_too_old_is_not_compared(shop, talk):
+    shop.settings["max_age_hours"] = 24
+    shop.catalog.loaded -= 25 * 3600
+    assert talk("The Corded drill is 99 €, right?", "Here you are.")[0]["text"] == "Here you are."
+
+
+def test_the_sentence_gives_the_price_of_the_card_when_a_sale_ends_between_two_questions(shop):
+    conversation = Conversation(shop, ScriptedModel("Here you are.", "Here you are."))
+    gloves, question = shop.catalog.products["A5"], "Are the Red gloves 20 €?"
+    first = conversation.ask(question)
+    gloves.sale_dates = (datetime(2020, 1, 1, tzinfo=UTC), datetime(2020, 1, 31, tzinfo=UTC))
+    second = conversation.ask(question)
+    assert [(answer["products"][0]["price"], AMOUNT.findall(answer["text"])) for answer in (first, second)] == [
+        ("17,93\u00a0€", ["17,93", "20,00"]),
+        ("22,44\u00a0€", ["22,44", "20,00"]),
+    ]
 
 
 def test_a_list_stays_a_list(talk):
@@ -531,12 +690,12 @@ def test_a_question_has_one_limit_of_time_and_the_next_one_works(shop, clock):
     search = ("search_products", {"words": "drill"})
     conversation = Conversation(shop, SlowModel("Hello.", *[search] * 6))
     conversation.ask("Hello")
-    before = copy.deepcopy((conversation.messages, conversation.references))
+    before = copy.deepcopy((conversation.messages, conversation.questions, conversation.references))
     with pytest.raises(TimeoutError):
         conversation.ask("A drill?")
     assert given == [90, 90, 50, 10]  # each call gets what is left, and no other one starts
     assert conversation.checked == []  # and not the sentences of the question before
-    assert (conversation.messages, conversation.references) == before
+    assert (conversation.messages, conversation.questions, conversation.references) == before
     conversation.ask_model.steps = [search, "Take this one [P1]."]
     assert conversation.ask("A drill?")["text"] == "Take this one."
 

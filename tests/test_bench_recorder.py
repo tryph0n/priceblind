@@ -75,6 +75,12 @@ def test_the_record_holds_what_the_customer_saw_and_each_reply_as_it_came(record
     assert [message["role"] for message in record["messages"]] == ["system", "user", "assistant", "tool"]
 
 
+def test_the_record_holds_the_contact_of_the_shop_that_the_customer_saw(shop, recorder):
+    shop.contact = "Call us."
+    record = recorder(reply("I do not know.")).ask("When are you open?")
+    assert record["screen"] == "I do not know.\n  [shop] Call us."
+
+
 @pytest.mark.parametrize(
     "steps, why",
     [

@@ -8,6 +8,7 @@ import time
 import traceback
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any
 
 from priceblind import llm
@@ -15,17 +16,21 @@ from priceblind.catalog import Product, important_words
 from priceblind.guard import (
     AFTER_THE_SALE,
     BELOW,
+    IGNORANCE,
     MONEY,
+    NEXT_CLAUSE,
     ON_THE_ASSISTANT,
     PRICE,
     PROMISE,
     RULE,
+    SENDS_TO_THE_SHOP,
     THANKS,
     Guard,
     answered_by,
     exact,
     hide_amounts,
     hide_personal,
+    hide_told,
     line_subjects,
     numbers,
     rules_in,
@@ -106,10 +111,23 @@ TOOLS = [
         {},
     ),
 ]
+# Offered only when the shop gives its contact line. The AI never reads this line.
+GET_CONTACT = tool(
+    "get_contact",
+    "Show the customer how to reach the shop. Use it when the customer asks for it or for a person,"
+    " and each time you send the customer to the shop.",
+    {},
+)
 
 
 def singular(text: str) -> set[str]:
     return {word.rstrip("s") for word in important_words(text)}
+
+
+def is_written(line: str, texts: Sequence[str]) -> bool:
+    """Whether these texts already hold each sentence of a line of the shop, word for word."""
+    written = [exact(sentence) for text in texts for sentence in split_sentences(text)]
+    return all(exact(sentence) in written for sentence in split_sentences(line))
 
 
 @dataclass
@@ -119,6 +137,7 @@ class Turn:
     products: list[Product] = field(default_factory=list)
     searches: list[dict[str, Any]] = field(default_factory=list)
     delivery: bool = False  # the AI used its delivery tool
+    contact: bool = False  # the AI used its contact tool
     totalled: list[Product] = field(default_factory=list)
     ranked: dict[str, str] = field(default_factory=dict)  # product id -> "Cheapest of 6: Grinders"
     order: dict[str, str] = field(default_factory=dict)  # product id -> "cheapest_first" or "dearest_first"
@@ -141,6 +160,7 @@ class Search:
 class Conversation:
     def __init__(self, shop: Shop, ask: Model = llm.ask) -> None:
         self.shop, self.ask_model = shop, ask
+        self.tools = [*TOOLS, GET_CONTACT] if shop.contact else TOOLS
         self.references: dict[str, str] = {}  # "P1" -> product id
         self.topic: set[str] = set()  # the rules that the talk is about: {"delivery"}
         self.asked: set[str] = set()  # those that the last question is about: none for "Thank you!"
@@ -149,29 +169,32 @@ class Conversation:
         categories = hide_amounts(", ".join(shop.catalog.categories()[:40])) or "not given"
         rules = RULES.format(name=shop.name, categories=categories, info=shop.info or "nothing")
         self.messages: list[Message] = [{"role": "system", "content": rules}]
+        self.questions: list[str] = []  # as the customer wrote them, without phone numbers and e-mails
+        self.told: set[Decimal] = set()  # the prices that the program wrote in its sentences. Never for the AI
 
     def ask(self, question: str) -> dict[str, Any]:
         """Answer one question with a dictionary ready to be displayed: a customer may read all that it holds.
 
         `checked` then gives the sentences of the AI, those that were removed too.
         """
-        before, references = len(self.messages), dict(self.references)
+        before, asked, references = len(self.messages), len(self.questions), dict(self.references)
         self.checked = []
         try:
             return self._answer(question)
         except Exception:  # forget this question only: the customer can ask it again and go on
-            del self.messages[before:]
+            del self.messages[before:], self.questions[asked:]
             self.references = references
             raise
 
     def _answer(self, question: str) -> dict[str, Any]:
         started, end, turn = time.time(), llm.deadline(self.shop.model), Turn()
-        self.messages.append({"role": "user", "content": hide_personal(question)})
+        self.questions.append(hide_personal(question))
+        self.messages.append({"role": "user", "content": hide_told(self.questions[-1], self.told)})
         self.look_up_named_products(question, turn)
         text = ""
         for _ in range(MAX_STEPS):
             model = {**(self.shop.model or {}), "timeout": llm.time_left(end)}  # each call gets what the others left
-            message, tokens = self.ask_model(model, self.messages, TOOLS)
+            message, tokens = self.ask_model(model, self.messages, self.tools)
             turn.tokens = [total + new for total, new in zip(turn.tokens, tokens, strict=True)]
             calls = message.get("tool_calls") or []
             if not calls:
@@ -217,6 +240,7 @@ class Conversation:
                 "get_product": self.details,
                 "add_up": self.add_up,
                 "get_delivery": self.delivery,
+                "get_contact": self.contact,
             }
             return tools[function["name"]](turn, **arguments)
         except (LookupError, TypeError, ValueError, ArithmeticError, AttributeError) as error:
@@ -274,7 +298,7 @@ class Conversation:
 
     def budget_is_real(self, asked: Search) -> bool:
         """Nothing is confirmed about a budget that the AI made up."""
-        return not asked.max_price or asked.max_price in numbers(" ".join(self.questions()))
+        return not asked.max_price or asked.max_price in numbers(" ".join(self.questions))
 
     def check_budget(self, turn: Turn, asked: Search, shown: list[Product]) -> list[str]:
         if not asked.max_price or any(product.price_is_from for product in shown):
@@ -373,6 +397,15 @@ class Conversation:
             {"carrier": o["carrier"], "days": self.shop.delay(o["days"])} for o in self.shop.delivery
         ] or "no delivery information, contact the shop"
 
+    def contact(self, turn: Turn) -> str:
+        if not self.shop.contact:  # a tool that was not offered: some models make one up
+            raise LookupError("the shop does not say how to reach it")
+        turn.contact = True
+        return (
+            "The website writes how to reach the shop under your answer. You are not told what it says."
+            " If the question is only about that, answer: See below."
+        )
+
     def reference(self, product: Product) -> str:
         """A short name for a product, the same during the whole conversation."""
         for reference, product_id in self.references.items():
@@ -399,9 +432,6 @@ class Conversation:
 
     # --- After the AI ---
 
-    def questions(self) -> list[str]:
-        return [message["content"] for message in self.messages if message["role"] == "user"]
-
     def finish(self, text: str, turn: Turn) -> dict[str, Any]:
         """Check the text of the AI, then add the cards written by the program."""
         text = re.sub(r"\*\*|__|^\s*(?:[-*#]+|\d{1,2}[.)]) ", "", text, flags=re.MULTILINE)
@@ -417,7 +447,7 @@ class Conversation:
         }
         affordable = [reference for reference, product_id in self.references.items() if product_id in turn.affordable]
         all_affordable = bool(turn.affordable) and turn.affordable >= {product.id for product in turn.products}
-        before, named, question = self.topic, self.subjects_of_question(turn), self.questions()[-1]
+        before, named, question = self.topic, self.subjects_of_question(turn), self.questions[-1]
         # "And to Corsica?" goes on with the subject before it, even if the AI searches for "Corsica" and finds nothing.
         if named or turn.products:
             self.topic = named
@@ -426,7 +456,7 @@ class Conversation:
         checked = Guard(
             self.shop.info,
             given,
-            self.questions(),
+            self.questions,
             set(self.references),
             ranked,
             affordable,
@@ -435,6 +465,8 @@ class Conversation:
             bool(self.asked - subjects(question, before)) and not turn.products,
             self.answered(),
         ).check(text)
+        if turn.contact:  # "How do I reach you?" after a question on delivery does not ask for the carriers again
+            self.asked = named
         # The products are shown even if the sentence about them is removed: the card says the price.
         cited = [
             self.references[reference] for reference in re.findall(r"\bP\d+\b", text) if reference in self.references
@@ -447,18 +479,32 @@ class Conversation:
         delivery = self.shop.delivery if "delivery" in spoken else []
         totalled = [product.id for product in turn.totalled]
         ids = [*turn.order, *totalled, *cited] or [product.id for product in turn.products][:3]
+        written = [said for said, why in checked if not why] + info
+        contact = "" if is_written(self.shop.contact, written) else self.shop.contact
+        other_is_shown = bool(ids or (turn.contact and contact))
         self.checked = checked = [
-            (said, why or self.points_to_nothing(said, bool(info or delivery), bool(ids))) for said, why in checked
+            (said, why or self.points_to_nothing(said, bool(info or delivery), other_is_shown)) for said, why in checked
         ]
-        text = " ".join(sentence for sentence, reason in checked if not reason).replace("\n ", "\n").strip()
-        text = "\n".join(filter(None, [text, *self.own_answers(checked, named, bool(text or info or delivery))]))
-        self.messages.append({"role": "assistant", "content": text or "(removed)"})
+        kept = [said for said, why in checked if not why]
+        text = " ".join(kept).replace("\n ", "\n").strip()
         # The catalogue may have been replaced since the search: read the products again, so that all prices agree.
         products = self.shop.catalog.products
+        shown = [products[i] for i in dict.fromkeys(ids) if i in products]
+        cards = [self.card(product, turn) for product in shown]
+        total = self.shop.total_label([products[i] for i in totalled]) if all(i in products for i in totalled) else ""
+        price = "" if total or len(cards) != 1 else self.price_answer(shown[0], cards[0])
+        something_left = bool(text or info or delivery or price)
+        own_answers = self.own_answers(checked, named, something_left)
+        text = "\n".join(filter(None, [text, *own_answers]))
+        something_shown = bool(info or delivery or other_is_shown)
+        needs_contact = turn.contact or self.is_stuck(turn, kept, shown, something_shown, own_answers, price)
+        # Without the sentence on the price: the AI reads this with the next question.
+        self.messages.append({"role": "assistant", "content": text or "(removed)"})
         return {
-            "text": self.without_references(text)
-            or self.shop.labels["found" if ids or delivery or info else "nothing"],
-            "products": [self.card(products[i], turn) for i in dict.fromkeys(ids) if i in products],
+            # The price after the AI, which often says "I cannot confirm a price, it is shown below".
+            "text": "\n".join(filter(None, [self.without_references(text), price]))
+            or self.shop.labels["found" if something_shown else "nothing"],
+            "products": cards,
             "delivery": [
                 {
                     "carrier": self.shop.carrier_label(option),
@@ -467,15 +513,14 @@ class Conversation:
                 }
                 for option in delivery
             ],
-            "total": self.shop.total_label([products[i] for i in totalled])
-            if all(i in products for i in totalled)
-            else "",
+            "total": total,
             "info": info,
+            "contact": contact if needs_contact else "",
         }
 
     def subjects_of_question(self, turn: Turn) -> set[str]:
         """The rules that this question names, in the words of the customer first, then through the tool of the AI."""
-        named = subjects(self.questions()[-1], self.topic)
+        named = subjects(self.questions[-1], self.topic)
         return named | {"delivery"} if turn.delivery and not named & AFTER_THE_SALE else named
 
     def spoken_of(self, said: str, why: str | None) -> set[str]:
@@ -483,14 +528,50 @@ class Conversation:
         answers = why not in (None, "repeated") or BELOW.search(said)
         return rules_in(said, self.asked) or (self.asked if answers else set())
 
-    def points_to_nothing(self, said: str, rule_is_shown: bool, product_is_shown: bool) -> str | None:
-        """ "See below" is false when nothing is below, or only a product and the question is on a rule."""
+    def points_to_nothing(self, said: str, rule_is_shown: bool, other_is_shown: bool) -> str | None:
+        """ "See below" is false when nothing is below, or no rule when the question is on a rule."""
         if not BELOW.search(said):
             return None
         on_a_product = PRICE.search(said) or re.search(r"\[P\d+\]", said)
         no_answer = self.asked - self.answered() or (RULE.search(said) and not rule_is_shown)
-        nothing = not (rule_is_shown or product_is_shown) or (no_answer and not on_a_product)
+        nothing = not (rule_is_shown or other_is_shown) or (no_answer and not on_a_product)
         return "points to nothing" if nothing else None
+
+    def is_stuck(
+        self,
+        turn: Turn,
+        kept: list[str],
+        shown: list[Product],
+        something_shown: bool,
+        own_answers: list[str],
+        price: str,
+    ) -> bool:
+        """Whether the customer reads an answer that leads nowhere, and needs a person of the shop.
+
+        kept: the sentences of the AI that the customer reads.
+        """
+        if self.shop.labels["no_rule"] in own_answers or self.does_not_know(kept, shown, price):
+            return True
+        copied = any(is_written(said, [self.shop.info]) for said in kept)  # a rule that the AI wrote word for word
+        if something_shown or copied:
+            return False
+        # The AI says that it found nothing in its own words, which no list can recognize.
+        if not own_answers and (turn.searches or turn.delivery or not kept):
+            return True
+        sent_away = any(SENDS_TO_THE_SHOP.search(said) for said in kept)
+        return sent_away and not THANKS.fullmatch(self.questions[-1])
+
+    def does_not_know(self, kept: list[str], shown: list[Product], price: str) -> bool:
+        """The customer reads "I do not know". Not when it is only the price, and each card gives one.
+
+        price: the sentence of the program on it. It answers "I cannot confirm that", which our rules ask of the AI.
+        """
+        clauses = [clause for said in kept for clause in NEXT_CLAUSE.split(said) if IGNORANCE.search(clause)]
+        if price:
+            clauses = [clause for clause in clauses if "confirm" not in clause.lower()]
+        if shown and all(product.price is not None for product in shown):
+            clauses = [clause for clause in clauses if not PRICE.search(clause)]
+        return bool(clauses)
 
     def answered(self) -> set[str]:
         """The subjects on which the program shows the rule itself: a line of the shop, or its carriers."""
@@ -501,10 +582,10 @@ class Conversation:
         kinds = {"amount of money": MONEY, "promise with no source": PROMISE}
         # What the removed sentence was about: "wrapping", not "free".
         removed = [(singular(kinds[why].sub("", said)), kinds[why]) for said, why in checked if why in kinds]
-        copied = [exact(sentence) for sentence, reason in checked if not reason]
+        kept = [said for said, why in checked if not why]
 
         def is_wanted(line: str) -> bool:
-            if all(exact(sentence) in copied for sentence in split_sentences(line)):
+            if is_written(line, kept):
                 return False
             if line_subjects(line):
                 return bool(line_subjects(line) & spoken)
@@ -522,6 +603,20 @@ class Conversation:
         if removed & self.asked - answered or (not something_left and removed - answered):
             return [self.shop.labels["no_rule"]]
         return []
+
+    def price_answer(self, product: Product, card: dict[str, Any]) -> str:
+        """The price of the only product on the screen, beside the amount that the customer wrote.
+
+        Not under a question on a rule: "is delivery free above 99 €?". Not without this very price on the card: it can
+        be on request, start "from" an amount, be hidden because it is old, or change when a sale ends.
+        """
+        price = product.price
+        if self.asked or price is None or card["price"] != self.shop.write_price(price):
+            return ""
+        answer = self.shop.price_answer(product, price, self.questions[-1])
+        if answer:
+            self.told.add(price)
+        return answer
 
     def without_references(self, text: str) -> str:
         """'the Steel Mill (reference P1)' -> 'the Steel Mill'"""

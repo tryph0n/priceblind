@@ -28,19 +28,16 @@ SMALL_NUMBER = (
     r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen"
     r"|une?|deux|trois|quatre|cinq|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize)"
 )
+SEVERAL = re.compile(rf"\b(?!one\b|une?\b){SMALL_NUMBER}\b", re.IGNORECASE)
 BIG_NUMBER = (
     r"\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand"
     r"|vingt|trente|quarante|cinquante|soixante|(?<!pour )(?<!per )cent|mille)"
     rf"(?:-\w+| {SMALL_NUMBER})*\b"
 )
 
-# "149 €", "€149", "149-199 €", "costs 149"
-AMOUNT = re.compile(
-    rf"{CURRENCY}\s*{NUMBER}"
-    rf"|(?:{NUMBER}(?:-|–| to | and | à | et ))?{NUMBER}\s*{CURRENCY}"
-    rf"|{COST}\s*{NUMBER}",
-    re.IGNORECASE,
-)
+# "149 €", "€149", "149-199 €"
+WITH_CURRENCY = rf"{CURRENCY}\s*{NUMBER}|(?:{NUMBER}(?:-|–| to | and | à | et ))?{NUMBER}\s*{CURRENCY}"
+AMOUNT = re.compile(rf"{WITH_CURRENCY}|{COST}\s*{NUMBER}", re.IGNORECASE)  # and "costs 149"
 # To judge a sentence of the AI: "two hundred euros", "it costs ninety-nine", "around sixty, I think"
 MONEY = re.compile(
     rf"\[price|{CURRENCY}"
@@ -62,6 +59,9 @@ UNIT = (
     r"|cups?|tasses?|people|persons?|personnes?|kids|children|enfants?)(?![\w'’])"
 )
 MEASURE = re.compile(rf"(?<![\d.,]){NUMBER}[ -]?{UNIT}", re.IGNORECASE)
+# What makes an amount another one: "1'299 €", "US$99", "2 x 99 €", "99€50", "9 €/kg", "9 € a kg".
+JOINED_BEFORE = re.compile(r"(?:[\w'’.,/+–-]|\d ?[x×*–-] ?)$", re.IGNORECASE)
+JOINED_AFTER = re.compile(rf"\w| ?/| ?[–-]? ?\d| (?:an?|per|the|par|au|le|la) {UNIT}", re.IGNORECASE)
 
 # --- Word lists, in English and French. They catch the usual wordings, not all of them. ---
 
@@ -81,7 +81,9 @@ DISCOUNT = any_of(
     r"match .*\bprices?",
     r"price[- ]match\w*",
     r"(?:m['’]|vous |nous )align(?:er|ez|ons)",  # on the price of another shop
-    r"(?:\d+ ?)?(?:%|per ?cent|pour cent) ?(?:off|de moins)",
+    # Not "a 500 € off-road bike" or "the 99 € off white one", nor "un vélo à 500 € de moins de 20 kg".
+    rf"(?:\d+ ?)?(?:%|per ?cent|pour cent|{CURRENCY}(?: ?{NUMBER})?) ?"
+    r"(?:off(?![-‑]| (?:white|road))|de moins(?! d(?:e\b|['’])))",
     r"remises?(?! en \w)",
     r"(?:réduction|(?:une|des|de|code) reduction)s?(?! (?:active|d[eu]|des)\b(?! \d))",  # not "réduction du bruit"
     "rabais",
@@ -150,6 +152,16 @@ PERIOD = any_of(rf"delais?(?:(?! d| pour (?!l[ae]s? )(?-i:[a-z]))|(?=.*{TIME.pat
 ON_THE_ASSISTANT = any_of(r"(?:ro)?bot|an ai|une ia|humans?|humains?|conseiller")
 # "Thanks, bye", not "Thanks, and to Corsica?" nor "Merci, 20200".
 THANKS = re.compile(r"[^?\d]*\b(?:thanks?|merci|(?:good)?bye|au revoir)\b[^?\d]*", re.IGNORECASE)
+# "Ask the shop", "contact our sales team", "vous pouvez nous appeler". The shop is at most three words after the verb:
+# "our customers ask for this one" and "ask three people in a store" send nobody there. Nor does "ask your staff".
+SENDS_TO_THE_SHOP = any_of(
+    r"(?:(?:contact|call|ask|reach)(?:ing)?|(?:write|speak|talk|touch|check(?:ing)?) (?:to|with)"
+    r"|(?:contact|appel|demand|adress|téléphon)e[rz]|écri(?:re|vez)|joindre|auprès)"
+    r"[ -](?:(?!your|votre|vos\b)\w+[ '’-]){0,3}"
+    r"(?:us|shop|store|seller|team|staff|customer (?:service|support)"
+    r"|nous|boutique|magasin|vendeurs?|équipes?|service clients?)",
+    "nous (?:contacter|appeler|demander|téléphoner|écrire|joindre)",
+)
 PLACE_OR_PERSON = any_of(
     r"we|us|our|(?:to|at) your?|you (?:can|will|may|get|have|are)|nous|notre|nos|vous|votre|vos"
     r"|shops?|stores?|customers?|orders?|parcels?|items?|boutique|magasin|clients?|commandes?|colis|articles?"
@@ -329,10 +341,70 @@ def hide_personal(text: str) -> str:
 def hide_amounts(text: str, *known_prices: Decimal | None) -> str:
     """Blank out amounts of money, and the prices given even when they stand without a currency."""
     for price in filter(None, known_prices):
-        text = text.replace(f"{price:.2f}", "[price hidden]").replace(
-            f"{price:.2f}".replace(".", ","), "[price hidden]"
-        )
+        whole, cents = in_figures(price)
+        text = re.sub(rf"{whole}[.,]{cents}", "[price hidden]", text)
     return AMOUNT.sub("[price hidden]", text)
+
+
+def in_figures(price: Decimal) -> tuple[str, str]:
+    """A pattern for 1299, whatever stands between its thousands ("1 299", "1'299"), and the cents: "00"."""
+    whole, cents = f"{price:,.2f}".split(".")
+    return r"(?<!\d)" + rf"(?:[.,'’]|{SPACE})?".join(whole.split(",")), cents
+
+
+def hide_told(question: str, prices: Set[Decimal]) -> str:
+    """Blank out the prices that the customer read in an answer and repeats: "149.00 €", "149€", "still 149?".
+
+    With a currency, the cents do not count: "189 €" repeats 189.37. A size stays ("149 cm"), and so does a small
+    number alone ("5 of them").
+    """
+    for price in prices:
+        whole, cents = in_figures(price)
+        amount = rf"{whole}(?:[.,]\d\d?)?(?![.,]?\d)"
+        paid = rf"{CURRENCY}\s*{amount}|{amount}\s*{CURRENCY}(?:\s*\d\d?(?!\d))?"
+        if cents != "00":
+            end = rf"[.,]{cents.rstrip('0')}0*"
+        elif price < 10:
+            end = r"[.,]0+"
+        else:
+            end = r"(?:[.,]0+)?"
+        alone = rf"(?<!\w){whole}{end}(?![.,]?\d)(?![ -]?{UNIT})"
+        question = re.sub(f"{paid}|{alone}", "[price hidden]", question, flags=re.IGNORECASE)
+    return question
+
+
+def only_amount(question: str, product: str) -> tuple[str, str] | None:
+    """'Is it 99,00 € ?' -> ('99,00', 'it € ?'): the number, then its currency between the words around it.
+
+    None when the customer wrote several amounts, or when it is not sure what the number is: "99 or 149 €", "99 €/kg",
+    "300 € for 3 of them".
+
+    product: its title and description. Their numbers are not amounts: "the Rivoli 400 à 1 200 €".
+    """
+
+    def in_product(words: str) -> bool:
+        return re.search(rf"(?<!\w){re.escape(words)}(?!\w)", product, re.IGNORECASE) is not None
+
+    question = " ".join(question.split())  # the spaces of any kind
+    # Not in "Rivoli 400 200 €", which may be 400 200 €.
+    named = re.compile(r"(\w+ )\d+(?!\w|[.,]\d| \d{3}(?!\d))")
+    question = named.sub(lambda found: found[1] if in_product(found[0]) else found[0], question)
+    found = list(re.finditer(WITH_CURRENCY, question, re.IGNORECASE))
+    if len(found) != 1:
+        return None
+    written, before, after = found[0][0], question[: found[0].start()], question[found[0].end() :]
+    rest = re.sub(r"\bttc\b", "", f"{before} {after}", flags=re.IGNORECASE)  # with VAT, as all prices of the shop
+    if JOINED_BEFORE.search(before) or JOINED_AFTER.match(after) or MONEY.search(rest):
+        return None
+    # A small number may be a quantity, also when the description has the same one.
+    others = numbers(MEASURE.sub("", rest)) - {number for number in numbers(product) if number >= 10}
+    if others or SEVERAL.search(rest):
+        return None
+    last_word = " ".join(before.split()[-1:])
+    if last_word and in_product(f"{last_word} {written.split()[0]}"):
+        return None
+    number = re.sub(CURRENCY, "", written, flags=re.IGNORECASE).strip()
+    return number, " ".join([last_word, written.replace(number, " "), *after.split()[:1]])
 
 
 def numbers(text: str) -> set[float]:
@@ -522,7 +594,7 @@ class Guard:
         if PROMISE.search(sentence):
             return "promise with no source"
         # "What is your budget?" states nothing, "Do you want the Steel Mill, which is within your budget?" does.
-        # "What is your postcode?" goes too: the customer need not give it, he sees the area of each carrier.
+        # "What is your postcode?" goes too: the customer need not give it, and sees the area of each carrier.
         whole = IN_BUDGET.search(sentence) or re.search(POSTCODE, sentence, re.IGNORECASE)
         stated = sentence if whole else re.sub(r"[^,;:–—]*\?$", "", sentence)
         if any(self.is_a_rule(clause) for clause in NEXT_CLAUSE.split(stated)):

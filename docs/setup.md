@@ -1,7 +1,7 @@
 # Set it up on your shop
 
 This guide is for the person who looks after your site, with a terminal and a small server. The merchant's part is
-to write the text of `info` and to compare a dozen prices.
+to write the texts of `info` and `contact`, and to compare a dozen prices.
 
 Three steps: give it your catalogue, give it a model, put it on your page. You need Git and
 [uv](https://docs.astral.sh/uv/getting-started/installation/), which downloads the rest: Python, and the
@@ -16,6 +16,7 @@ cp priceblind/demo/shop.toml shop.toml
 This copy holds the settings of the demo shop. Go through all of it before you show it to anyone:
 
 - `name`, `catalog`, `price_example`, `delivers_to`, `info`: yours.
+- `contact`: off in the demo. Turn it on, with your own phone, address or link.
 - `language`: `"en"` or `"fr"`, for the words that the program writes itself.
 - `[[delivery]]`: customers see these costs as they are. Replace the three blocks of the demo, or delete them.
 - `max_age_hours`: off in the demo. [Turn it on](#keep-it-fresh).
@@ -36,6 +37,21 @@ word, under the answer, and removes a sentence that gives the rule in other word
 "Students get a reduction." gets through. On any other subject, such as opening hours or payment, the AI answers from
 your text and your line is usually not shown: a false sentence without a figure ("We open on Sunday.") gets through.
 An amount that the AI writes itself is removed on every subject.
+
+In `contact`, write in one line how to reach you: a phone, an address, your hours, a link.
+
+```toml
+contact = "Call 04 65 71 00 12, Tuesday to Saturday, 10:00 to 19:00."
+```
+
+The program shows this line word for word, at the end of the answer, when a customer asks how to reach you, when the
+assistant has no answer or sends the customer to you, and when it is not available. The AI does not read it. [When
+it is shown, and what gets through](how-it-works.md#when-the-assistant-has-no-answer).
+
+- It is plain text: a customer cannot click a link in it, so keep the link short.
+- Write your phone and your e-mail here, not in `info`. The same sentence in both is shown once, but a number inside
+  another sentence of `info` can be read twice in one answer.
+- Without `contact`, the customer reads only that the assistant has no answer or is not available.
 
 The checks know English and French only. In another language, an amount next to a currency is still removed,
 but most false promises and price comparisons get through.
@@ -138,12 +154,12 @@ It prints:
 
 - the lines left out, with the reason, and the columns read, ignored and missing. If more than one line in ten
   is unreadable, the whole file is refused;
-- warnings: a stock status that it does not know, a sale price that is ignored, `max_age_hours` not set,
-  `delivers_to` without any `[[delivery]]`, or a model without a limit of tokens. `serve` writes them in its log;
+- warnings: a stock status that it does not know, a sale price that is ignored, `max_age_hours` or `contact` not
+  set, `delivers_to` without any `[[delivery]]`, or a model without a limit of tokens. `serve` writes them in its log;
 - a dozen prices to compare by hand. This finds systematic mistakes, such as prices without tax. It cannot find
   one wrong price among thousands;
-- what customers will be told about your shop: name, language, first sentence of the box, delivery, `info`. Look
-  for what is left of the demo.
+- what customers will be told about your shop: name, language, first sentence of the box, delivery, `info`,
+  `contact`. Look for what is left of the demo.
 
 An unknown setting, an incomplete `[[delivery]]` or a number between quotes stops the program at the start, with
 the reason.
@@ -187,11 +203,11 @@ yourself](../benchmarks/README.md).
 write replace it: with `options = { temperature = 0 }`, nothing limits the length of an answer, nor its cost.
 
 **A customer waits 90 seconds at most.** This is for the whole question: each call to the model, the second try
-after a failure, the searches. Then the box says that the assistant is not available, and nothing more is sent to
-the model. The program answers 40 questions at once: the next ones wait for their turn first. For a slow model on
-your own machine, add for example `timeout = 180` to `[model]`, and keep two values of part 3 above it:
-`TimeoutStopSec`, or a restart cuts the answers in progress, and `proxy_read_timeout`, or the customer sees an
-error while you still pay for the answer. Behind Cloudflare, stay under 125 seconds: [it stops
+after a failure, the searches. Then the box says that the assistant is not available, shows your `contact`, and
+nothing more is sent to the model. The program answers 40 questions at once: the next ones wait for their turn
+first. For a slow model on your own machine, add for example `timeout = 180` to `[model]`, and keep two values of
+part 3 above it: `TimeoutStopSec`, or a restart cuts the answers in progress, and `proxy_read_timeout`, or the
+customer sees an error while you still pay for the answer. Behind Cloudflare, stay under 125 seconds: [it stops
 there](https://developers.cloudflare.com/fundamentals/reference/connection-limits/), and only its Enterprise plan
 can change this.
 
@@ -358,11 +374,12 @@ from priceblind.shop import Shop
 shop = Shop("shop.toml")
 conversation = Conversation(shop)          # one per visitor
 answer = conversation.ask("Which grinder for espresso?")
-answer["text"]                             # advice, checked
+answer["text"]                             # advice, checked, sometimes with the real price at the end
 answer["products"]                         # id, title, price, availability, link, image, note
 answer["delivery"]                         # carrier, cost, days: when the customer asks about delivery
 answer["total"]                            # of the products that the customer wants together, or ""
 answer["info"]                             # the lines of `info` that the question is about
+answer["contact"]                          # the line `contact`, to show last when the customer needs it, or ""
 ```
 
 Your page can receive the whole answer: it holds only what a customer may read. The sentences that the program
@@ -372,14 +389,16 @@ removed, or `None`. Never send `conversation.checked` or `conversation.messages`
 price. Ask one question at a time in a conversation: two at once mix their messages.
 
 When the model does not answer, `ask` raises an error, a `TimeoutError` after the `timeout` of `[model]`. Show a
-sentence of yours, for example `shop.labels["error"]`. The failed question is forgotten, and the next one works.
+sentence of yours, for example `shop.labels["error"]`, then `shop.contact`. The failed question is forgotten, and
+the next one works.
 
 The limits (questions per day, length, number of conversations) belong to `serve`: here, they are yours to
 add. So is the sentence that says it is an AI: show `shop.labels["notice"]` before the
 first question.
 
 The `id` is the one of your catalogue. If you already have a product card in your templates, use the `id` and
-draw your own card: the price then comes straight from your shop, with no delay at all.
+draw your own card: the price then comes straight from your shop, with no delay at all. `answer["text"]` can also
+hold the price of the product, from the catalogue file: when this file is late, the two differ.
 
 ## 4. Measure what it brings
 

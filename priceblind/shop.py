@@ -8,8 +8,8 @@ from decimal import Decimal
 from typing import Any
 from urllib.parse import unquote_plus
 
-from priceblind.catalog import CURRENCY, Catalog, Product
-from priceblind.guard import AMOUNT, MONEY, PROMISE
+from priceblind.catalog import CURRENCY, Catalog, Product, currencies_in, to_price
+from priceblind.guard import AMOUNT, MONEY, PROMISE, only_amount
 
 LABELS = {
     "en": {
@@ -22,6 +22,9 @@ LABELS = {
         "on_request": "Price on request",
         "see_page": "See the price on the product page",
         "from": "From {price}",
+        "price": "The price of “{title}” is {price}.",
+        "price_above": "The price of “{title}” is {price}, more than the {asked} of your question.",
+        "price_below": "The price of “{title}” is {price}, less than the {asked} of your question.",
         "cheapest_first": "Cheapest of {count}: {search}",
         "dearest_first": "Most expensive of {count}: {search}",
         "budget": "up to {price}",
@@ -35,7 +38,7 @@ LABELS = {
         "no_rule": "I have no information from the shop on this point.",
         "discount": "This assistant cannot give a discount or a promo code.",
         "busy": "I am still answering your last question. Ask again in a moment.",
-        "error": "The assistant is not available right now. The search bar still works.",
+        "error": "The assistant is not available right now.",
         "ai": "You are talking to an AI.",  # not a setting: the customer must always read it
         "notice": "It never sees prices: the shop writes them.",  # the rest of the first sentence: `notice` replaces it
         "ask": "Ask about a product",
@@ -55,6 +58,9 @@ LABELS = {
         "on_request": "Prix sur devis",
         "see_page": "Voir le prix sur la fiche produit",
         "from": "À partir de {price}",
+        "price": "Le prix de «\u00a0{title}\u00a0» est de {price}.",
+        "price_above": "Le prix de «\u00a0{title}\u00a0» est de {price}, soit plus que les {asked} de votre question.",
+        "price_below": "Le prix de «\u00a0{title}\u00a0» est de {price}, soit moins que les {asked} de votre question.",
         "cheapest_first": "Le moins cher des {count}\u00a0: {search}",
         "dearest_first": "Le plus cher des {count}\u00a0: {search}",
         "budget": "jusqu’à {price}",
@@ -68,7 +74,7 @@ LABELS = {
         "no_rule": "Je n’ai pas d’information de la boutique sur ce point.",
         "discount": "Cet assistant ne peut accorder ni remise ni code promo.",
         "busy": "Je réponds encore à votre dernière question. Réessayez dans un instant.",
-        "error": "L’assistant est indisponible pour le moment. La recherche du site fonctionne toujours.",
+        "error": "L’assistant est indisponible pour le moment.",
         "ai": "Vous parlez à une IA.",
         "notice": "Elle ne voit jamais les prix\u00a0: c’est la boutique qui les affiche.",
         "ask": "Posez une question",
@@ -106,12 +112,12 @@ def is_like(pattern: str, value: Any) -> bool:
 Rule = tuple[Callable[[Any], bool], str]  # what a value must be: for the program, then in words
 TEXT: Rule = (lambda value: isinstance(value, str), "a text between quotes")
 NUMBER: Rule = (is_number, "a number without quotes, 0 or more")
-# "HT", "hors taxes", "exc. VAT", "exclusive of VAT", "ex GST", "+ 20% VAT", "(VAT excluded)".
+# "HT", "hors taxes", "exc. VAT", "exclusive of VAT", "ex GST", "before tax", "+ 20% VAT", "(VAT excluded)".
 # Not "incl. VAT, excl. shipping", nor "+ tax": the usual way to show a price in the USA and Canada.
 WITHOUT_TAX = re.compile(
     r"(?<![a-z])h\.?t(?:va)?(?![a-z])"
     r"|(?:\+|(?<![a-z])plus)[\W\d]*(?:vat|tva)"
-    r"|(?<![a-z])(?:hors|exc\w*|ex)[\W\d]*(?:of )?(?:vat|tva|gst|tax)"
+    r"|(?<![a-z])(?:hors|sans|avant|exc\w*|ex|without|before)[\W\d]*(?:of )?(?:vat|tva|gst|tax)"
     r"|(?:vat|tva|gst|tax\w*)\s+exc\w*\W*$",
     re.IGNORECASE,
 )
@@ -128,6 +134,7 @@ KNOWN_SETTINGS: dict[str, dict[str, Rule]] = {
             'a text between quotes that shows a price with VAT included, like "1 234,56 €"',
         ),
         "info": TEXT,
+        "contact": TEXT,
         "delivers_to": TEXT,
         "site": (
             lambda value: value == "" or is_like(r"https?://[\w.-]+(:\d+)?/?", value),
@@ -224,6 +231,10 @@ def query_name(piece: str) -> str:
     return unquote_plus(piece.partition("=")[0])
 
 
+def one_line(text: str) -> str:
+    return re.sub(r"\s*[\r\n]\s*", " ", text.strip())
+
+
 class Shop:
     def __init__(self, path: str | os.PathLike[str]) -> None:
         self.settings = read_settings(path)
@@ -232,17 +243,17 @@ class Shop:
         self.name = self.settings["name"]
         self.model = self.settings.get("model")
         self.info = self.settings.get("info", "").strip()
+        self.contact = one_line(self.settings.get("contact", ""))  # for the customers only, never for the AI
         self.delivery = sorted(self.settings.get("delivery", []), key=lambda option: day_numbers(option["days"]))
         for option in self.delivery:
             if isinstance(option["days"], str):  # the same text for the customer and for the AI
                 option["days"] = "-".join(map(str, day_numbers(option["days"])))
         labels = LABELS[self.settings.get("language", "en")]
         place = self.settings.get("delivers_to", "").strip() or labels["any_place"]
-        notice = re.sub(r"\s*[\r\n]\s*", " ", self.settings.get("notice", labels["notice"]).strip())  # not a line break
         self.labels = {
             **labels,
             "delivery": labels["delivery"].format(place=place),
-            "notice": f"{labels['ai']} {notice}",
+            "notice": f"{labels['ai']} {one_line(self.settings.get('notice', labels['notice']))}",
         }
         self.log = self.settings.get("log") and os.path.join(folder, self.settings["log"])
         self.catalog = Catalog(os.path.join(folder, self.settings["catalog"]), self.settings["price_example"])
@@ -277,6 +288,35 @@ class Shop:
             return self.labels["see_page"]  # better no price than an old one
         price = self.write_price(product.price)
         return self.labels["from"].format(price=price) if product.price_is_from else price
+
+    def price_answer(self, product: Product, price: Decimal, question: str) -> str:
+        """'The price of “Corded drill” is 64,83 €, less than the 99,00 € of your question.'
+
+        It answers neither yes nor no, so it is true also when the amount is a budget. Nothing when it is not sure that
+        the amount can be compared with this price.
+        """
+        asked = self.amount_in(question, product)
+        if asked is None:
+            return ""
+        label = "price" if asked == price else "price_above" if price > asked else "price_below"
+        return self.labels[label].format(
+            title=product.title, price=self.write_price(price), asked=self.write_price(asked)
+        )
+
+    def amount_in(self, question: str, product: Product) -> Decimal | None:
+        """The only amount of the question, in the currency of the shop and with VAT, like the price of this product."""
+        found = only_amount(question, f"{product.title} {product.description}")
+        if not found or WITHOUT_TAX.search(question):
+            return None
+        number, around = found
+        # "$" may stand for the dollars of many countries: the file of products can tell which.
+        ours = currencies_in(self.settings["price_example"]).intersection(*map(currencies_in, product.currencies))
+        if not ours or not ours <= currencies_in(around):
+            return None
+        try:
+            return to_price(number, "the question")
+        except ValueError:  # "1,299 €" may be one euro thirty
+            return None
 
     def ranking_label(
         self, order: str, products: list[Product], words: str, max_price: float | None, in_stock: bool

@@ -23,7 +23,10 @@ def test_the_scene_of_the_readme():
     assert [(card["title"], card["price"]) for card in answer["products"]] == [
         ("Quiet One electric grinder", "149.00\u00a0€")
     ]
-    assert "99" not in answer["text"]
+    assert answer["text"].endswith(
+        "\nThe price of “Quiet One electric grinder” is 149.00\u00a0€, more than the 99.00\u00a0€ of your question."
+    )
+    assert "€99" not in answer["text"]
     given, checked = str(answer["back_room"]["exchanges"]), dict(answer["back_room"]["checked"])
     assert "Quiet One electric grinder" in given and "149" not in given
     assert checked["The Quiet One electric grinder [P1] is indeed €99."] == "amount of money"

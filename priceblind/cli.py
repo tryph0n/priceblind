@@ -13,7 +13,7 @@ from importlib.metadata import version
 from importlib.resources import files
 from typing import Any
 
-from priceblind.assistant import RESULTS, TOOLS, Conversation
+from priceblind.assistant import RESULTS, Conversation
 from priceblind.catalog import AVAILABILITY, COLUMNS, Product
 from priceblind.demo import recorded
 from priceblind.guard import shop_lines
@@ -155,6 +155,11 @@ def warnings(shop: Shop) -> list[str]:
         found.append("max_age_hours is not set: if the export stops, the old prices stay on display")
     if "delivers_to" in shop.settings and not shop.delivery:
         found.append("delivers_to is never shown: it is the heading of the [[delivery]] options, and there are none")
+    if not shop.contact:
+        found.append(
+            "contact is not set: a customer who gets no answer is not told how to reach you, and may leave."
+            " Write a phone, an address or a link, with your hours, in one line"
+        )
     if shop.model and not longest_answer(shop.model):
         found.append(
             "options, in [model], has no limit of tokens: a model that does not stop writing goes on until the timeout,"
@@ -222,12 +227,14 @@ def check(arguments: argparse.Namespace) -> None:
         print(f"  delivery: {option['carrier']}, {cost}, {days}, {places}")
     for line in shop_lines(shop.info):
         print(f"  info: {line}")
+    if shop.contact:
+        print(f"  contact: {shop.contact}")
 
 
 def tokens_per_question(shop: Shop, products: list[Product]) -> float:
     """An estimate without any AI, for people who ask three questions. The factors were measured: see docs/cost.md."""
     conversation = Conversation(shop)
-    every_call = len(conversation.messages[0]["content"]) + len(json.dumps(TOOLS))
+    every_call = len(conversation.messages[0]["content"]) + len(json.dumps(conversation.tools))
     sample = products[:: max(1, len(products) // 60)]
     results = len(json.dumps(conversation.for_ai(sample, 300), ensure_ascii=False)) / len(sample) * RESULTS
     return round((1.7 * every_call + 1.4 * results) / 3.8, -2)  # 3.8 characters per token
@@ -254,7 +261,7 @@ def chat(arguments: argparse.Namespace) -> None:
             print(f"  {shop.labels['delivery']}")
         for option in answer["delivery"]:
             print(f"  {option['carrier']}: {option['cost']}, {option['days']}")
-        for line in answer["info"]:
+        for line in filter(None, [*answer["info"], answer["contact"]]):
             print(f"  {line}")
 
 

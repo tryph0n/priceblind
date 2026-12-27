@@ -33,7 +33,7 @@ A7,Made-to-measure gate,"Steel",Gates,,,,,777.77
 
 
 class ScriptedModel:
-    """Plays a list of steps: a text, or (tool, arguments). Keeps everything it was sent."""
+    """Plays a list of steps: a text, (tool, arguments), or an error to raise. Keeps everything it was sent."""
 
     def __init__(self, *steps):
         self.steps, self.sent = list(steps), []
@@ -41,6 +41,8 @@ class ScriptedModel:
     def __call__(self, model, messages, tools):
         self.sent.append(json.dumps([messages, tools], ensure_ascii=False))
         step = self.steps.pop(0)
+        if isinstance(step, Exception):
+            raise step
         if isinstance(step, str):
             return {"role": "assistant", "content": step}, (0, 0)
         name, arguments = step

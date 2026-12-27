@@ -59,7 +59,14 @@ class App:
         self.lock = threading.Lock()  # for the conversations and the count of the day
 
     def ask(self, question: str, conversation_id: str | None = None) -> dict[str, Any]:
-        sorry = {"text": self.shop.labels["error"], "products": [], "total": "", "delivery": [], "info": []}
+        sorry = {
+            "text": self.shop.labels["error"],
+            "products": [],
+            "total": "",
+            "delivery": [],
+            "info": [],
+            "contact": self.shop.contact,
+        }
         with self.lock:
             if not self.may_ask():
                 return sorry
@@ -69,7 +76,7 @@ class App:
             # One question at a time in a conversation. Waiting here would keep a thread from the other visitors.
             if not busy.acquire(blocking=False):
                 self.questions_today -= 1  # nothing is sent to the model
-                return {**sorry, "text": self.shop.labels["busy"], "conversation": conversation_id}
+                return {**sorry, "text": self.shop.labels["busy"], "contact": "", "conversation": conversation_id}
         try:
             if is_full(conversation):
                 return sorry
@@ -169,6 +176,7 @@ def web_app(app: App) -> FastAPI:
             "shop": app.shop.name,
             "language": app.shop.settings.get("language", "en"),
             "labels": app.shop.labels,
+            "contact": app.shop.contact,  # the box shows it when this program does not answer any more
             "suggestions": app.suggestions,
             "free_text": app.shop.model is not None,
         }

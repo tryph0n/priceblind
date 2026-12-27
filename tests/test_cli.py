@@ -82,11 +82,11 @@ def test_serve_does_not_start_without_a_key_or_a_log(run, tmp_path, monkeypatch)
 def test_serve_warns_about_what_a_customer_would_see(run, tmp_path, caplog):
     (tmp_path / "logs").mkdir()
     run("serve", "--port", "0")
-    assert "max_age_hours is not set" in caplog.text and "site is not set" in caplog.text
+    assert all(f"{setting} is not set" in caplog.text for setting in ("max_age_hours", "site", "contact"))
     caplog.clear()
     settings = (tmp_path / "shop.toml").read_text(encoding="utf-8")
     (tmp_path / "shop.toml").write_text(
-        'max_age_hours = 48\nsite = "https://www.example.com"\n' + settings, encoding="utf-8"
+        'max_age_hours = 48\nsite = "https://www.example.com"\ncontact = "Call us."\n' + settings, encoding="utf-8"
     )
     run("serve", "--port", "0")
     assert not caplog.records
@@ -114,7 +114,7 @@ def test_check_shows_what_the_customers_will_be_told(run, tmp_path, capsys):
     text = settings.read_text(encoding="utf-8").replace("Returns: 30 days.", "Returns: 30 days.\\nin their box.")
     for carrier, cost, days in [("Van", 0, "1-10"), ("Bike", 9, "1-2")]:
         text += f'[[delivery]]\ncarrier = "{carrier}"\ncost = {cost}\ndays = "{days}"\n'
-    settings.write_text(text, encoding="utf-8")
+    settings.write_text('contact = "Call us.\\nOn Monday."\n' + text, encoding="utf-8")
     run("check")
     text = capsys.readouterr().out
     assert [line.strip() for line in text.splitlines() if "delivery:" in line] == [
@@ -126,6 +126,7 @@ def test_check_shows_what_the_customers_will_be_told(run, tmp_path, capsys):
     assert "first sentence of the box: You are talking to an AI." in text
     assert "heading of the delivery list: Delivery (abroad: ask the shop first)\n" in text
     assert "info: Free delivery from 60 €. Returns: 30 days. in their box.\n" in text
+    assert "contact: Call us. On Monday.\n" in text and "contact is not set" not in text
 
 
 def test_check_says_that_a_heading_without_carriers_is_never_shown(run, tmp_path, capsys):
@@ -135,14 +136,17 @@ def test_check_says_that_a_heading_without_carriers_is_never_shown(run, tmp_path
     assert "delivers_to is never shown" in capsys.readouterr().out
 
 
-def test_chat_shows_the_line_of_the_shop_in_place_of_the_words_of_the_ai(run, tmp_path, monkeypatch, capsys):
+def test_chat_shows_the_lines_of_the_shop(run, tmp_path, monkeypatch, capsys):
     (tmp_path / "logs").mkdir()
-    model = ScriptedModel("You can return it for a year.")
+    settings = (tmp_path / "shop.toml").read_text(encoding="utf-8")
+    (tmp_path / "shop.toml").write_text('contact = "Call us."\n' + settings, encoding="utf-8")
+    model = ScriptedModel("You can return it for a year.", "I do not know.")
     monkeypatch.setattr(cli, "Conversation", lambda shop: Conversation(shop, model))
-    monkeypatch.setattr("sys.stdin", io.StringIO("Can I return a drill?\n"))
+    monkeypatch.setattr("sys.stdin", io.StringIO("Can I return a drill?\nWhen are you open?\n"))
     run("chat")
     text = capsys.readouterr().out
-    assert "Returns: 30 days." in text and "year" not in text
+    assert "Returns: 30 days." in text and "year" not in text  # the rule, in place of the words of the AI
+    assert text.count("Call us.") == 1  # under the second answer only
 
 
 def test_chat_never_shows_the_words_of_the_provider(run, tmp_path, monkeypatch):

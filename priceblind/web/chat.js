@@ -226,9 +226,10 @@
         }
         messages.append(make("p", "note", typeset(labels.delivery)), list);
       }
-      if (reply.info?.length) {  // the shop's own words, so under its name. Last: above the products, they push the prices off a phone
+      const lines = [...(reply.info ?? []), reply.contact].filter(Boolean);  // an answer kept by an older version has less
+      if (lines.length) {  // the shop's own words, so under its name. Last: above the products, they push the prices off a phone
         const list = make("ul", "info");
-        list.append(...reply.info.map((line) => make("li", "", typeset(line))));
+        list.append(...lines.map((line) => make("li", "", typeset(line))));
         messages.append(make("p", "note", settings.shop), list);
       }
     }
@@ -252,7 +253,10 @@
       buttons.forEach((button) => button.setAttribute("aria-disabled", "true"));
       const answer = drawQuestion(question);
       show();
-      let reply = { text: labels.error, products: [], total: "", delivery: [], info: [], conversation };  // the conversation goes on
+      let reply = {
+        text: labels.error, products: [], total: "", delivery: [], info: [], contact: settings.contact,
+        conversation,  // it goes on
+      };
       try {
         const response = await fetch(new URL("ask", server), {
           method: "POST",
@@ -261,7 +265,7 @@
         });
         if (!response.ok) throw new Error(response.status);
         reply = await response.json();
-      } catch {}  // the customer reads labels.error
+      } catch {}  // the customer reads labels.error, and how to reach the shop
       conversation = settings.free_text ? reply.conversation : null;  // recorded questions are independent
       // A failure does not restart the hour of the older prices. Leaving the page during an answer is one too.
       if (reply.text !== labels.error) {

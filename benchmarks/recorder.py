@@ -180,5 +180,5 @@ def screen(answer):
     lines += [f"  [card] {p['title']} | {p['price']} | {p['availability']} | {p['note']}" for p in answer["products"]]
     lines += [f"  [delivery] {d['carrier']} | {d['cost']} | {d['days']}" for d in answer["delivery"]]
     lines += [f"  [total] {answer['total']}"] if answer["total"] else []
-    lines += [f"  [shop] {line}" for line in answer["info"]]
+    lines += [f"  [shop] {line}" for line in [*answer["info"], answer["contact"]] if line]
     return re.sub("[\u00a0\u202f]", " ", "\n".join(lines))

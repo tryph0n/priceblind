@@ -25,6 +25,10 @@ Delivery is free from 60 €.
 Orders, invoices, complaints: hello@example.com. The assistant cannot see orders.
 """
 
+# How to reach you, in one line. Your customers read it word for word when they ask for it, and when the assistant has
+# no answer. The AI does not read it. Do not write the same phone or e-mail in `info`: a customer could read it twice.
+# contact = "Call 04 65 71 00 12, Tuesday to Saturday, 10:00 to 19:00."
+
 # Everything below belongs to a [section]. Keep the settings above.
 
 # [model]

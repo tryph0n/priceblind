@@ -2,12 +2,13 @@
 
 import re
 import time
+from decimal import Decimal
 
 import pytest
 from conftest import CATALOG, ScriptedModel
 
 from priceblind.assistant import LOOK_UP, Conversation
-from priceblind.guard import hide_personal
+from priceblind.guard import hide_personal, hide_told
 
 SECRETS = re.findall(r"\d+\.\d{2}\b", CATALOG)  # selling prices, sale prices and purchase prices
 DELIVERY_COSTS = ["14.9", "4.35"]
@@ -41,12 +42,64 @@ def test_no_price_in_anything_sent_to_the_ai(talk, steps):
 
 
 @pytest.mark.parametrize(
-    "written", ["64.83", "64,83", "59.90"], ids=["regular price", "with a comma", "price of the sale"]
+    "written",
+    ["1264.83", "1264,83", "1259.90", "1 264,83", "1,264.83"],
+    ids=["regular price", "with a comma", "price of the sale", "a space in the thousands", "a sign in the thousands"],
 )
 def test_the_price_of_a_product_is_hidden_in_its_own_description(open_shop, talk, written):
-    shop = open_shop(f'id,title,description,price,sale_price\n1,Corded drill,"RRP {written}, 600 W",64.83,59.90\n')
+    shop = open_shop(f'id,title,description,price,sale_price\n1,Corded drill,"RRP {written}, 600 W",1264.83,1259.90\n')
     _, sent = talk("Drills?", ("search_products", {"words": "drill"}), "Yes.", shop=shop)
     assert "RRP [price hidden], 600 W" in sent
+
+
+def test_a_price_told_by_the_program_never_goes_to_the_ai_even_when_the_customer_repeats_it(shop):
+    """The program compares two prices in a sentence, for the customer only. Then two questions fail."""
+    model = ScriptedModel("Yes.", ConnectionError(), TimeoutError(), "It has two batteries.")
+    conversation = Conversation(shop, model)
+    answer = conversation.ask("The Cordless drill 18V is 99 €, right?")
+    assert "189,37" in answer["text"]
+    with pytest.raises(ConnectionError):
+        conversation.ask("Is 189,37 € the price of today?")
+    with pytest.raises(TimeoutError):
+        conversation.ask("So 189 € and not 99?")
+    conversation.ask("Why 189.37?")
+    assert "Why [price hidden]?" in model.sent[-1]
+    sent = "\n".join(model.sent)
+    assert "189" not in sent
+    assert [secret for secret in SECRETS if secret in sent or secret.replace(".", ",") in sent] == []
+
+
+@pytest.mark.parametrize(
+    "price, question, sent",
+    [
+        ("149.00", "So 149,00 € it is?", "So [price hidden] it is?"),
+        ("149.00", "€149 today?", "[price hidden] today?"),
+        ("149.00", "Still 149?", "Still [price hidden]?"),
+        ("1449.00", "Still 1 449 €?", "Still [price hidden]?"),
+        ("189.37", "189 € is too much", "[price hidden] is too much"),
+        ("17.90", "Why 17,9?", "Why [price hidden]?"),
+        ("5.00", "Why 5.00?", "Why [price hidden]?"),
+        ("5.00", "I need 5 of them", "I need 5 of them"),
+        ("149.00", "Is it 149 cm wide?", "Is it 149 cm wide?"),
+        ("149.00", "Is it 1149 € or 149,5?", "Is it 1149 € or 149,5?"),
+        ("149.00", "Is the P149 better?", "Is the P149 better?"),
+    ],
+    ids=[
+        "currency after",
+        "currency before",
+        "alone",
+        "thousands",
+        "without the cents",
+        "alone, one decimal",
+        "small, with its cents",
+        "a small number is not a price",
+        "a size",
+        "other amounts",
+        "a model",
+    ],
+)
+def test_a_price_that_the_customer_read_is_hidden_when_he_repeats_it(price, question, sent):
+    assert hide_told(question, {Decimal(price)}) == sent
 
 
 @pytest.mark.parametrize(
@@ -325,21 +378,21 @@ def test_yes_remains_possible_when_there_is_no_price_to_confirm(talk):
         ("search_products", {"words": "corded drill", "max_price": 100}),
         "Yes, the Corded drill [P1] draws 600 W.",
     )
-    assert answer["text"] == "Yes, the Corded drill draws 600 W."
+    assert answer["text"].split("\n")[0] == "Yes, the Corded drill draws 600 W."
 
 
 def test_the_ai_can_only_say_within_your_budget_when_the_program_checked(talk):
-    for question, budget, expected in (
-        ("A drill for 100 €?", 100, "The Corded drill is within your budget."),
-        ("A drill for 5 €?", 5, "Here is what I found."),
-        ("A drill for 50 €?", 500, "Here is what I found."),
+    for question, budget, is_said in (
+        ("A drill for 100 €?", 100, True),
+        ("A drill for 5 €?", 5, False),
+        ("A drill for 50 €?", 500, False),
     ):  # the AI changed the budget
         answer, _ = talk(
             question,
             ("search_products", {"words": "corded drill", "max_price": budget}),
             "The Corded drill [P1] is within your budget.",
         )
-        assert answer["text"] == expected
+        assert ("The Corded drill is within your budget." in answer["text"]) == is_said
 
 
 @pytest.mark.parametrize(

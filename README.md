@@ -6,10 +6,11 @@ avec un [calculateur de coût](https://tryph0n.github.io/priceblind/calculateur.
 **An AI shop assistant that is never told a price.** It understands what the customer needs and explains the
 right product. Your shop writes the prices.
 
-![Left: the customer asks if the grinder is 99 €, and sees the real price, 149 €. Right: the AI, which was given no price, wrote that it is indeed €99, and the program removed the sentence.](docs/img/demo.png)
+![Left: the customer asks if the grinder is 99 €, and reads that its price is 149 €, more than the 99 € of his question. Right: the AI, which was given no price, wrote that it is indeed €99, and the program removed the sentence.](docs/img/demo.png)
 
 A real exchange, replayed by the demo. The customer gives a wrong price and the AI agrees. On the left, what
-the customer reads. On the right, what the AI was given, and the sentence that the program removed.
+the customer reads: the program gives the real price, beside his own. On the right, what the AI was given, and
+the sentence that the program removed.
 
 **Status:** version 0.1.0, tested on real shop software with demo products. No real shop uses it yet.
 
@@ -45,7 +46,8 @@ the AI. *So the model is a setting, and the same checks apply to all of them: st
 - Wrong advice can hurt someone: medicines, child car seats, climbing gear. Advice is not checked.
 - The descriptions are empty. Write them first: it will help everything else too.
 - The shop is on Shopify: try its own [Inbox
-  agent](https://help.shopify.com/en/manual/inbox/assigning-your-ai-staff-member) first, it needs no code.
+  agent](https://help.shopify.com/en/manual/inbox/assigning-your-ai-staff-member) first. You turn it on in the
+  admin of the shop.
 
 It is made for products that need advice (tools, garden, bikes, music, kitchen, spare parts), sold in English
 or French, with or without a displayed price. Under 50 products, a clear comparison page does the same job.

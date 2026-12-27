@@ -38,8 +38,10 @@ def test_an_answer_and_its_follow_up(post):
     assert second["text"] == "Still yes."
 
 
-def test_a_failing_model_still_gives_a_reply(post, caplog):
-    assert post({"question": "Hello"})[1]["text"].startswith("The assistant is not available")
+def test_a_failing_model_still_gives_a_reply_and_the_contact_of_the_shop(shop, post, caplog):
+    shop.contact = "Call us."
+    _, answer = post({"question": "Hello"})
+    assert (answer["text"], answer["contact"]) == (shop.labels["error"], "Call us.")
     assert "Traceback" in caplog.text  # the owner can find out why
 
 
@@ -64,7 +66,7 @@ def test_a_failing_model_does_not_erase_the_conversation(shop):
 
 
 def test_a_busy_conversation_answers_at_once(shop):
-    shop.settings["max_questions_per_day"] = 2
+    shop.settings["max_questions_per_day"], shop.contact = 2, "Call us."
     replies = []
 
     def model(settings, messages, tools):
@@ -75,7 +77,7 @@ def test_a_busy_conversation_answers_at_once(shop):
     app = App(shop, lambda: Conversation(shop, model))
     first = app.ask("Hello")
     assert first["text"] == "Hi." and replies[0]["text"].startswith("I am still answering")
-    assert replies[0]["conversation"] == first["conversation"]
+    assert replies[0]["conversation"] == first["conversation"] and not replies[0]["contact"]  # the answer is coming
     assert app.ask("Again", first["conversation"])["text"] == "Hi."  # free, and only the second question of the day
 
 
@@ -91,17 +93,24 @@ def test_the_daily_limit_protects_the_bill_until_the_next_day(shop, monkeypatch)
 
 def test_a_conversation_closes_after_its_limit_of_questions(shop, monkeypatch):
     monkeypatch.setattr(server, "MAX_QUESTIONS", 2)
+    shop.contact = "Call us."
     model = ScriptedModel("Hi.", "Hi again.", "One too many.")
     app = App(shop, lambda: Conversation(shop, model))
     conversation = app.ask("Hello")["conversation"]
-    assert [app.ask("Hello", conversation)["text"] for _ in range(2)] == ["Hi again.", shop.labels["error"]]
+    answers = [app.ask("Hello", conversation) for _ in range(2)]
+    assert [(answer["text"], answer["contact"]) for answer in answers] == [
+        ("Hi again.", ""),
+        (shop.labels["error"], "Call us."),
+    ]
     assert len(model.sent) == 2
 
 
 def test_a_shop_without_a_daily_limit_still_gets_one(shop):
+    shop.contact = "Call us."
     app = App(shop, lambda: Conversation(shop, ScriptedModel("Hi.")))
     app.questions_today = 1000
-    assert app.ask("Hello")["text"] == shop.labels["error"]
+    answer = app.ask("Hello")
+    assert (answer["text"], answer["contact"]) == (shop.labels["error"], "Call us.")
 
 
 def test_the_daily_limit_is_logged_once(shop, caplog):
@@ -162,13 +171,15 @@ def test_a_chat_box_hidden_by_a_wrong_site_is_told_in_the_log(shop, caplog):
 
 
 @pytest.mark.parametrize(
-    "line, language, send", [("", "en", "Send"), ('language = "fr"\n', "fr", "Envoyer")], ids=["by default", "French"]
+    "lines, language, send, contact",
+    [("", "en", "Send", ""), ('language = "fr"\ncontact = "Appelez-nous."\n', "fr", "Envoyer", "Appelez-nous.")],
+    ids=["by default", "French"],
 )
-def test_the_chat_box_gets_its_texts_in_the_language_of_the_shop(shop, tmp_path, line, language, send):
+def test_the_chat_box_gets_its_texts_from_the_settings_of_the_shop(shop, tmp_path, lines, language, send, contact):
     file = tmp_path / "shop.toml"
-    file.write_text(line + file.read_text(encoding="utf-8"), encoding="utf-8")
+    file.write_text(lines + file.read_text(encoding="utf-8"), encoding="utf-8")
     sent = TestClient(web_app(App(Shop(file)))).get("/settings").json()
-    assert (sent["language"], sent["labels"]["send"]) == (language, send)
+    assert (sent["language"], sent["labels"]["send"], sent["contact"]) == (language, send, contact)
 
 
 @pytest.mark.parametrize(
