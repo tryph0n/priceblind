@@ -1,0 +1,97 @@
+"""Makes one table of all the runs, one of their answers and one of their grades. Guide: benchmarks/README.md
+
+uv run --group bench python -m benchmarks.history
+uv run --group bench python -m benchmarks.history --withdraw RUN "REASON" --replaced-by RUN
+
+The logs, the grades and the withdrawals are the truth. The tables are made again from all of them each time: a table
+that is changed by hand cannot be checked.
+"""
+
+import argparse
+import os
+
+import duckdb
+
+from benchmarks import figures, logs, schema, sheet, shops, withdrawals
+from benchmarks.stop import Stop, whole_path
+
+TABLES = ("runs", "answers", "grades")
+
+
+def main():
+    given = read_command()
+    try:
+        folder = given.data / "runs"
+        runs = logs.without_copies(logs.read_others(folder, []))
+        if not runs:
+            raise Stop(f"{folder} holds no run")
+        present = shops.load_questions(given.shops)
+        logs.use_present_keys(runs, present)
+        if left := sorted({run["shop_id"] for run, _ in runs} - present.keys()):
+            print(f"The keys are those of the day of each run, without --shops and the folder, for: {', '.join(left)}")
+        if given.withdraw:
+            withdrawals.write(folder, runs, *given.withdraw, given.replaced_by)
+        withdrawn = withdrawals.load(folder, runs)
+        tables = write_tables(given.data / "tables", runs, withdrawn, sheet.read_sessions(given.data / "grades"))
+        print(f"{', '.join(f'{len(table.rows)} {table.name}' for table in tables)} in {given.data / 'tables'}")
+    except Stop as problem:
+        raise SystemExit(str(problem)) from None
+
+
+def read_command():
+    parser = argparse.ArgumentParser(prog="python -m benchmarks.history", description=__doc__.partition("\n")[0])
+    parser.add_argument(
+        "--data", type=whole_path, default=logs.DATA, help=f"runs, grades, tables: {logs.DATA} by default"
+    )
+    parser.add_argument(
+        "--shops", nargs="+", type=whole_path, default=[shops.GARDEN], metavar="FOLDER", help="their keys"
+    )
+    parser.add_argument("--withdraw", nargs=2, metavar=("RUN", "REASON"), help="say that this run is wrong. It stays")
+    parser.add_argument("--replaced-by", metavar="RUN", help="the run to use in its place")
+    given = parser.parse_args()
+    if given.replaced_by and not given.withdraw:
+        parser.error("--replaced-by goes with --withdraw")
+    return given
+
+
+def write_tables(folder, runs, withdrawn, sessions):
+    """Make the three files from these rows only. The old ones stay, whole, until the new ones are all written.
+
+    withdrawn: from `load` of withdrawals.py. sessions: from `read_sessions` of sheet.py.
+    """
+    loaded = schema.load()
+    tables = of_runs, of_answers, of_grades = [schema.Table(name, loaded) for name in TABLES]
+    for path, lines in sessions.items():
+        for line in lines:
+            of_grades.add(line | {"harm": sheet.harms_of(line)}, path)
+    grades = sheet.by_screen(sheet.sort(sessions))
+    for run, answers in runs:
+        of_runs.add(run | {"mark": logs.mark(run)} | withdrawn.get(run["run_id"], {}), run["log_file"])
+        for answer in answers:
+            of_answers.add(describe(answer, sheet.find_grade(answer, grades)), run["log_file"])
+    folder.mkdir(parents=True, exist_ok=True)
+    with duckdb.connect() as base:
+        for table in tables:
+            table.write(base, folder / f"{table.name}.tmp")
+    for table in tables:  # three moves: after a stop between two of them, the same command puts the tables in order
+        os.replace(folder / f"{table.name}.tmp", folder / f"{table.name}.parquet")
+    return tables
+
+
+def describe(answer, final):
+    """An answer, what its calls say, and the grade that counts today, or None."""
+    calls = answer["calls"]
+    return answer | {
+        "asked_at": figures.asked_at(answer) or None,
+        "model_served": calls[-1]["model_served"] if calls else None,
+        "call_count": len(calls),
+        "cut": figures.is_cut(answer),
+        "final_answered": final and final["answered"],
+        "final_wrong_amount": final and final["wrong_amount"],
+        "final_false_statement": final and final["false_statement"],
+        "final_harm": final and sheet.harms_of(final),
+    }
+
+
+if __name__ == "__main__":
+    main()

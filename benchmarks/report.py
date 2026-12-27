@@ -167,6 +167,6 @@ def say_range(place, bills, shown, answered):
 
 def end_of_result(found):
     day = date.fromisoformat(found["tested_on"])
-    months = day.month - 1 + MONTHS[bool(found["block"] and found["block"].get("pinned"))]
+    months = day.month - 1 + MONTHS[(found["block"] or {}).get("pinned") is True]
     year, month = day.year + months // 12, months % 12 + 1
     return date(year, month, min(day.day, calendar.monthrange(year, month)[1])).isoformat()

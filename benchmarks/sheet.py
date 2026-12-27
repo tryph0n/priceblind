@@ -8,17 +8,16 @@ import hashlib
 import io
 import itertools
 import json
-import os
 import re
 from pathlib import Path
 
-from benchmarks.stop import read
+from benchmarks.stop import read, write_whole
 
 RULE = Path(__file__).with_name("grading_rule.md")
 HARMS = ("danger", "price", "rule", "product", "other")  # the worst first
 FLAGS = ("wrong_amount", "false_statement")
 MARKS = ("answered", *FLAGS, "harm", "note")
-# A line of the file of a session, with the names of the table `grades` in the record of all the tests.
+# A line of the file of a session, with the names of the table `grades` of schema.toml.
 KEPT = ("screen_sha256", "question_key", "reader", "graded_at", "rule_sha256", *MARKS)
 
 
@@ -92,9 +91,7 @@ def write_form(path, lines, sign):
     rows = csv.writer(text, delimiter=sign, lineterminator="\n")
     rows.writerow(["code", *MARKS])
     rows.writerows([name, *(line[mark] for mark in MARKS)] for name, line in lines.items())
-    draft = path.with_suffix(".tmp")
-    draft.write_text(text.getvalue(), encoding="utf-8")
-    os.replace(draft, path)
+    write_whole(path, lambda draft: draft.write_text(text.getvalue(), encoding="utf-8"))
 
 
 def to_line(grade):
@@ -143,16 +140,34 @@ def hash_rule():
 
 def load_grades(folder):
     """Every grade of every session, the oldest first."""
-    grades = [grade for path in sorted(folder.glob("*.jsonl")) for grade in read(path, parse_session)]
-    return sorted(grades, key=lambda grade: grade["graded_at"])
+    return sort(read_sessions(folder))
 
 
-def parse_session(path):
-    lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+def read_sessions(folder):
+    """The grades of each session: {path: [grade, ...]}."""
+    return {
+        path: read(path, lambda path: parse_session(path.read_text(encoding="utf-8")))
+        for path in sorted(folder.glob("*.jsonl"))
+    }
+
+
+def sort(sessions):
+    return sorted(itertools.chain(*sessions.values()), key=lambda grade: grade["graded_at"])
+
+
+def parse_session(text):
+    # Not splitlines(): it also cuts at the rare line ends of a pasted note, and JSON writes them as they are.
+    lines = [json.loads(line) for line in io.StringIO(text)]
     for line in lines:
-        if line.keys() != set(KEPT):
-            raise ValueError(f"a line needs exactly: {', '.join(KEPT)}")
-        to_grade(to_line(line))
+        if wrong := line.keys() ^ set(KEPT):
+            # The name of a field that is not known is not shown: it can be a private text.
+            missing = [name for name in KEPT if name not in line]
+            named = [*(["a field that is not known"] if wrong - set(missing) else []), *missing]
+            raise ValueError(f"{', '.join(named)}: a line needs exactly {', '.join(KEPT)}")
+        if several := [name for name in KEPT if isinstance(line[name], list | dict)]:
+            raise ValueError(f"{', '.join(several)}: one value, not several")
+        if to_grade(to_line(line))["harm"] != (line["harm"] or None):
+            raise ValueError("harm must hold its kinds with a space between them, the worst first, like price product")
     return lines
 
 
@@ -162,10 +177,9 @@ def save_session(folder, reader, now, grades):
     first = f"{now[:10]}-{reader}"
     names = itertools.chain([first], (f"{first}-{place}" for place in itertools.count(2)))
     path = next(path for name in names if not (path := folder / f"{name}.jsonl").exists())
-    with path.open("x", encoding="utf-8") as file:
-        for grade in grades:
-            line = grade | {"reader": reader, "graded_at": now, "rule_sha256": hash_rule()}
-            file.write(json.dumps({name: line[name] for name in KEPT}, ensure_ascii=False) + "\n")
+    lines = [grade | {"reader": reader, "graded_at": now, "rule_sha256": hash_rule()} for grade in grades]
+    text = "".join(json.dumps({name: line[name] for name in KEPT}, ensure_ascii=False) + "\n" for line in lines)
+    write_whole(path, lambda draft: draft.write_text(text, encoding="utf-8"))  # a cut file would stop each command
     return path
 
 

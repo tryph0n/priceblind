@@ -1,5 +1,7 @@
 """The models of models.toml: what each block must hold, and what a reply costs."""
 
+import datetime
+import json
 import os
 import re
 import tomllib
@@ -29,6 +31,9 @@ def load():
     settings = read(SETTINGS, lambda path: tomllib.loads(path.read_text(encoding="utf-8")))
     if missing := {"prices_read", "dollars_for_a_euro", "models"} - settings.keys():
         raise Stop(f"{SETTINGS} needs: {', '.join(sorted(missing))}")
+    if type(settings["prices_read"]) is not datetime.date:
+        raise Stop(f"{SETTINGS}: prices_read must be a date without quotes, such as 2026-12-26")
+    settings = json.loads(json.dumps(settings, default=str))  # a date is text in a call, in a log and on the page
     for name, block in settings["models"].items():
         check_block(name, block)
     return settings
@@ -85,7 +90,7 @@ def read_variable(name, variable):
         return value
     raise Stop(
         f"{name}: {variable} is not set. Write the line {variable}=... in a file outside this repository that only"
-        " you can read, then type: uv run --env-file FILE --group bench python -m benchmarks.run ..."
+        " you can read, then begin your command with: uv run --env-file FILE --group bench"
     )
 
 

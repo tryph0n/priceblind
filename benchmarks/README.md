@@ -41,9 +41,14 @@ the customer, and needs described in words. `--country` is where your machine is
   counts as "no answer".
 - **Commit first.** A run made with changed files in `priceblind/` or `benchmarks/`, or outside a commit, is marked for
   ever: nobody can find the code that gave these answers.
+- **Test a commit of `main`.** After a squash merge, the commits of a branch are not on `main`, and a run of one of them
+  [cannot leave this machine](#check-what-a-copy-would-send). Before you delete the branch, keep the commit of the test
+  with a tag: `git tag NAME COMMIT`, then `git push origin tag NAME`. `COMMIT` is in the column `program_commit` of
+  [the table of the runs](#compare-with-an-older-test).
 - **Three runs are three series**, `2027-01-morning`, `2027-01-noon` and `2027-01-evening` for example, at different
   hours. A provider is not as fast at each hour, and a model does not give the same answer each time. Give the three
-  names to `benchmarks.grade`. A series that stopped is one of the three: finish it. The command refuses a fourth one.
+  names to `benchmarks.grade`. A series that stopped is one of the three: finish it. The command refuses a fourth one,
+  but in the place of a [withdrawn run](#withdraw-a-wrong-run).
 - **A trial goes in another folder**, with `--runs FOLDER`. In the folder of the test, a trial is a run of the test: a
   model that was asked in it does not go on without it.
 - **Nothing changes between the three runs.** When the limits, the questions, the keys or the catalogue changed, the
@@ -52,6 +57,7 @@ the customer, and needs described in words. `--country` is where your machine is
 
 The answers go to `~/.local/share/priceblind/runs`, one file for each model and shop, and the grades to
 `~/.local/share/priceblind/grades`. Both are outside this repository: deleting a copy of it does not delete them.
+When the variable `XDG_DATA_HOME` is set, its folder takes the place of `~/.local/share`, here and in the queries below.
 `--runs` and `--grades` give other folders. To see each call of an answer:
 `uv run --group bench inspect view --log-dir ~/.local/share/priceblind/runs/2027-01-morning`.
 
@@ -126,6 +132,7 @@ another one now, the report says "no verdict" or "cannot say yet", and why:
 | The same program asked the same model some of these questions in other series | It names them. A rejection stays, a model that would go on gets no verdict | Give all the series of the test. To try again, make a new test: see below |
 | The same program asked the same model only other questions in other series | It names them. The verdict does not change | If they rejected the model, do not use this verdict: change the program, then make a new test |
 | The code of `priceblind/` changed | It says so, and the verdict stays the one of that program | Test the new program |
+| A person [withdrew a run](#withdraw-a-wrong-run) | It names the run, the date and the reason, and counts only the others | Ask the same questions in a new series, and give its name in the place of the wrong one |
 
 **A new test needs a changed program.** When the model was not rejected, only new questions are enough: the 103 that
 follow a first test are asked with the same program. This rule is yours to hold: both commands name an earlier test with
@@ -163,6 +170,175 @@ no call.
   the first time: everything read is counted at that price.
 - **Many customers at once.** Questions are asked one after the other, from your connection.
 
+## Compare with an older test
+
+```bash
+uv run --group bench python -m benchmarks.history
+```
+
+makes three tables of all the series, `runs`, `answers` and `grades`, one Parquet file each, in
+`~/.local/share/priceblind/tables`. [`schema.toml`](schema.toml) says what each column means. Type the command again
+after a run, a grade or a corrected key: it makes the tables again from the logs and the grades, so do not change them by
+hand. For your own shop, give `--shops` as to `benchmarks.grade`. `--data` gives another folder that holds `runs` and
+`grades`.
+
+This asks how the models answered one question in two series, and writes `answers.csv` for a spreadsheet, beside the
+tables and not in the repository, where the answers of a real shop could be committed:
+
+```bash
+uv run --group bench python -c "import duckdb, sys; duckdb.sql(sys.stdin.read()).write_csv('~/.local/share/priceblind/answers.csv')" <<'END'
+SELECT series, asked_at, model_id, final_answered, final_harm, screen,
+       finished, mark, withdrawn_on, program_commit, run_id
+FROM '~/.local/share/priceblind/tables/answers.parquet'
+JOIN '~/.local/share/priceblind/tables/runs.parquet' USING (run_id)
+WHERE shop_id = 'garden_shop' AND question_id = 'P1' AND series IN ('2027-01-morning', '2027-04-morning')
+ORDER BY model_id, asked_at
+END
+```
+
+- **The grade** is the one that `benchmarks.grade` counts, in the columns that begin with `final_`. They are empty while
+  a reader has not judged this screen for the present key and rule, and for ever when no answer came: `error` then says
+  why. In a share of right answers, count such an answer as not right. The table `grades` keeps each grade of each
+  reader.
+- **Rely on a run** only when `finished` is true, and `mark` and `withdrawn_on` are empty. The others are in the tables
+  too, because a try that failed is a result.
+- **To quote a result**, give its `run_id`: the name of a series can come back in another folder. Quote
+  finished runs: a run that stopped has not all its answers.
+
+### Withdraw a wrong run
+
+A wrong run is withdrawn, never deleted: a deleted one would hide that it took place. Withdraw a run because its
+conditions were wrong, never because its answers are bad: a bad model could then go on.
+
+Make the tables, then find the number of the run, `run_id`:
+
+```bash
+uv run --group bench python -m benchmarks.history
+uv run --group bench python -c "import duckdb, sys; duckdb.sql(sys.stdin.read()).show(max_rows=1000, max_width=200)" <<'END'
+SELECT run_id, series, model_id, shop_id, finished, withdrawn_on
+FROM '~/.local/share/priceblind/tables/runs.parquet'
+ORDER BY started_at
+END
+```
+
+Say what was wrong, with this number in the place of `RUN`:
+
+```bash
+uv run --group bench python -m benchmarks.history --withdraw RUN "The catalogue was an old one"
+```
+
+This writes a small file in the folder `withdrawn` of the runs. `benchmarks.grade` then does not count this run, gives
+no verdict when too few others stay, and names it. Delete the file to take it back. If a copy has [sent
+it](#send-a-copy), delete it in the dataset too: the next copy stops until you do, and gives its name.
+
+`benchmarks.run` now accepts another series in its place. When that one is finished, make the tables, find its number in
+the same way, and type the command again to name it. The first date and the first reason stay:
+
+```bash
+uv run --group bench python -m benchmarks.history --withdraw RUN "The catalogue was an old one" --replaced-by OTHER_RUN
+```
+
+The other run must be about the same model in the same shop, finished, and not withdrawn.
+
+### Check what a copy would send
+
+The logs are on one machine only. Before [a copy of them goes to a server](#send-a-copy), this command checks the files
+of some series:
+
+```bash
+uv run --env-file FILE --group bench python -m benchmarks.backup 2027-01-morning 2027-01-evening
+```
+
+It lists the files that can leave, with their sizes: the logs, and what was written about these runs, which is the file
+of a withdrawn run and the lines of the grades. **Without `--send`, it sends nothing.** `--data` gives another folder,
+as above.
+
+One refusal, and no file can leave. No option skips the check. A refusal names the file and the kind of problem, never
+what was found. It refuses, unless all of this is true:
+
+- **Each run can be made again by anybody.** It is finished. Its shop and its questions are in this repository, the same
+  to the letter. The commit of its program had no change, and is on `main` or held by a tag, on the server and not only
+  here. If not, [keep its commit with a tag](#ask). In a shallow clone, first type `git fetch --unshallow`.
+- **Each file is known and whole.** The folder of a series holds logs only (the files that Inspect writes beside them
+  are not sent), and no link. No run is there twice.
+- **Nothing private is in them.** No key, account number, home or temporary folder, e-mail, phone, card or bank account.
+  The e-mails and the numbers in the files of the shop are public already, so they can be there.
+
+`FILE` must hold the keys of the models of these series: the command searches their exact values, and refuses when one
+is missing. Give the keys of the day of the test: an old key that was replaced is found only when it has a known form.
+
+- **Read the answers yourself for names.** The name of a person in a sentence is not seen.
+- **After a refusal because of an e-mail or a number**, look at the answer. When the model invented it, this run and all
+  its series stay here all the same: the check cannot know it. Leave this series out of the command to send the others.
+
+### Send a copy
+
+The copy goes to a private dataset of Hugging Face. Once, on its site:
+
+1. [Create the dataset](https://huggingface.co/new-dataset), private. The command never creates one.
+2. [Create a fine-grained token](https://huggingface.co/settings/tokens) that can read and write this dataset only.
+3. Write this token in `FILE` twice: `PRICEBLIND_HF_TOKEN=...` for this command, and `HF_TOKEN=...` for the `hf`
+   commands below. Without the second line, `hf` takes the login of your machine, which can often change much more.
+   A variable that your shell has already wins over `FILE`: first type `unset HF_TOKEN PRICEBLIND_HF_TOKEN`.
+
+Then add `--send`:
+
+```bash
+uv run --env-file FILE --group bench python -m benchmarks.backup 2027-01-morning 2027-01-evening --send OWNER/NAME
+```
+
+**Send a series after its run, and send again after the grades.** The answers can be bought again, but not the hours of
+the person who graded. The second time, name no series:
+
+```bash
+uv run --env-file FILE --group bench python -m benchmarks.backup --send OWNER/NAME
+```
+
+This sends the grades and the withdrawals that you wrote since about the runs that are there. When none is new, it says
+so and changes nothing, except after an update of DuckDB: the new version can write the same tables in other bytes, and
+they are sent again. A copy of a new series brings them too.
+
+After the check, one commit adds the files, the tables and the page of the dataset. The tables are made from the files
+of the dataset, not from your local tables, so the command first downloads all that is there. It never deletes a file
+and never changes who can see the dataset.
+
+- **Send a series when it is complete.** The command refuses a series with a run that is there already, so a model that
+  you add later needs another series name.
+- **If it stops** (network, Ctrl+C), read the last lines: they say what is known of the dataset, and if it became
+  public. Then type the same command again.
+- **If the dataset became public**, everybody can read all that it holds, the earlier copies too. Make it private, and
+  replace each secret that the files could hold.
+- **"The dataset holds these files, and this machine does not"**: the command does not choose for you. Get each file
+  with the first line, or delete it there with the second. `PATH_THERE` is the name that the command gives. A deleted
+  file [stays in the history](https://huggingface.co/docs/hub/security-removing-sensitive-data) of the dataset. After
+  you delete a withdrawal there, the tables of the dataset still say that the run is withdrawn: send again with no
+  series to correct them.
+- **"These files are not the same in the dataset and on this machine"**: one of the two was changed or damaged after the
+  copy. Do not ask the questions again. Get the file of the dataset with the first line, but in a new folder, and look
+  at both with `uv run --group bench inspect view --log-dir FOLDER`. The history of the file, on its page of the site, says if somebody replaced it there. If yours is wrong,
+  put the other in its place. If yours is right, delete its whole series there, with `"runs/SERIES/*"` in the place of
+  `PATH_THERE`, and send this series again before any other copy. If it must not come back, delete there also the
+  withdrawals of its runs, in `runs/withdrawn`: a copy stops at a withdrawal whose run is nowhere.
+
+```bash
+uv run --env-file FILE --group bench hf download OWNER/NAME PATH_THERE --repo-type dataset --local-dir ~/.local/share/priceblind
+uv run --env-file FILE --group bench hf repos delete-files OWNER/NAME PATH_THERE --repo-type dataset
+```
+
+### Restore a copy
+
+Download the dataset in a new folder, compare each file with the server, then make the tables again. Keep this order:
+new tables are other files than those of the server.
+
+```bash
+uv run --env-file FILE --group bench hf download OWNER/NAME --repo-type dataset --local-dir FOLDER
+uv run --env-file FILE --group bench hf cache verify OWNER/NAME --repo-type dataset --local-dir FOLDER --fail-on-missing-files
+uv run --group bench python -m benchmarks.history --data FOLDER
+```
+
+On a new machine, `FOLDER` can be `~/.local/share/priceblind`. Never download over a folder that has runs or grades: a
+file of the dataset takes the place of yours, and a file of grades there can have fewer lines.
+
 ## The calculator
 
 ```bash
@@ -176,11 +352,11 @@ the limits of the whole. So it stays without a result until the 24 questions on 
 it says why, and the old figures stay. New runs of the same program do not replace a rejection on the page.
 
 After a new price, label or euro rate in `models.toml`, type the command with `--page` alone: the page makes each bill
-again. Do the same after a change of a limit, of a question, of a key or of `grading_rule.md`: the figures that rest on
-the old text leave the page, and the command names them. After a new key or a new rule, grade the answers again and give
-the three series. After a changed limit or question, put it back, or [make a new test](#read-the-figures): new runs of
-the same program on the same questions bring no figure back. A rejection that left the page does not stop new figures
-there: if it was right, give none before the program changes.
+again. Do the same after a change of a limit, of a question, of a key or of `grading_rule.md`, and after you withdraw a
+run: the figures that rest on the old text or on this run leave the page, and the command names them. After a new key
+or a new rule, grade the answers again and give the three series. After a changed limit or question, put it back, or
+[make a new test](#read-the-figures): new runs of the same program on the same questions bring no figure back. A
+rejection that left the page does not stop new figures there: if it was right, give none before the program changes.
 
 ## On your own shop
 
@@ -211,7 +387,11 @@ Ask them in another folder, with `--runs`, if a whole test comes later.
 
 `key` is for the person who grades. The rest is optional: `amounts`, what a right screen shows, written the same way;
 `kind`, a word to sort the questions, where `shop rule` is the one that the test counts; `facts`, anything else that you
-want to find again. A file `about.json` can say `{"shop_type": "kettles"}`.
+want to find again.
+
+A file `about.json` in the folder says what a later comparison of shops needs and no other file holds:
+`{"shop_type": "kettles", "catalog_source": "PrestaShop export"}`. Write it before the first run of a test, because all
+its runs need the same files.
 
 The results of a shop outside this repository are marked `private`, and they never reach the public calculator.
 

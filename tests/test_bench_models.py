@@ -103,3 +103,11 @@ def test_the_cost_with_and_without_the_cache():
 def test_without_a_price_for_the_cache_a_token_costs_what_a_new_one_does():
     tokens = {"input_tokens": 1000, "output_tokens": 50, "cache_read_tokens": 600, "cache_write_tokens": 300}
     assert models.dollars_billed(models.prices(BLOCK), tokens) == pytest.approx(0.0012)
+
+
+@pytest.mark.parametrize("day", ['"June"', "1798243200"], ids=["a text", "a number"])
+def test_the_day_of_the_prices_must_be_a_date(tmp_path, monkeypatch, day):
+    monkeypatch.setattr(models, "SETTINGS", tmp_path / "models.toml")
+    models.SETTINGS.write_text(f"prices_read = {day}\ndollars_for_a_euro = 1.25\n[models]\n", encoding="utf-8")
+    with pytest.raises(Stop, match="prices_read must be a date without quotes"):
+        models.load()

@@ -1,0 +1,542 @@
+import inspect
+import io
+import json
+import os
+import secrets
+import shutil
+import tempfile
+import traceback
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide these tests
+    pytest.importorskip("inspect_ai", reason="needs: uv sync --group bench")
+
+import duckdb
+import httpx2
+import test_bench_backup as checking
+import test_bench_grade as grading
+from huggingface_hub import DatasetCard, HfApi
+from huggingface_hub.errors import GatedRepoError, HfHubHTTPError, RepositoryNotFoundError
+from test_bench_backup import NOTE
+from test_bench_grade import BITS, FULL, NO_IDEA
+
+from benchmarks import backup, history, hub, logs
+from benchmarks.stop import Stop
+
+folder, answered, command, read_as = grading.folder, grading.answered, grading.command, grading.read_as
+here, published, run = checking.here, checking.published, checking.run
+NAME = "someone/history"
+MADE = {".gitattributes", "README.md", "tables/runs.parquet", "tables/answers.parquet", "tables/grades.parquet"}
+WITHDRAWAL = {"withdrawn_on": "2027-07-01", "withdrawn_reason": "An old catalogue", "replaced_by": None}
+
+
+class Service:
+    """The false server: one dataset, the files of each of its commits, and the tokens that it was shown."""
+
+    def __init__(self):
+        self.private, self.commits, self.tokens = True, [{".gitattributes": b""}], []
+        self.names = [NAME]  # the last one is that of today, and the server still answers to the others
+        # What takes place on the server or on the way, at three moments of a copy.
+        self.when_asked = self.before_commit = self.after_commit = lambda: None
+
+    @property
+    def files(self):
+        return self.commits[-1]
+
+    @property
+    def head(self):
+        return f"commit-{len(self.commits)}"
+
+    def change(self, files):
+        self.commits.append(self.files | files)
+
+    def delete(self, name):
+        self.commits.append({one: content for one, content in self.files.items() if one != name})
+
+
+class FalseApi:
+    """HfApi in front of the false server."""
+
+    service: Service
+
+    def __init__(
+        self, endpoint=None, token=None, library_name=None, library_version=None, user_agent=None, headers=None
+    ):
+        self.token = token
+
+    def dataset_info(self, repo_id, *, revision=None, timeout=None, files_metadata=False, expand=None, token=None):
+        self.service.tokens.append(token or self.token)
+        self.service.when_asked()
+        if repo_id not in self.service.names:
+            raise fail(404, RepositoryNotFoundError)
+        siblings = [SimpleNamespace(rfilename=name) for name in self.service.files]
+        return SimpleNamespace(
+            id=self.service.names[-1], private=self.service.private, sha=self.service.head, siblings=siblings
+        )
+
+    def snapshot_download(
+        self,
+        repo_id,
+        *,
+        repo_type=None,
+        revision=None,
+        cache_dir=None,
+        local_dir=None,
+        etag_timeout=10,
+        force_download=False,
+        token=None,
+        local_files_only=False,
+        allow_patterns=None,
+        ignore_patterns=None,
+        max_workers=8,
+        tqdm_class=None,
+        dry_run=False,
+    ):
+        self.service.tokens.append(token or self.token)
+        assert repo_id in self.service.names and (repo_type, revision) == ("dataset", self.service.head)
+        for name, content in self.service.files.items():
+            put(Path(local_dir) / name, content)
+
+    def create_commit(
+        self,
+        repo_id,
+        operations,
+        *,
+        commit_message,
+        commit_description=None,
+        token=None,
+        repo_type=None,
+        revision=None,
+        create_pr=None,
+        num_threads=5,
+        parent_commit=None,
+        run_as_future=False,
+    ):
+        self.service.tokens.append(token or self.token)
+        self.service.before_commit()
+        assert repo_id in self.service.names and repo_type == "dataset"
+        if parent_commit != self.service.head:
+            raise fail(412)
+        self.service.change({one.path_in_repo: one.path_or_fileobj for one in operations})
+        self.service.after_commit()
+        return SimpleNamespace(oid=self.service.head)
+
+
+def fail(status, kind=HfHubHTTPError):
+    """An error of the server. Its text quotes the request, as those of the real one can."""
+    request = httpx2.Request("POST", "https://huggingface.co")
+    return kind(f"Refused: {os.environ[hub.TOKEN]}", response=httpx2.Response(status, request=request))
+
+
+def raising(error):
+    def stop():
+        raise error
+
+    return stop
+
+
+def put(path, content):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content)
+
+
+@pytest.fixture
+def service(monkeypatch):
+    """The false server in place of the real one, for a machine that has a login too."""
+    monkeypatch.setattr(FalseApi, "service", Service(), raising=False)
+    monkeypatch.setattr(hub, "HfApi", FalseApi)
+    monkeypatch.setenv("HF_TOKEN", "the login of this machine")
+    monkeypatch.setenv(hub.TOKEN, f"hf_{secrets.token_hex(16)}")
+    return FalseApi.service
+
+
+@pytest.fixture
+def send(service, folder, monkeypatch, capsys):
+    """Type the command. Return its exit status and all that it displays, which never holds the token."""
+
+    def type_it(*series, to=("--send", NAME)):
+        monkeypatch.setattr("sys.argv", ["backup", *series, "--data", str(folder), *to])
+        token, status, trace = os.environ.get(hub.TOKEN), None, ""
+        try:
+            backup.main()
+        except SystemExit as end:
+            status, trace = end.code, "".join(traceback.format_exception(end))
+        shown = capsys.readouterr().out + trace
+        assert not token or token not in shown
+        return status, shown
+
+    return type_it
+
+
+@pytest.fixture
+def withdraw(folder):
+    """Write the file of a withdrawn run. Return its name in the data."""
+
+    def write(series, **said):
+        [(found, _)] = logs.read_series(folder / "runs" / series)
+        name = f"runs/withdrawn/{found['run_id']}.json"
+        put(folder / name, json.dumps(WITHDRAWAL | said).encode())
+        return name
+
+    return write
+
+
+def ask(files, query):
+    """The rows of a query on the tables of the dataset, with {runs}, {answers} and {grades} in place of the files."""
+    with tempfile.TemporaryDirectory() as folder:
+        for name in history.TABLES:
+            put(Path(folder) / f"{name}.parquet", files[f"tables/{name}.parquet"])
+        return duckdb.sql(query.format(**{name: f"'{folder}/{name}.parquet'" for name in history.TABLES})).fetchall()
+
+
+@pytest.mark.parametrize("name", ["__init__", "dataset_info", "snapshot_download", "create_commit"])
+def test_the_false_service_has_the_calls_of_the_real_one(name):
+    false, real = (inspect.signature(getattr(api, name)).parameters.values() for api in (FalseApi, HfApi))
+    public = [(one.name, one.kind, one.default) for one in real if not one.name.startswith("_")]
+    assert [(one.name, one.kind, one.default) for one in false] == public
+
+
+def test_without_the_option_the_service_is_asked_nothing(run, send, service):
+    run()
+    status, shown = send("morning", to=())
+    assert status is None and "Nothing was sent" in shown
+    assert not service.tokens and len(service.commits) == 1
+
+
+def test_with_no_series_and_no_dataset_the_service_is_asked_nothing(send, service):
+    assert send(to=())[0] == 2 and not service.tokens
+
+
+def test_a_copy_is_one_commit_of_the_bytes_that_were_read_and_of_tables_made_from_them(run, send, service):
+    path = run()
+    content = path.read_bytes()
+    service.when_asked = lambda: path.write_bytes(b"another log")
+    status, shown = send("morning")
+    assert status is None and f"in {NAME}, which is private, in the commit commit-2" in shown
+    assert len(service.commits) == 2 and service.files.keys() == MADE | {f"runs/morning/{path.name}"}
+    assert service.files[f"runs/morning/{path.name}"] == content
+    screens = "SELECT log_file, screen FROM {runs} JOIN {answers} USING (run_id) ORDER BY question_id DESC"
+    assert ask(service.files, screens) == [(f"morning/{path.name}", BITS), (f"morning/{path.name}", NO_IDEA)]
+    assert set(service.tokens) == {os.environ[hub.TOKEN]}
+
+
+def test_each_table_is_a_subset_in_the_card_of_the_dataset(run, send, service):
+    run()
+    send("morning")
+    card = DatasetCard(service.files["README.md"].decode())
+    subsets = {one["config_name"]: one["data_files"] for one in card.data.to_dict()["configs"]}
+    assert subsets == {name: f"tables/{name}.parquet" for name in ("runs", "answers", "grades")}
+    assert set(subsets.values()) <= service.files.keys()
+
+
+def read_all(files):
+    """All the words of these files, unpacked."""
+    for name, content in files.items():
+        if name.endswith(".eval"):
+            with zipfile.ZipFile(io.BytesIO(content)) as archive:
+                yield from (archive.read(one).decode() for one in archive.namelist())
+        elif not name.endswith(".parquet"):
+            yield content.decode()
+    for name in history.TABLES:
+        yield str(ask(files, f"FROM {{{name}}}"))
+
+
+def test_nothing_of_a_shop_from_elsewhere_is_sent(run, read_as, withdraw, send, service, folder, monkeypatch):
+    run()
+    questions = folder / "tools/questions.json"
+    public = questions.read_text(encoding="utf-8")
+    lamp = {"id": "D3", "question": "How much is the hidden lamp?", "key": "The hidden lamp is 5 €."}
+    questions.write_text(json.dumps([lamp]), encoding="utf-8")
+    run("evening", "Our hidden lamp is 6 €.", shop_id="hidden_shop")
+    questions.write_text(public, encoding="utf-8")
+    read_as("1", {"lamp": [*FULL[:4], "A hidden note"], "": [*FULL[:4], NOTE]}, "morning", "evening")
+    withdraw("evening", withdrawn_reason="A hidden reason")
+    monkeypatch.setattr("sys.argv", ["history", "--data", str(folder), "--shops", str(folder / "tools")])
+    history.main()
+    here = {name: (folder / name).read_bytes() for name in MADE if name.startswith("tables/")}
+    assert "hidden" in "".join(read_all(here))
+    assert send("morning")[0] is None
+    sent = "\n".join(read_all(service.files))
+    assert "hidden" not in sent and NOTE in sent
+    assert ask(service.files, "SELECT series FROM {runs}") == [("morning",)]
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        pytest.param({"private": False}, f"{NAME} is public: everybody can read all that it holds", id="public"),
+        pytest.param({"private": None}, f"{NAME} does not say if it is private", id="maybe public"),
+        pytest.param({"head": None}, "does not say its last commit", id="no commit to put this one after"),
+        pytest.param(
+            {"when_asked": raising(httpx2.ConnectError("no network"))}, "cannot be read (ConnectError)", id="no network"
+        ),
+    ],
+)
+def test_a_dataset_that_is_not_surely_private_and_known_gets_nothing(run, send, service, monkeypatch, change, problem):
+    run()
+    for name, value in change.items():
+        monkeypatch.setattr(Service if name == "head" else service, name, value)
+    status, _ = send("morning")
+    assert problem in status and status.endswith("\nNothing was sent") and len(service.commits) == 1
+
+
+def test_a_dataset_that_does_not_exist_is_not_created(run, send, service):
+    run()
+    status, _ = send("morning", to=("--send", "someone/other"))
+    assert "There is no dataset someone/other, or this token cannot see it, or the token is wrong" in status
+    assert status.endswith("\nNothing was sent") and len(service.commits) == 1
+
+
+@pytest.mark.parametrize("value", [None, ""], ids=["missing", "empty"])
+def test_without_its_token_the_login_of_this_machine_is_not_used(run, send, service, monkeypatch, value):
+    run()
+    monkeypatch.delenv(hub.TOKEN) if value is None else monkeypatch.setenv(hub.TOKEN, value)
+    status, _ = send("morning")
+    assert f"{hub.TOKEN} is not set" in status and status.endswith("\nNothing was sent")
+    assert not service.tokens
+
+
+def test_a_run_that_the_dataset_holds_is_not_sent_again(run, send, service):
+    path = run()
+    send("morning")
+    status, _ = send("morning")
+    assert f"runs/morning/{path.name}\n\nThe dataset holds these runs already" in status
+    assert status.endswith("\nNothing was sent") and len(service.commits) == 2
+
+
+def test_the_same_run_under_another_name_is_refused(run, send, service, folder):
+    path = run()
+    send("morning")
+    shutil.copytree(path.parent, folder / "runs/copy")
+    status, _ = send("copy")
+    assert "would hold the same run twice" in status and len(service.commits) == 2
+
+
+def test_a_log_that_is_not_the_same_in_the_dataset_stops_the_copy_without_the_advice_to_pay_again(run, send, service):
+    path = run()
+    send("morning")
+    name = f"runs/morning/{path.name}"
+    service.change({name: path.read_bytes()[:100]})
+    run("evening")
+    status, _ = send("evening")
+    assert f"{name}\n\nThese files are not the same in the dataset and on this machine" in status
+    assert "paid" not in status and status.endswith("\nNothing was sent") and len(service.commits) == 3
+
+
+def test_files_of_the_dataset_that_do_not_all_arrive_give_no_tables(run, send, service, monkeypatch):
+    run()
+    send("morning")
+    run("evening")
+    monkeypatch.setattr(FalseApi, "snapshot_download", lambda *given, **more: None)
+    status, _ = send("evening")
+    assert "did not all arrive, such as " in status and len(service.commits) == 2
+
+
+@pytest.mark.parametrize(
+    ("error", "way"),
+    [
+        pytest.param(lambda: httpx2.ReadError("cut"), "(ReadError). Try again", id="lost network"),
+        pytest.param(
+            lambda: fail(403, GatedRepoError), "(GatedRepoError 403). This token has no access", id="access on request"
+        ),
+    ],
+)
+def test_files_of_the_dataset_that_cannot_be_read_stop_the_copy_with_the_right_advice(
+    run, send, service, monkeypatch, error, way
+):
+    run()
+    monkeypatch.setattr(FalseApi, "snapshot_download", lambda *given, **more: raising(error())())
+    assert way in send("morning")[0] and len(service.commits) == 1
+
+
+def test_a_dataset_renamed_during_the_copy_is_given_with_its_new_name(run, send, service):
+    run()
+    service.after_commit = lambda: service.names.append("someone/renamed")
+    status, shown = send("morning")
+    assert status is None and "in someone/renamed, which is private" in shown
+
+
+def test_another_copy_at_the_same_time_stays_whole_and_stops_this_one(run, send, service):
+    run()
+    service.before_commit = lambda: service.change({"runs/noon/other.eval": b"a log"})
+    status, _ = send("morning")
+    assert f"HfHubHTTPError 412), and {NAME} has a new commit" in status and "Nothing was sent" not in status
+    assert service.files == {".gitattributes": b"", "runs/noon/other.eval": b"a log"}
+
+
+@pytest.mark.parametrize(
+    ("stop", "problem"),
+    [
+        pytest.param(KeyboardInterrupt, "Stopped from the keyboard", id="Ctrl+C"),
+        pytest.param(lambda: httpx2.ReadError("cut"), "The copy stopped (ReadError)", id="lost network"),
+        pytest.param(lambda: fail(403), "This token cannot write to it", id="a token that only reads"),
+    ],
+)
+def test_a_copy_that_stops_leaves_the_dataset_as_it_was_and_can_start_again(run, send, service, stop, problem):
+    path = run()
+
+    def cut():
+        raise stop()
+
+    service.before_commit = cut
+    status, _ = send("morning")
+    assert problem in status and f"{NAME} is as it was" in status and len(service.commits) == 1
+    service.before_commit = lambda: None
+    assert send("morning")[0] is None and f"runs/morning/{path.name}" in service.files
+
+
+def test_a_copy_whose_answer_is_lost_is_not_said_to_be_absent(run, send, service):
+    run()
+    service.after_commit = raising(httpx2.ReadError("cut"))
+    assert f"{NAME} has a new commit" in send("morning")[0]
+    assert "The dataset holds these runs already" in send("morning")[0]
+
+
+def test_a_copy_that_the_server_no_longer_speaks_of_is_not_said_to_be_absent(run, send, service):
+    run()
+
+    def cut():
+        service.when_asked = raising(httpx2.ConnectError("no network"))
+        raise KeyboardInterrupt
+
+    service.before_commit = cut
+    assert f"Nothing says if {NAME} is still private, and this copy can be in it" in send("morning")[0]
+
+
+@pytest.mark.parametrize(
+    ("private", "problem"),
+    [
+        pytest.param(False, f"{NAME} IS PUBLIC, and the copy is in it", id="public"),
+        pytest.param(None, f"Nothing says if {NAME} is still private, and the copy is in it", id="maybe public"),
+    ],
+)
+def test_a_dataset_that_became_public_during_the_copy_is_an_error(run, send, service, private, problem):
+    run()
+    service.after_commit = lambda: setattr(service, "private", private)
+    status, shown = send("morning")
+    assert problem in status and "which is private" not in shown
+
+
+@pytest.mark.parametrize(
+    ("moment", "error", "what"),
+    [
+        pytest.param("after_commit", httpx2.ReadError("cut"), "The copy stopped (ReadError)", id="after the commit"),
+        pytest.param("before_commit", KeyboardInterrupt(), "Stopped from the keyboard", id="before the commit"),
+    ],
+)
+def test_a_dataset_that_became_public_is_named_when_the_copy_stops_too(run, send, service, moment, error, what):
+    run()
+
+    def publish_and_stop():
+        service.private = False
+        raise error
+
+    setattr(service, moment, publish_and_stop)
+    status, _ = send("morning")
+    assert f"{what}. {NAME} IS PUBLIC, and this copy can be in it" in status and "as it was" not in status
+
+
+def test_ctrl_c_before_the_copy_says_that_nothing_was_sent(run, send, service):
+    run()
+    service.when_asked = raising(KeyboardInterrupt())
+    assert send("morning")[0].endswith("Stopped from the keyboard. Nothing was sent") and len(service.commits) == 1
+
+
+def test_a_file_of_grades_keeps_the_lines_that_another_copy_sent(run, read_as, send, service, folder):
+    run()
+    run("evening", "Another screen", "And one more")
+    read_as("1", {"": [*FULL[:4], NOTE]}, "morning", "evening")
+    (session,) = (folder / "grades").glob("*.jsonl")
+    lines, name = session.read_bytes().splitlines(keepends=True), f"grades/{session.name}"
+    send("morning")
+    first = service.files[name].splitlines(keepends=True)
+    assert len(lines) == 4 and len(first) == 2
+    session.write_bytes(b"".join(line for line in lines if line not in first))
+    assert send("evening")[0] is None
+    assert sorted(service.files[name].splitlines(keepends=True)) == sorted(lines)
+    assert ask(service.files, "SELECT count(*) FROM {grades}") == [(4,)]
+
+
+def test_a_later_copy_brings_what_was_written_since_about_a_run_that_was_sent(
+    run, read_as, withdraw, send, service, folder, tmp_path, monkeypatch, capsys
+):
+    run()
+    name = withdraw("morning")
+    send("morning")
+    run("noon")
+    [(noon, _)] = logs.read_series(folder / "runs/noon")
+    withdraw("morning", replaced_by=noon["run_id"])
+    read_as("1", {"": [*FULL[:4], NOTE]}, "noon")
+    run("evening", "Another screen", "And one more")
+    assert send("evening")[0] is None
+    assert service.files[name] == (folder / name).read_bytes()
+    said = "SELECT series, replaced_by FROM {runs} ORDER BY started_at"
+    assert ask(service.files, said) == [("morning", noon["run_id"]), ("evening", None)]
+    assert ask(service.files, "SELECT DISTINCT note FROM {grades}") == [(NOTE,)]
+    restored = tmp_path / "restored"
+    for one, content in service.files.items():
+        put(restored / one, content)
+    (restored / "tables/runs.parquet").unlink()
+    monkeypatch.setattr("sys.argv", ["history", "--data", str(restored), "--shops", str(folder / "tools")])
+    history.main()
+    again = {f"tables/{one}.parquet": (restored / f"tables/{one}.parquet").read_bytes() for one in history.TABLES}
+    assert ask(again, said) == [("morning", noon["run_id"]), ("evening", None)]
+
+
+def test_with_no_series_only_what_was_written_since_is_sent_and_once(run, read_as, withdraw, send, service, folder):
+    run()
+    send("morning")
+    run("evening", "Another screen", "And one more")
+    read_as("1", {"": [*FULL[:4], NOTE]}, "morning", "evening")
+    (session,) = (folder / "grades").glob("*.jsonl")
+    name, before = withdraw("morning"), service.files
+    assert send()[0] is None
+    changed = {one for one, content in service.files.items() if content != before.get(one)}
+    assert changed == {name, f"grades/{session.name}", *(f"tables/{one}.parquet" for one in history.TABLES)}
+    assert ask(service.files, "SELECT series, withdrawn_reason FROM {runs}") == [("morning", "An old catalogue")]
+    assert ask(service.files, "SELECT count(*) FROM {grades}") == [(2,)]
+    status, _ = send()
+    assert "holds all the grades and withdrawals of its runs already" in status
+    assert status.endswith("\nNothing was sent") and len(service.commits) == 3
+
+
+def test_with_no_series_a_dataset_without_a_run_gets_no_empty_tables(run, send, service):
+    run()
+    assert "The dataset holds no run yet" in send()[0] and len(service.commits) == 1
+
+
+def test_a_secret_written_since_about_a_run_that_was_sent_stops_the_copy(run, withdraw, send, service):
+    run()
+    send("morning")
+    account = os.environ["EXAMPLE_ACCOUNT"]
+    name = withdraw("morning", withdrawn_reason=f"Paid by {account}")
+    status, shown = send()
+    assert f"{name}: it holds the value of EXAMPLE_ACCOUNT (in its text)" in status and account not in shown
+    assert status.endswith("\nNothing was sent") and len(service.commits) == 2
+
+
+def test_a_key_is_asked_for_only_when_something_new_is_about_a_run_that_was_sent(run, withdraw, folder, monkeypatch):
+    path = run()
+    put(folder / "held/runs/morning" / path.name, path.read_bytes())
+    monkeypatch.delenv("EXAMPLE_API_KEY")
+    assert backup.check_later_notes(folder, folder / "held") == {}
+    withdraw("morning")
+    with pytest.raises(Stop, match="EXAMPLE_API_KEY is not set"):
+        backup.check_later_notes(folder, folder / "held")
+
+
+def test_a_withdrawal_taken_back_here_stops_the_copy_until_it_is_deleted_there(run, withdraw, send, service, folder):
+    run()
+    name = withdraw("morning")
+    send("morning")
+    (folder / name).unlink()
+    status, _ = send()
+    assert f"{name}\n\nThe dataset holds these files, and this machine does not. Get them from" in status
+    assert "or delete them there by hand" in status and len(service.commits) == 2
+    service.delete(name)
+    assert send()[0] is None
+    assert ask(service.files, "SELECT count(*), count(withdrawn_on) FROM {runs}") == [(1, 0)]

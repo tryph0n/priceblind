@@ -1,10 +1,11 @@
-"""What ends a command of this folder with one line for the person who typed it."""
+"""How a command of this folder ends with one line for the person who typed it, and reads and writes its files."""
 
 import csv
 import os
 import signal
 import sys
 from contextlib import contextmanager
+from pathlib import Path
 
 
 class Stop(Exception):
@@ -46,6 +47,11 @@ def say(text, screen):
     return True
 
 
+def whole_path(text):
+    """A folder that a person types, for argparse: `~` and `..` are followed once, here."""
+    return Path(text).expanduser().resolve()
+
+
 def read(path, parse):
     """Every file that a person can write comes through here: one plain message when it is missing or broken."""
     try:
@@ -54,3 +60,13 @@ def read(path, parse):
         raise Stop(
             f"{path} cannot be used. Is it there, in UTF-8, without a typing mistake? {type(error).__name__}: {error}"
         ) from None
+
+
+def write_whole(path, write):
+    """Put a file in place in one move: a stop or a full disk leaves the old file, never half of the new one.
+
+    write: gets the draft beside the file, and writes it.
+    """
+    draft = path.with_suffix(".tmp")
+    write(draft)
+    os.replace(draft, path)

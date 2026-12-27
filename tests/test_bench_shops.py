@@ -18,11 +18,20 @@ def test_a_folder_is_enough_to_test_a_shop(folder):
     found = shops.ShopFolder(folder)
     assert found.questions == [QUESTION]
     assert found.facts["shop_files_sha256"].keys() == {"shop.toml", "catalog.csv", "questions.json"}
-    assert (found.facts["shop_source"], found.facts["shop_language"], found.facts["shop_products"]) == (
-        "private",
-        "en",
-        7,
-    )
+    expected = {
+        "shop_source": "private",
+        "shop_language": "en",
+        "shop_products": 7,
+        "shop_type": None,
+        "catalog_source": None,
+    }
+    assert {name: found.facts[name] for name in expected} == expected
+
+
+def test_an_empty_text_of_about_json_is_not_known_either(folder):
+    (folder / "about.json").write_text('{"shop_type": "", "catalog_source": "WooCommerce"}', encoding="utf-8")
+    facts = shops.ShopFolder(folder).facts
+    assert (facts["shop_type"], facts["catalog_source"]) == (None, "WooCommerce")
 
 
 def test_only_a_shop_of_this_repository_is_public(folder):

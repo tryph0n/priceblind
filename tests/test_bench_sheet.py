@@ -162,6 +162,13 @@ def save(folder, reader, when, **marks):
     return sheet.save_session(folder, reader, f"2027-06-22T{when}:00.000Z", [grade])
 
 
+def test_a_session_that_cannot_be_written_leaves_no_file_to_stop_the_next_command(tmp_path):
+    (tmp_path / "2027-06-22-reader-1.tmp").mkdir()  # the draft cannot be written
+    with pytest.raises(OSError):
+        save(tmp_path, "reader-1", "08:00")
+    assert not list(tmp_path.glob("*.jsonl"))
+
+
 def test_a_correction_is_a_new_file_and_the_last_grade_of_each_reader_counts(tmp_path):
     first = save(tmp_path, "reader-1", "08:00", answered=0)
     before = first.read_bytes()
@@ -173,6 +180,12 @@ def test_a_correction_is_a_new_file_and_the_last_grade_of_each_reader_counts(tmp
         an_answer("D1", "s", "k") | {"screen_sha256": "s"}, sheet.by_screen(sheet.load_grades(tmp_path))
     )
     assert {reader: grade["answered"] for reader, grade in found.items()} == {"reader-1": 2, "reader-10": 1}
+
+
+def test_a_note_with_a_rare_line_end_is_read_back(tmp_path):
+    """U+2028 and U+0085 come with a text that is pasted."""
+    save(tmp_path, "reader-1", "08:00", note="one\u2028two\u0085three")
+    assert [grade["note"] for grade in sheet.load_grades(tmp_path)] == ["one\u2028two\u0085three"]
 
 
 def test_a_file_of_grades_holds_the_names_of_the_record_of_all_the_tests(tmp_path):

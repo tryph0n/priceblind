@@ -74,8 +74,8 @@ def test_a_failed_answer_is_finished_whatever_the_provider_sent(ask_all):
     asked, found, answers = ask_all(TimeoutError(), odd)
     assert len(asked) == 2 and found["finished"]
     assert [(row["screen"], row["error"], row["cost_usd"], row["input_tokens"]) for row in answers] == [
-        (None, "TimeoutError", 0, None),
-        (None, "AttributeError", 0, None),
+        (None, "TimeoutError", None, None),
+        (None, "AttributeError", None, None),
     ]
     asked, _, again = ask_all()
     assert not asked and again == answers
@@ -86,6 +86,19 @@ def test_a_reply_without_an_answer_keeps_its_price_and_not_its_words(ask_all):
     _, _, (_, last) = ask_all(reply("Yes."), filtered)
     assert (last["screen"], last["cost_usd"]) == (None, pytest.approx(0.1))
     assert [(call["model_served"], call["output_tokens"]) for call in last["calls"]] == [("small-1-2512", 100)]
+
+
+@pytest.mark.parametrize(
+    "early, late",
+    [((1, False), (2, False)), ((2, False), (2, True))],
+    ids=["before an answer", "before the end of the log"],
+)
+def test_a_copy_that_is_older_than_the_last_answers_does_not_replace_them(early, late):
+    def row(series, count, finished):
+        return {"run_id": "r", "series": series, "log_file": f"{series}/a.eval", "finished": finished}, [{}] * count
+
+    first, last = row("2027-06", *early), row("2027-06.bak", *late)
+    assert logs.without_copies([first, last]) == logs.without_copies([last, first]) == [last]
 
 
 def test_a_killed_run_goes_on_from_all_its_answers_and_counts_once(tmp_path):
@@ -110,6 +123,7 @@ def test_a_killed_run_goes_on_from_all_its_answers_and_counts_once(tmp_path):
     ((found, answers),) = logs.read_series(folder)
     assert (asked, found["finished"], len(answers)) == (["Can I pay in cash?"], True, 2)
     assert [path.name for path in folder.glob("*.eval")] == [Path(found["log_file"]).name]
+    assert found["run_id"] == killed["run_id"]
 
 
 def test_the_same_screen_has_another_link_to_its_grades_in_another_shop():
@@ -122,3 +136,11 @@ def test_a_file_that_is_not_a_log_is_named(tmp_path):
     path.write_bytes(b"not a log")
     with pytest.raises(Stop, match=r"broken.eval cannot be read .* move it out of the folder of the runs"):
         logs.read_run(path)
+
+
+def test_a_log_is_read_from_the_bytes_that_were_given_and_not_from_the_file_again(ask_all, tmp_path):
+    _, found, answers = ask_all(reply("Yes."), reply("No."))
+    path = tmp_path / found["log_file"]
+    content = path.read_bytes()
+    path.write_bytes(b"changed since")
+    assert logs.read_run(path, content) == (found, answers)

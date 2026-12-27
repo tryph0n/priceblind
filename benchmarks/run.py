@@ -9,15 +9,14 @@ import os
 import platform
 import re
 import shlex
-import subprocess
 import sys
 from pathlib import Path
 
-from benchmarks import basis, logs, models, shops
+from benchmarks import basis, logs, models, schema, shops, withdrawals
 from benchmarks.recorder import Budget, Recorder
+from benchmarks.repository import git
 from benchmarks.stop import Stop, note_interrupt, say
 
-REPOSITORY = Path(__file__).resolve().parents[1]
 CODE = ("priceblind", "benchmarks")
 # The plan of the test: each question alone, in a new conversation. A new plan, a new number.
 PROTOCOL = "single-questions 1"
@@ -63,6 +62,8 @@ def repeat_folders(given):
 def series(text):
     if not re.fullmatch(r"\w[\w.-]*", text):
         raise argparse.ArgumentTypeError("letters, digits, '-', '_' and '.' only: it is the name of a folder")
+    if text.lower() == withdrawals.PLACE:  # some systems give one folder for both writings
+        raise argparse.ArgumentTypeError(f"{text} is the folder of the withdrawn runs: give another name")
     return text
 
 
@@ -89,15 +90,25 @@ def prepare(given, folder):
     if problem := logs.mark(program):
         print(f"MARKED, not to be published: {problem}")
     before = {(run["model"], run["shop_id"]): (run, answers) for run, answers in logs.read_series(folder)}
-    others, tests = logs.read_others(folder.parent, [folder]), []
+    others = logs.read_others(folder.parent, [folder])
+    withdrawn = withdrawals.load(folder.parent, [*others, *before.values()])
+    others, tests = withdrawals.leave_out(others, withdrawn), []  # another run can take the place of a wrong one
     for shop in shops.load(given.shops):
+        if unknown := [f"{name} ({words})" for name, words in shops.ABOUT.items() if not shop.facts[name]]:
+            print(
+                f"{shop.id}: no later comparison will know {' and '.join(unknown)}. To say it, write"
+                f" {shop.path / 'about.json'} before the first run of a test: all its runs need the same files"
+            )
         for name, block in blocks.items():
             facts = program | shop.facts | describe_model(name, block, settings)
             run, answers = before.get((name, shop.id), (None, []))
+            if run and run["run_id"] in withdrawn:
+                raise Stop(f"{name} in {shop.id}: the run of this series is withdrawn. Give another name of series")
             tried = [*others, (run, answers)] if answers else others
             refuse_second_try(facts, shop.questions, tried, plan["runs"] if answers else plan["runs"] - 1)
             if run:
                 facts = go_on(run, facts)
+            schema.check_facts(facts, f"{name} in models.toml, or {shop.path / 'about.json'}")
             tests.append((shop, connected[name], facts, answers))
     return tests
 
@@ -167,12 +178,13 @@ def describe_model(name, block, settings):
         "model_id": block["model_id"],
         "model_asked": block["name"],
         "model_options": block["options"],
+        "model_pinned": block.get("pinned", False),
         "timeout": block.get("timeout"),
         "provider": block["provider"],
         "provider_terms": block.get("terms"),
         "host": models.host(block),
         "serving": block.get("serving"),
-        "price_seen_on": settings["prices_read"].isoformat(),
+        "price_seen_on": settings["prices_read"],
         **models.prices(block),
     }
 
@@ -199,15 +211,6 @@ def describe_machine(country):
         "memory_gb": memory and round(memory / 1e9),
         "country": country,
     }
-
-
-def git(*words):
-    """What git answers, or None: not installed, or no repository here."""
-    try:
-        done = subprocess.run(["git", "-C", REPOSITORY, *words], capture_output=True, text=True, check=True)
-    except (OSError, subprocess.CalledProcessError):
-        return None
-    return done.stdout
 
 
 if __name__ == "__main__":

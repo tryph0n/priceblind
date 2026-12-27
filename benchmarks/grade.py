@@ -8,11 +8,10 @@ uv run --group bench python -m benchmarks.grade --page       # after a new price
 import argparse
 import json
 from functools import partial
-from pathlib import Path
 
-from benchmarks import advice, basis, calculator, figures, logs, models, report, sheet, shops
+from benchmarks import advice, basis, calculator, figures, logs, models, report, sheet, shops, withdrawals
 from benchmarks.recorder import now
-from benchmarks.stop import Stop
+from benchmarks.stop import Stop, whole_path
 
 GRADES = logs.DATA / "grades"
 SAME_NAME = ("shop_id", "host", "model_asked")
@@ -21,37 +20,45 @@ SAME_NAME = ("shop_id", "host", "model_asked")
 def main():
     given = read_command()
     try:
-        folders = [given.runs / series for series in given.series]
-        runs = without_copies(found for folder in folders for found in read_series(folder))
+        folders = [given.runs / series for series in dict.fromkeys(given.series)]
+        asked = [found for folder in folders for found in read_series(folder)]
+        # A fault in another series stops the report, because it could hide a try. It does not stop a reader, who
+        # decides no verdict.
+        others = [] if given.reader else logs.read_others(given.runs, folders)
+        every, mine = logs.without_copies([*asked, *others]), {run["run_id"] for run, _ in asked}
+        withdrawn = withdrawals.load_for(given.runs, every) if given.reader else withdrawals.load(given.runs, every)
+        # For all that counts runs below, a withdrawn run is a run that is not there.
+        counted = withdrawals.leave_out(every, withdrawn)
+        runs = [found for found in counted if found[0]["run_id"] in mine]
+        left_out = [found for found in counted if found[0]["run_id"] not in mine]
+        if asked and not runs:
+            print("Each run of these series is withdrawn: nothing to grade, and no verdict\n")
         runs.sort(key=lambda found: (found[0]["started_at"], found[0]["log_file"]))
-        present = {shop.id: {line["question"]: line for line in shop.questions} for shop in shops.load(given.shops)}
-        if corrected := use_present_keys(runs, present):
+        present = shops.load_questions(given.shops)
+        if corrected := logs.use_present_keys(runs, present):
             print(f"Keys corrected since these answers, to be graded with the new ones: {', '.join(corrected)}\n")
         grades = sheet.by_screen(sheet.load_grades(given.grades))
         if given.reader:
             serve_reader(runs, grades, given.grades, given.reader)
             return
         settings, (plan, month) = models.load(), basis.load_plan()
-        left_out = logs.read_others(given.runs, folders) if runs else []
         look = partial(study, settings=settings, plan=plan, month=month, grades=grades, present=present)
         tests = [
             [look(same, **find_others(same, runs, left_out)) for same in group(test, basis.SAME_MODEL)]
             for test in group(runs, basis.SAME_TEST)
         ]
+        name_withdrawn(every, asked, withdrawn)
         warn_about_grades(runs, grades)
         for test in tests:
             report.print_test(test, plan, month)
         if given.page:
             garden = shops.ShopFolder(shops.GARDEN)
-            calculator.write(settings, plan, month, garden, [found for test in tests for found in test])
+            calculator.write(settings, plan, month, garden, [found for test in tests for found in test], withdrawn)
     except Stop as problem:
         raise SystemExit(str(problem)) from None
 
 
 def read_command():
-    def folder(text):
-        return Path(text).expanduser().resolve()
-
     def reader(text):
         if not text.isdecimal():
             raise argparse.ArgumentTypeError("a number, not a name: the grades can be published")
@@ -60,9 +67,11 @@ def read_command():
     parser = argparse.ArgumentParser(prog="python -m benchmarks.grade", description=__doc__.partition("\n")[0])
     parser.add_argument("series", nargs="*", help="names given to benchmarks.run: three runs are three series")
     parser.add_argument("--reader", type=reader, metavar="N", help="write the sheet of this reader, read the form back")
-    parser.add_argument("--shops", nargs="+", type=folder, default=[shops.GARDEN], metavar="FOLDER", help="their keys")
-    parser.add_argument("--runs", type=folder, default=logs.RUNS, help=f"{logs.RUNS} by default")
-    parser.add_argument("--grades", type=folder, default=GRADES, help=f"{GRADES} by default")
+    parser.add_argument(
+        "--shops", nargs="+", type=whole_path, default=[shops.GARDEN], metavar="FOLDER", help="their keys"
+    )
+    parser.add_argument("--runs", type=whole_path, default=logs.RUNS, help=f"{logs.RUNS} by default")
+    parser.add_argument("--grades", type=whole_path, default=GRADES, help=f"{GRADES} by default")
     parser.add_argument("--page", action="store_true", help="put the figures in docs/modeles.js, for the calculator")
     given = parser.parse_args()
     if not given.series and not given.page:
@@ -74,24 +83,6 @@ def read_series(folder):
     if not (runs := logs.read_series(folder)):
         raise Stop(f"{folder} holds no run")
     return runs
-
-
-def without_copies(runs):
-    """A copy of a series is not a second run."""
-    return list({run["run_id"]: (run, answers) for run, answers in runs}.values())
-
-
-def use_present_keys(runs, present):
-    """A key that was corrected is for the old answers too: they are read again, not asked again. Give its questions."""
-    corrected = set()
-    for run, answers in runs:
-        for answer in answers:
-            line = present.get(run["shop_id"], {}).get(answer["question"])
-            if line and line["key"] != answer["question_key"]:
-                corrected.add(f"{run['shop_id']} {line['id']}")
-            if line:
-                answer |= {"question_key": line["key"], "question_facts": logs.facts_of(line)}
-    return sorted(corrected)
 
 
 def group(runs, names):
@@ -110,8 +101,7 @@ def find_others(same, given, left_out):
     """
     first, mine = same[0][0], {run["run_id"] for run, _ in same}
     questions = {answer["question"] for _, answers in same for answer in answers}
-    every = without_copies([*left_out, *given])
-    others = [(run, answers) for run, answers in every if answers and run["run_id"] not in mine]
+    others = [(run, answers) for run, answers in [*left_out, *given] if answers and run["run_id"] not in mine]
     again, apart = map(basis.name_series, basis.find_tries(first, questions, others))
     same_name = [found for found in others if all(found[0][name] == first[name] for name in SAME_NAME)]
     said = {*again, *apart, *basis.name_series(given)}
@@ -169,6 +159,20 @@ def agrees(answer, grade):
     return not amounts or sheet.shows(answer, amounts) == (grade["answered"] == 2)
 
 
+def name_withdrawn(every, asked, withdrawn):
+    """Each withdrawn run of these models in these shops, also of a series that was not given: no try is hidden.
+
+    It gives the names of the models, so `--reader` does not show it.
+    """
+    shown = {tuple(run[name] for name in SAME_NAME) for run, _ in asked}
+    for run, _ in every:
+        if run["run_id"] in withdrawn and tuple(run[name] for name in SAME_NAME) in shown:
+            said = withdrawn[run["run_id"]]
+            who = f"{run['series']}, {run['label']}, run {run['run_id']}"
+            instead = f" (replaced by run {said['replaced_by']})" if said["replaced_by"] else ""
+            print(f"WITHDRAWN on {said['withdrawn_on']}, not counted: {who}{instead}: {said['withdrawn_reason']}\n")
+
+
 def warn_about_grades(runs, grades):
     old, split = {}, []
     for name, answer in sheet.list_screens(runs).items():
@@ -215,7 +219,7 @@ def study(runs, settings, plan, month, grades, present, again, apart, variants):
         "verdict": found
         and basis.settle(advice.judge(found, plan, finished), basis.find_doubts(run, answers, plan, present), again),
         "bills": found and {count: bill(count) for count in month["conversations"]},
-        "prices_seen_on": settings["prices_read"].isoformat() if block else run["price_seen_on"],
+        "prices_seen_on": settings["prices_read"] if block else run["price_seen_on"],
         "mistakes": {
             sheet.code(answer): grade
             for answer in answers

@@ -5,6 +5,7 @@ A run is one model in one shop, each question asked once: one log file in the fo
 
 import asyncio
 import hashlib
+import io
 import json
 import os
 from datetime import datetime, timedelta
@@ -15,10 +16,9 @@ from inspect_ai.dataset import Sample
 from inspect_ai.log import read_eval_log, write_eval_log
 from inspect_ai.model import GenerateConfig, Model, ModelAPI, ModelOutput, modelapi
 
-from benchmarks import models
-from benchmarks.stop import Stop
+from benchmarks import models, schema
+from benchmarks.stop import Stop, write_whole
 
-SCHEMA_VERSION = "1.0.0"  # of the rows below. A name can be added; an old name never changes its meaning
 # Outside the repository: `git worktree remove` deletes the files that git ignores without a question.
 DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "priceblind"
 RUNS = DATA / "runs"
@@ -54,7 +54,7 @@ def ask_all(folder, facts, questions, ask):
     task = Task(
         name=facts["shop_id"],
         model=Model(program, GenerateConfig()),
-        metadata=facts | {"schema_version": SCHEMA_VERSION},
+        metadata=facts | {"schema_version": schema.load()["version"]},
         dataset=[
             Sample(
                 id=line["id"],
@@ -112,9 +112,7 @@ def forget_this_machine(path):
     log.eval.revision = None  # the whole commit is in the facts of the run
     for sample in log.samples:
         sample.error_retries = None
-    draft = path.with_suffix(".tmp")
-    write_eval_log(log, str(draft), format="eval")
-    draft.replace(path)
+    write_whole(path, lambda draft: write_eval_log(log, str(draft), format="eval"))
 
 
 def read_series(folder):
@@ -125,6 +123,35 @@ def read_series(folder):
 def read_others(folder, given):
     """The runs of all the series of this folder, but for those of the folders that are given."""
     return [found for path in sorted(folder.glob("*/")) if path not in given for found in read_series(path)]
+
+
+def without_copies(runs):
+    """A copy of a series is not a second run: it has the same number. Say which one is left out.
+
+    The fullest stays, because a copy can be older than the last answers. Of two that are the same, the series with the
+    first name stays: `2027-01-morning` and not `2027-01-morning.bak`.
+    """
+    kept, names = {}, set()
+    for run, answers in sorted(runs, key=lambda one: (-len(one[1]), not one[0]["finished"], one[0]["series"])):
+        first, _ = kept.setdefault(run["run_id"], (run, answers))
+        if first is not run:
+            names.add((run["series"], first["series"]))
+    for copy, series in sorted(names):
+        print(f"{copy} holds copies of runs of {series}: they are left out")
+    return sorted(kept.values(), key=lambda one: (one[0]["series"], one[0]["log_file"]))
+
+
+def use_present_keys(runs, present):
+    """A key that was corrected is for the old answers too: they are read again, not asked again. Give its questions."""
+    corrected = set()
+    for run, answers in runs:
+        for answer in answers:
+            line = present.get(run["shop_id"], {}).get(answer["question"])
+            if line and line["key"] != answer["question_key"]:
+                corrected.add(f"{run['shop_id']} {line['id']}")
+            if line:
+                answer |= {"question_key": line["key"], "question_facts": facts_of(line)}
+    return sorted(corrected)
 
 
 def read_copies(folder):
@@ -139,18 +166,23 @@ def read_copies(folder):
     return {pair: sorted(copies, key=lambda copy: len(copy[1])) for pair, copies in found.items()}
 
 
-def read_run(path):
+def read_run(path, content=None):
     """The plain rows of a log: the run, and its answers in the order of the questions.
 
-    The names are those of the tables `runs` and `answers` of the record of all the tests, plus `model` (the name of
-    the block in models.toml), `label`, `timeout`, `changed_files`, `limits` and `grading_rule_sha256` (as they were
-    before the first question), `questions` (how many), `finished` and `stops`.
+    content: the bytes of the file, when they are read already. The rows and the hash are of the same bytes: a file can
+    change between two readings.
 
-    `cost_usd` counts the calls that gave their numbers of tokens. A provider may also bill an answer that came too late
-    or cut, an error 500 or a web page: nobody knows these from here, so the bill on its site can be higher.
+    schema.toml says which names are columns of the tables of all the runs, and what they mean. Another name here goes
+    there too, as a column or in `left_out`. `model` is the name of the block in models.toml. `limits` and
+    `grading_rule_sha256` are as they were before the first question.
+
+    `cost_usd` counts the calls that gave their numbers of tokens, and is None when none did. A provider may also bill
+    an answer that came too late or cut, an error 500 or a web page: nobody knows these from here, so the bill on its
+    site can be higher.
     """
     try:
-        log = read_eval_log(str(path), resolve_attachments=True)
+        content = path.read_bytes() if content is None else content
+        log = read_eval_log(io.BytesIO(content), resolve_attachments=True, format="eval")
     except Exception as error:  # a damaged file gives errors of many kinds
         raise Stop(
             f"{path} cannot be read ({type(error).__name__}). If no command is writing it now, move it out of the"
@@ -159,9 +191,10 @@ def read_run(path):
     facts = log.eval.metadata or {}
     if "schema_version" not in facts:
         raise Stop(f"{path} is not a log of benchmarks.run: move it out of the folder of the runs")
+    schema.check_version(facts["schema_version"], path)
     order = {name: place for place, name in enumerate(log.eval.dataset.sample_ids)}
     samples = sorted((s for s in log.samples or [] if not s.error and s.output.metadata), key=lambda s: order[s.id])
-    answers = [read_answer(log.eval.eval_id, facts, sample) for sample in samples]
+    answers = [read_answer(log.eval.task_id, facts, sample) for sample in samples]
     calls = [call for answer in answers for call in answer["calls"]]
     # Inspect keeps the text of any error. Only that of a Stop is written for a reader, without a folder of the machine.
     stopped = [log.error.message] if log.error and log.error.message.startswith(Stop.__name__) else []
@@ -172,13 +205,13 @@ def read_run(path):
         ]
     run = {
         **facts,
-        "run_id": log.eval.eval_id,
+        "run_id": log.eval.task_id,
         "series": path.parent.name,
         "started_at": min((call["started_at"] for call in calls), default=log.eval.created),
         "finished_at": max(map(end, calls), default=log.eval.created),
         "inspect_version": log.eval.packages["inspect_ai"],
         "log_file": f"{path.parent.name}/{path.name}",
-        "log_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "log_sha256": hashlib.sha256(content).hexdigest(),
         "questions": len(order),
         "finished": log.status == "success",
         "stops": facts["stops"] + stopped,
@@ -223,7 +256,7 @@ def read_answer(run_id, facts, sample):
         "searches": sum(map(count_searches, replies)),
         **{name: add(tokens[name] for tokens in counts) for name in models.TOKENS},
         "wait_seconds": record["wait_seconds"],
-        "cost_usd": sum(models.dollars_billed(facts, tokens) for tokens in counts),
+        "cost_usd": add(models.dollars_billed(facts, tokens) for tokens in counts),
         "error": record["error"],
     }
 
@@ -233,7 +266,7 @@ def read_call(call):
     return {
         **{name: call[name] for name in ("started_at", "seconds", "status", "error")},
         "stop_reason": dig(call["reply"], "choices", 0, "finish_reason"),
-        "model_served": dig(call["reply"], "model"),
+        "model_served": served if isinstance(served := dig(call["reply"], "model"), str) else None,
         "input_tokens": tokens.get("input_tokens"),
         "output_tokens": tokens.get("output_tokens"),
     }
@@ -255,7 +288,7 @@ def dig(value, *path):
 
 
 def add(counts):
-    """None when no call says it: a provider that does not speak of its cache is not one that has none."""
+    """None when no call says it: not to speak of a cache is not to have none, and an unknown cost is not a zero."""
     known = [count for count in counts if count is not None]
     return sum(known) if known else None
 

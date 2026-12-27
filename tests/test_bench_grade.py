@@ -417,6 +417,16 @@ def test_a_copy_of_a_series_is_not_a_second_run(answered, command, read_as, fold
     assert "cannot say yet: runs: 1 of 2" in command("morning", "evening")[1]
 
 
+def test_a_damaged_log_of_another_series_stops_the_report_and_not_the_sheet_of_a_reader(answered, command, folder):
+    answered("morning", "small", BITS, NO_IDEA)
+    damaged = folder / "runs/noon/2027.eval"
+    damaged.parent.mkdir()
+    damaged.write_bytes(b"half of a log")
+    assert command("morning")[0].startswith(f"{damaged} cannot be read")
+    status, shown = command("morning", "--reader", "1")
+    assert status is None and "2 of 2 screens to grade" in shown
+
+
 def test_the_first_test_of_the_project_says_what_is_missing_and_opens_no_model(answered, command, monkeypatch):
     monkeypatch.undo()
     answered("morning", "gpt-6-luna", BITS, NO_IDEA)
@@ -477,10 +487,17 @@ def test_a_dearer_model_without_a_proof_is_named_with_the_reason(answered, comma
     [
         ("2027-06-22", {"pinned": True}, "2027-12-22"),
         ("2027-06-22", {}, "2027-09-22"),
+        ("2027-06-22", {"pinned": "false"}, "2027-09-22"),
         ("2027-06-22", None, "2027-09-22"),
         ("2027-11-30", {}, "2028-02-29"),
     ],
-    ids=["a fixed version", "a name that can change", "not in models.toml any more", "a shorter month"],
+    ids=[
+        "a fixed version",
+        "a name that can change",
+        "neither true nor false",
+        "not in models.toml any more",
+        "a shorter month",
+    ],
 )
 def test_a_result_ends_sooner_when_the_model_can_change_under_its_name(tested_on, block, end):
     assert report.end_of_result({"tested_on": tested_on, "block": block}) == end

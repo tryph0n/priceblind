@@ -18,6 +18,7 @@ if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide t
 from conftest import CATALOG, SETTINGS
 
 from benchmarks import basis, grade, logs, models, run, shops
+from benchmarks.repository import FOLDER
 from priceblind import llm
 from priceblind.assistant import TOOLS, Conversation
 
@@ -44,6 +45,8 @@ key_env = "EXAMPLE_API_KEY"
 options = { max_tokens = 600 }
 read = 1.0
 written = 4.0
+pinned = true
+serving = { engine = "vLLM 0.11", since = 2026-10-01 }
 """
 MISTRAL_FIELDS = (
     "model messages tools tool_choice parallel_tool_calls max_tokens min_tokens temperature top_p top_k stop stream n"
@@ -233,7 +236,7 @@ def test_ctrl_c_says_that_it_waits_and_a_second_one_ends_the_program_at_once():
         "import signal, benchmarks.stop\nwith benchmarks.stop.note_interrupt():\n"
         "    for _ in range(2):\n        signal.raise_signal(signal.SIGINT)\n    print('it goes on')"
     )
-    done = subprocess.run([sys.executable, "-c", code], cwd=run.REPOSITORY, capture_output=True, text=True)
+    done = subprocess.run([sys.executable, "-c", code], cwd=FOLDER, capture_output=True, text=True)
     assert (done.returncode, done.stdout) == (-signal.SIGINT, "")
     assert done.stderr.count("Stopping after this question") == 1  # not in the output, which can be a file
 
@@ -272,6 +275,7 @@ def test_the_facts_of_a_run_say_what_was_tested_where_and_at_what_price(command,
         "model_id": "maker/new",
         "model_asked": "new-1",
         "model_options": {"max_tokens": 600},
+        "model_pinned": True,
         "provider": "Example",
         "host": "127.0.0.1",
         "input_usd_per_mtok": 1.0,
@@ -283,6 +287,17 @@ def test_the_facts_of_a_run_say_what_was_tested_where_and_at_what_price(command,
     }
     assert {name: found[name] for name in expected} == expected
     assert found["deployment"]["country"] == "FR" and re.fullmatch("[0-9a-f]{40}", found["program_commit"])
+
+
+def test_a_shop_that_nobody_described_is_named_with_the_file_to_write_and_the_run_goes_on(command, folders):
+    described, other = folders
+    about = {"shop_type": "tools", "catalog_source": "WooCommerce"}
+    (described / "about.json").write_text(json.dumps(about), encoding="utf-8")
+    (other / "about.json").write_text('{"shop_type": ""}', encoding="utf-8")
+    status, shown = command("new", shops=folders)
+    [note] = [line for line in shown.splitlines() if "no later comparison will know" in line]
+    assert "shop_type" in note and "catalog_source" in note and str(other / "about.json") in note
+    assert shown.index(note) < shown.index(": 1 of 3") and status is None
 
 
 def read_files(folder):
@@ -330,7 +345,7 @@ def test_no_folder_and_no_address_of_this_machine_stays_in_a_finished_series(com
     command("new")
     written = read_files(tmp_path / "runs/test").replace('": ', '":')
     assert "How do I make a hole in a wall?" in written
-    for private in (str(tmp_path), str(run.REPOSITORY), os.path.expanduser("~"), "Traceback", '"revision":{'):
+    for private in (str(tmp_path), str(FOLDER), os.path.expanduser("~"), "Traceback", '"revision":{'):
         assert private not in written
 
 
@@ -397,14 +412,20 @@ def test_a_run_after_which_no_model_goes_on_is_refused_before_any_call(
     assert (status is None) == bool(calls)
 
 
-def test_a_run_too_many_is_refused_and_a_stopped_one_can_be_finished(command, provider):
+def test_a_run_too_many_is_refused_and_a_stopped_one_can_be_finished(command, provider, tmp_path):
+    def number(series):
+        return logs.read_series(tmp_path / "runs" / series)[0][0]["run_id"]
+
     command("new", series="morning")
     command("new", series="noon")
     assert "Not finished" in command("new", "--limit", "0.012", series="evening")[0]
+    stopped = number("evening")
     provider.sent.clear()
     status, _ = command("new", series="night")
     assert "began all the runs of the test already, in evening, morning, noon" in status and not provider.sent
     assert command("new", series="evening")[0] is None and 0 < len(provider.sent) < 6
+    assert number("evening") == stopped  # the same run after the stop on --limit
+    assert len({number("morning"), number("noon"), stopped}) == 3  # two series of one model are two runs
 
 
 def test_the_next_command_that_is_shown_finds_the_series_and_the_keys_of_the_shop(command, folders, monkeypatch):
@@ -453,6 +474,29 @@ def test_a_mistake_in_the_command_is_named_before_any_call(command, provider, wo
     assert problem in f"{status} {shown}" and not provider.sent
 
 
+@pytest.mark.parametrize(
+    "file, old, new, problem",
+    [
+        ("models.toml", "pinned = true", 'pinned = "true"', "model_pinned does not fit runs. .* Found: 'true'"),
+        ("tools/about.json", '"WooCommerce"', "3", "catalog_source does not fit runs. .* Found: 3"),
+    ],
+    ids=["of the model", "of the shop"],
+)
+def test_a_fact_that_the_tables_would_refuse_for_ever_is_named_before_any_call(
+    command, settings, folders, provider, tmp_path, file, old, new, problem
+):
+    (tmp_path / "tools/about.json").write_text('{"catalog_source": "WooCommerce"}', encoding="utf-8")
+    text = (tmp_path / file).read_text(encoding="utf-8")
+    (tmp_path / file).write_text(text.replace(old, new), encoding="utf-8")
+    status, _ = command("new")
+    assert re.match(f"new in models.toml, or {tmp_path / 'tools/about.json'}: {problem}", status) and not provider.sent
+
+
+def test_a_series_cannot_take_the_folder_of_the_withdrawn_runs(command, provider):
+    _, shown = command("new", series="Withdrawn")
+    assert "Withdrawn is the folder of the withdrawn runs: give another name" in shown and not provider.sent
+
+
 @pytest.mark.parametrize("variable", ["EXAMPLE_API_KEY", "EXAMPLE_ACCOUNT"])
 def test_a_missing_variable_is_named_before_any_call(command, provider, monkeypatch, variable):
     monkeypatch.delenv(variable)
@@ -470,7 +514,7 @@ def repository(tmp_path, monkeypatch):
     git(folder, "init", "-q")
     git(folder, "add", ".")
     git(folder, "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "-m", "first")
-    monkeypatch.setattr(run, "REPOSITORY", folder)
+    monkeypatch.setattr("benchmarks.repository.FOLDER", folder)
     return folder
 
 
@@ -494,7 +538,7 @@ def test_a_run_with_changed_code_is_marked(repository, changed, mark):
 
 
 def test_a_copy_without_its_own_repository_is_marked(repository, monkeypatch):
-    monkeypatch.setattr(run, "REPOSITORY", repository / "docs")
+    monkeypatch.setattr("benchmarks.repository.FOLDER", repository / "docs")
     assert logs.mark(run.describe_program()) == "this code is not in a commit"
 
 

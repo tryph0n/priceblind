@@ -7,20 +7,21 @@ import json
 from pathlib import Path
 
 from benchmarks import basis, figures, models
-from benchmarks.stop import read
+from benchmarks.stop import read, write_whole
 
 PAGE = Path(__file__).resolve().parents[1] / "docs/modeles.js"
 START = "const CALCULATOR = "
 
 
-def write(settings, plan, month, garden, tested):
+def write(settings, plan, month, garden, tested, withdrawn=()):
     """Put the new tests in the page, and bring the others up to date with models.toml.
 
     garden: the shop of the public figures. tested: what grade.py says of each model in each shop. What cannot be
-    published leaves the old figures there. Figures leave when what they rest on has changed.
+    published leaves the old figures there. Figures leave when what they rest on has changed, or is one of the
+    withdrawn runs.
     """
     before, limits, lines = read(PAGE, parse), basis.describe_limits(plan), []
-    old = keep_figures(before, limits, settings, garden)
+    old = keep_figures(before, limits, settings, garden, withdrawn)
     for name in dict.fromkeys(one["runs"][0]["model"] for one in tested):
         if name not in settings["models"]:
             print(f"{name} is not in the calculator: it is not in models.toml any more")
@@ -50,17 +51,20 @@ def write(settings, plan, month, garden, tested):
             }
         )
     page = {
-        "prices_read": str(settings["prices_read"]),
+        "prices_read": settings["prices_read"],
         "dollars_for_a_euro": settings["dollars_for_a_euro"],
         "questions_for_a_person": month["questions"],
         "limits": limits,
         "models": lines,
     }
     # JavaScript and not JSON: the page must open from a folder, without a server.
-    PAGE.write_text(
-        "// Written by: uv run --group bench python -m benchmarks.grade --page\n"
-        f"{START}{json.dumps(page, ensure_ascii=False, indent=2)};\n",
-        encoding="utf-8",
+    write_whole(
+        PAGE,
+        lambda draft: draft.write_text(
+            "// Written by: uv run --group bench python -m benchmarks.grade --page\n"
+            f"{START}{json.dumps(page, ensure_ascii=False, indent=2)};\n",
+            encoding="utf-8",
+        ),
     )
     print(f"Written: {PAGE}")
 
@@ -69,7 +73,7 @@ def parse(path):
     return json.loads(path.read_text(encoding="utf-8").split(START)[1].strip().removesuffix(";"))
 
 
-def keep_figures(before, limits, settings, garden):
+def keep_figures(before, limits, settings, garden, withdrawn):
     """The models of the page whose figures still stand. The others are named, with the reason."""
     calls, kept = [describe_call(block) for block in settings["models"].values()], []
     for model in before["models"]:
@@ -80,7 +84,7 @@ def keep_figures(before, limits, settings, garden):
         elif model["asked"] not in calls:
             problem = "models.toml has another model, address, options or timeout"
         else:
-            problem = basis.why_outdated(model["tried"]["rests_on"], garden.questions)
+            problem = basis.why_outdated(model["tried"]["rests_on"], garden.questions, withdrawn)
         if problem:
             print(f"{model['label']} loses its figures in the calculator: {problem}")
         else:

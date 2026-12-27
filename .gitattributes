@@ -1,0 +1,2 @@
+# The same bytes on each machine: a run is known by the hash of its files, and Git for Windows changes their line ends.
+* text=auto eol=lf

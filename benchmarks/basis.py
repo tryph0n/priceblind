@@ -132,8 +132,13 @@ def describe_basis(runs, answers):
     }
 
 
-def why_outdated(rests_on, questions):
-    """Why published figures do not stand any more, for the present lines of questions.json. None: they stand."""
+def why_outdated(rests_on, questions, withdrawn=()):
+    """Why published figures do not stand any more, for the present lines of questions.json. None: they stand.
+
+    withdrawn: the numbers of the withdrawn runs.
+    """
+    if wrong := [run_id for run_id in rests_on["runs"] if run_id in withdrawn]:
+        return f"a run of its test is withdrawn, {', '.join(wrong)}"
     if rests_on["grading_rule_sha256"] != sheet.hash_rule():
         return "its grades follow an older grading_rule.md"
     if not {*rests_on["questions"].split()} <= {hash_question(line["question"], line["key"]) for line in questions}:

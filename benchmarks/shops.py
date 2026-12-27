@@ -12,7 +12,7 @@ HERE = Path(__file__).parent
 GARDEN = HERE / "garden_shop"  # the reference shop: the one of the public figures
 QUESTION = {"id": str, "question": str, "key": str, "kind": str, "amounts": list, "facts": dict}
 NEEDED = {"id", "question", "key"}
-ABOUT = {"shop_type", "catalog_source"}
+ABOUT = {"shop_type": "what it sells", "catalog_source": "where its catalogue comes from"}
 NOT_ON_THE_SCREEN = {"catalog", "model", "log", "max_questions_per_day"}
 
 
@@ -31,10 +31,9 @@ class ShopFolder:
             "shop_sha256": hash_shop(shop),
             "shop_files_sha256": {file.name: hash_file(file) for file in files if file.exists()},
             "shop_source": "code" if self.path.is_relative_to(HERE) else "private",
-            "shop_type": None,
             "shop_language": shop.settings.get("language", "en"),
             "shop_products": len(shop.catalog.products),
-            "catalog_source": catalog.suffix.removeprefix(".").upper(),
+            **dict.fromkeys(ABOUT),  # only a person knows these: the same .tsv comes from more than one program
             **(read(about, parse_about) if about.exists() else {}),
         }
 
@@ -50,6 +49,11 @@ def load(folders):
     if len({shop.id for shop in shops}) < len(shops):
         raise Stop("Two folders have the same name: the results could not tell these shops apart")
     return shops
+
+
+def load_questions(folders):
+    """The present questions of these shops, found by their words: {shop_id: {question: its line in questions.json}}."""
+    return {shop.id: {line["question"]: line for line in shop.questions} for shop in load(folders)}
 
 
 def parse_questions(path):
@@ -69,9 +73,9 @@ def parse_questions(path):
 
 def parse_about(path):
     about = json.loads(path.read_bytes())
-    if unknown := about.keys() - ABOUT:
+    if unknown := about.keys() - ABOUT.keys():
         raise ValueError(f"unknown name {', '.join(sorted(unknown))}. Accepted: {', '.join(sorted(ABOUT))}")
-    return about
+    return {name: None if value == "" else value for name, value in about.items()}  # empty: the schema says unknown
 
 
 def hash_file(path):
