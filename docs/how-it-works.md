@@ -8,8 +8,11 @@ What happens between a customer's question and the answer, what is guaranteed, a
 
 For each product the AI receives the name, category, description, availability, and whether other sizes or
 colours exist. When a price is missing it is told "on request", otherwise nothing. Amounts written inside
-names and descriptions are blanked out: "Was 99 €" becomes "Was [price hidden]". For delivery it receives
-carriers and days, not costs.
+names and descriptions are blanked out: "Was 99 €" becomes "Was [price hidden]". The text inside `<style>` and
+`<script>` tags and the codes of WordPress page builders are not words: they are removed, and the text between two
+codes stays. The program knows a code by an underscore in its name (`[vc_row]`), a value between quotes
+(`[col span="6"]`) or the `/` of its end (`[/col]`). Any other text in brackets stays: "[2 pieces]", but also a code
+such as `[row]`. For delivery it receives carriers and days, not costs.
 
 Your prices are public anyway: this is a design choice that keeps the check simple. The AI knows no price, so
 any amount that it writes is invented or copied. [What it changes in the
@@ -122,8 +125,10 @@ Three problems mattered more than the engine:
 | --- | --- |
 | The export stopped working | no price after `max_age_hours` (off until you set it), and a link to the product page |
 | The new catalogue file is broken or missing | the previous catalogue |
-| A few lines of the file are wrong | the other products; `check` lists the lines left out |
-| The model does not answer | "The assistant is not available right now" |
+| A few lines of the file are wrong | the other products; `check` lists the lines left out, and the log gives each cause with its count |
+| A new file has fewer products than the previous one | the new file; the log gives both counts, because a shop can really remove products |
+| A sale price is above the normal price, or has no normal price | the normal price, or "price on request" when there is none |
+| The model does not answer, or not in time | "The assistant is not available right now" |
 | Someone asks thousands of questions | the same message, after `max_questions_per_day`, for everybody until the next day |
 | One customer asks more than 30 questions in the same conversation, or a very long one | the same message once, then a new conversation that remembers nothing |
 | A supplier hides instructions in a description | at worst a false sentence, or a discount code or web address copied from that description. The AI has no access to orders, customers or prices |

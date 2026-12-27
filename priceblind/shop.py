@@ -6,6 +6,7 @@ import tomllib
 from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
+from urllib.parse import unquote_plus
 
 from priceblind.catalog import CURRENCY, Catalog, Product
 from priceblind.guard import AMOUNT, MONEY, PROMISE
@@ -35,7 +36,8 @@ LABELS = {
         "discount": "This assistant cannot give a discount or a promo code.",
         "busy": "I am still answering your last question. Ask again in a moment.",
         "error": "The assistant is not available right now. The search bar still works.",
-        "notice": "You are talking to an AI. It never sees prices: the shop writes them.",
+        "ai": "You are talking to an AI.",  # not a setting: the customer must always read it
+        "notice": "It never sees prices: the shop writes them.",  # the rest of the first sentence: `notice` replaces it
         "ask": "Ask about a product",
         "send": "Send",
         "waiting": "Looking in the catalogue…",
@@ -67,7 +69,8 @@ LABELS = {
         "discount": "Cet assistant ne peut accorder ni remise ni code promo.",
         "busy": "Je réponds encore à votre dernière question. Réessayez dans un instant.",
         "error": "L’assistant est indisponible pour le moment. La recherche du site fonctionne toujours.",
-        "notice": "Vous parlez à une IA. Elle ne voit jamais les prix\u00a0: c’est la boutique qui les affiche.",
+        "ai": "Vous parlez à une IA.",
+        "notice": "Elle ne voit jamais les prix\u00a0: c’est la boutique qui les affiche.",
         "ask": "Posez une question",
         "send": "Envoyer",
         "waiting": "Je cherche dans le catalogue…",
@@ -134,6 +137,10 @@ KNOWN_SETTINGS: dict[str, dict[str, Rule]] = {
         "max_age_hours": NUMBER,
         "log": TEXT,
         "link_tags": TEXT,
+        "notice": (
+            lambda value: isinstance(value, str) and value.strip() != "",
+            "a text between quotes, not empty: what follows the words that say it is an AI",
+        ),
         "max_questions_per_day": NUMBER,
         "model": (lambda value: isinstance(value, dict), "a section that starts with [model]"),
         "delivery": (
@@ -209,6 +216,14 @@ def check_section(section: str, content: dict[str, Any]) -> None:
             raise ValueError(f"{name} must be {words}, not {value!r}")
 
 
+def query_name(piece: str) -> str:
+    """The name of a parameter of a link, decoded as a server reads it: 'utm%5Fsource=a' and 'utm_source' are one name.
+
+    The case counts: in a URL, UTM_SOURCE is another parameter.
+    """
+    return unquote_plus(piece.partition("=")[0])
+
+
 class Shop:
     def __init__(self, path: str | os.PathLike[str]) -> None:
         self.settings = read_settings(path)
@@ -223,7 +238,12 @@ class Shop:
                 option["days"] = "-".join(map(str, day_numbers(option["days"])))
         labels = LABELS[self.settings.get("language", "en")]
         place = self.settings.get("delivers_to", "").strip() or labels["any_place"]
-        self.labels = {**labels, "delivery": labels["delivery"].format(place=place)}
+        notice = re.sub(r"\s*[\r\n]\s*", " ", self.settings.get("notice", labels["notice"]).strip())  # not a line break
+        self.labels = {
+            **labels,
+            "delivery": labels["delivery"].format(place=place),
+            "notice": f"{labels['ai']} {notice}",
+        }
         self.log = self.settings.get("log") and os.path.join(folder, self.settings["log"])
         self.catalog = Catalog(os.path.join(folder, self.settings["catalog"]), self.settings["price_example"])
         self.write_price(0)  # stop now rather than in front of a customer if price_example cannot be used
@@ -297,4 +317,8 @@ class Shop:
         if not product.link or not tags:
             return product.link
         address, mark, variant = product.link.partition("#")
-        return address + ("&" if "?" in address else "?") + tags + mark + variant
+        address, _, query = address.partition("?")
+        tagged = {query_name(piece) for piece in tags.split("&") if piece}
+        # The other parameters stay as written: order, repeats, empty values, percent-encoding.
+        kept = [piece for piece in query.split("&") if query_name(piece) not in tagged] if query else []
+        return address + "?" + "&".join([*kept, tags]) + mark + variant

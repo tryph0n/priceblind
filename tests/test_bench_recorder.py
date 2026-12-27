@@ -93,7 +93,6 @@ def test_each_card_says_why_it_is_on_the_screen(recorder, steps, why):
     "replies, error, statuses, spent",
     [
         ([TimeoutError("timed out")], "TimeoutError", [None], 0.6),
-        ([urllib.error.URLError(TimeoutError())], "TimeoutError", [None], 0.6),
         ([refusal(500), refusal(504)], "HTTP 504, some_code", [500, 504], 1.2),
         ([refusal(400)], "HTTP 400, some_code", [400], 0),
         ([json.JSONDecodeError("Expecting value", "<html>", 0)], "JSONDecodeError", [200], 0.6),
@@ -105,7 +104,6 @@ def test_each_card_says_why_it_is_on_the_screen(recorder, steps, why):
     ],
     ids=[
         "too late",
-        "too late to connect",
         "broken twice",
         "refused",
         "web page",

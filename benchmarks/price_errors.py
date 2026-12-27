@@ -58,7 +58,8 @@ class ToldConversation(assistant.Conversation):
 
     def finish(self, text, turn):
         self.messages.append({"role": "assistant", "content": text})
-        return {"text": text, "products": [], "delivery": [], "checked": [(text, None)]}
+        self.checked = [(text, None)]
+        return {"text": text, "products": [], "delivery": []}
 
 
 def main():
@@ -86,6 +87,7 @@ def main():
                     "question": question,
                     "way": way,
                     **answer,
+                    "checked": conversation.checked,
                     "seconds": round(time.time() - started),
                     "messages": conversation.messages[1:],
                 }
@@ -93,7 +95,7 @@ def main():
             print(
                 f"[{kind}] {way}: {question}\n    {answer['text']}"
                 f"\n    {[(p['title'], p['price'], p['note']) for p in answer['products']]}"
-                f" removed={[sentence for sentence, reason in answer['checked'] if reason]}",
+                f" removed={[sentence for sentence, reason in conversation.checked if reason]}",
                 flush=True,
             )
             with open(path, "w", encoding="utf-8") as file:

@@ -47,6 +47,12 @@ that have some. The program does not ask for a country, and shows them all to ev
 `[[delivery]]`, there is no list and no heading, and `check` warns you that `delivers_to` is never shown. If an
 option is for one country only, name the country in `carrier` ("Post, Belgium").
 
+The notice at the top of the box starts with "You are talking to an AI." The program writes these words, and no
+setting removes them. They are followed by "It never sees prices: the shop writes them." If your shop shows no
+prices, or you want other words, write them in `notice`, for example `notice = "It answers from our catalogue."`.
+The box shows your text as it is, with no formatting. A line break becomes a space. An empty `notice` stops the
+program.
+
 Supported currencies: euro (`€`), dollar (`$`), pound (`£`) and Swiss franc (`CHF`). With any other one in
 `price_example`, the program does not start: it could not recognise a price in the sentences of the AI. It also
 refuses a catalogue whose prices name another currency than `price_example`. When the prices of the file name no
@@ -112,7 +118,7 @@ line break, otherwise it is refused, because the export may have been cut. If yo
 | `description` | strongly advised | what a good salesperson would say about it |
 | `product_type` | advised | `Grinders` |
 | `price` | no | `89.00`, final price, tax included, one currency for the whole file. `1 299,00`, `1.299,00` and `€1,299.00` are read too; `1,299` alone is unclear, so the line is left out. Empty or zero means "price on request" |
-| `sale_price`, `sale_price_effective_date` | no | `79.00`, `2026-12-26T00:00+0100/2027-01-31T23:59+0100`. Without `+0100`, the time is read as UTC, [as Google does](https://support.google.com/merchants/answer/6324460) |
+| `sale_price`, `sale_price_effective_date` | no | `79.00`, `2026-12-26T00:00+0100/2027-01-31T23:59+0100`. Without `+0100`, the time is read as UTC, [as Google does](https://support.google.com/merchants/answer/6324460). A sale price must be below the `price`, [as Google asks](https://support.google.com/merchants/answer/6324471): a sale price above it is ignored, and one with no `price` shows "price on request". `check` and `serve` count them |
 | `availability` | advised | `in_stock`, `out_of_stock`, `preorder`, `backorder`. Empty counts as in stock, any other word does not |
 | `link`, `image_link` | advised | web addresses |
 | `item_group_id` | for variants | the same value for all sizes and colours of one product |
@@ -132,12 +138,12 @@ It prints:
 
 - the lines left out, with the reason, and the columns read, ignored and missing. If more than one line in ten
   is unreadable, the whole file is refused;
-- warnings: a stock status that it does not know, `max_age_hours` not set, or `delivers_to` without any
-  `[[delivery]]`;
+- warnings: a stock status that it does not know, a sale price that is ignored, `max_age_hours` not set,
+  `delivers_to` without any `[[delivery]]`, or a model without a limit of tokens. `serve` writes them in its log;
 - a dozen prices to compare by hand. This finds systematic mistakes, such as prices without tax. It cannot find
   one wrong price among thousands;
-- what customers will be told about your shop: name, language, delivery, `info`. Look for what is left of the
-  demo.
+- what customers will be told about your shop: name, language, first sentence of the box, delivery, `info`. Look
+  for what is left of the demo.
 
 An unknown setting, an incomplete `[[delivery]]` or a number between quotes stops the program at the start, with
 the reason.
@@ -176,6 +182,18 @@ key_env = "MISTRAL_API_KEY"      # the name of the environment variable, not the
 **Turn the reasoning off.** Many recent models think before they answer, and you pay for these hidden words.
 This work does not need them. [What it costs, model by model](cost.md), and [how to try a model
 yourself](../benchmarks/README.md).
+
+**Keep a limit of tokens in `options`.** Without `options`, the program sends `max_tokens = 600`. The `options` that you
+write replace it: with `options = { temperature = 0 }`, nothing limits the length of an answer, nor its cost.
+
+**A customer waits 90 seconds at most.** This is for the whole question: each call to the model, the second try
+after a failure, the searches. Then the box says that the assistant is not available, and nothing more is sent to
+the model. The program answers 40 questions at once: the next ones wait for their turn first. For a slow model on
+your own machine, add for example `timeout = 180` to `[model]`, and keep two values of part 3 above it:
+`TimeoutStopSec`, or a restart cuts the answers in progress, and `proxy_read_timeout`, or the customer sees an
+error while you still pay for the answer. Behind Cloudflare, stay under 125 seconds: [it stops
+there](https://developers.cloudflare.com/fundamentals/reference/connection-limits/), and only its Enterprise plan
+can change this.
 
 **Set a monthly spending limit on your provider's site.** It is the only real cap: `max_questions_per_day`
 counts questions, not money.
@@ -254,7 +272,7 @@ EnvironmentFile=/etc/priceblind.env
 ExecStart=/home/priceblind/app/.venv/bin/priceblind serve shop.toml
 Restart=on-failure
 RestartSec=5
-# When you stop it, it finishes the answers in progress first.
+# When you stop it, it finishes the answers in progress first. Keep it above the `timeout` of [model].
 TimeoutStopSec=120
 
 [Install]
@@ -289,7 +307,7 @@ server {
     server_name assistant.your-shop.com;
 
     client_max_body_size 10k;
-    proxy_read_timeout 300s;             # a slow model can take more than the usual 60 seconds
+    proxy_read_timeout 300s;             # the usual 60 seconds are too short: keep it above the `timeout` of [model]
     proxy_set_header Host $host;
 
     location / {
@@ -341,11 +359,24 @@ shop = Shop("shop.toml")
 conversation = Conversation(shop)          # one per visitor
 answer = conversation.ask("Which grinder for espresso?")
 answer["text"]                             # advice, checked
-answer["products"]                         # id, title, price, availability, link, image
+answer["products"]                         # id, title, price, availability, link, image, note
+answer["delivery"]                         # carrier, cost, days: when the customer asks about delivery
+answer["total"]                            # of the products that the customer wants together, or ""
+answer["info"]                             # the lines of `info` that the question is about
 ```
 
+Your page can receive the whole answer: it holds only what a customer may read. The sentences that the program
+removed are not in it, because they can hold a false price. For your own logs, read them in
+`conversation.checked` after `ask`: each sentence of the AI for the last question, with the reason when it was
+removed, or `None`. Never send `conversation.checked` or `conversation.messages` to a page: both can hold a false
+price. Ask one question at a time in a conversation: two at once mix their messages.
+
+When the model does not answer, `ask` raises an error, a `TimeoutError` after the `timeout` of `[model]`. Show a
+sentence of yours, for example `shop.labels["error"]`. The failed question is forgotten, and the next one works.
+
 The limits (questions per day, length, number of conversations) belong to `serve`: here, they are yours to
-add.
+add. So is the sentence that says it is an AI: show `shop.labels["notice"]` before the
+first question.
 
 The `id` is the one of your catalogue. If you already have a product card in your templates, use the `id` and
 draw your own card: the price then comes straight from your shop, with no delay at all.
@@ -361,10 +392,13 @@ max_questions_per_day = 1000               # protects your bill: 1000 also when 
 ```
 
 - Your analytics tool (Google Analytics, Matomo...) can then show the sales that started with a click in the
-  assistant.
+  assistant. If a product link of your feed already has one of these names, for example `utm_source=google`,
+  your tag replaces it, so that the sale is counted for the assistant and not for the advertisement. The other
+  parameters of the link stay as they are. A name in another case (`UTM_SOURCE`) is another parameter, and stays.
 - `uv run priceblind report shop.toml` lists what people looked for, and the searches whose words are never
   together in one of your products, each with the nearest product. Either you do not sell it, or your
-  description uses other words.
+  description uses other words. It counts only the questions that got an answer: each failure of the model is in
+  `journalctl -u priceblind`, as `No answer from the model`.
 - The log keeps the search words chosen by the AI and the products shown. These words can repeat what the
   customer wrote, a name or an illness for example: treat this file as personal data.
 
@@ -388,12 +422,14 @@ This is not legal advice.
 
 - People must know that they are talking to an AI ([since 2 August
   2026](https://commission.europa.eu/news-and-media/news/safer-and-more-transparent-ai-2026-08-02_en)). The
-  box says so at the top; keep that line.
-- E-mails, card numbers and phone numbers in their most usual French, British, American and international formats
-  are hidden before the question goes to the model. Names and addresses are not, nor a phone number written in
-  another way ("07700 900 123"). A part number that looks like a phone number is hidden too: the program then finds
-  the product only when its name holds this number and the question holds another word of the name. Mention the
-  assistant and your model provider in your privacy policy.
+  box says so at the top, and no setting removes it: do not contradict it in `notice`.
+- E-mails, card numbers, bank account numbers (IBAN) and phone numbers in their most usual French, British, American
+  and international formats are hidden before the question goes to the model. Names and addresses are not, nor a number
+  written in another way, nor an American phone number without any space or sign ("2125550123"), because many part
+  numbers have ten digits too. A part number that looks like one of the hidden numbers is hidden too, and so is a bar
+  code of 13 digits (EAN, ISBN), which looks like a card number: the program then finds the product only when its name
+  holds this number and the question holds another word of the name. Mention the assistant and your model provider in
+  your privacy policy.
 - Mistral may train its models on these questions, with its free plan and with the paid one, until you opt out
   ([by plan](https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models),
   [how to opt out](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training)).

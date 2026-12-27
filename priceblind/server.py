@@ -5,6 +5,7 @@ HTTPS and a limit on requests: see docs/setup.md.
 """
 
 import asyncio
+import hashlib
 import http.client
 import json
 import logging
@@ -23,6 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints, ValidationError
+from starlette.datastructures import Headers
 from starlette.requests import ClientDisconnect
 
 from priceblind.assistant import LOOK_UP, Conversation
@@ -72,9 +74,8 @@ class App:
             if is_full(conversation):
                 return sorry
             answer = conversation.ask(question[:MAX_LENGTH])
-            checked = answer.pop("checked")
             if self.demo:
-                answer["back_room"] = {**back_room(conversation.messages), "checked": checked}
+                answer["back_room"] = {**back_room(conversation.messages), "checked": conversation.checked}
             return {**answer, "conversation": conversation_id}
         except Exception as error:  # the model is unreachable or answered nonsense: the visitor must get a reply
             # A traceback ends with the words of the provider, which can hold the key: llm.py logged its codes.
@@ -172,9 +173,16 @@ def web_app(app: App) -> FastAPI:
             "free_text": app.shop.model is not None,
         }
 
+    chat_js_headers = {"ETag": f'"{hashlib.sha256(chat_js.encode()).hexdigest()[:32]}"', "Cache-Control": "no-cache"}
+    # Not FileResponse nor StaticFiles: they wait for a free thread. The library only decides on the 304.
+    freshness = StaticFiles(directory=HERE / "web")
+
     @web.get("/chat.js")
-    async def chat_box() -> Response:
-        return Response(chat_js, media_type="text/javascript")  # not FileResponse: it would wait for a free thread
+    async def chat_box(request: Request) -> Response:
+        """no-cache: the page asks each time, and a 304 saves the download while the file is the same."""
+        if freshness.is_not_modified(Headers(chat_js_headers), request.headers):
+            return Response(status_code=304, headers=chat_js_headers)
+        return Response(chat_js, media_type="text/javascript", headers=chat_js_headers)
 
     if app.demo:
         for folder in ("icons", "fonts"):

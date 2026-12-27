@@ -5,7 +5,6 @@ It keeps facts, not figures: a count or a cost that these facts give is made by 
 
 import copy
 import http.client
-import io
 import json
 import re
 import time
@@ -75,8 +74,9 @@ class Recorder:
         except Exception as problem:  # as in server.py: whatever happened, the customer reads "not available"
             error = (self.tries and self.tries[-1]["error"]) or describe(problem)
         seconds = time.monotonic() - started
-        if answer and not answer["checked"]:
-            error = "empty reply"
+        if answer:
+            answer["checked"] = conversation.checked  # each sentence of the model, those removed too
+            error = None if conversation.checked else "empty reply"
         return {
             "screen": "" if error else screen(answer),
             "error": error,
@@ -111,7 +111,7 @@ class Recorder:
 
     def one_try(self, model, messages, tools):
         sent = len(json.dumps([messages, tools], ensure_ascii=False).encode())  # a token is at least one byte
-        worst = models.dollars(self.prices, sent, models.longest_answer(model))
+        worst = models.dollars(self.prices, sent, llm.longest_answer(model))
         self.budget.set_aside(worst)
         this = {"started_at": now(), "seconds": 0, "status": None, "error": None, "sent": len(messages), "reply": None}
         self.tries.append(this)
@@ -123,9 +123,7 @@ class Recorder:
             this |= {"status": error.code, "error": f"HTTP {error.code}, {llm.error_codes(body)}"}
             if error.code < 500:  # nobody bills a refusal. Behind a gateway that gave up, a model can have answered
                 self.budget.give_back(worst)
-            raise urllib.error.HTTPError(
-                error.url, error.code, error.msg, error.headers, io.BytesIO(body.encode())
-            ) from None  # its body can be read only once, and `llm.ask` reads it too
+            raise
         except Exception as error:  # the provider may bill an answer that came too late: nothing is given back
             this |= {"status": 200 if isinstance(error, AFTER_THE_STATUS) else None, "error": describe(error)}
             raise
@@ -148,7 +146,7 @@ class Recorder:
             words = TO_PUT_RIGHT[error.code].format(key=self.model.get("key_env") or "key_env in models.toml")
             return f"{words} ({said})"
         if isinstance(error, urllib.error.URLError) and not isinstance(error, urllib.error.HTTPError):
-            return None if isinstance(error.reason, TimeoutError) else f"no connection ({said})"
+            return f"no connection ({said})"
         refused = isinstance(error, urllib.error.HTTPError) and error.code < 500
         no_choices = isinstance(error, ValueError) and self.tries[-1]["status"] == 200
         # One provider refuses a key with the status 400, another says with the status 200 that no credit is left.

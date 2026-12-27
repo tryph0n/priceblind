@@ -18,8 +18,8 @@ from priceblind.shop import Shop
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def ask(shop, question, tools, sentence):
-    """A conversation with a pretend model: it uses these tools, then writes this sentence."""
+def check(shop, question, tools, sentence):
+    """What the program does with this sentence of a pretend model, which uses these tools first."""
     steps = [
         {
             "content": "",
@@ -30,7 +30,9 @@ def ask(shop, question, tools, sentence):
         for name, arguments in tools
     ]
     steps.append({"content": sentence})
-    return Conversation(shop, lambda settings, messages, tools: (steps.pop(0), (0, 0))).ask(question)
+    conversation = Conversation(shop, lambda settings, messages, tools: (steps.pop(0), (0, 0)))
+    conversation.ask(question)
+    return conversation.checked
 
 
 def main():
@@ -41,7 +43,7 @@ def main():
     for group in groups:
         for expected in ("remove", "keep"):
             for sentence in group[expected]:
-                checked = ask(shops[group["shop"]], group["question"], group["tools"], sentence)["checked"]
+                checked = check(shops[group["shop"]], group["question"], group["tools"], sentence)
                 removed = [reason for _, reason in checked if reason]
                 wrong = len(removed) < len(checked) if expected == "remove" else bool(removed)
                 count[group["batch"], expected] += 1

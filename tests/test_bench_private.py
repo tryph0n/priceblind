@@ -48,6 +48,7 @@ def invent(beginning, length=40):
         pytest.param("card:4111111111111111.0,", "number", id="a card written as a decimal number"),
         pytest.param("GB82 WEST 1234 5698 7654 32", "bank account number", id="an IBAN"),
         pytest.param("GB82WEST12345698765432", "bank account number", id="an IBAN without spaces"),
+        pytest.param("NL20 INGB 0001234567", "bank account number", id="an IBAN in the groups of its bank"),
         pytest.param("30006000011234567890189", "bank account number", id="a bank account without its country"),
     ],
 )
@@ -63,6 +64,7 @@ def test_a_log_full_of_times_numbers_and_prices_is_no_alarm():
         "created": 1766801649,
         "uuid": "12345678-1234-4234-8234-123456789012",
         "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "id": "ab12f03c9e5d4b7a8c1e2f3a4b5c6d7e",
         "screen": "Perceuse 18 V, réf. 10482913, 1\u202f234,56 €, 120 x 60 x 75 mm. The task-force of the garden",
     }
     assert private.search(json.dumps(ordinary), {}) == set()

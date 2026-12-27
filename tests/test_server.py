@@ -171,6 +171,38 @@ def test_the_chat_box_gets_its_texts_in_the_language_of_the_shop(shop, tmp_path,
     assert (sent["language"], sent["labels"]["send"]) == (language, send)
 
 
+@pytest.mark.parametrize(
+    "sent, status",
+    [("{etag}", 304), ("W/{etag}", 304), (None, 200)],
+    ids=["same file", "weak form, after a proxy that compresses", "first visit"],
+)
+def test_a_page_that_has_the_chat_box_is_not_sent_it_again(shop, sent, status):
+    shop.settings["site"] = "https://www.shop.example"
+    client = TestClient(web_app(App(shop)))
+    etag = client.get("/chat.js").headers["ETag"]
+    headers = {"Origin": "https://www.shop.example"}
+    if sent:
+        headers["If-None-Match"] = sent.format(etag=etag)
+    response = client.get("/chat.js", headers=headers)
+    assert response.status_code == status
+    # the 304 keeps what lets the other site use the file, and the rule that makes the page ask again
+    assert response.headers["Cache-Control"] == "no-cache" and response.headers["ETag"] == etag
+    assert response.headers["Access-Control-Allow-Origin"] == "https://www.shop.example"
+    assert (response.content == b"") == (status == 304)
+
+
+def test_an_updated_chat_box_is_sent_to_a_page_that_has_the_old_one(shop, tmp_path, monkeypatch):
+    (tmp_path / "web").mkdir()
+    monkeypatch.setattr(server, "HERE", tmp_path)
+    tags = []
+    for script in ("// one", "// two"):
+        (tmp_path / "web" / "chat.js").write_text(script, encoding="utf-8")
+        tags.append(TestClient(web_app(App(shop))).get("/chat.js").headers["ETag"])
+    assert tags[0] != tags[1]
+    old = TestClient(web_app(App(shop))).get("/chat.js", headers={"If-None-Match": tags[0]})
+    assert (old.status_code, old.text) == (200, "// two")
+
+
 def test_only_the_demo_shows_the_back_room(shop):
     pages = ("/chat.js", "/settings", "/", "/icons/cup.svg", "/docs", "/openapi.json")
     for demo, expected in ((True, [200, 200, 200, 200, 404, 404]), (False, [200, 200, 404, 404, 404, 404])):

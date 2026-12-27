@@ -68,6 +68,9 @@ SMALL_WORDS = set(
     "au aux avec dans de des du en et la le les ou par pour sans sur un une".split()
 )
 
+# l'aspirateur, men's, I'm, L'Équipe: the letter next to the apostrophe is neither a word to search for nor a size
+CONTRACTION = re.compile(r"\b(?:(?:l|d|j|qu|n|s|c|m)['’]|['’](?:s|m|d|t|ll|re|ve)\b)", re.IGNORECASE)
+
 log = logging.getLogger(__name__)
 
 
@@ -89,9 +92,20 @@ class Product:
     currencies: set[str]  # as written in the file
 
     @property
+    def sale_is_wrong(self) -> bool:
+        """A sale price needs a normal price above it. Google: "The product sale price should be less than the price
+        for the product" (https://support.google.com/merchants/answer/6324471)."""
+        return self.sale_price is not None and (self.regular_price is None or self.sale_price > self.regular_price)
+
+    @property
+    def sellable(self) -> bool:
+        """Can be delivered now: an empty availability counts as in stock."""
+        return self.availability in ("in_stock", "")
+
+    @property
     def price(self) -> Decimal | None:
         """The price right now. A sale starts and stops by itself, even if the feed is not refreshed."""
-        if self.sale_price is None:
+        if self.sale_price is None or self.sale_is_wrong:
             return self.regular_price
         if self.sale_dates and not self.sale_dates[0] <= datetime.now(UTC) <= self.sale_dates[1]:
             return self.regular_price
@@ -229,9 +243,20 @@ def in_utc_by_default(date: str) -> datetime:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
+# The shortcodes of WordPress page builders (WPBakery, Divi, Avada...): [vc_row css="..."], [/vc_row], [et_pb_text /].
+# What tells a code from normal text such as "[2 pieces]" or "[optional]": an underscore in its name, the "/" of a
+# closing code, or a value between quotes, which WordPress can turn into ”6″ or, in French, into » 6″. So a bare "[row]"
+# stays. A code holds no square bracket (https://developer.wordpress.org/apis/shortcode/). The text between an opening
+# and a closing code is the content of the page: it stays.
+SHORTCODE = re.compile(r"""\[(?=/|[a-z][a-z0-9]*_|[^\[\]]*=\s?["'“”‘’«»])/?[a-z][\w-]*(?:\s[^\[\]]*)?/?\]""")
+HIDDEN_TEXT = re.compile(r"<(style|script)\b[^>]*>.*?(?:</\1\s*>|\Z)", re.DOTALL | re.IGNORECASE)  # code, not words
+
+
 def plain(text: str) -> str:
-    """Shops often store HTML: keep the words only."""
-    return " ".join(html.unescape(re.sub(r"<[a-zA-Z/!][^>]*>", " ", html.unescape(text))).split())
+    """Shops often store HTML or page builder codes: keep the words only."""
+    # The codes go first, because a bracket in a value is written &#91;. Then those that were themselves escaped.
+    text = SHORTCODE.sub(" ", HIDDEN_TEXT.sub(" ", html.unescape(SHORTCODE.sub(" ", text))))
+    return " ".join(html.unescape(re.sub(r"<[a-zA-Z/!][^>]*>", " ", text)).split())
 
 
 def currencies_in(text: str) -> set[str]:
@@ -258,8 +283,11 @@ def to_product(row: dict[str, str], number: int) -> Product:
         raise ValueError(f"{where}: line break in the title, a quote may be missing")
     title = plain(row["title"])
     for name in ("color", "size", "material"):  # three cards called "Work gloves" would not help anyone
-        if row.get(name) and not re.search(rf"(?<!\w){re.escape(plain(row[name]))}(?!\w)", title, re.IGNORECASE):
-            title += f", {plain(row[name])}"
+        # Compared without the letters of a contraction: the "s" of "Men's" and the "L" of "L'Équipe" are not a size.
+        value = plain(row.get(name, ""))
+        written = re.escape(CONTRACTION.sub(" ", value))
+        if value and not re.search(rf"(?<!\w){written}(?!\w)", CONTRACTION.sub(" ", title), re.IGNORECASE):
+            title += f", {value}"
     details = [f"{name.capitalize()}: {plain(row[name])}." for name in DETAILS if row.get(name)]
     stock = row.get("availability", "")
     availability = stock.lower().replace(" ", "_")
@@ -279,6 +307,21 @@ def to_product(row: dict[str, str], number: int) -> Product:
         price_is_from=row.get("price_is_from", "").lower() not in ("", "no", "non", "n", "false", "faux", "0"),
         currencies=set(re.findall(CURRENCY, row.get("price", "") + row.get("sale_price", ""))),
     )
+
+
+def causes(problems: list[str]) -> list[str]:
+    """One text for each different cause, with its count and its first line: "2 x product 5 (A1): ...".
+
+    The product and the quoted value are not part of the cause.
+    """
+    first: dict[str, str] = {}
+    counts: Counter[str] = Counter()
+    for problem in problems:
+        cause = re.sub(r"^product \d+(?: \(.*?\))?: ", "", problem, flags=re.DOTALL)
+        cause = re.sub(r"""(['"]).*?\1""", "...", cause)
+        first.setdefault(cause, problem)
+        counts[cause] += 1
+    return [f"{count} x {first[cause]}" for cause, count in counts.most_common()]
 
 
 class Feed(NamedTuple):
@@ -362,7 +405,14 @@ class Catalog:
                     f"{self.path}: the prices are in {currency}, but price_example shows {self.price_example}"
                 )
         if problems:
-            log.warning("%s: %d line(s) left out. %s", self.path, len(problems), problems[0])
+            log.warning("%s: %d line(s) left out. %s", self.path, len(problems), "; ".join(causes(problems)))
+        if len(products) < len(self.products):
+            log.warning(
+                "%s: %d products, the previous file had %d. The new file is used: a shop can remove products",
+                self.path,
+                len(products),
+                len(self.products),
+            )
         index = make_index(products.values())
         group_sizes = Counter(p.group for p in products.values())
         with self.lock:
@@ -411,7 +461,7 @@ class Catalog:
             p
             for p in found
             if (not max_price or (p.price is not None and p.price <= Decimal(str(max_price))))
-            and (not in_stock or p.availability in ("in_stock", ""))
+            and (not in_stock or p.sellable)
         ]
         if exact and terms and not {p.id for p in products} & {p.id for p in complete}:
             # What was asked exists, but beyond the budget or out of stock: do not pass off something else.
@@ -466,7 +516,7 @@ def make_index(products: Iterable[Product]) -> sqlite3.Connection:
 
 
 def important_words(text: str) -> list[str]:
-    text = re.sub(r"\b(?:l|d|j|qu|n|s|c|m)['’]", " ", comparable(text).lower())  # l'aspirateur
+    text = CONTRACTION.sub(" ", comparable(text).lower())
     return list(dict.fromkeys(word for word in re.findall(r"\w+", text) if word not in SMALL_WORDS))
 
 

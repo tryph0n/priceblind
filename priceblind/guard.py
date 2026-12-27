@@ -1,6 +1,6 @@
 """What may go to the AI, and what may come back from it. Fixed rules, no AI here.
 
-Going out: amounts of money are blanked out, and so are e-mails, phone and card numbers.
+Going out: amounts of money are blanked out, and so are e-mails, phone, card and bank account numbers.
 Coming back: each sentence is checked, and removed when it says something the program cannot trace.
 """
 
@@ -284,17 +284,39 @@ SAME = any_of(
 )
 PRONOUN = re.compile(r"(?:it|this|they|these|il|elle|ils|elles|ce|cette|ces)\b", re.IGNORECASE)
 WEB_ADDRESS = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+\.(?:com|net|org|shop|store|fr|eu|io|co)\b", re.IGNORECASE)
+# An IBAN (ISO 13616): two letters, two digits, then 11 to 30 letters or digits, in one block or in groups of four.
+# At least ten of these are digits: "AB12 CADRE ALU TAILLE 54" and "LR44 AG13 SR44 A76" are products. In one block with
+# small letters, few letters follow those of the bank: "ab12f03c9e..." is a random name of a log.
+GROUP = r"(?!\d*(?:[A-Za-z]\d*){3})[A-Za-z0-9]{4}"  # two digits at least
+LAST = r"(?=[A-Za-z]{0,3}\d)[A-Za-z0-9]{1,4}\b"  # the last group can be shorter
+# Ten digits, in groups of four signs at most: "CR2032" after the names of two batteries does not count. "(?>" leaves
+# one way to read each digit: with several, a hostile text of 20,000 signs took two seconds.
+TEN_DIGITS = rf"(?=(?>[A-Za-z]{{0,2}}(?:{SPACE}(?=\w{{1,4}}\b))?[A-Za-z]{{0,3}}\d){{10}})"
+# "MT07 2018 2019 2020" is a motorbike and its years: only the IBAN of Belgium ends after three groups of four digits.
+YEARS = rf"(?!(?i:BE))[A-Za-z]{{2}}\d\d(?:{SPACE}[A-Za-z]{{4}})?(?:{SPACE}\d{{4}}){{3}}\b(?!{SPACE}{LAST})"
+IBAN = rf"""(?x)\b(?:
+    (?=[A-Z0-9]{{15,34}}\b) [A-Z]{{2}}\d\d (?=(?:[A-Z]*\d){{10}}) [A-Z0-9]+   # in one block, in capitals
+    | (?=[A-Za-z0-9]{{15,34}}\b) [A-Za-z]{{2}}\d\d [A-Za-z]{{0,4}}\d{{10,}} (?:[A-Za-z]\d+)?   # small letters too
+    | (?!{YEARS}) [A-Za-z]{{2}}\d\d (?:{SPACE}[A-Za-z]{{4}}){{0,2}}   # in groups of four
+      {TEN_DIGITS} (?:{SPACE}{GROUP}){{2,7}} {SPACE}{LAST}
+)\b"""
+MARK = rf"(?:{SPACE}|[.-])"  # between two groups of a phone number
+PHONE = rf"""(?x)
+    (?<!\w)\(?(?:\+|00)\d{{1,3}}\)? (?:{MARK}?\(0\))? (?:{MARK}?\d){{8,11}}\b   # with the code of the country
+    | \b(?!\d\d{MARK}\d\d{MARK}(?:19|20)\d\d\b)0[1-9](?:{MARK}?\d\d){{4}}\b   # French. Not "05-01-2026 10:30".
+    | \b0[1-9](?:/\d\d){{4}}\b   # apart: with the other marks, "05/01/2026 10:30" would be one
+    | (?<!\w)\(?0\d\d\)?{MARK}?\d{{4}}{MARK}?\d{{4}}\b   # British, 020 7946 0018
+    | (?<!\w)\(?0\d{{3}}\)?{MARK}?\d{{3}}{MARK}?\d{{4}}\b   # British, 0121 496 0018
+    | (?<!\w)\(?0\d{{4}}\)?{MARK}?\d{{3}}{MARK}?\d{{3}}\b   # British, 07700 900 123
+    | \b0\d{{3}}{MARK}\d{{4}}{MARK}\d{{4}}\b   # a German mobile
+    | (?<!\w)\(?\d{{3}}\)?{MARK}\d{{3}}{MARK}\d{{4}}\b   # American. Without a mark, it is also a part number.
+"""
 PERSONAL = [
-    (re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "[e-mail hidden]"),
-    (re.compile(r"\b\d(?:[ -]?\d){12,18}\b"), "[number hidden]"),
-    (
-        re.compile(
-            r"(?<!\w)(?:\+|00)\d{1,3}(?:[ .-]?\(0\))?(?:[ .-]?\d){8,11}\b|\b0[1-9](?:[ .-]?\d{2}){4}\b"
-            r"|\b0\d{4}[ .-]?\d{6}\b|\b0\d{2,3} \d{3,4} \d{4}\b"
-            r"|(?<!\w)\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b"
-        ),
-        "[phone hidden]",
-    ),
+    # 64 signs at most before the @ (RFC 5321, 4.5.3.1.1): without a limit, the time grows with the square of the text.
+    (re.compile(r"[\w.+-]{1,64}@[\w-]+\.[\w.-]+"), "[e-mail hidden]"),
+    (re.compile(IBAN), "[bank account number hidden]"),  # before the cards: they would take a part of its digits
+    (re.compile(rf"\b\d(?:(?:{SPACE}|-)?\d){{12,18}}\b"), "[number hidden]"),
+    (re.compile(PHONE), "[phone hidden]"),
 ]
 
 

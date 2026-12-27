@@ -68,12 +68,13 @@ def plain(text: str) -> str:
     return re.sub(r"[\s\u202f]+", " ", text).strip()
 
 
-def replay(recorded: dict) -> dict:
-    """What the present program gives for the recorded tool calls and AI sentences."""
+def replay(recorded: dict) -> tuple[dict, list]:
+    """What the present program gives for the recorded tool calls and AI sentences: the answer, each sentence."""
     calls = [(step["tool"], json.loads(step["arguments"])) for step in recorded["back_room"] if step["from"] == "ai"]
     text = " ".join(sentence for sentence, _ in recorded["checked"])
     shop = Shop(REPOSITORY / "benchmarks/bike_shop/shop.toml")
-    return Conversation(shop, ScriptedModel(*calls, text)).ask(recorded["question"])
+    conversation = Conversation(shop, ScriptedModel(*calls, text))
+    return conversation.ask(recorded["question"]), conversation.checked
 
 
 def test_page_has_the_recorded_questions():
@@ -82,7 +83,7 @@ def test_page_has_the_recorded_questions():
 
 @pytest.mark.parametrize("recorded", RECORDED, ids=[exchange["question"] for exchange in RECORDED])
 def test_page_shows_what_the_program_gives_for_the_recorded_ai_texts(recorded):
-    reply = replay(recorded)
+    reply, checked = replay(recorded)
     shown = next(e for e in EXCHANGES if plain(e["question"]) == plain(recorded["question"]))
     assert plain(shown["answer"]) == plain(reply["text"])
     assert [plain(line) for line in shown.get("info", [])] == [plain(line) for line in reply["info"]]
@@ -91,19 +92,19 @@ def test_page_shows_what_the_program_gives_for_the_recorded_ai_texts(recorded):
     ]
     assert plain(shown.get("total", "")) == plain(reply["total"])
     assert [(plain(s[0]), *s[1:]) for s in shown["sentences"]] == [
-        (plain(s), r) if r else (plain(s),) for s, r in reply["checked"]
+        (plain(s), r) if r else (plain(s),) for s, r in checked
     ]
 
 
 def test_static_copy_shows_what_the_program_gives_for_its_exchange():
     copy = StaticCopy(PAGE[PAIR : PAGE.index("</section>", PAIR)])
     [recorded] = [e for e in RECORDED if plain(e["question"]) == copy.customer[0]]  # fails if not found
-    reply = replay(recorded)
+    reply, checked = replay(recorded)
     products = (piece for p in reply["products"] for piece in (p["note"], p["title"], p["availability"], p["price"]))
     shop = ["Cycles Aubrac", *reply["info"]] if reply["info"] else []
     customer = [recorded["question"], reply["text"], *products, reply["total"], *shop]
     assert copy.customer == [plain(piece) for piece in customer if piece]
     assert copy.written == [
         ["Phrase retirée :", f"<s>{plain(s)}</s>", plain(f"Phrase retirée : {REASONS[r]}.")] if r else [plain(s)]
-        for s, r in reply["checked"]
+        for s, r in checked
     ]

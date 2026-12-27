@@ -39,9 +39,10 @@ SECRET = {
     "an account number in an address": re.compile(ACCOUNT, re.IGNORECASE),
     "a path of a home or temporary folder": re.compile(FOLDER),
 }
-# ISO 13616: two capital letters, two digits, up to 30 letters or digits. Only capital ones here: with small ones, the
-# random names that Inspect gives would match too. The second form is a national number, without the letters.
-BANK = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b|\b\d{20,34}\b")
+# The guard knows an IBAN in one block or in groups of four only, because it must not hide a title. Here a doubt is a
+# finding, so any groups count: "NL20 INGB 0001234567". Capital letters only: with small ones, the random names that
+# Inspect gives would match too. The second form is an account without the letters of an IBAN: 23 digits in France.
+ACCOUNT_IN_ANY_GROUPS = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b|\b\d{20,34}\b")
 # Digits that no person reads as a number to call or to pay. One log has hundreds of them: some would match by chance.
 # A card has more than 10 digits, and a program can write it as a decimal number.
 MEASURED = re.compile(
@@ -81,7 +82,7 @@ def find_forms(text):
     plain = unicodedata.normalize("NFKC", MEASURED.sub(" ", levels[-1]))  # the wide digits of an Asian keyboard too
     for signs, usual in LOOKS:
         plain = re.sub(signs, usual, plain)
-    for pattern, label in [*PERSONAL, (BANK, "bank account number")]:
+    for pattern, label in [*PERSONAL, (ACCOUNT_IN_ANY_GROUPS, "bank account number")]:
         kind = label.strip("[]").removesuffix(" hidden")
         found |= {(kind, simplify(match[0])) for match in pattern.finditer(plain)}
     return found

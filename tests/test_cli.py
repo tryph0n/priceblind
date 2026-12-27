@@ -2,6 +2,8 @@ import http.client
 import io
 import json
 import socket
+import tomllib
+from pathlib import Path
 
 import pytest
 from conftest import CATALOG, SETTINGS, ScriptedModel
@@ -90,6 +92,23 @@ def test_serve_warns_about_what_a_customer_would_see(run, tmp_path, caplog):
     assert not caplog.records
 
 
+@pytest.mark.parametrize(
+    "options, warned",
+    [
+        ("options = { max_tokens = 600, temperature = 0 }", False),
+        ("options = { max_completion_tokens = 600 }", False),
+        ("options = { temperature = 0 }", True),
+        ("options = { max_tokens = -1 }", True),
+    ],
+    ids=["a limit", "the other name of the limit", "none", "no real limit"],
+)
+def test_check_warns_about_a_model_without_a_limit_of_tokens(run, tmp_path, capsys, options, warned):
+    with open(tmp_path / "shop.toml", "a", encoding="utf-8") as file:
+        file.write(options)
+    run("check")
+    assert ("has no limit of tokens" in capsys.readouterr().out) == warned
+
+
 def test_check_shows_what_the_customers_will_be_told(run, tmp_path, capsys):
     settings = tmp_path / "shop.toml"
     text = settings.read_text(encoding="utf-8").replace("Returns: 30 days.", "Returns: 30 days.\\nin their box.")
@@ -104,6 +123,7 @@ def test_check_shows_what_the_customers_will_be_told(run, tmp_path, capsys):
         "delivery: Van, 0,00\u00a0€, 1-10 days, all postcodes",
         "delivery: Post, 4,35\u00a0€, 3 days, all postcodes",
     ]
+    assert "first sentence of the box: You are talking to an AI." in text
     assert "heading of the delivery list: Delivery (abroad: ask the shop first)\n" in text
     assert "info: Free delivery from 60 €. Returns: 30 days. in their box.\n" in text
 
@@ -165,3 +185,22 @@ def test_the_report_does_not_call_missing_what_the_shop_sells(run, tmp_path, cap
         "leather drill (nearest: Red gloves)",
         "zebra (nearest: none)",
     ]
+
+
+def test_check_and_serve_both_count_the_sales_that_are_ignored(run, tmp_path, capsys, caplog):
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "catalog.csv").write_text(
+        "id,title,price,sale_price\n1,Cup,15,99\n2,Mug,20,12\n3,Plate,,8\n", encoding="utf-8"
+    )
+    run("check")
+    assert "2 product(s) with a sale price above the normal price, or with no normal price" in capsys.readouterr().out
+    run("serve", "--port", "0")
+    assert "2 product(s) with a sale price above the normal price" in caplog.text
+
+
+def test_the_version_is_the_one_of_the_package(monkeypatch, capsys):
+    project = tomllib.loads((Path(__file__).parent.parent / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    monkeypatch.setattr("sys.argv", ["priceblind", "--version"])
+    with pytest.raises(SystemExit):
+        cli.main()
+    assert capsys.readouterr().out == f"priceblind {project['version']}\n"

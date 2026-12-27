@@ -97,6 +97,19 @@ def test_a_product_with_several_prices(tmp_path, shop):
     assert "no single public price" in conversation.add_up(Turn(), conversation.reference(product))
 
 
+@pytest.mark.parametrize(
+    "price, sale, shown",
+    [
+        ("15", "99", "15,00\u00a0€"),
+        ("", "8", "Price on request"),
+    ],
+    ids=["sale above", "sale alone"],
+)
+def test_only_a_sale_below_the_normal_price_is_shown(tmp_path, shop, price, sale, shown):
+    [cup] = products(write(tmp_path, "b.csv", f"id,title,price,sale_price\n1,Cup,{price},{sale}\n"))
+    assert shop.price_label(cup) == shown
+
+
 def test_a_price_of_zero_is_shown_as_on_request(tmp_path, shop):
     [cup] = products(write(tmp_path, "b.csv", "id,title,price\n1,Cup,0.00\n"))
     assert shop.price_label(cup) == "Price on request"
@@ -306,8 +319,49 @@ def test_a_price_can_be_a_starting_price(tmp_path, value, expected):
 
 
 def test_sizes_are_told_apart_even_when_the_letter_is_in_the_name(tmp_path):
-    gloves = products(write(tmp_path, "a.csv", "id,title,price,size\n1,Leather gloves,12,S\n2,Leather gloves,16,L\n"))
-    assert [p.title for p in gloves] == ["Leather gloves, S", "Leather gloves, L"]
+    text = (
+        "id,title,size\n1,Leather gloves,S\n2,Leather gloves,L\n3,Men's gloves,S\n4,Polo L'Équipe,L\n"
+        "5,Gants d'enfant,Enfant\n"
+    )
+    assert [p.title for p in products(write(tmp_path, "a.csv", text))] == [
+        "Leather gloves, S",
+        "Leather gloves, L",
+        "Men's gloves, S",
+        "Polo L'Équipe, L",
+        "Gants d'enfant",
+    ]
+
+
+@pytest.mark.parametrize(
+    "description, kept",
+    [
+        ("<style>.x{color:red}</style>Warm. <script>var a=1;</script>Soft.", "Warm. Soft."),
+        ("<STYLE type='text/css'>.x{}", ""),
+        ("[vc_row][vc_column_text]Sturdy boot[/vc_column_text][/vc_row]", "Sturdy boot"),
+        ('[vc_btn title="Only 15 € &#91;today&#93;" link="a.html"]Buy[/vc_btn]', "Buy"),
+        ("[vc_column width=”1/2″]Sturdy[/vc_column][vc_column width=”1/2″]Warm[/vc_column]", "Sturdy Warm"),
+        ("[col span= »6″]Warm[/col]", "Warm"),
+        ('[button link="a.html"]Buy[/button]', "Buy"),
+        ("[et_pb_text /]Pack of [2 pieces] [optional]", "Pack of [2 pieces] [optional]"),
+        ("[vc_row css=.a{margin:0}]Warm", "Warm"),
+    ],
+    ids=[
+        "style and script",
+        "style never closed",
+        "nested codes",
+        "attribute with a price and ]",
+        "quotes changed by WordPress",
+        "quotes changed by WordPress in French",
+        "name without an underscore",
+        "normal brackets",
+        "bare value",
+    ],
+)
+def test_page_builder_codes_and_code_blocks_are_not_words(tmp_path, description, kept):
+    quoted = description.replace('"', '""')
+    [thing] = products(write(tmp_path, "a.csv", f'id,title,description\n1,Thing,"{quoted}"\n'))
+    assert thing.description == kept
+    assert not Catalog(write(tmp_path, "b.csv", f'id,title,description\n1,Thing,"{quoted}"\n')).search("row today")[0]
 
 
 def test_a_smaller_than_sign_is_not_a_web_page(tmp_path):
@@ -346,16 +400,42 @@ def test_a_plural_finds_the_singular_in_both_languages(tmp_path, title, category
 
 
 @pytest.mark.parametrize(
-    "asked", ["l'aspirateur", "l\u2019aspirateur"], ids=["straight apostrophe", "typographic apostrophe"]
+    "title, asked",
+    [
+        ("Aspirateur d'atelier", "l'aspirateur"),
+        ("Aspirateur d'atelier", "l\u2019aspirateur"),
+        ("Gloves for men", "men's gloves"),
+    ],
+    ids=["straight apostrophe", "typographic apostrophe", "English ending"],
 )
-def test_french_elisions(tmp_path, asked):
-    found, exact = Catalog(write(tmp_path, "a.csv", "id,title,price\n1,Aspirateur d'atelier,90\n")).search(asked)
+def test_the_letter_next_to_an_apostrophe_is_not_a_word(tmp_path, title, asked):
+    found, exact = Catalog(write(tmp_path, "a.csv", f"id,title,price\n1,{title},90\n")).search(asked)
     assert exact and found
 
 
 def test_a_file_with_many_bad_lines_is_refused(tmp_path):
     with pytest.raises(ValueError, match="1 bad lines out of 2"):
         load(write(tmp_path, "a.csv", "id,title,price\n1,Cup,10\n2,Mug,oops\n"))
+
+
+def test_a_file_with_fewer_products_is_used_and_both_counts_are_logged(tmp_path, caplog):
+    path = write(tmp_path, "a.csv", "id,title\n1,Cup\n2,Mug\n3,Plate\n")
+    shop_catalog = Catalog(path)
+    write(tmp_path, "a.csv", "id,title\n1,Cup\n")
+    os.utime(path, (5, 5))
+    shop_catalog.search("cup")
+    assert titles(shop_catalog.search("mug")) == [] and len(shop_catalog.products) == 1
+    assert "1 products, the previous file had 3" in caplog.text
+
+
+def test_each_cause_of_left_out_lines_is_logged_with_its_count(tmp_path, caplog):
+    good = [f"{i},Cup {i},10" for i in range(100)]
+    bad = ["200,Mug,oops", "SKU(1),Mug,nope", "202,Mug", "1,Cup again,10"]
+    Catalog(write(tmp_path, "a.csv", "\n".join(["id,title,price", *good, *bad, ""])))
+    [line] = [r.getMessage() for r in caplog.records if "left out" in r.getMessage()]
+    assert "2 x product 101 (200): cannot read the price 'oops'" in line
+    assert "1 x product 103: too many or too few columns" in line
+    assert "1 x product 104 (1): this id appears more than once" in line
 
 
 def test_a_missing_file_is_reported_once(tmp_path, caplog):
@@ -433,6 +513,23 @@ def test_colours_of_one_product_count_once(shop):
     assert titles(shop.catalog.search("gloves")) in (["Red gloves"], ["Blue gloves"])
 
 
+@pytest.mark.parametrize(
+    "search, shown",
+    [
+        ({"order": "cheapest_first"}, ["Leather gloves, Navy blue", "Wool gloves, Blue"]),
+        ({"max_price": 15}, ["Leather gloves, Navy blue"]),
+    ],
+    ids=["cheapest", "budget"],
+)
+def test_prices_are_compared_for_every_version_that_has_the_words(tmp_path, search, shown):
+    text = (
+        "id,title,color,price,availability,item_group_id\n"
+        "1,Leather gloves,Blue,30,in_stock,g\n2,Leather gloves,Navy blue,12,out_of_stock,g\n"
+        "3,Wool gloves,Blue,20,in_stock,\n"
+    )
+    assert titles(Catalog(write(tmp_path, "a.csv", text)).search("blue gloves", **search)) == shown
+
+
 def test_a_wrong_category_does_not_make_the_shop_look_empty(shop):
     assert titles(shop.catalog.search("corded drill", category="Gloves"))[0] == "Corded drill"
     assert titles(shop.catalog.search("perceuse", category="Drills")) == [
@@ -451,6 +548,12 @@ def test_the_category_counts_even_when_some_words_are_unknown(shop):
 def test_products_named_in_a_sentence(shop):
     assert [p.id for p in shop.catalog.named_in("How much is the cordless 18v drill?")] == ["A1"]
     assert shop.catalog.named_in("Which drill do you suggest?") == []
+
+
+def test_the_m_of_a_contraction_is_not_the_size_of_a_named_product(tmp_path):
+    sizes = "".join(f"{size},Alpina leather gloves,{size},gloves\n" for size in ("S", "L", "XL", "XXL", "M"))
+    catalog = Catalog(write(tmp_path, "a.csv", f"id,title,size,item_group_id\n{sizes}"))
+    assert [p.id for p in catalog.named_in("I'm looking for the Alpina leather gloves")] == ["S", "L", "XL"]
 
 
 def test_a_kind_of_product_is_not_a_name(tmp_path):

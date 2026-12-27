@@ -9,6 +9,7 @@ import sys
 import threading
 import webbrowser
 from collections import Counter
+from importlib.metadata import version
 from importlib.resources import files
 from typing import Any
 
@@ -16,7 +17,7 @@ from priceblind.assistant import RESULTS, TOOLS, Conversation
 from priceblind.catalog import AVAILABILITY, COLUMNS, Product
 from priceblind.demo import recorded
 from priceblind.guard import shop_lines
-from priceblind.llm import read_key
+from priceblind.llm import LIMITS, longest_answer, read_key
 from priceblind.server import App, serve
 from priceblind.shop import Shop
 
@@ -30,6 +31,7 @@ log = logging.getLogger(__name__)
 def main() -> None:
     logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s")  # to stderr, so visible at once even in a file
     parser = argparse.ArgumentParser(prog="priceblind", description="A shop assistant that is never told a price.")
+    parser.add_argument("--version", action="version", version=f"priceblind {version('priceblind')}")
     commands = parser.add_subparsers(required=True)
     for name, run, text in (
         ("demo", demo, "try it now: recorded answers without a shop file, or your own shop with one"),
@@ -143,10 +145,21 @@ def warnings(shop: Shop) -> list[str]:
             f"{unknown.total()} product(s) with an availability that is not understood, like {examples}:"
             f" they never count as in stock. Write {', '.join(AVAILABILITY)}"
         )
+    wrong_sale = sum(product.sale_is_wrong for product in products)
+    if wrong_sale:
+        found.append(
+            f"{wrong_sale} product(s) with a sale price above the normal price, or with no normal price:"
+            ' the sale is ignored, the normal price is shown ("on request" when there is none)'
+        )
     if "max_age_hours" not in shop.settings and any(product.price is not None for product in products):
         found.append("max_age_hours is not set: if the export stops, the old prices stay on display")
     if "delivers_to" in shop.settings and not shop.delivery:
         found.append("delivers_to is never shown: it is the heading of the [[delivery]] options, and there are none")
+    if shop.model and not longest_answer(shop.model):
+        found.append(
+            "options, in [model], has no limit of tokens: a model that does not stop writing goes on until the timeout,"
+            f" and you pay for it. Add {' or '.join(LIMITS)}, as your provider calls it, for example 600"
+        )
     return found
 
 
@@ -164,10 +177,6 @@ def check(arguments: argparse.Namespace) -> None:
         ("without a description, or a very short one", sum(len(p.description) < 20 for p in products)),
         ("without a category", sum(not p.category for p in products)),
         ("without an availability (they count as in stock)", sum(not p.availability for p in products)),
-        (
-            "with a sale price above the normal price",
-            sum(bool(p.sale_price and p.regular_price and p.sale_price > p.regular_price) for p in products),
-        ),
         ("without a link", sum(not p.link for p in products)),
     ):
         if count:
@@ -202,6 +211,7 @@ def check(arguments: argparse.Namespace) -> None:
     print("\nWhat customers are told about your shop. Correct or delete what is not yours in the settings file:")
     print(f"  name: {shop.name}")
     print(f"  language: {shop.settings.get('language', 'en')}")
+    print(f"  first sentence of the box: {shop.labels['notice']}")
     if shop.delivery:
         print(f"  heading of the delivery list: {shop.labels['delivery']}")
     for option in shop.delivery:
@@ -271,7 +281,7 @@ def report(arguments: argparse.Namespace) -> None:
     with open(shop.log, encoding="utf-8") as file:
         lines = [json.loads(line) for line in file]
     if not lines:
-        raise ValueError("no question yet")
+        raise ValueError("no question answered yet")
     searches = [search for line in lines for search in line["searches"]]
     products = shop.catalog.products
     shown = Counter(product_id for line in lines for product_id in line["shown"] if product_id in products)
@@ -282,7 +292,7 @@ def report(arguments: argparse.Namespace) -> None:
             print(f"  {count:>5}  {name}")
 
     read, written = (sum(line["tokens"][i] for line in lines) / len(lines) for i in (0, 1))
-    print(f"{len(lines)} questions from {lines[0]['time']} to {lines[-1]['time']}")
+    print(f"Questions answered: {len(lines)}, from {lines[0]['time']} to {lines[-1]['time']}")
     print(
         f"Per question: {read:.0f} tokens read, {written:.0f} written,"
         f" {sum(line['seconds'] for line in lines) / len(lines):.1f} s"

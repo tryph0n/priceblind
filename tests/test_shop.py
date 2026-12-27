@@ -124,6 +124,45 @@ def test_the_heading_of_the_carriers_says_where_the_shop_delivers(tmp_path, lang
     assert Shop(tmp_path / "shop.toml").labels["delivery"] == heading
 
 
+def shop_with(tmp_path, line):
+    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+    (tmp_path / "shop.toml").write_text(line + "\n" + SETTINGS, encoding="utf-8")
+    return Shop(tmp_path / "shop.toml")
+
+
+@pytest.mark.parametrize(
+    "line, notice",
+    [
+        ("", "You are talking to an AI. It never sees prices: the shop writes them."),
+        (
+            'language = "fr"',
+            "Vous parlez à une IA. Elle ne voit jamais les prix\u00a0: c’est la boutique qui les affiche.",
+        ),
+        ('language = "fr"\nnotice = "Elle lit notre catalogue."', "Vous parlez à une IA. Elle lit notre catalogue."),
+        (
+            'notice = "Say <b>hi</b>, \\"quoted\\"\\nsecond line"',
+            'You are talking to an AI. Say <b>hi</b>, "quoted" second line',
+        ),
+        ('notice = "You are talking to a person."', "You are talking to an AI. You are talking to a person."),
+    ],
+    ids=[
+        "by default",
+        "French by default",
+        "set in French",
+        "markup and line break as text",
+        "cannot remove it",
+    ],
+)
+def test_the_notice_always_says_that_it_is_an_ai(tmp_path, line, notice):
+    assert shop_with(tmp_path, line).labels["notice"] == notice
+
+
+@pytest.mark.parametrize("value", ['""', '"  "', "3"])
+def test_an_empty_notice_or_not_a_text_stops_the_program(tmp_path, value):
+    with pytest.raises(ValueError, match="notice must be a text between quotes, not empty"):
+        shop_with(tmp_path, f"notice = {value}")
+
+
 def test_each_language_has_the_same_labels():
     assert LABELS["fr"].keys() == LABELS["en"].keys()
 

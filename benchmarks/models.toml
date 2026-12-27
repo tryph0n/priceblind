@@ -9,7 +9,7 @@
 #                    https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1
 #   key_env          the name of the environment variable that holds your key. NEVER the key itself: this file is public
 #   options          sent with each question. It must limit the length of an answer, or nothing limits its cost
-#   timeout          optional: seconds to wait for an answer, 60 if nothing is written
+#   timeout          optional: seconds for one question, all its calls together, 90 if nothing is written
 #   read, written    dollars for a million tokens, without tax. 0 on your own machine
 #   cache_read       optional: the price of a token that the provider kept from an earlier call
 #   cache_write      optional: the price of a token read for the first time, when the provider keeps it for the next call

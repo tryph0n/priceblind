@@ -1,5 +1,7 @@
+import copy
 import json
 import os
+from types import SimpleNamespace
 
 import pytest
 from conftest import CATALOG, SETTINGS, ScriptedModel, shop_in
@@ -94,12 +96,27 @@ def test_the_label_never_shows_a_price_or_a_promise_chosen_by_the_ai(shop, words
     )
 
 
-@pytest.mark.parametrize("change", [{"regular_price": None}, {"price_is_from": True}])
-def test_nothing_is_the_most_expensive_when_a_price_is_not_final(shop, talk, change):
+@pytest.mark.parametrize(
+    "product, change",
+    [
+        ("A2", {"regular_price": None}),
+        ("A2", {"price_is_from": True}),
+        ("A1", {"regular_price": None, "group": "A3"}),  # the search shows A3, the other version
+    ],
+    ids=["on request", "starting price", "version on request that is not shown"],
+)
+def test_nothing_is_the_most_expensive_when_a_price_is_not_final(shop, talk, product, change):
     for name, value in change.items():
-        setattr(shop.catalog.products["A2"], name, value)
+        setattr(shop.catalog.products[product], name, value)
     answer, _ = talk("The best drill?", ("search_products", {"words": "drill", "order": "dearest_first"}), "See below.")
     assert not any(notes(answer).values())
+
+
+def test_a_sold_out_version_on_request_does_not_count_among_those_in_stock(shop, talk):
+    shop.catalog.products["A3"].regular_price, shop.catalog.products["A3"].group = None, "A2"
+    search = {"words": "drill", "order": "dearest_first", "in_stock": True}
+    answer, _ = talk("The best drill in stock?", ("search_products", search), "See below.")
+    assert notes(answer) == {"Cordless drill 18V": "Most expensive of 2: Drills, drill, In stock"}
 
 
 def test_nothing_is_the_cheapest_in_a_shop_without_prices(shop, talk):
@@ -495,6 +512,52 @@ def test_a_model_that_only_calls_tools_is_stopped(shop, monkeypatch):
     assert len(model.sent) == 2 and answer["text"] == "Here is what I found."
 
 
+@pytest.fixture
+def clock(monkeypatch):
+    """A clock that moves only when a test says so."""
+    now = SimpleNamespace(seconds=0.0)
+    monkeypatch.setattr("priceblind.llm.time.monotonic", lambda: now.seconds)
+    return now
+
+
+def test_a_question_has_one_limit_of_time_and_the_next_one_works(shop, clock):
+    class SlowModel(ScriptedModel):
+        def __call__(self, model, messages, tools):
+            given.append(model["timeout"])
+            clock.seconds += 40
+            return super().__call__(model, messages, tools)
+
+    shop.model, given = {"timeout": 90}, []
+    search = ("search_products", {"words": "drill"})
+    conversation = Conversation(shop, SlowModel("Hello.", *[search] * 6))
+    conversation.ask("Hello")
+    before = copy.deepcopy((conversation.messages, conversation.references))
+    with pytest.raises(TimeoutError):
+        conversation.ask("A drill?")
+    assert given == [90, 90, 50, 10]  # each call gets what is left, and no other one starts
+    assert conversation.checked == []  # and not the sentences of the question before
+    assert (conversation.messages, conversation.references) == before
+    conversation.ask_model.steps = [search, "Take this one [P1]."]
+    assert conversation.ask("A drill?")["text"] == "Take this one."
+
+
+def test_the_searches_of_the_model_count_in_the_limit_of_time(shop, clock, monkeypatch):
+    def slow_search(*words, **options):
+        searches.append(words)
+        clock.seconds += 50
+        return search(*words, **options)
+
+    def model(settings, messages, tools):
+        call = {"function": {"name": "search_products", "arguments": '{"words": "drill"}'}, "type": "function"}
+        return {"content": "", "tool_calls": [call | {"id": f"call0000{i}"} for i in range(5)]}, (0, 0)
+
+    shop.model, search, searches = {"timeout": 90}, shop.catalog.search, []
+    monkeypatch.setattr(shop.catalog, "search", slow_search)
+    with pytest.raises(TimeoutError):
+        Conversation(shop, model).ask("Hello")
+    assert len(searches) == 2
+
+
 def test_an_empty_answer_is_logged(talk, caplog):
     talk("Hello", "")
     assert "no answer" in caplog.text
@@ -551,15 +614,43 @@ def test_an_answer_survives_a_log_that_cannot_be_written(shop, talk, tmp_path, c
     assert "The log cannot be written" in caplog.text
 
 
-def test_links_are_tagged_for_analytics(shop):
+@pytest.mark.parametrize(
+    "link, tagged",
+    [
+        ("https://e.com/a", "https://e.com/a?utm_source=assistant"),
+        ("https://e.com/?", "https://e.com/?utm_source=assistant"),
+        ("https://e.com/?utm_source=google&x=1&utm_source=bing", "https://e.com/?x=1&utm_source=assistant"),
+        ("https://e.com/?utm_source&x=1", "https://e.com/?x=1&utm_source=assistant"),
+        ("https://e.com/?utm%5Fsource=g&x=1", "https://e.com/?x=1&utm_source=assistant"),
+        ("https://e.com/?x=a%20b&y=&z&c=%C3%A9", "https://e.com/?x=a%20b&y=&z&c=%C3%A9&utm_source=assistant"),
+        ("https://e.com/?UTM_SOURCE=g", "https://e.com/?UTM_SOURCE=g&utm_source=assistant"),
+        ("https://e.com/?a=1&amp;utm_source=g", "https://e.com/?a=1&amp;utm_source=g&utm_source=assistant"),
+        ("https://e.com/?utm_source=g#utm_source=x", "https://e.com/?utm_source=assistant#utm_source=x"),
+    ],
+    ids=[
+        "no parameter",
+        "empty query",
+        "own parameter, twice",
+        "own parameter without value",
+        "own parameter, percent-encoded name",
+        "other parameters as written",
+        "another case is another parameter",
+        "html escape left as written",
+        "fragment left as written",
+    ],
+)
+def test_a_link_keeps_the_other_parameters_as_written_and_one_value_for_ours(shop, link, tagged):
     product = shop.catalog.products["A1"]
     shop.settings["link_tags"] = "utm_source=assistant"
-    for link, tagged in (
-        ("https://example.com/?p=1", "https://example.com/?p=1&utm_source=assistant"),
-        ("https://example.com/a#/26-red", "https://example.com/a?utm_source=assistant#/26-red"),
-    ):
-        product.link = link
-        assert shop.link(product) == tagged
+    product.link = link
+    assert shop.link(product) == tagged
+
+
+def test_every_tag_of_the_setting_replaces_the_same_name_of_the_link(shop):
+    product = shop.catalog.products["A1"]
+    shop.settings["link_tags"] = "utm_source=assistant&utm_medium=chat"
+    product.link = "https://e.com/?utm_medium=cpc&k=1&utm_source=google"
+    assert shop.link(product) == "https://e.com/?k=1&utm_source=assistant&utm_medium=chat"
 
 
 def test_a_setting_in_the_wrong_place_is_refused(tmp_path):

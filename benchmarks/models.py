@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 
 from benchmarks.stop import Stop, read
 from priceblind import llm
-from priceblind.shop import is_number
+from priceblind.shop import KNOWN_SETTINGS, is_number
 
 SETTINGS = Path(__file__).with_name("models.toml")
 NEEDED = {"label", "model_id", "provider", "url", "name", "options", "read", "written"}
@@ -50,12 +50,14 @@ def check_block(name, block):
         raise Stop(f"{name}, in models.toml, needs: {', '.join(sorted(missing))}")
     if unknown := block.keys() - NEEDED - OPTIONAL:
         raise Stop(f"{name}, in models.toml, has names that mean nothing here: {', '.join(sorted(unknown))}")
-    numbers = [*PRICES.values(), "timeout"]
-    if wrong := [field for field in numbers if field in block and not is_number(block[field])]:
+    if wrong := [field for field in PRICES.values() if field in block and not is_number(block[field])]:
         raise Stop(f"{name}, in models.toml: {', '.join(wrong)} must be a number without quotes")
-    if type(longest_answer(block)) is not int or longest_answer(block) < 1:
+    is_right, rule = KNOWN_SETTINGS["model"]["timeout"]  # the same as in a shop.toml, where this line is copied
+    if "timeout" in block and not is_right(block["timeout"]):
+        raise Stop(f"{name}, in models.toml: timeout must be {rule}")
+    if not llm.longest_answer(block):
         raise Stop(
-            f"{name}, in models.toml: options must hold max_tokens or max_completion_tokens, a whole number above 0"
+            f"{name}, in models.toml: options must hold {' or '.join(llm.LIMITS)}, a whole number above 0"
             " without quotes, to limit the cost"
         )
     if not re.fullmatch(rf"https?://[^/\s{{}}]+(/([^\s{{}}]|{VARIABLE})*)?", block["url"]):
@@ -100,10 +102,6 @@ def read_part(name, variable):
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", value):
         raise Stop(f"{name}: {variable} must hold only letters, digits, '-', '_' and '.', as the ID of an account does")
     return value
-
-
-def longest_answer(block):
-    return block["options"].get("max_tokens") or block["options"].get("max_completion_tokens")
 
 
 def host(block):

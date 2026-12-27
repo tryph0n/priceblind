@@ -144,13 +144,19 @@ class Conversation:
         self.references: dict[str, str] = {}  # "P1" -> product id
         self.topic: set[str] = set()  # the rules that the talk is about: {"delivery"}
         self.asked: set[str] = set()  # those that the last question is about: none for "Thank you!"
+        # What the AI wrote for the last question: each sentence, and why it was removed, or None. Never for a customer.
+        self.checked: list[tuple[str, str | None]] = []
         categories = hide_amounts(", ".join(shop.catalog.categories()[:40])) or "not given"
         rules = RULES.format(name=shop.name, categories=categories, info=shop.info or "nothing")
         self.messages: list[Message] = [{"role": "system", "content": rules}]
 
     def ask(self, question: str) -> dict[str, Any]:
-        """Answer one question with a dictionary ready to be displayed."""
+        """Answer one question with a dictionary ready to be displayed: a customer may read all that it holds.
+
+        `checked` then gives the sentences of the AI, those that were removed too.
+        """
         before, references = len(self.messages), dict(self.references)
+        self.checked = []
         try:
             return self._answer(question)
         except Exception:  # forget this question only: the customer can ask it again and go on
@@ -159,12 +165,13 @@ class Conversation:
             raise
 
     def _answer(self, question: str) -> dict[str, Any]:
-        started, turn = time.time(), Turn()
+        started, end, turn = time.time(), llm.deadline(self.shop.model), Turn()
         self.messages.append({"role": "user", "content": hide_personal(question)})
         self.look_up_named_products(question, turn)
         text = ""
         for _ in range(MAX_STEPS):
-            message, tokens = self.ask_model(self.shop.model, self.messages, TOOLS)
+            model = {**(self.shop.model or {}), "timeout": llm.time_left(end)}  # each call gets what the others left
+            message, tokens = self.ask_model(model, self.messages, TOOLS)
             turn.tokens = [total + new for total, new in zip(turn.tokens, tokens, strict=True)]
             calls = message.get("tool_calls") or []
             if not calls:
@@ -172,6 +179,7 @@ class Conversation:
                 break
             self.messages.append({"role": "assistant", "content": message.get("content") or "", "tool_calls": calls})
             for call in calls:
+                llm.time_left(end)  # stops a model that asks for searches without end
                 result = self.run_tool(call["function"], turn)
                 self.messages.append(
                     {"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result, ensure_ascii=False)}
@@ -295,11 +303,18 @@ class Conversation:
         return facts
 
     def dearest_is_unknown(self, asked: Search) -> bool:
-        """The dearest of the known prices means nothing when another product is on request, or "from" a price."""
+        """The dearest of the known prices means nothing when another one is on request, or "from" a price: that of a
+        product, or of a version that the search does not show."""
         if asked.order != "dearest_first":
             return False
         candidates, _ = self.shop.catalog.search(asked.words, asked.category, None, asked.in_stock)
-        return any(product.price is None or product.price_is_from for product in candidates)
+        groups = {product.group for product in candidates}
+        versions = [version for version in self.shop.catalog.products.values() if version.group in groups]
+        return any(
+            version.price is None or version.price_is_from
+            for version in versions
+            if version.sellable or not asked.in_stock
+        )
 
     def may_be_off_topic(self, asked: Search, first: Product) -> bool:
         """The search finds "espresso" in "too coarse for espresso": a word that is only in the description
@@ -432,7 +447,7 @@ class Conversation:
         delivery = self.shop.delivery if "delivery" in spoken else []
         totalled = [product.id for product in turn.totalled]
         ids = [*turn.order, *totalled, *cited] or [product.id for product in turn.products][:3]
-        checked = [
+        self.checked = checked = [
             (said, why or self.points_to_nothing(said, bool(info or delivery), bool(ids))) for said, why in checked
         ]
         text = " ".join(sentence for sentence, reason in checked if not reason).replace("\n ", "\n").strip()
@@ -456,7 +471,6 @@ class Conversation:
             if all(i in products for i in totalled)
             else "",
             "info": info,
-            "checked": checked,
         }
 
     def subjects_of_question(self, turn: Turn) -> set[str]:
@@ -536,7 +550,7 @@ class Conversation:
             "time": time.strftime("%Y-%m-%d %H:%M"),
             "searches": turn.searches,
             "shown": [p["id"] for p in answer["products"]],
-            "removed": sum(reason is not None for _, reason in answer["checked"]),
+            "removed": sum(reason is not None for _, reason in self.checked),
             "tokens": turn.tokens,
             "seconds": round(seconds, 1),
         }

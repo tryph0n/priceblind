@@ -1,11 +1,13 @@
 """The promise of the project: the AI is told no price, and no price it writes reaches the customer."""
 
 import re
+import time
 
 import pytest
 from conftest import CATALOG, ScriptedModel
 
 from priceblind.assistant import LOOK_UP, Conversation
+from priceblind.guard import hide_personal
 
 SECRETS = re.findall(r"\d+\.\d{2}\b", CATALOG)  # selling prices, sale prices and purchase prices
 DELIVERY_COSTS = ["14.9", "4.35"]
@@ -124,18 +126,21 @@ def test_the_customer_sees_the_exact_price(talk, words, said, text, price):
         "a budget in a question",
     ],
 )
-def test_a_sentence_with_an_invention_is_removed(talk, invented):
-    answer, _ = talk(
-        "A drill?", ("search_products", {"words": "drill"}), f"Good choice. {invented} Look at the battery."
-    )
+def test_a_sentence_with_an_invention_is_removed(shop, invented):
+    text = f"Good choice. {invented} Look at the battery."
+    conversation = Conversation(shop, ScriptedModel(("search_products", {"words": "drill"}), text))
+    answer = conversation.ask("A drill?")
     assert answer["text"].split("\n")[0] == "Good choice. Look at the battery."
-    assert [sentence for sentence, reason in answer["checked"] if reason] == [invented]
+    assert invented not in str(answer)  # a developer can send it whole to a page
+    assert [sentence for sentence, reason in conversation.checked if reason] == [invented]
 
 
-def test_a_figure_from_the_error_of_a_tool_is_not_a_source(talk):
-    answer, sent = talk("A drill?", ("get_product", {"reference": "950"}), "Good choice. It draws 950 W.")
-    assert "which product is '950'?" in sent
-    assert answer["checked"] == [("Good choice.", None), ("It draws 950 W.", "number with no source")]
+def test_a_figure_from_the_error_of_a_tool_is_not_a_source(shop):
+    model = ScriptedModel(("get_product", {"reference": "950"}), "Good choice. It draws 950 W.")
+    conversation = Conversation(shop, model)
+    conversation.ask("A drill?")
+    assert "which product is '950'?" in model.sent[-1]
+    assert conversation.checked == [("Good choice.", None), ("It draws 950 W.", "number with no source")]
 
 
 @pytest.mark.parametrize(
@@ -348,14 +353,15 @@ def test_the_ai_can_only_say_within_your_budget_when_the_program_checked(talk):
     ],
     ids=["checked", "not checked", "in French", "above", "a sum that nobody added up"],
 )
-def test_a_budget_is_checked_in_each_form_of_the_claim(talk, claim, kept):
-    answer, _ = talk(
-        "A drill for 100 €?",
+def test_a_budget_is_checked_in_each_form_of_the_claim(shop, claim, kept):
+    model = ScriptedModel(
         ("search_products", {"category": "Drills", "max_price": 100}),
         ("get_product", {"reference": "Cordless drill 18V"}),
         claim,
     )
-    assert [reason is None for _, reason in answer["checked"]] == [kept]
+    conversation = Conversation(shop, model)
+    conversation.ask("A drill for 100 €?")
+    assert [reason is None for _, reason in conversation.checked] == [kept]
 
 
 @pytest.mark.parametrize(
@@ -379,38 +385,110 @@ def test_what_follows_a_product_that_does_not_exist_is_removed_too(talk):
     assert answer["text"] == "Look at the Corded drill."
 
 
+def test_personal_details_are_hidden_from_the_ai(talk):
+    _, sent = talk("I am ann@example.com do you have A1?", "Yes.")
+    assert "I am [e-mail hidden] do you have A1?" in sent
+
+
 @pytest.mark.parametrize(
     "written, label",
     [
-        ("ann@example.com", "[e-mail hidden]"),
         ("4111 1111 1111 1111", "[number hidden]"),
-        ("+33 (0)6 12 34 56 78", "[phone hidden]"),
-        ("06 12 34 56 78", "[phone hidden]"),
-        ("0612345678", "[phone hidden]"),
-        ("07911 123456", "[phone hidden]"),
-        ("020 7946 0958", "[phone hidden]"),
-        ("(212) 555-0147", "[phone hidden]"),
-        ("212-555-0147", "[phone hidden]"),
         ("4111111111111111", "[number hidden]"),
         ("4111-1111-1111-1111", "[number hidden]"),
+        ("4111\u00a01111\u00a01111\u00a01111", "[number hidden]"),
+        ("+33 (0)6 12 34 56 78", "[phone hidden]"),
+        ("(+33) 6 12 34 56 78", "[phone hidden]"),
+        ("06 12 34 56 78", "[phone hidden]"),
+        ("0612345678", "[phone hidden]"),
+        ("06\u202f12\u202f34\u202f56\u202f78", "[phone hidden]"),
+        ("06/12/34/56/78", "[phone hidden]"),
+        ("07700 900123", "[phone hidden]"),
+        ("07700 900 123", "[phone hidden]"),
+        ("020 79460018", "[phone hidden]"),
+        ("(020) 7946 0018", "[phone hidden]"),
+        ("0121 496 0018", "[phone hidden]"),
+        ("0152 2881 7386", "[phone hidden]"),
+        ("(212) 555-0147", "[phone hidden]"),
+        ("212-555-0147", "[phone hidden]"),
+        ("GB82 WEST 1234 5698 7654 32", "[bank account number hidden]"),
+        ("BE68 5390 0754 7034", "[bank account number hidden]"),
+        ("CH93 0076 2011 6238 A295 7", "[bank account number hidden]"),
+        ("fr14 2004 1010 0505 0001 3m02 606", "[bank account number hidden]"),
+        ("fr1420041010050500013m02606", "[bank account number hidden]"),
+        ("RO49AAAA1B31007593840000", "[bank account number hidden]"),
     ],
     ids=[
-        "e-mail",
         "card",
-        "with a country code",
-        "French",
-        "French without spaces",
-        "British mobile",
-        "British landline",
-        "American",
-        "American with dashes",
         "card without spaces",
         "card with dashes",
+        "card with no-break spaces",
+        "with a country code",
+        "with a country code between parentheses",
+        "French",
+        "French without spaces",
+        "French with no-break spaces",
+        "French with slashes",
+        "British in two groups",
+        "British in three groups",
+        "British, London in two groups",
+        "British, London between parentheses",
+        "British, a large city",
+        "German mobile",
+        "American",
+        "American with dashes",
+        "IBAN with the letters of the bank",
+        "IBAN of Belgium, the only one with three groups of four digits",
+        "IBAN with a letter after three groups of digits, and one digit at its end",
+        "IBAN in small letters",
+        "IBAN in small letters without spaces",
+        "IBAN with letters among its digits",
     ],
 )
-def test_personal_details_are_hidden_from_the_ai(talk, written, label):
-    _, sent = talk(f"I am at {written}, do you have A1?", "Yes.")
-    assert f"I am at {label}, do you have A1?" in sent
+def test_each_usual_form_of_a_personal_number_is_hidden(written, label):
+    assert hide_personal(f"I am at {written} do you have A1?") == f"I am at {label} do you have A1?"
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        "120 x 60 x 75 cm",
+        "AB12 en 36 38 40 42 44",
+        "05/01/2026 10:30",
+        "05-01-2026 10:30",
+        "LR44 AG13 SR44 A76 CR2032",
+        "MT07 2018 2019 2020",
+        "1\u202f234\u202f567,89 €",
+        "order 100045678",
+        "2125550123",
+        "012345678905",
+        "AB12 CADRE ALU TAILLE 54",
+        "PL18 PERCEUSE SANS FIL 18V 2 BATTERIES 4AH 10482913",
+    ],
+    ids=[
+        "a size",
+        "a part number and a range of sizes",
+        "a date with its hour",
+        "a date with dashes and its hour",
+        "the names of two batteries",
+        "a motorbike and its years",
+        "a price",
+        "an order number",
+        "a part number of ten digits",
+        "a bar code of twelve digits",
+        "a title in capitals",
+        "a title in capitals with many digits",
+    ],
+)
+def test_the_numbers_of_a_shop_are_not_taken_for_personal_details(written):
+    assert hide_personal(f"Do you have {written} in stock?") == f"Do you have {written} in stock?"
+
+
+def test_a_text_made_to_be_slow_is_read_at_once():
+    text = f"ab12{'aa1' * 9}b " * 600  # 20,000 signs; two seconds when a pattern can read a digit in several ways
+    started = time.perf_counter()
+    assert hide_personal(text) == text
+    assert time.perf_counter() - started < 0.5  # a few milliseconds
 
 
 def test_the_cheapest_cannot_be_called_the_most_expensive(talk):

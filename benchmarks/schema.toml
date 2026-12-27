@@ -31,7 +31,7 @@ model_id = { type = "VARCHAR", means = "developer/model, the same name at each p
 model_asked = { type = "VARCHAR", means = "The name of the model at this provider, as it was sent" }
 model_options = { type = "JSON", means = "What was sent with each question, such as the longest answer in tokens" }
 model_pinned = { type = "BOOLEAN", means = "Whether the provider wrote that model_asked always gives the same version of the model, from pinned in models.toml" }
-timeout = { type = "DOUBLE", means = "Seconds to wait for a reply", empty = "the program chose" }
+timeout = { type = "DOUBLE", means = "The longest time for one question in seconds, all its calls together", empty = "the program chose" }
 provider = { type = "VARCHAR", means = "Who serves the model, in the words of models.toml" }
 host = { type = "VARCHAR", means = "The name of the machine that the program called" }
 serving = { type = "JSON", means = "What runs a model on a machine of the person", empty = "the provider runs it" }

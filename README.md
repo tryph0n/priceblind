@@ -132,7 +132,8 @@ answer is [one file](priceblind/guard.py) that you can read.
 ## Help wanted
 
 The most useful thing you can do is run `uv run priceblind check shop.toml` on a real catalogue and [tell us
-what broke](https://github.com/tryph0n/priceblind/issues). Real feeds are messier than demo shops.
+what broke](https://github.com/tryph0n/priceblind/issues), with the version that `uv run priceblind --version`
+prints. Real feeds are messier than demo shops.
 
 If you have a key for a paid model, [try it](benchmarks/README.md). One command asks 36 questions of a garden shop and
 stops at the limit in dollars that you give. Then a person grades the answers, and `--page` writes the result in [the
