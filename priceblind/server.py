@@ -5,11 +5,13 @@ HTTPS and a limit on requests: see docs/setup.md.
 """
 
 import asyncio
+import http.client
 import json
 import logging
 import secrets
 import socket
 import threading
+import urllib.error
 from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
@@ -55,7 +57,7 @@ class App:
         self.lock = threading.Lock()  # for the conversations and the count of the day
 
     def ask(self, question: str, conversation_id: str | None = None) -> dict[str, Any]:
-        sorry = {"text": self.shop.labels["error"], "products": [], "total": "", "delivery": []}
+        sorry = {"text": self.shop.labels["error"], "products": [], "total": "", "delivery": [], "info": []}
         with self.lock:
             if not self.may_ask():
                 return sorry
@@ -65,7 +67,7 @@ class App:
             # One question at a time in a conversation. Waiting here would keep a thread from the other visitors.
             if not busy.acquire(blocking=False):
                 self.questions_today -= 1  # nothing is sent to the model
-                return {**sorry, "conversation": conversation_id}
+                return {**sorry, "text": self.shop.labels["busy"], "conversation": conversation_id}
         try:
             if is_full(conversation):
                 return sorry
@@ -74,8 +76,10 @@ class App:
             if self.demo:
                 answer["back_room"] = {**back_room(conversation.messages), "checked": checked}
             return {**answer, "conversation": conversation_id}
-        except Exception:  # the model is unreachable or answered nonsense: the visitor must get a reply
-            log.exception("No answer from the model")
+        except Exception as error:  # the model is unreachable or answered nonsense: the visitor must get a reply
+            # A traceback ends with the words of the provider, which can hold the key: llm.py logged its codes.
+            from_provider = isinstance(error, (urllib.error.HTTPError, http.client.HTTPException))
+            log.error("No answer from the model: %s", type(error).__name__, exc_info=not from_provider)
             return {**sorry, "conversation": conversation_id}
         finally:
             busy.release()
@@ -85,7 +89,10 @@ class App:
         if self.today != date.today():
             self.today, self.questions_today = date.today(), 0
         self.questions_today += 1
-        return self.questions_today <= self.shop.settings.get("max_questions_per_day", 1000)
+        limit = self.shop.settings.get("max_questions_per_day", 1000)
+        if self.questions_today == limit + 1:  # once a day, not for each visitor
+            log.warning("No more answers today: max_questions_per_day (%s) is reached", limit)
+        return self.questions_today <= limit
 
     def start_conversation(self) -> str:
         conversation_id = secrets.token_urlsafe(16)
@@ -146,7 +153,7 @@ def web_app(app: App) -> FastAPI:
         """Without this, the page of any site could spend the budget of the shop."""
         origin, host = request.headers.get("origin", "").lower(), request.headers.get("host", "").lower()
         if origin and origin != site and not origin.endswith("//" + host):
-            log.warning("Refused a question from %r: `site` is %s in the settings file", origin, site or "not set")
+            log.warning("Refused a request from %r: `site` is %s in the settings file", origin, site or "not set")
             raise HTTPException(403, headers=CLOSE)
 
     @web.post("/ask", dependencies=[Depends(refuse_other_sites)])
@@ -155,10 +162,11 @@ def web_app(app: App) -> FastAPI:
         # json.dumps writes ASCII only: a model can cut an emoji in two, and half an emoji does not exist in UTF-8.
         return Response(json.dumps(answer), media_type="application/json")
 
-    @web.get("/settings")
+    @web.get("/settings", dependencies=[Depends(refuse_other_sites)])  # else a wrong `site` hides the box in silence
     async def settings() -> dict[str, Any]:
         return {
             "shop": app.shop.name,
+            "language": app.shop.settings.get("language", "en"),
             "labels": app.shop.labels,
             "suggestions": app.suggestions,
             "free_text": app.shop.model is not None,
@@ -169,7 +177,8 @@ def web_app(app: App) -> FastAPI:
         return Response(chat_js, media_type="text/javascript")  # not FileResponse: it would wait for a free thread
 
     if app.demo:
-        web.mount("/icons", StaticFiles(directory=HERE / "demo" / "icons"))
+        for folder in ("icons", "fonts"):
+            web.mount(f"/{folder}", StaticFiles(directory=HERE / "demo" / folder))
 
         @web.get("/")
         async def demo_page() -> FileResponse:

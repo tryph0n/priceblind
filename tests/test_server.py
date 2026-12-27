@@ -1,5 +1,6 @@
 import asyncio
 import json
+import urllib.error
 
 import pytest
 from conftest import ScriptedModel
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 from priceblind import server
 from priceblind.assistant import Conversation
 from priceblind.server import App, web_app
+from priceblind.shop import Shop
 
 
 @pytest.fixture
@@ -39,6 +41,14 @@ def test_a_failing_model_still_gives_a_reply(post, caplog):
     assert "Traceback" in caplog.text  # the owner can find out why
 
 
+def test_a_refusal_of_the_provider_is_logged_without_its_words(shop, caplog):
+    def model(settings, messages, tools):
+        raise urllib.error.HTTPError("https://example.com", 401, "Bad key of Ann", {}, None)
+
+    App(shop, lambda: Conversation(shop, model)).ask("Hello")
+    assert "HTTPError" in caplog.text and "Ann" not in caplog.text
+
+
 def test_a_failing_model_does_not_erase_the_conversation(shop):
     model = ScriptedModel("Hi.", ("search_products", {"words": "drill"}))  # then nothing more to play: an error
     app = App(shop, lambda: Conversation(shop, model))
@@ -62,7 +72,7 @@ def test_a_busy_conversation_answers_at_once(shop):
 
     app = App(shop, lambda: Conversation(shop, model))
     first = app.ask("Hello")
-    assert first["text"] == "Hi." and replies[0]["text"].startswith("The assistant is not available")
+    assert first["text"] == "Hi." and replies[0]["text"].startswith("I am still answering")
     assert replies[0]["conversation"] == first["conversation"]
     assert app.ask("Again", first["conversation"])["text"] == "Hi."  # free, and only the second question of the day
 
@@ -71,6 +81,14 @@ def test_the_daily_limit_protects_the_bill(shop, post):
     shop.settings["max_questions_per_day"] = 1
     assert post({"question": "Hello"}, "Hi.")[1]["text"] == "Hi."
     assert post({"question": "Hello"}, "Hi.")[1]["text"].startswith("The assistant is not available")
+
+
+def test_the_daily_limit_is_logged_once(shop, caplog):
+    shop.settings["max_questions_per_day"] = 1
+    app = App(shop, lambda: Conversation(shop, ScriptedModel("Hi.")))
+    for _ in range(3):
+        app.ask("Hello")
+    assert caplog.text.count("max_questions_per_day") == 1
 
 
 @pytest.mark.parametrize(
@@ -111,6 +129,25 @@ def test_only_the_site_of_the_shop_can_read_the_answers(shop):
             client.get("/settings", headers={"Origin": site}),
         ):
             assert response.headers.get("Access-Control-Allow-Origin") == allowed
+
+
+def test_a_chat_box_hidden_by_a_wrong_site_is_told_in_the_log(shop, caplog):
+    """The box reads /settings before it appears, so nobody can ask a question that would be refused and logged."""
+    shop.settings["site"] = "https://www.shop.example"
+    client = TestClient(web_app(App(shop)))
+    origins = ({}, {"Origin": "https://www.shop.example"}, {"Origin": "https://shop.example"})
+    assert [client.get("/settings", headers=origin).status_code for origin in origins] == [200, 200, 403]
+    assert "'https://shop.example': `site` is https://www.shop.example" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "line, language, send", [("", "en", "Send"), ('language = "fr"\n', "fr", "Envoyer")], ids=["by default", "French"]
+)
+def test_the_chat_box_gets_its_texts_in_the_language_of_the_shop(shop, tmp_path, line, language, send):
+    file = tmp_path / "shop.toml"
+    file.write_text(line + file.read_text(encoding="utf-8"), encoding="utf-8")
+    sent = TestClient(web_app(App(Shop(file)))).get("/settings").json()
+    assert (sent["language"], sent["labels"]["send"]) == (language, send)
 
 
 def test_only_the_demo_shows_the_back_room(shop):

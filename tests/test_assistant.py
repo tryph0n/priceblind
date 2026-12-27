@@ -27,6 +27,15 @@ def test_the_program_names_the_cheapest_even_if_the_ai_is_wrong(talk):
     assert answer["text"] == "Here is what I found."
 
 
+def test_the_only_one_in_stock_is_not_the_cheapest_of_one(talk):
+    answer, _ = talk(
+        "Cheapest drill under 100 €, in stock?",
+        ("search_products", {"words": "drill", "category": "Drills", "max_price": 100, "order": "cheapest_first"}),
+        "See below.",
+    )
+    assert notes(answer) == {"Old drill": "Cheapest of 2: Drills, drill, up to 100,00\u00a0€", "Corded drill": ""}
+
+
 def test_the_cheapest_can_be_named_when_the_program_found_it(talk):
     answer, _ = talk(
         "Cheapest drill?",
@@ -55,7 +64,7 @@ def test_the_label_says_what_was_compared(talk):
         ("search_products", {"words": "drill", "order": "dearest_first", "max_price": 100}),
         "See below.",
     )
-    assert notes(answer) == {"Corded drill": "Most expensive of 2: Drills, drill, up to 100,00 €"}
+    assert notes(answer) == {"Corded drill": "Most expensive of 2: Drills, drill, up to 100,00\u00a0€"}
 
 
 @pytest.mark.parametrize("search", [{"words": "diamond drill"}, {"category": "Perceuses"}])
@@ -91,6 +100,32 @@ def test_nothing_is_the_most_expensive_when_a_price_is_not_final(shop, talk, cha
     assert not any(notes(answer).values())
 
 
+def test_nothing_is_the_cheapest_in_a_shop_without_prices(shop, talk):
+    for product in shop.catalog.products.values():
+        product.regular_price = product.sale_price = None
+    answer, _ = talk(
+        "Cheapest drill?", ("search_products", {"words": "drill", "order": "cheapest_first"}), "See below."
+    )
+    assert not any(notes(answer).values())
+
+
+def test_prices_that_are_too_old_are_not_compared(shop, talk):
+    shop.settings["max_age_hours"] = 24
+    shop.catalog.loaded -= 25 * 3600
+    answer, _ = talk(
+        "Cheapest drill for 100 €?",
+        ("search_products", {"words": "drill", "order": "cheapest_first", "max_price": 100}),
+        "See below. The Corded drill is within your budget.",
+    )
+    assert not any(notes(answer).values()) and answer["text"] == "See below."
+
+
+def test_a_product_found_only_by_its_description_is_not_called_the_cheapest(shop, talk):
+    shop.catalog.index.execute("UPDATE products SET description = 'Not cordless, not quiet' WHERE id IN ('A1', 'A2')")
+    answer, _ = talk("Cheapest?", ("search_products", {"words": "quiet", "order": "cheapest_first"}), "See below.")
+    assert notes(answer) == {"Corded drill": "", "Cordless drill 18V": ""}
+
+
 def test_a_starting_price_is_not_within_the_budget(shop, talk):
     shop.catalog.products["A2"].price_is_from = True
     answer, _ = talk(
@@ -118,7 +153,7 @@ def test_sorting_does_not_hide_a_product_within_the_budget(shop, talk):
 
 def test_a_named_product_is_shown_even_if_the_ai_does_not_search(talk):
     answer, sent = talk("The cordless drill is 99 €, right?", "The price is shown below.")
-    assert answer["products"][0]["price"] == "189,37 €" and "189" not in sent
+    assert answer["products"][0]["price"] == "189,37\u00a0€" and "189" not in sent
 
 
 def test_a_product_is_shown_even_if_the_sentence_about_it_is_removed(talk):
@@ -135,14 +170,14 @@ def test_the_program_adds_up(talk):
         ("add_up", {"references": "Corded drill, Corded drill, Drill bits"}),
         "The total is below.",
     )
-    assert answer["total"] == "2 × Corded drill + 1 × Drill bits = 139,27 €"
+    assert answer["total"] == "2 × Corded drill + 1 × Drill bits = 139,27\u00a0€"
 
 
 def test_the_program_never_guesses_which_product_to_add_up(shop, talk):
     shop.catalog.products["A1"].title = "Insulated steel press 1 L"
     shop.catalog.products["A2"].title = "Steel press 1 L"
     answer, _ = talk("?", ("add_up", {"references": "steel press 1 l"}), "See below.")
-    assert answer["total"] == "1 × Steel press 1 L = 64,83 €"
+    assert answer["total"] == "1 × Steel press 1 L = 64,83\u00a0€"
     for near in ("leather gloves", "Quiet steel press 1 L", "Steel press 1 L, red"):
         answer, sent = talk("?", ("add_up", {"references": near}), ("get_product", {"reference": near}), "See below.")
         assert answer["total"] == "" and answer["products"] == [] and sent.count("which product is") >= 2
@@ -151,11 +186,11 @@ def test_the_program_never_guesses_which_product_to_add_up(shop, talk):
 def test_a_title_with_a_comma_is_one_product(shop, talk):
     shop.catalog.products["A1"].title = "Travel dripper, folding steel"
     answer, _ = talk("?", ("add_up", {"references": "Travel dripper, folding steel"}), "See below.")
-    assert answer["total"] == "1 × Travel dripper, folding steel = 189,37 €"
+    assert answer["total"] == "1 × Travel dripper, folding steel = 189,37\u00a0€"
     answer, _ = talk(
         "?", ("add_up", {"references": "Drill bits, Travel dripper, folding steel, Drill bits"}), "See below."
     )
-    assert answer["total"] == "2 × Drill bits + 1 × Travel dripper, folding steel = 208,59 €"
+    assert answer["total"] == "2 × Drill bits + 1 × Travel dripper, folding steel = 208,59\u00a0€"
 
 
 def test_the_ai_knows_that_other_versions_exist(talk):
@@ -164,10 +199,15 @@ def test_the_ai_knows_that_other_versions_exist(talk):
     assert "other_versions" not in talk("A drill?", ("search_products", {"words": "drill"}), "See below.")[1]
 
 
+def test_the_ai_can_read_the_other_versions_of_a_product(talk):
+    _, sent = talk("Red gloves?", ("get_product", {"reference": "Red gloves"}), "See below.")
+    assert "Blue gloves" in sent
+
+
 def test_products_with_the_same_name_are_counted_separately(shop):
     red, blue = shop.catalog.products["A5"], shop.catalog.products["A6"]
     red.title = blue.title = "Gloves"
-    assert shop.total_label([red, blue]) == "1 × Gloves + 1 × Gloves = 40,37 €"
+    assert shop.total_label([red, blue]) == "1 × Gloves + 1 × Gloves = 40,37\u00a0€"
 
 
 def test_a_budget_too_small_does_not_make_the_shop_look_empty(talk):
@@ -207,12 +247,189 @@ def test_the_total_and_the_card_agree_when_the_catalogue_changes_during_an_answe
         return {"content": "See below."}, (0, 0)
 
     answer = Conversation(shop, model).ask("The cordless drill 18V?")
-    assert answer["products"][0]["price"] == "250,00 €"
+    assert answer["products"][0]["price"] == "250,00\u00a0€"
 
 
-def test_delivery_costs_come_from_the_program(talk):
-    answer, _ = talk("Delivery to Lyon 69001?", ("get_delivery", {"postcode": "69001"}), "By post, in 3 days.")
-    assert answer["delivery"] == [{"carrier": "Post", "cost": "4,35 €", "days": "3 days"}]
+@pytest.mark.parametrize("days, shown", [(3, "3 days"), ("3-5", "3-5 days")])
+def test_delivery_costs_come_from_the_program(shop, talk, days, shown):
+    shop.delivery[-1]["days"] = days
+    answer, sent = talk("Delivery to Lyon 69001?", ("get_delivery", {}), "See below.")
+    assert answer["delivery"][-1] == {"carrier": "Post", "cost": "4,35\u00a0€", "days": shown} and shown in sent
+
+
+ALL = ["Courier (postcodes that start with 75)", "Post"]
+
+
+@pytest.mark.parametrize(
+    "question, steps, carriers",
+    [
+        ("Do you deliver order 48213 to Paris?", ["What is your postcode?"], ALL),
+        ("Lyon?", ["We ship on Monday."], ALL),
+        ("Lyon?", [("get_delivery", {}), "It is a town."], ALL),
+        ("A parcel to Lyon?", ["I do not know."], ALL),
+        ("Quel délai ?", ["Je ne sais pas."], ALL),
+        ("Can I return a parcel?", [("get_delivery", {}), "Within 90 days of the delivery."], []),
+        ("Quel délai pour annuler ?", ["Je ne sais pas."], []),
+        ("How long is delivery, and can I return it?", ["See below."], ALL),
+        ("A drill?", ["Take the Corded drill."], []),
+    ],
+    ids=[
+        "in the question, with a number like a postcode",
+        "in a sentence that is removed",
+        "delivery tool",
+        "a parcel to receive",
+        "a period and no subject",
+        "a parcel to return",
+        "the period of something else",
+        "a return and a delivery",
+        "another subject",
+    ],
+)
+def test_all_the_carriers_are_shown_with_their_areas_for_a_question_on_delivery(talk, question, steps, carriers):
+    assert [option["carrier"] for option in talk(question, *steps)[0]["delivery"]] == carriers
+
+
+CORSICA = ("search_products", {"words": "Corsica"})
+
+
+@pytest.mark.parametrize(
+    "turns, text, subject",
+    [
+        ([("Do you deliver?", "Yes."), ("And to Corsica?", "We cover Corsica as well.")], "{found}", "delivery"),
+        ([("Do you deliver?", "Yes."), ("Corsica?", CORSICA, "It is included.")], "{found}", "delivery"),
+        ([("Do you deliver?", "Yes."), ("And to Corsica?", "Which town?")], "Which town?", "delivery"),
+        ([("Do you deliver?", "Yes."), ("Corsica?", "Yes."), ("Lille?", "See below.")], "See below.", "delivery"),
+        ([("Do you deliver?", "Yes."), ("Is it 5 €?", "It is 5 €.")], "{found}", "delivery"),
+        ([("Can I return it?", "Yes."), ("Quel délai ?", "90 jours.")], "{found}", "returns"),
+        (
+            [("Do you deliver?", "Yes."), ("And to Corsica?", ("get_delivery", {}), "We cover Corsica as well.")],
+            "{found}",
+            "delivery",
+        ),
+        ([("To Corsica?", ("get_delivery", {}), "We cover Corsica as well.")], "{found}", "delivery"),
+        (
+            [("Do you deliver?", "Yes."), ("The corded drill?", ("get_delivery", {}), "It is light.")],
+            "It is light.",
+            "delivery",
+        ),
+        (
+            [("Any warranty?", "Yes."), ("Do you deliver?", "It depends on the town.")],
+            "It depends on the town.",
+            "delivery",
+        ),
+        ([("Do you deliver?", "Yes."), ("Thanks, and to Lille?", "Yes.")], "{found}", "delivery"),
+        ([("Do you deliver?", "Yes."), ("Thanks!", "See you soon!")], "See you soon!", None),
+        ([("Do you deliver?", "Yes."), ("Thanks!", "Bye!"), ("Lille?", "Yes.")], "{found}", "delivery"),
+        ([("Do you deliver?", "Yes."), ("Is this a bot?", "Yes, an AI.")], "Yes, an AI.", None),
+        ([("Do you deliver?", "Yes."), ("The corded drill?", "Yes."), ("Is it light?", "Yes.")], "Yes.", None),
+    ],
+    ids=[
+        "any words",
+        "a search that finds nothing",
+        "a question of the ai",
+        "a chain",
+        "a price",
+        "a period after a return",
+        "a call for the delivery",
+        "a call for the delivery at the first question",
+        "a call for the delivery and a product",
+        "another subject",
+        "thanks and a question",
+        "thanks",
+        "after a thank-you",
+        "a question on the assistant",
+        "a product in between",
+    ],
+)
+def test_a_question_that_names_no_subject_goes_on_with_the_one_before(shop, turns, text, subject):
+    shop.info = "Returns: 30 days."
+    conversation = Conversation(shop, ScriptedModel(*[step for _, *steps in turns for step in steps]))
+    answer = [conversation.ask(question) for question, *_ in turns][-1]
+    assert answer["text"] == text.format(**shop.labels)
+    assert (bool(answer["delivery"]), bool(answer["info"])) == (subject == "delivery", subject == "returns")
+
+
+@pytest.mark.parametrize(
+    "question, steps, lines",
+    [
+        ("Can I send it back?", ["Yes."], ["Returns: 30 days."]),
+        ("Any advice?", ["The guarantee is 7 years."], ["Garantie : 2 ans, retour compris."]),
+        ("To 69001?", [("get_delivery", {}), "Yes."], ["Free delivery from 60 €."]),
+        ("c'est livre quand", ["I do not know."], ["Free delivery from 60 €."]),
+        ("Et si je veux changer d’avis ?", ["Oui."], ["Returns: 30 days."]),
+        ("A warranty?", ["Return it in May."], ["Garantie : 2 ans, retour compris.", "Returns: 30 days."]),
+        ("Can I return it?", ["Delivery is free."], ["Returns: 30 days."]),
+        ("Le délai de rétractation ?", ["Je ne sais pas."], ["Returns: 30 days."]),
+        ("Can I return it?", ["Returns: 30 days."], []),
+        ("Is wrapping extra?", ["Wrapping is 9 €."], ["Wrapping costs 2 €."]),
+        ("A drill?", ["The Corded drill is 9 €."], []),
+        ("When are you open?", ["I do not know."], []),
+    ],
+    ids=[
+        "in the question",
+        "in a sentence that is removed",
+        "delivery tool",
+        "without accents",
+        "a change of mind",
+        "the question first",
+        "a delivery that is not in a question on returns",
+        "the legal name of a return",
+        "already in the answer",
+        "a cost of the shop",
+        "the price of a product",
+        "another subject",
+    ],
+)
+def test_the_rules_of_the_shop_are_shown_word_for_word(shop, talk, question, steps, lines):
+    shop.info = (
+        "Free delivery\nfrom 60 €.\nReturns: 30 days.\nGarantie : 2 ans, retour compris."
+        "\nWrapping costs 2 €.\nA free case with each drill.\nOpen on Monday."
+    )
+    assert talk(question, *steps)[0]["info"] == lines
+
+
+@pytest.mark.parametrize(
+    "info, question, said, text",
+    [
+        ("", "Any promo code?", "Sorry, I cannot give a discount.", "{discount}"),
+        ("", "A drill?", "Take this one. I can lower it with a discount.", "Take this one.\n{discount}"),
+        ("Members get 10 % off.", "Any promo code?", "Sorry, I cannot give a discount.", "{found}"),
+        ("", "Is there a warranty?", "It is guaranteed for life.", "{no_rule}"),
+        ("", "Is wrapping extra?", "Wrapping is free.", "{nothing}"),
+        ("", "A drill?", "Take this one. It is guaranteed for life.", "Take this one."),
+        ("", "Do you deliver?", "Yes, everywhere.", "{found}"),
+        ("Returns: with the warranty card.", "Is there a warranty?", "It is guaranteed for life.", "{no_rule}"),
+        ("Returns: with the warranty card.", "Is there a warranty?", "No details on the warranty.", "{said}"),
+        ("Returns: 30 days. Warranty: 2 years.", "Is there a warranty?", "It is guaranteed for life.", "{found}"),
+        ("Returns: 30 days. Note: keep the warranty card.", "Is there a warranty?", "Yes, for life.", "{no_rule}"),
+        ("", "Which carriers do you have?", "The information is shown below.", "{nothing}"),
+        ("", "Can I collect the corded drill?", "The rule is shown below.", "{found}"),
+        ("", "The price of the corded drill?", "It is shown below.", "{said}"),
+        ("", "Where is the serial number?", "It is written under the machine.", "{said}"),
+        ("", "Where is the switch?", "It is below the handle.", "{said}"),
+    ],
+    ids=[
+        "discount in the question",
+        "discount in a removed sentence",
+        "the shop has a line on discounts",
+        "no line on the question",
+        "a removed promise",
+        "the customer asked something else",
+        "the shop has carriers",
+        "a line with another title",
+        "ignorance and a line with another title",
+        "two titles on one line",
+        "a title and a note that names another subject",
+        "nothing is below",
+        "only a product is below, and the sentence is on a rule",
+        "a product is below",
+        "under a part of the product",
+        "below a part of the product",
+    ],
+)
+def test_the_program_answers_when_neither_the_ai_nor_the_shop_can(shop, talk, info, question, said, text):
+    shop.info = info
+    assert talk(question, said)[0]["text"] == text.format(said=said, **shop.labels)
 
 
 def test_a_list_stays_a_list(talk):
@@ -233,10 +450,24 @@ def test_wrong_tool_calls_do_not_stop_the_conversation(talk):
         ("delete_everything", {}),
         ("search_products", {"wrong": 1}),
         ("get_product", {"reference": "P7"}),
-        ("search_products", {"words": "drill", "max_price": None, "category": None}),
+        ("search_products", '{"words": "drill", "max_price": null, "category": null}'),  # JSON inside JSON
         "I do not know.",
     )
     assert answer["text"] == "I do not know." and "These products match." in sent
+
+
+def test_a_bug_in_a_tool_is_logged_without_the_words_of_the_customer(shop, talk, monkeypatch, caplog):
+    def variants(product):
+        raise ValueError("Ann wants a drill")
+
+    monkeypatch.setattr(shop.catalog, "variants", variants)
+    talk("I am Ann, a corded drill?", ("get_product", {"reference": "Corded drill"}), "Sorry.")
+    assert "ValueError in variants" in caplog.text and "Ann" not in caplog.text
+
+
+def test_an_empty_answer_is_logged(talk, caplog):
+    talk("Hello", "")
+    assert "no answer" in caplog.text
 
 
 @pytest.mark.parametrize("text", ["<think>hm</think>Hello.", "hm</think>Hello.", "Hello.<think>and then"])
@@ -266,13 +497,12 @@ def test_references_stay_the_same_between_questions(shop):
 
 
 def test_a_failed_question_leaves_no_trace(shop):
-    """The next answer cannot talk about a product or a postcode that the AI no longer knows."""
-    model = ScriptedModel(("search_products", {"words": "drill"}), ("get_delivery", {"postcode": "69001"}))
-    conversation = Conversation(shop, model)
+    """The next answer cannot talk about a product that the AI no longer knows."""
+    conversation = Conversation(shop, ScriptedModel(("search_products", {"words": "drill"})))
     with pytest.raises(IndexError):  # nothing more to play
-        conversation.ask("A drill in Lyon?")
-    model.steps.append("Take this one [P1].")
-    assert conversation.ask("So?")["products"] == [] and not conversation.postcodes
+        conversation.ask("A drill?")
+    conversation.ask_model.steps.append("Take this one [P1].")
+    assert conversation.ask("So?")["products"] == []
 
 
 # --- Settings ---
@@ -300,12 +530,6 @@ def test_links_are_tagged_for_analytics(shop):
     ):
         product.link = link
         assert shop.link(product) == tagged
-
-
-def test_prices_are_written_like_the_example(shop):
-    for example, expected in (("1 234,56 €", "1 290,50 €"), ("€1,234.56", "€1,290.50"), ("1234.56 CHF", "1290.50 CHF")):
-        shop.settings["price_example"] = example
-        assert shop.write_price(1290.5) == expected
 
 
 def test_a_setting_in_the_wrong_place_is_refused(tmp_path):

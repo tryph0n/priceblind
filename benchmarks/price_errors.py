@@ -41,14 +41,14 @@ class ToldConversation(assistant.Conversation):
                 line["price_before_sale"] = self.shop.write_price(product.regular_price)
         return seen
 
-    def delivery(self, turn, postcode):
-        options = super().delivery(turn, postcode)
+    def delivery(self, turn):
+        options = super().delivery(turn)
         return (
             options
             if isinstance(options, str)
             else [
                 {**option, "cost": self.shop.write_price(o["cost"])}
-                for option, o in zip(options, turn.delivery, strict=True)
+                for option, o in zip(options, self.shop.delivery, strict=True)
             ]
         )
 

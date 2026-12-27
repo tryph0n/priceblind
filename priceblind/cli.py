@@ -1,25 +1,30 @@
 """Command line."""
 
 import argparse
-import csv
+import http.client
 import json
 import logging
-import os
 import socket
 import sys
 import threading
 import webbrowser
 from collections import Counter
 from importlib.resources import files
+from typing import Any
 
 from priceblind.assistant import RESULTS, TOOLS, Conversation
-from priceblind.catalog import Product
+from priceblind.catalog import AVAILABILITY, COLUMNS, Product
 from priceblind.demo import recorded
+from priceblind.guard import shop_lines
+from priceblind.llm import read_key
 from priceblind.server import App, serve
 from priceblind.shop import Shop
 
 DEMO = str(files("priceblind") / "demo" / "shop.toml")
 PORT = 25463  # "BLIND" on a phone keypad, registered by nobody
+LINES = 10  # in each table of the report
+
+log = logging.getLogger(__name__)
 
 
 def main() -> None:
@@ -31,7 +36,7 @@ def main() -> None:
         ("check", check, "read the catalogue and show what to compare with your site"),
         ("chat", chat, "talk to the assistant in the terminal"),
         ("serve", start_server, "serve the chat box for your shop page"),
-        ("report", report, "what customers looked for, and what they did not find"),
+        ("report", report, "what customers looked for, and the words that match no product"),
     ):
         command = commands.add_parser(name, help=text)
         command.set_defaults(run=run)
@@ -48,8 +53,10 @@ def main() -> None:
             f"{error.filename} does not exist. Put the file there, or correct its name"
             " in the command or in the settings file."
         )
-    except (OSError, KeyError, ValueError, SyntaxError, csv.Error) as error:  # SyntaxError: a broken XML file
+    except (OSError, KeyError, ValueError) as error:
         sys.exit(f"{type(error).__name__}: {error}")
+    except http.client.HTTPException as error:  # not its text: it can hold the words of the provider
+        sys.exit(f"{type(error).__name__}: the answer of the provider is broken or cut")
     except (KeyboardInterrupt, EOFError):
         print()
 
@@ -73,6 +80,13 @@ def demo(arguments: argparse.Namespace) -> None:
 def start_server(arguments: argparse.Namespace) -> None:
     shop = Shop(arguments.shop)
     check_ready(shop)
+    for warning in warnings(shop):
+        log.warning(warning)
+    if not shop.settings.get("site"):
+        log.warning(
+            "site is not set: the chat box stays invisible on the pages of any other address than this program."
+            " Write the address of your shop in the settings file"
+        )
     listener = open_port(arguments.host, PORT if arguments.port is None else arguments.port)
     print(f"{shop.name}: {len(shop.catalog.products)} products, {address_of(listener)}chat.js", flush=True)
     serve(App(shop), listener)
@@ -107,7 +121,7 @@ def check_ready(shop: Shop) -> None:
     if not shop.model:
         sys.exit("There is no [model] in the settings file: see docs/setup.md.")
     key = shop.model.get("key_env")
-    if key and not os.environ.get(key, "").strip():
+    if key and not read_key(shop.model):
         sys.exit(
             f"The environment variable {key} is empty: put the key of your model in it,"
             " or correct key_env in the settings file."
@@ -117,6 +131,23 @@ def check_ready(shop: Shop) -> None:
             open(shop.log, "a").close()
         except OSError as error:
             sys.exit(f"The log cannot be written: create its folder, or correct log in the settings file. ({error})")
+
+
+def warnings(shop: Shop) -> list[str]:
+    """What is accepted, but can mislead a customer: `check` prints it, and `serve` logs it."""
+    found, products = [], shop.catalog.products.values()
+    unknown = Counter(product.stock for product in products if product.availability == "unknown")
+    if unknown:
+        examples = ", ".join(repr(value) for value, _ in unknown.most_common(5))
+        found.append(
+            f"{unknown.total()} product(s) with an availability that is not understood, like {examples}:"
+            f" they never count as in stock. Write {', '.join(AVAILABILITY)}"
+        )
+    if "max_age_hours" not in shop.settings and any(product.price is not None for product in products):
+        found.append("max_age_hours is not set: if the export stops, the old prices stay on display")
+    if "delivers_to" in shop.settings and not shop.delivery:
+        found.append("delivers_to is never shown: it is the heading of the [[delivery]] options, and there are none")
+    return found
 
 
 def check(arguments: argparse.Namespace) -> None:
@@ -131,7 +162,8 @@ def check(arguments: argparse.Namespace) -> None:
     for problem, count in (
         ('without a price (shown as "on request")', len(products) - len(priced)),
         ("without a description, or a very short one", sum(len(p.description) < 20 for p in products)),
-        ("with an unknown availability", sum(not p.availability for p in products)),
+        ("without a category", sum(not p.category for p in products)),
+        ("without an availability (they count as in stock)", sum(not p.availability for p in products)),
         (
             "with a sale price above the normal price",
             sum(bool(p.sale_price and p.regular_price and p.sale_price > p.regular_price) for p in products),
@@ -140,8 +172,19 @@ def check(arguments: argparse.Namespace) -> None:
     ):
         if count:
             print(f"  {count} {problem}")
+    if shop.catalog.problems:
+        print(f"  {len(shop.catalog.problems)} left out, for example:")
     for problem in shop.catalog.problems[:10]:
-        print(f"  left out: {problem}")
+        print(f"    {problem}")
+    columns = shop.catalog.columns
+    for title, names in (
+        ("read", [name for name in COLUMNS if name in columns]),
+        ("ignored", [name for name in columns if name not in COLUMNS]),
+        ("not in the file", [name for name in COLUMNS if name not in columns]),
+    ):
+        print(f"  columns {title}: {', '.join(names) or 'none'}")
+    for warning in warnings(shop):
+        print(f"  warning: {warning}")
     in_file = set().union(*(p.currencies for p in products)) or {"no currency"}
     print(
         f"  prices are shown like {shop.settings['price_example']}, the file says {in_file.pop()}:"
@@ -156,6 +199,19 @@ def check(arguments: argparse.Namespace) -> None:
     print("\nCompare these prices with your site:")
     for product in {p.id: p for p in on_sale + spread}.values():
         print(f"  {shop.price_label(product):>12}  {product.title}  {product.link}")
+    print("\nWhat customers are told about your shop. Correct or delete what is not yours in the settings file:")
+    print(f"  name: {shop.name}")
+    print(f"  language: {shop.settings.get('language', 'en')}")
+    if shop.delivery:
+        print(f"  heading of the delivery list: {shop.labels['delivery']}")
+    for option in shop.delivery:
+        cost, days = shop.write_price(option["cost"]), shop.delay(option["days"])
+        places = (
+            "postcodes that start with " + ", ".join(option["postcodes"]) if "postcodes" in option else "all postcodes"
+        )
+        print(f"  delivery: {option['carrier']}, {cost}, {days}, {places}")
+    for line in shop_lines(shop.info):
+        print(f"  info: {line}")
 
 
 def tokens_per_question(shop: Shop, products: list[Product]) -> float:
@@ -184,8 +240,28 @@ def chat(arguments: argparse.Namespace) -> None:
             )
         if answer["total"]:
             print(f"  {answer['total']}")
+        if answer["delivery"]:
+            print(f"  {shop.labels['delivery']}")
         for option in answer["delivery"]:
             print(f"  {option['carrier']}: {option['cost']}, {option['days']}")
+        for line in answer["info"]:
+            print(f"  {line}")
+
+
+def without_a_match(shop: Shop, searches: list[dict[str, Any]]) -> Counter[str]:
+    """The searches whose words are never together in a product, each with the nearest product.
+
+    The log also counts nothing found for a budget too low or a product sold out: the words are searched again, alone.
+    """
+    counts = Counter(search["words"].lower() for search in searches if not search["found"])
+    lines: Counter[str] = Counter()
+    for words, count in counts.most_common():
+        nearest, exact = shop.catalog.search(words)
+        if not exact:
+            lines[f"{words} (nearest: {nearest[0].title if nearest else 'none'})"] = count
+        if len(lines) == LINES:
+            break
+    return lines
 
 
 def report(arguments: argparse.Namespace) -> None:
@@ -202,7 +278,7 @@ def report(arguments: argparse.Namespace) -> None:
 
     def table(title: str, counter: Counter[str]) -> None:
         print(f"\n{title}")
-        for name, count in counter.most_common(10):
+        for name, count in counter.most_common(LINES):
             print(f"  {count:>5}  {name}")
 
     read, written = (sum(line["tokens"][i] for line in lines) / len(lines) for i in (0, 1))
@@ -214,7 +290,8 @@ def report(arguments: argparse.Namespace) -> None:
     print(f"Sentences removed by the guard: {sum(line['removed'] for line in lines)}")
     table("Searched for", Counter(search["words"].lower() for search in searches))
     table(
-        "Searched for, and nothing in the shop matches", Counter(s["words"].lower() for s in searches if not s["found"])
+        "Searched for, and no product has all these words. You may sell it under another name: see the nearest product",
+        without_a_match(shop, searches),
     )
     table("Shown most often", Counter({products[i].title: n for i, n in shown.items()}))
     table(

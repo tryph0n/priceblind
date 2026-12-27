@@ -21,9 +21,47 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import NamedTuple
 
 DETAILS = ("brand", "mpn", "color", "size", "material")  # added to the description, so they can be searched
+COLUMNS = (
+    "id",
+    "title",
+    "description",
+    "product_type",
+    "google_product_category",  # when there is no product_type
+    "price",
+    "sale_price",
+    "sale_price_effective_date",
+    "price_is_from",
+    "availability",
+    "link",
+    "image_link",
+    "item_group_id",
+    *DETAILS,
+)
 AVAILABILITY = ("in_stock", "out_of_stock", "preorder", "backorder")
+DOLLARS = set(  # written with $, also as R$, C$ or T$ (Unicode CLDR 49)
+    "USD ARS AUD BBD BMD BND BRL BSD BZD CAD CLP COP CUP DOP FJD GYD HKD JMD KYD LRD MXN NAD NIO NZD SBD SGD "  # noqa: SIM905
+    "SRD TOP TTD TWD UYU XCD".split()
+)
+CODES = "|".join(DOLLARS | {"EUR", "GBP", "CHF"})
+SIGNS = {  # the first one found in a text gives its currency
+    "€": {"EUR"},
+    "£": {"GBP"},
+    r"(?<![A-Z])US\s*\$|\$\s*US(?![A-Z])": {"USD"},
+    r"(?<![A-Z])CA\s*\$|\$\s*CA(?![A-Z])": {"CAD"},
+    r"(?<![A-Z])A\$": {"AUD"},
+    r"(?<![A-Z])C\$": {"CAD", "NIO"},
+    r"\$|DOLLAR": DOLLARS,
+    "EURO": {"EUR"},  # last: "$10, delivery in Europe"
+}
+# No other word next to a number: "15.00 NET" is a price without tax, and "DES 4000" means "from 4000".
+CURRENCY = rf"(?:[€$£]|{CODES})"
+NUMBER = (  # with both signs, the last one can only be the decimal point: '1,299.00', '1.299,00'
+    r"(\d+(?:[.,]\d{1,2}|\.\d\d00+)?|\d{1,3}(?:(?:,\d{3})+\.|(?:\.\d{3})+,)\d{1,2})"
+)
+PRICE = re.compile(rf"(?:{NUMBER}\s*{CURRENCY}?|{CURRENCY}\s*{NUMBER})(?:\s*TTC)?")  # TTC: tax included, in French
 csv.field_size_limit(10**7)
 SMALL_WORDS = set(
     "a an and at by for from in of on or that the to with "  # noqa: SIM905 (a list would take forty lines)
@@ -39,7 +77,8 @@ class Product:
     title: str
     description: str
     category: str
-    availability: str
+    availability: str  # one of the four above, "" when the file says nothing, "unknown" when it says something else
+    stock: str  # the availability, as written in the file
     link: str
     image: str
     group: str
@@ -64,23 +103,30 @@ class Product:
 
 def read_rows(path: str) -> list[dict[str, str]]:
     """Return the products of a feed as dictionaries, whatever the file type."""
+    if not os.path.getsize(path):  # not a file that was cut: there is nothing in it
+        return []
     extension = os.path.splitext(path)[1].lower()
     if extension == ".xml":
         return read_xml(path)
-    if extension == ".tsv":
-        return read_mysql_export(path)
-    if extension in (".csv", ".txt"):
-        return read_csv(path)
-    raise ValueError(f"{path}: expected a .csv, .tsv, .txt or .xml file")
+    if extension not in (".csv", ".tsv", ".txt"):
+        raise ValueError(f"{path}: expected a .csv, .tsv, .txt or .xml file")
+    text = read_text(path)
+    # `mysql --batch` never writes a quote before the first name. The feed modules that use quotes put them there too.
+    if extension == ".tsv" and not text.startswith('"'):
+        return read_mysql_export(path, text)
+    return read_csv(path, text)
 
 
 def read_xml(path: str) -> list[dict[str, str]]:
     """RSS or Atom feed: one <item> or <entry> per product."""
     rows = []
-    for _, element in ElementTree.iterparse(path):
-        if local_name(element) in ("item", "entry"):
-            rows.append({local_name(child): child.text or child.get("href") or "" for child in element})
-            element.clear()
+    try:
+        for _, element in ElementTree.iterparse(path):
+            if local_name(element) in ("item", "entry"):
+                rows.append({local_name(child): child.text or child.get("href") or "" for child in element})
+                element.clear()
+    except ElementTree.ParseError as error:
+        raise ValueError(f"{path}: broken XML, {error}. The export may be cut, or hold & instead of &amp;") from None
     return rows
 
 
@@ -88,18 +134,33 @@ def local_name(element: ElementTree.Element) -> str:
     return element.tag.rpartition("}")[2]
 
 
-def read_csv(path: str) -> list[dict[str, str]]:
+def read_text(path: str) -> str:
     with open(path, "rb") as file:
         content = file.read()
     try:
-        text = content.decode("utf-8-sig")
+        # The first two bytes announce UTF-16: it is what Excel writes under the name "Unicode text".
+        text = content.decode("utf-16" if content[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
     except UnicodeDecodeError:
-        text = content.decode("cp1252")  # what Excel writes on many Windows computers
-        if re.search("Ã[©¨ª«®´¹»§€\u00a0]", text):  # "CafÃ©"
-            raise ValueError(f"{path}: damaged UTF-8 text, probably a letter cut in two") from None
+        text = content.decode("cp1252", errors="replace")  # what Excel writes on many Windows computers
+        if re.search("Ã[©¨ª«®´¹»§€\u00a0]|[\ufffd\0]", text):  # "CafÃ©", a letter of no Windows file, a binary file
+            raise ValueError(
+                f"{path}: damaged letters, or not a text file. Save it again in the format CSV UTF-8"
+            ) from None
     refuse_if_cut(path, text)
+    return text
+
+
+def read_csv(path: str, text: str) -> list[dict[str, str]]:
     separator = max("\t;,", key=text.partition("\n")[0].count)
-    rows = list(csv.DictReader(io.StringIO(text, newline=""), delimiter=separator, strict=True))
+    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=separator, strict=True)
+    try:
+        refuse_if_repeated(path, reader.fieldnames or [])
+        rows = list(reader)
+    except csv.Error as error:
+        line = reader.line_num + 1  # line_num counts the lines before the bad one
+        raise ValueError(
+            f"{path}, line {line}: {error}. Inside a value between quotes, a quote is written twice"
+        ) from None
     if separator == "\t" and any("\t" in str(value) for row in rows for value in row.values()):
         raise ValueError(f"{path}: a tab inside a value, a quote may be missing")
     return rows
@@ -113,29 +174,36 @@ def refuse_if_cut(path: str, text: str) -> None:
         )
 
 
-def read_mysql_export(path: str) -> list[dict[str, str]]:
+def refuse_if_repeated(path: str, names: Iterable[str]) -> None:
+    """With two columns 'price', nothing says which one is right."""
+    for name, count in Counter(map(column_name, names)).items():
+        if count > 1 and name in COLUMNS:
+            raise ValueError(f"{path}: {count} columns are called {name!r}. Keep only the right one")
+
+
+def read_mysql_export(path: str, text: str) -> list[dict[str, str]]:
     r"""What `mysql --batch` writes: tabs between columns, \n and \t inside them, NULL for nothing."""
     escapes = {"\\n": "\n", "\\t": "\t", "\\0": "", "\\\\": "\\"}
 
     def decode(value: str) -> str:
         return "" if value == "NULL" else re.sub(r"\\[nt0\\]", lambda match: escapes[match[0]], value)
 
-    with open(path, encoding="utf-8-sig", newline="\n") as file:
-        content = file.read()
-    refuse_if_cut(path, content)
-    lines = [line.rstrip("\r").split("\t") for line in content.split("\n") if line.strip()]
+    lines = [line.rstrip("\r").split("\t") for line in text.split("\n") if line.strip()]
+    refuse_if_repeated(path, lines[0] if lines else [])
     return [dict(itertools.zip_longest(lines[0], map(decode, line))) for line in lines[1:]]
 
 
 def to_price(text: str, where: str) -> Decimal | None:
-    """'15.00 EUR', '15,00' or '1 299,00 €' -> Decimal. An unclear price is refused, never guessed."""
+    """'15.00 EUR', '€15,00', '1 299,00 €' or '1,299.00' -> Decimal. An unclear price is refused, never guessed."""
     if not text:
         return None
     text = re.sub(r"(?<=\d)[ \u00a0\u202f](?=\d{3}(?!\d))", "", text)
-    match = re.fullmatch(r"(\d+(?:[.,]\d{1,2}|\.\d\d00+)?)\s*(?:[A-Z]{3}|€|\$|£)?", text)
+    match = PRICE.fullmatch(text)
     if not match:  # '1,299' could be one euro thirty or one thousand three hundred
-        raise ValueError(f"{where}: cannot read the price {text!r}. Write it like 1299.90")
-    price = Decimal(match[1].replace(",", "."))
+        raise ValueError(
+            f"{where}: cannot read the price {text!r}. Write the final price like 1299.90, in €, $, £ or CHF"
+        )
+    price = Decimal(re.sub(r"[.,](?=.*[.,])", "", match[1] or match[2]).replace(",", "."))
     return price or None  # a price of zero is almost always a mistake: shown as "on request"
 
 
@@ -147,12 +215,18 @@ def to_dates(text: str, where: str) -> tuple[datetime, datetime] | None:
         start, end = (part.strip() for part in text.split("/"))
         if len(end) == 10:
             end += "T23:59:59"  # a sale until the 31st includes the 31st
-        # astimezone: without an offset, it is the clock of this server
-        return datetime.fromisoformat(start).astimezone(), datetime.fromisoformat(end).astimezone()
+        return in_utc_by_default(start), in_utc_by_default(end)
     except ValueError:
         raise ValueError(
             f"{where}: cannot read the sale dates {text!r}. Write them like 2026-01-01/2026-01-31"
         ) from None
+
+
+def in_utc_by_default(date: str) -> datetime:
+    """The specification of Google feeds: "If you don't include a timezone, we default to the UTC timezone"
+    (https://support.google.com/merchants/answer/6324460)."""
+    parsed = datetime.fromisoformat(date)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 def plain(text: str) -> str:
@@ -160,10 +234,23 @@ def plain(text: str) -> str:
     return " ".join(html.unescape(re.sub(r"<[a-zA-Z/!][^>]*>", " ", html.unescape(text))).split())
 
 
+def currencies_in(text: str) -> set[str]:
+    """'1 234,56 euros' -> {'EUR'}, '$10 CAD' or 'CA$10' -> {'CAD'}, but '$10' may stand for USD, CAD, AUD..."""
+    text = text.upper()
+    codes = re.findall(rf"(?<![A-Z])(?:{CODES})(?![A-Z])", text)  # whole words: "dollARS" is not ARS
+    if codes and not re.search("[€£]", text):  # "€10 per cup" is not in CUP
+        return set(codes)
+    return next((meant for sign, meant in SIGNS.items() if re.search(sign, text)), set())
+
+
+def column_name(name: str) -> str:
+    return name.strip().lower().replace(" ", "_")
+
+
 def to_product(row: dict[str, str], number: int) -> Product:
     if None in row or None in row.values():
         raise ValueError(f"product {number}: too many or too few columns, the line may be cut")
-    row = {name.strip().lower().replace(" ", "_"): value.strip() for name, value in row.items()}
+    row = {name: value.strip() for written, value in row.items() if (name := column_name(written)) in COLUMNS}
     where = f"product {number} ({row.get('id') or 'no id'})"
     if not row.get("id") or not row.get("title"):
         raise ValueError(f"{where}: 'id' and 'title' are required")
@@ -174,13 +261,15 @@ def to_product(row: dict[str, str], number: int) -> Product:
         if row.get(name) and not re.search(rf"(?<!\w){re.escape(plain(row[name]))}(?!\w)", title, re.IGNORECASE):
             title += f", {plain(row[name])}"
     details = [f"{name.capitalize()}: {plain(row[name])}." for name in DETAILS if row.get(name)]
-    availability = row.get("availability", "").lower().replace(" ", "_")
+    stock = row.get("availability", "")
+    availability = stock.lower().replace(" ", "_")
     return Product(
         id=row["id"],
         title=title,
         description=" ".join([plain(row.get("description", "")), *details]).strip(),
         category=plain(row.get("product_type") or row.get("google_product_category") or ""),
-        availability=availability if availability in AVAILABILITY else "",
+        availability=availability if availability in ("", *AVAILABILITY) else "unknown",
+        stock=stock,
         link=row.get("link", ""),
         image=row.get("image_link", ""),
         group=row.get("item_group_id") or row["id"],
@@ -188,15 +277,34 @@ def to_product(row: dict[str, str], number: int) -> Product:
         sale_price=to_price(row.get("sale_price", ""), where),
         sale_dates=to_dates(row.get("sale_price_effective_date", ""), where),
         price_is_from=row.get("price_is_from", "").lower() not in ("", "no", "non", "n", "false", "faux", "0"),
-        currencies=set(re.findall(r"[A-Z]{3}|[€$£]", row.get("price", "") + row.get("sale_price", ""))),
+        currencies=set(re.findall(CURRENCY, row.get("price", "") + row.get("sale_price", ""))),
     )
 
 
-def load(path: str) -> tuple[dict[str, Product], list[str]]:
-    """Return (products, problems). A few bad lines are left out and reported; more than one in ten means a bad file."""
+class Feed(NamedTuple):
+    """What was read in a file."""
+
+    products: dict[str, Product]
+    problems: list[str]  # the lines left out, and why
+    columns: list[str]  # all of them, also the ones that the program ignores
+
+
+def load(path: str) -> Feed:
+    """A few bad lines are left out and reported; more than one in ten means a bad file."""
     products: dict[str, Product] = {}
     problems: list[str] = []
     rows = [row for row in read_rows(path) if any(row.values())]
+    columns = [column_name(name) for name in dict.fromkeys(name for row in rows for name in row) if name]
+    if not rows:
+        raise ValueError(
+            f"{path}: no product found. A table needs one line per product below the names of the columns,"
+            " and an XML file one <item> or <entry> per product"
+        )
+    if not {"id", "title"} <= set(columns):
+        raise ValueError(
+            f"{path}: the columns 'id' and 'title' are required. Columns found: {', '.join(columns)}."
+            " In a table, the first line must hold the names of the columns"
+        )
     for number, row in enumerate(rows, start=1):
         try:
             product = to_product(row, number)
@@ -208,17 +316,17 @@ def load(path: str) -> tuple[dict[str, Product], list[str]]:
     if not products or len(problems) > len(rows) / 10:
         raise ValueError(f"{path}: {len(problems)} bad lines out of {len(rows)}. {' / '.join(problems[:3])}")
     currencies = {currency for product in products.values() for currency in product.currencies}
-    if len(currencies) > 1:
+    if currencies and not set.intersection(*map(currencies_in, currencies)):
         raise ValueError(f"{path}: prices in several currencies ({', '.join(sorted(currencies))})")
-    return products, problems
+    return Feed(products, problems, columns)
 
 
 # --- Searching ---
 
 
 class Catalog:
-    def __init__(self, path: str) -> None:
-        self.path = path
+    def __init__(self, path: str, price_example: str = "") -> None:
+        self.path, self.price_example = path, price_example  # a file in another currency is refused
         self.lock = threading.Lock()  # the products and their index are replaced together, never during a search
         self.loading = threading.Lock()  # one thread loads the new file, the others go on with the previous one
         self.modified: float | None = None
@@ -235,7 +343,7 @@ class Catalog:
             if modified != self.modified:
                 self.modified = modified  # noted first: a broken file is read only once
                 self.replace(modified)
-        except (ValueError, OSError, csv.Error, ElementTree.ParseError) as error:
+        except (ValueError, OSError) as error:
             if not self.products:
                 raise
             if str(error) != self.last_error:  # say it once, not at every search
@@ -246,13 +354,19 @@ class Catalog:
 
     def replace(self, modified: float) -> None:
         """The long part comes first, without the lock: the searches go on meanwhile."""
-        products, problems = load(self.path)
+        products, problems, columns = load(self.path)
+        shown = currencies_in(self.price_example)
+        for currency in {currency for product in products.values() for currency in product.currencies}:
+            if shown and not shown & currencies_in(currency):
+                raise ValueError(
+                    f"{self.path}: the prices are in {currency}, but price_example shows {self.price_example}"
+                )
         if problems:
             log.warning("%s: %d line(s) left out. %s", self.path, len(problems), problems[0])
         index = make_index(products.values())
         group_sizes = Counter(p.group for p in products.values())
         with self.lock:
-            self.products, self.problems, self.index = products, problems, index
+            self.products, self.problems, self.columns, self.index = products, problems, columns, index
             self.group_sizes, self.loaded, self.last_error = group_sizes, modified, ""
 
     def age_in_hours(self) -> float:
@@ -346,16 +460,19 @@ def make_index(products: Iterable[Product]) -> sqlite3.Connection:
     )
     index.executemany(
         "INSERT INTO products VALUES (?, ?, ?, ?)",
-        [(p.id, spaced(p.title), p.category, spaced(p.description)) for p in products],
+        [(p.id, comparable(p.title), comparable(p.category), comparable(p.description)) for p in products],
     )
     return index
 
 
 def important_words(text: str) -> list[str]:
-    text = re.sub(r"\b(?:l|d|j|qu|n|s|c|m)['’]", " ", spaced(text).lower())  # l'aspirateur
+    text = re.sub(r"\b(?:l|d|j|qu|n|s|c|m)['’]", " ", comparable(text).lower())  # l'aspirateur
     return list(dict.fromkeys(word for word in re.findall(r"\w+", text) if word not in SMALL_WORDS))
 
 
-def spaced(text: str) -> str:
-    """ "58mm" and "58 mm" must find each other."""
+def comparable(text: str) -> str:
+    """What the stemmer of SQLite, made for English, does not see: "58mm" and "58 mm", or the French plurals in -x."""
+    # The letters come first and what precedes them last: four times faster on the descriptions of a large shop.
+    text = re.sub(r"aux\b(?<=\w[^\Wey]aux)", "al", text, flags=re.IGNORECASE)  # animaux -> animal
+    text = re.sub(r"x\b(?<=[aeo]ux)", "", text, flags=re.IGNORECASE)  # couteaux, tuyaux, bijoux, jeux
     return re.sub(r"(?<![^\W\d])(\d+)(mm|cm|ml|cl|kg|g|l|m|w|v|ah|bar|inch|in)\b", r"\1 \2", text, flags=re.IGNORECASE)

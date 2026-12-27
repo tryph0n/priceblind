@@ -1,0 +1,132 @@
+import os
+
+import pytest
+from conftest import CATALOG, SETTINGS
+
+from priceblind.shop import LABELS, Shop
+
+
+@pytest.mark.parametrize(
+    "right, wrong, message",
+    [
+        ('postcodes = ["75"]', 'postcodes = "75"', "postcodes must be a list of texts"),
+        ('postcodes = ["75"]', "postcodes = [75]", "postcodes must be a list of texts"),
+        ('postcodes = ["75"]', "postcodes = []", "postcodes must be a list of texts"),
+        ("cost = 14.90", 'cost = "14.90"', "cost must be a number"),
+        ("cost = 14.90", "cost = true", "cost must be a number"),
+        ("cost = 14.90", "cost = -5", "cost must be a number"),
+        ("cost = 14.90", "cost = nan", "cost must be a number"),
+        ("cost = 14.90", "cost = inf", "cost must be a number"),
+        ("cost = 14.90", 'cost = "free"', "0 for a free delivery"),
+        ("cost = 14.90", "cost = 14,90", "shop.toml: .* line 8, .* a number with a point"),
+        ("cost = 14.90", "", "'cost' is missing in .delivery"),
+        ("days = 3", "days = 2.5", "days must be a whole number, like 3, or two between quotes"),
+        ("days = 3", 'days = "3"', "days must be a whole number"),
+        ("days = 3", 'days = "3-3"', "days must be a whole number"),
+        ('name = "Test shop"', "", "'name' is missing at the top"),
+        ('name = "Test shop"', 'name = "Test shop"\nmax_age_hours = "48"', "max_age_hours must be a number"),
+        ("days = 3", 'days = 3\n[model]\nurl = "http://localhost:1/v1"', "'name' is missing in .model"),
+        ("days = 3", 'days = 3\n[model]\nurl = "localhost:1/v1"', "url must be an address"),
+        ("days = 3", 'days = 3\n[model]\ntimeout = "60"', "timeout must be a number"),
+        ("days = 3", "days = 3\n[model]\ntimeout = 0", "timeout must be a number"),
+        ('name = "Test shop"', 'name = "Test shop"\nsite = "www.example.com"', "site must be like"),
+        ('name = "Test shop"', 'name = "Test shop"\nsite = "https://example.com/shop"', "site must be like"),
+        ('name = "Test shop"', 'name = "Test shop"\nsite = "https://example.com?x"', "site must be like"),
+        ('name = "Test shop"', 'name = "Test shop"\nsite = "https://www.café.fr"', "its form in xn--"),
+        ('name = "Test shop"', 'name = "Test shop"\nlanguage = "de"', "language must be one of en, fr"),
+        ('"catalog.csv"', r'"C:\boutique\flux.csv"', "catalog must be a path between quotes, written with /"),
+        ('price_example = "1 234,56 €"', "price_example = 1234.56", "price_example must be a text"),
+        ("1 234,56 €", "1 234,56 quid", "the currency must be"),
+        ("1 234,56 €", "1 234,56 € HT", "a price with VAT included"),
+        ("1 234,56 €", "1 234,56 € HTVA", "a price with VAT included"),
+        ("1 234,56 €", "€1,234.56 exc. VAT", "a price with VAT included"),
+        ("1 234,56 €", "€1,234.56 exclusive of VAT", "a price with VAT included"),
+        ("1 234,56 €", "$1,234.56 ex GST", "a price with VAT included"),
+        ("1 234,56 €", "€1,234.56 + 20% VAT", "a price with VAT included"),
+        ("1 234,56 €", "€1,234.56 (VAT excluded)", "a price with VAT included"),
+        ('name = "Test shop"', 'Name = "Test shop"', "unknown setting 'Name'. Accepted here: name, catalog"),
+        (SETTINGS[SETTINGS.index("[[delivery]]") :], "[delivery]", "sections that start with \\[\\[delivery"),
+        (SETTINGS[SETTINGS.index("[[delivery]]") :], "delivery = [4.90]", "sections that start with \\[\\[delivery"),
+    ],
+)
+def test_a_setting_that_would_mislead_a_customer_is_refused_at_the_start(tmp_path, right, wrong, message):
+    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+    (tmp_path / "shop.toml").write_text(SETTINGS.replace(right, wrong), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        Shop(tmp_path / "shop.toml")
+
+
+@pytest.mark.parametrize(
+    "example, expected",
+    [
+        ("1 234,56 €", "1\u00a0290,50\u00a0€"),
+        ("1\u202f234,56 €", "1\u00a0290,50\u00a0€"),
+        ("€1,234.56", "€1,290.50"),
+        ("CHF 1234.56", "CHF\u00a01290.50"),
+        ("$1,234.56 CAD", "$1,290.50\u00a0CAD"),
+        ("1.234,56 US$", "1.290,50\u00a0US$"),
+        ("$1,234.56 + tax", "$1,290.50 + tax"),
+        ("€1,234.56 incl. VAT, excl. shipping", "€1,290.50 incl. VAT, excl. shipping"),
+    ],
+)
+def test_a_price_is_written_like_the_example_with_no_line_break_before_its_currency(tmp_path, example, expected):
+    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+    (tmp_path / "shop.toml").write_text(SETTINGS.replace("1 234,56 €", example), encoding="utf-8")
+    assert Shop(tmp_path / "shop.toml").write_price(1290.5) == expected
+
+
+@pytest.mark.parametrize("written", ["3-5", " 3 \u2013 5 ", "3 à 5", "3 to 5"])
+def test_a_range_of_days_is_always_shown_with_a_hyphen(tmp_path, written):
+    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+    (tmp_path / "shop.toml").write_text(SETTINGS.replace("days = 3", f'days = "{written}"'), encoding="utf-8")
+    assert [option["days"] for option in Shop(tmp_path / "shop.toml").delivery] == [1, "3-5"]
+
+
+def test_the_settings_may_start_with_the_mark_of_notepad_but_must_be_in_utf_8(tmp_path):
+    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+    (tmp_path / "shop.toml").write_text(SETTINGS, encoding="utf-8-sig")
+    assert Shop(tmp_path / "shop.toml").name == "Test shop"
+    (tmp_path / "shop.toml").write_text(SETTINGS, encoding="cp1252")
+    with pytest.raises(ValueError, match=r"shop\.toml, line 4: .* Save the file again as UTF-8"):
+        Shop(tmp_path / "shop.toml")
+
+
+def test_the_currency_of_the_shop_is_compared_with_the_file(tmp_path):
+    (tmp_path / "catalog.csv").write_text("id,title,price\n1,Cup,10 USD\n", encoding="utf-8")
+    (tmp_path / "shop.toml").write_text(SETTINGS, encoding="utf-8")
+    with pytest.raises(ValueError, match="in USD, but price_example shows"):
+        Shop(tmp_path / "shop.toml")
+
+
+def test_an_old_file_hides_the_prices_but_a_quote_stays_a_quote(tmp_path):
+    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+    os.utime(tmp_path / "catalog.csv", (0, 0))
+    (tmp_path / "shop.toml").write_text("max_age_hours = 24\n" + SETTINGS, encoding="utf-8")
+    shop = Shop(tmp_path / "shop.toml")
+    assert shop.price_label(shop.catalog.products["A1"]) == "See the price on the product page"
+    assert shop.price_label(shop.catalog.products["A7"]) == "Price on request"
+
+
+@pytest.mark.parametrize(
+    "language, place, heading",
+    [
+        ("en", "France and Belgium", "Delivery (France and Belgium)"),
+        ("fr", "France et Belgique", "Livraison (France et Belgique)"),
+        ("en", " ", "Delivery (abroad: ask the shop first)"),
+    ],
+    ids=["said by the shop", "in French", "left blank"],
+)
+def test_the_heading_of_the_carriers_says_where_the_shop_delivers(tmp_path, language, place, heading):
+    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+    (tmp_path / "shop.toml").write_text(
+        f'language = "{language}"\ndelivers_to = "{place}"\n{SETTINGS}', encoding="utf-8"
+    )
+    assert Shop(tmp_path / "shop.toml").labels["delivery"] == heading
+
+
+def test_each_language_has_the_same_labels():
+    assert LABELS["fr"].keys() == LABELS["en"].keys()
+
+
+def test_the_french_texts_use_the_typographic_apostrophe():
+    assert [text for text in LABELS["fr"].values() if "'" in text] == []

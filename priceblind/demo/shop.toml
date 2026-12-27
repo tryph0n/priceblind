@@ -5,6 +5,7 @@ name = "Tamper & Kettle"
 catalog = "catalog.csv"               # .csv, .tsv, .txt or .xml, next to this file
 language = "en"                       # words written by the program: "en" or "fr"
 price_example = "1,234.56 €"          # how a price looks on your site: "1 234,56 €", "€1,234.56"...
+delivers_to = "mainland France"       # shown above your delivery options. Without it: "abroad: ask the shop first"
 
 # max_age_hours = 26                  # show no price when the catalogue file is older than this
 # max_questions_per_day = 1000        # protects your bill
@@ -12,7 +13,9 @@ price_example = "1,234.56 €"          # how a price looks on your site: "1 234
 # link_tags = "utm_source=assistant"  # added to product links, so that your analytics can count the sales
 # log = "questions.jsonl"             # one line per question, needed for `priceblind report`
 
-# What the assistant may say about the shop itself. Short sentences: it can only repeat them.
+# Your rules, shown to your customers word for word. Write one rule per line, whole, and name its subject (delivery,
+# returns, warranty). Start each line with a capital letter, a figure or a dash.
+# A line with a title ("Returns: ...") is shown for questions on that title only.
 info = """
 Returns: 30 days, unopened coffee only. Return shipping is free for faulty items.
 Warranty: 2 years on every machine and grinder.
@@ -28,11 +31,13 @@ Orders, invoices, complaints: hello@example.com. The assistant cannot see orders
 # name = "mistral-small-latest"
 # key_env = "MISTRAL_API_KEY"         # the NAME of the environment variable that holds the key
 
+# Examples, shown to your customers as they are: write your own delivery options, or delete them.
+# For a range of days, use quotes: days = "3-5"
 [[delivery]]
 carrier = "Bike courier, Lyon only"
 cost = 6.90
 days = 1
-postcodes = ["690"]                   # beginning of the postcode; leave out for everywhere
+postcodes = ["690"]                   # beginning of the postcode, shown too; leave out for all
 
 [[delivery]]
 carrier = "Pick-up point"

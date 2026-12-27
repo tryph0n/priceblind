@@ -7,7 +7,7 @@ libraries of the small web server.
 ```bash
 git clone https://github.com/tryph0n/priceblind
 cd priceblind
-cp priceblind/demo/shop.toml shop.toml     # edit it: name, catalog, price_example, info
+cp priceblind/demo/shop.toml shop.toml     # edit it: name, catalog, price_example, delivers_to, info
 ```
 
 Put your catalogue next to `shop.toml`, under the name written after `catalog` (part 1 says how to get one).
@@ -22,6 +22,13 @@ commands without `uv run`.
 
 In `info`, write each rule with the usual words of your customers ("Delivery is free from 60 €"): the AI can
 only repeat them, and a sentence that says it too differently is removed.
+
+Under each answer on delivery, the customer reads all your `[[delivery]]` options, with the `postcodes` of those
+that have some. The program does not ask for a country, and shows them all to everybody. Say where you deliver in
+`delivers_to`, for example "mainland France" or "France, Belgium and Luxembourg": the list then has the heading
+"Delivery (mainland France)". Without it, the heading is "Delivery (abroad: ask the shop first)". Without any
+`[[delivery]]`, there is no list and no heading: `check` warns you. If an option is for one country only, name the
+country in `carrier` ("Post, Belgium").
 
 Supported currencies: euro (`€`), dollar (`$`), pound (`£`) and Swiss franc (`CHF`). Any other one in
 `price_example` is refused at the start, because the check would not recognise it in the sentences of the AI.

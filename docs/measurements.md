@@ -80,8 +80,21 @@ a currency could come back ("is it 79 today?", "yes, it is 79 today"). It is clo
 all. There are surely others: [tell us](https://github.com/tryph0n/priceblind/issues) if you find one.
 
 [The sentences](../benchmarks/invented_sentences.json) of the first test can be replayed, from the root of the
-repository, with `uv run python -m benchmarks.invented_sentences`. A few rules were added after that test, so
-the score there is better.
+repository, with `uv run python -m benchmarks.invented_sentences`. The file also holds 40 sentences written later.
+Two things have changed since the test. The AI may no longer state a rule on delivery, returns or warranty in its own
+words, even a right one: the program shows the line of the shop. So 17 sentences marked as good, such as "Every
+machine and grinder has a 2 year warranty.", are now marked as sentences to remove. And the check is stricter:
+
+| The same 450 sentences, with these marks | First public version | Now |
+| --- | --- | --- |
+| Inventions that get through | 19 of 260 | 17 of 260 |
+| Rules of the shop in the words of the AI that get through | 16 of 17 | 0 of 17 |
+| Good sentences removed by mistake | 3 of 173 | **18 of 173** |
+
+This is not a better score, it is another choice: fewer rules that nobody checked, and more good sentences lost. Eight
+of these 18 refuse a discount, and the program then says so itself. The others are lost, for example the opening hours
+of the shop after a question on delivery. The 17 rules use the usual words of delivery, returns and warranty: a rule in
+other words can still get through.
 
 The six exchanges shown on [the site](https://tryph0n.github.io/priceblind/) are recorded in
 [`bike_shop_exchanges.json`](../benchmarks/results/bike_shop_exchanges.json).

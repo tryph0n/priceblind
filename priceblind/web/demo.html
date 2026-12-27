@@ -5,13 +5,17 @@
 <title>priceblind demo</title>
 <link rel="icon" href="data:,">
 <style>
-  :root { --ink: #16213e; --carbon: #25418f; --slip: #f4f7fd; --room: #ccd7ec; }
+  /* The fonts and colours of docs/index.html. */
+  @font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("fonts/barlow-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("fonts/barlow-latin-600-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url("fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
+  :root { --ink: #16213e; --carbon: #25418f; --slip: #f4f7fd; --room: #ccd7ec; --signs: "Barlow Condensed", "Arial Narrow", sans-serif; }
   * { box-sizing: border-box; }
-  body { margin: 0; height: 100vh; display: grid; grid-template-columns: 1fr 1fr; color: var(--ink);
-         font: 16px/1.45 system-ui, sans-serif; background: #fff; }
+  body { margin: 0; color: var(--ink); font: 16px/1.45 "Barlow", system-ui, sans-serif; background: #fff; }
+  main { height: 100vh; display: grid; grid-template-columns: 1fr 1fr; }
   section { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   header { padding: 1rem 1.25rem .8rem; border-bottom: 2px solid var(--ink); }
-  h1 { margin: 0; font-size: 1.25rem; line-height: 1.2; }
+  h1 { margin: 0; font: 700 1.625rem/1.1 var(--signs); }
   header p { margin: .2rem 0 0; font-size: .925rem; }
   #priceblind { flex: 1; min-height: 0; }
   #back { background: var(--room); border-left: 10px solid var(--ink); color: var(--carbon); }
@@ -21,7 +25,7 @@
   .slip { margin: 0 0 .9rem; padding: .7rem .9rem .8rem; background: var(--slip); max-width: 40rem;
           border-bottom: 2px dashed var(--carbon); }
   .slip.ai { margin-left: 2.5rem; }
-  .slip h2 { margin: 0 0 .35rem; font-size: .925rem; }
+  .slip h2 { margin: 0 0 .35rem; font: 700 1.125rem/1.2 var(--signs); }
   .slip p { margin: 0; }
   .slip table { width: 100%; margin-top: .5rem; border-collapse: collapse; font-size: .875rem; }
   .slip td, .slip th { padding: .22rem .6rem .22rem 0; text-align: left; vertical-align: top; }
@@ -31,23 +35,26 @@
   code { font: .9em/1.4 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
   s { text-decoration-thickness: 2px; }
   @media (max-width: 800px) {
-    body { display: block; height: auto; }
+    main { display: block; height: auto; }
     #shop { height: max(85vh, 32rem); }
     #back { border-left: 0; border-top: 10px solid var(--ink); }
   }
 </style>
 <body>
+<main>
 <section id="shop">
   <header><h1 id="name">Shop</h1><p>What the customer sees</p></header>
   <div id="priceblind"></div>
 </section>
 <section id="back">
   <header><h1>Back room</h1><p>Everything the AI gets, and everything it writes</p></header>
-  <div id="slips"><p>Ask something on the left. The exchange between the program and the AI will appear here, word for word.</p></div>
+  <div id="slips"><p>Ask something in the chat box. The exchange between the program and the AI will appear here, word for word.</p></div>
 </section>
-<script src="chat.js"></script>
+</main>
+<script async src="chat.js"></script>
 <script>
   const slips = document.getElementById("slips");
+  const invitation = slips.firstElementChild;
 
   function add(parent, tag, text = "", className = "") {
     const element = document.createElement(tag);
@@ -66,7 +73,7 @@
   function productTable(parent, products) {
     const table = add(parent, "table");
     const head = add(table, "tr");
-    ["", "Product", "Stock", "Price"].forEach((title) => add(head, "th", title));
+    ["Reference", "Product", "Stock", "Price"].forEach((title) => add(head, "th", title));
     for (const product of products) {
       const row = add(table, "tr");
       add(row, "td", product.reference);
@@ -104,8 +111,10 @@
       add(written, reason ? "s" : "span", sentence);
       add(written, "span", reason ? ` (removed: ${reason}) ` : " ");
     }
-    add(slip("The program adds", "program"), "p", "The product cards, prices and delivery costs shown on the left, read from the catalogue.");
+    add(slip("The program adds", "program"), "p", "The product cards, prices and delivery costs shown in the chat box, read from the catalogue.");
   });
+
+  document.getElementById("priceblind").addEventListener("priceblind-erase", () => slips.replaceChildren(invitation));
 
   fetch("settings").then((response) => response.json()).then(({ shop }) => {
     document.getElementById("name").textContent = shop;

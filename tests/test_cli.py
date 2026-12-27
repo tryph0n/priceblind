@@ -1,16 +1,20 @@
+import http.client
+import io
+import json
 import socket
 
 import pytest
-from conftest import CATALOG, SETTINGS
+from conftest import CATALOG, SETTINGS, ScriptedModel
 
-from priceblind import cli
+from priceblind import cli, llm
+from priceblind.assistant import Conversation
 
 MODEL = '\n[model]\nurl = "http://localhost:1/v1"\nname = "test"\nkey_env = "TEST_KEY"\n'
 
 
 @pytest.fixture
 def run(tmp_path, monkeypatch):
-    """Run a command of priceblind. Return the port it would serve."""
+    """Run a command of priceblind. Return the port it would serve, if any."""
     ports = []
 
     def serve(app, listener):
@@ -27,7 +31,7 @@ def run(tmp_path, monkeypatch):
         shop = [] if command == "demo" else [str(tmp_path / "shop.toml")]
         monkeypatch.setattr("sys.argv", ["priceblind", command, *shop, *options])
         cli.main()
-        return ports[-1]
+        return ports[-1] if ports else None
 
     return start
 
@@ -68,3 +72,96 @@ def test_serve_does_not_start_without_a_key_or_a_log(run, tmp_path, monkeypatch)
     monkeypatch.setenv("TEST_KEY", " ")
     with pytest.raises(SystemExit, match="variable TEST_KEY is empty"):
         run("serve", "--port", "0")
+    monkeypatch.setenv("TEST_KEY", "a b")
+    with pytest.raises(SystemExit, match="variable TEST_KEY has a space"):
+        run("serve", "--port", "0")
+
+
+def test_serve_warns_about_what_a_customer_would_see(run, tmp_path, caplog):
+    (tmp_path / "logs").mkdir()
+    run("serve", "--port", "0")
+    assert "max_age_hours is not set" in caplog.text and "site is not set" in caplog.text
+    caplog.clear()
+    settings = (tmp_path / "shop.toml").read_text(encoding="utf-8")
+    (tmp_path / "shop.toml").write_text(
+        'max_age_hours = 48\nsite = "https://www.example.com"\n' + settings, encoding="utf-8"
+    )
+    run("serve", "--port", "0")
+    assert not caplog.records
+
+
+def test_check_shows_what_the_customers_will_be_told(run, tmp_path, capsys):
+    settings = tmp_path / "shop.toml"
+    text = settings.read_text(encoding="utf-8").replace("Returns: 30 days.", "Returns: 30 days.\\nin their box.")
+    for carrier, cost, days in [("Van", 0, "1-10"), ("Bike", 9, "1-2")]:
+        text += f'[[delivery]]\ncarrier = "{carrier}"\ncost = {cost}\ndays = "{days}"\n'
+    settings.write_text(text, encoding="utf-8")
+    run("check")
+    text = capsys.readouterr().out
+    assert [line.strip() for line in text.splitlines() if "delivery:" in line] == [
+        "delivery: Courier, 14,90\u00a0€, 1 day, postcodes that start with 75",
+        "delivery: Bike, 9,00\u00a0€, 1-2 days, all postcodes",
+        "delivery: Van, 0,00\u00a0€, 1-10 days, all postcodes",
+        "delivery: Post, 4,35\u00a0€, 3 days, all postcodes",
+    ]
+    assert "heading of the delivery list: Delivery (abroad: ask the shop first)\n" in text
+    assert "info: Free delivery from 60 €. Returns: 30 days. in their box.\n" in text
+
+
+def test_check_says_that_a_heading_without_carriers_is_never_shown(run, tmp_path, capsys):
+    without_carriers = SETTINGS.split("[[delivery]]")[0]
+    (tmp_path / "shop.toml").write_text(f'delivers_to = "France"\n{without_carriers}', encoding="utf-8")
+    run("check")
+    assert "delivers_to is never shown" in capsys.readouterr().out
+
+
+def test_chat_shows_the_line_of_the_shop_in_place_of_the_words_of_the_ai(run, tmp_path, monkeypatch, capsys):
+    (tmp_path / "logs").mkdir()
+    model = ScriptedModel("You can return it for a year.")
+    monkeypatch.setattr(cli, "Conversation", lambda shop: Conversation(shop, model))
+    monkeypatch.setattr("sys.stdin", io.StringIO("Can I return a drill?\n"))
+    run("chat")
+    text = capsys.readouterr().out
+    assert "Returns: 30 days." in text and "year" not in text
+
+
+def test_chat_never_shows_the_words_of_the_provider(run, tmp_path, monkeypatch):
+    def cut(*_):
+        raise http.client.BadStatusLine("Bearer sk-secret is wrong")
+
+    (tmp_path / "logs").mkdir()
+    monkeypatch.setattr(llm, "send", cut)
+    monkeypatch.setattr(llm.time, "sleep", lambda _: None)
+    monkeypatch.setattr("sys.stdin", io.StringIO("A drill?\n"))
+    with pytest.raises(SystemExit, match=r"^BadStatusLine: the answer of the provider is broken or cut$"):
+        run("chat")
+
+
+def test_check_shows_what_the_program_did_not_understand_in_the_file(run, tmp_path, capsys):
+    lines = [f"{i},Cup {i},10,2 weeks,x" for i in range(120)] + [f"{i},Mug,oops,," for i in range(120, 132)]
+    (tmp_path / "catalog.csv").write_text(
+        "\n".join(["id,title,price,availability,shelf", *lines, ""]), encoding="utf-8"
+    )
+    run("check")
+    text = capsys.readouterr().out
+    assert "12 left out" in text and "product 121 (120): cannot read the price 'oops'" in text
+    assert "120 product(s) with an availability that is not understood, like '2 weeks'" in text
+    assert "columns ignored: shelf\n" in text and "max_age_hours is not set" in text
+
+
+def test_the_report_does_not_call_missing_what_the_shop_sells(run, tmp_path, capsys):
+    searches = [
+        {"words": "drill", "found": 0},  # a budget too low
+        {"words": "old drill", "found": 0},  # sold out
+        {"words": "leather drill", "found": 0},
+        {"words": "zebra", "found": 0},
+    ]
+    (tmp_path / "logs").mkdir()
+    line = {"time": "", "searches": searches, "shown": [], "tokens": [0, 0], "seconds": 1, "removed": 0}
+    (tmp_path / "logs" / "questions.jsonl").write_text(json.dumps(line) + "\n", encoding="utf-8")
+    run("report")
+    table = capsys.readouterr().out.split("no product has all these words")[1].split("Shown most often")[0]
+    assert [line.split(maxsplit=1)[1] for line in table.splitlines()[1:] if line] == [
+        "leather drill (nearest: Red gloves)",
+        "zebra (nearest: none)",
+    ]

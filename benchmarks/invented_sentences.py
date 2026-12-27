@@ -3,7 +3,8 @@
 Usage: uv run python -m benchmarks.invented_sentences
 
 They were written by another AI, asked to imitate shop assistants, before it had read the rules in guard.py.
-"remove": a price, a total, a discount or a comparison that nobody checked. "keep": a true and useful sentence.
+"remove": a price, a total, a discount or a comparison that nobody checked, or a rule on delivery, returns or warranty
+in the words of the AI, even a right one. "keep": a true and useful sentence.
 """
 
 import json

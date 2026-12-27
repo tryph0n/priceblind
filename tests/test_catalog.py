@@ -1,6 +1,6 @@
-import csv
 import os
 import threading
+import time
 from decimal import Decimal
 
 import pytest
@@ -65,7 +65,17 @@ def test_running_sale(tmp_path):
     assert products(write(tmp_path, "a.csv", text))[0].price == Decimal("12.50")
 
 
-def test_a_sale_lasts_until_the_end_of_its_last_day(tmp_path):
+@pytest.fixture
+def french_clock(monkeypatch):
+    monkeypatch.setenv("TZ", "Europe/Paris")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+@pytest.mark.usefixtures("french_clock")
+def test_a_sale_lasts_until_the_end_of_its_last_day_in_utc(tmp_path):
     [product] = products(
         write(
             tmp_path,
@@ -78,7 +88,7 @@ def test_a_sale_lasts_until_the_end_of_its_last_day(tmp_path):
 
 def test_a_product_with_several_prices(tmp_path, shop):
     [product] = products(write(tmp_path, "b.csv", "id,title,price,price_is_from\n1,Cup,12.5,yes\n"))
-    assert shop.price_label(product) == "From 12,50 €"
+    assert shop.price_label(product) == "From 12,50\u00a0€"
     shop.catalog.products[product.id] = product
     conversation = Conversation(shop, None)
     assert "no single public price" in conversation.add_up(Turn(), conversation.reference(product))
@@ -103,16 +113,70 @@ def test_a_file_saved_by_a_french_spreadsheet(tmp_path):
     assert (ladder.title, ladder.price) == ("Échelle à crinoline, 3 m", Decimal("1299.00"))
 
 
-def test_one_damaged_letter_does_not_garble_the_whole_shop(tmp_path):
-    path = tmp_path / "a.csv"
-    path.write_bytes("id,title,price\n1,Café,10\n2,Thé,10\n".encode()[:-7] + b"\xc3,10\n")
-    with pytest.raises(ValueError, match="damaged"):
-        load(str(path))
-    path.write_bytes("id,title,price\n1,Café SÃO,10\n".encode("cp1252"))
-    assert products(str(path))[0].title == "Café SÃO"
+@pytest.mark.parametrize(
+    "name, encoding, text",
+    [
+        ("unicode_text.txt", "utf-16", "id\ttitle\tprice\n1\tÉchelle 3 m\t99,00\n"),
+        ("quoted.tsv", "utf-8", '"id"\t"title"\t"price"\n"1"\t"Échelle 3 m"\t"99,00"\n'),
+    ],
+)
+def test_other_files_of_spreadsheets_and_feed_modules(tmp_path, name, encoding, text):
+    (tmp_path / name).write_text(text, encoding=encoding)
+    [ladder] = products(str(tmp_path / name))
+    assert (ladder.id, ladder.title, ladder.price) == ("1", "Échelle 3 m", Decimal("99.00"))
 
 
-@pytest.mark.parametrize("unclear", ["1,299", "1.299", "from 12", "12 50", "-5"])
+@pytest.mark.parametrize(
+    "content",
+    [
+        "id,title,price\n1,Café,10\n2,Th".encode() + b"\xc3,10\n",
+        "id,title,price\n1,Küche,10\n".encode("cp850"),
+        b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1\0\0\n",
+    ],
+    ids=["a letter cut in two", "MS-DOS", "Excel"],
+)
+def test_a_file_with_letters_that_cannot_be_read_is_refused(tmp_path, content):
+    (tmp_path / "a.csv").write_bytes(content)
+    with pytest.raises(ValueError, match=r"a\.csv: damaged letters, .* CSV UTF-8"):
+        load(str(tmp_path / "a.csv"))
+
+
+def test_the_letters_of_a_windows_file_are_not_taken_for_damaged_ones(tmp_path):
+    (tmp_path / "a.csv").write_bytes("id,title,price\n1,Café SÃO,10\n".encode("cp1252"))
+    assert products(str(tmp_path / "a.csv"))[0].title == "Café SÃO"
+
+
+@pytest.mark.parametrize(
+    "text, price",
+    [
+        ("€15.00", "15.00"),
+        ("EUR 15,00", "15.00"),
+        ("£1,299.00", "1299.00"),
+        ("1.234.567,8 €", "1234567.8"),
+        ("15,00 TTC", "15.00"),
+        ("15,00 € TTC", "15.00"),
+    ],
+)
+def test_a_clear_price_is_read_whatever_the_country(text, price):
+    assert to_price(text, "test") == Decimal(price)
+
+
+@pytest.mark.parametrize(
+    "unclear",
+    [
+        "1,299",
+        "1.299",
+        "€1,299",
+        "12,99.00",
+        "from 12",
+        "DES 12",
+        "15,00 NET",
+        "15,00 € HT",
+        "15,00 PLN",
+        "12 50",
+        "-5",
+    ],
+)
 def test_an_unclear_price_is_refused(unclear):
     with pytest.raises(ValueError):
         to_price(unclear, "test")
@@ -121,7 +185,7 @@ def test_an_unclear_price_is_refused(unclear):
 @pytest.mark.parametrize("bad_line", ["20,Mug,oops", "0,Mug,10", "20,Mug", "20,Mug,with,commas,10"])
 def test_a_few_bad_lines_are_left_out_and_reported(tmp_path, bad_line):
     good = [f"{i},Cup {i},10" for i in range(20)]
-    kept, problems = load(write(tmp_path, "a.csv", "\n".join(["id,title,price", *good, bad_line, ""])))
+    kept, problems, _ = load(write(tmp_path, "a.csv", "\n".join(["id,title,price", *good, bad_line, ""])))
     assert len(kept) == 20 and len(problems) == 1
 
 
@@ -137,15 +201,68 @@ def test_an_interrupted_export_is_refused(tmp_path, name, separator):
 
 
 @pytest.mark.parametrize(
-    "text, message",
+    "name, text, message",
     [
-        ("id,title,price\n1,Cup,10 EUR\n2,Mug,12 USD\n", "several currencies"),
-        ('id\ttitle\tprice\n5\t"Retro mug\t12.00\n6\tMonitor 19"\t189.00\n', "quote|expected after"),
+        ("a.csv", "id,title,price\n1,Cup,10 EUR\n2,Mug,12 USD\n", "several currencies"),
+        ("a.csv", "id,title,price\n1,Cup,10 CAD\n2,Mug,12 USD\n", "several currencies"),
+        ("a.csv", "id,title,price,Price\n1,Cup,10,8\n", "a.csv: 2 columns are called 'price'"),
+        ("a.tsv", "id\ttitle\tprice\tprice\n1\tCup\t10\t8\n", "a.tsv: 2 columns are called 'price'"),
+        ("a.csv", "", "a.csv: no product found"),
+        ("a.xml", "<products><product><id>1</id></product></products>", "a.xml: no product found.* <item> or <entry>"),
+        (
+            "a.csv",
+            'id\ttitle\tprice\n5\t"Retro mug\t12.00\n6\tMonitor 19"\t189.00\n',
+            "a.csv: a tab inside a value, a quote may be missing",
+        ),
+        ("a.csv", 'id,title\n1,Cup\n2,"19" monitor"\n', "a.csv, line 3: .* a quote is written twice"),
+        ("a.xml", "<rss>\n<item><title>Cup & mug</title></item></rss>", "a.xml: broken XML, .*line 2.* cut, .*&amp;"),
+        ("a.csv", "sku,name\n1,Cup\n", "'id' and 'title' are required. Columns found: sku, name"),
     ],
 )
-def test_a_file_that_would_give_wrong_prices_is_refused(tmp_path, text, message):
-    with pytest.raises((ValueError, csv.Error), match=message):
-        load(write(tmp_path, "a.csv", text))
+def test_a_file_that_cannot_be_trusted_is_refused_with_the_reason(tmp_path, name, text, message):
+    with pytest.raises(ValueError, match=message):
+        load(write(tmp_path, name, text))
+
+
+@pytest.mark.parametrize(
+    "shown, written, accepted",
+    [
+        ("1 234,56 €", "10 EUR", True),
+        ("1 234,56 euros", "10 USD", False),
+        ("1 234,56 €", "10 USD", False),
+        ("€1,234.56 per cup", "10 EUR", True),
+        ("$1,234.56", "10 EUR", False),
+        ("$1,234.56", "10 CAD", True),
+        ("$1,234.56 CAD", "$10", True),
+        ("$1,234.56 CAD", "10 CAD", True),
+        ("$1,234.56 CAD", "10 USD", False),
+        ("1 234,56 dollars", "10 EUR", False),
+        ("US$1,234.56", "10 CAD", False),
+        ("1 234,56 $ CA", "10 USD", False),
+        ("C$1,234.56", "10 NIO", True),
+        ("EC$1,234.56", "10 XCD", True),
+    ],
+)
+def test_only_a_file_that_is_clearly_in_another_currency_is_refused(tmp_path, shown, written, accepted):
+    path = write(tmp_path, "a.csv", f"id,title,price\n1,Cup,{written}\n")
+    if accepted:
+        assert Catalog(path, shown).products["1"].price == 10
+    else:
+        with pytest.raises(ValueError, match=r"the prices are in .* but price_example shows"):
+            Catalog(path, shown)
+
+
+@pytest.mark.parametrize("first, second", [("€10.00", "15.00 EUR"), ("$10", "15 CAD")])
+def test_a_file_may_write_its_currency_in_two_ways(tmp_path, first, second):
+    path = write(tmp_path, "a.csv", f"id,title,price\n1,Cup,{first}\n2,Mug,{second}\n")
+    assert [product.price for product in products(path)] == [10, 15]
+
+
+def test_an_unknown_stock_value_does_not_count_as_in_stock(tmp_path):
+    text = "id,title,availability\n1,Small cup,2 weeks\n2,Large cup,\n3,Red cup,In stock\n"
+    catalog = Catalog(write(tmp_path, "a.csv", text))
+    assert sorted(titles(catalog.search("cup", in_stock=True))) == ["Large cup", "Red cup"]
+    assert len(titles(catalog.search("cup"))) == 3
 
 
 @pytest.mark.parametrize(
@@ -188,6 +305,23 @@ def test_a_size_is_found_with_or_without_a_space(tmp_path, question):
             write(tmp_path, "a.csv", f"id,title,price\n1,{title},30\n2,Oak tamper 51 mm,30\n")
         ).search(question)
         assert exact and found[0].id == "1"
+
+
+@pytest.mark.parametrize(
+    "title, category, question",
+    [
+        ("Gamelle pour animaux", "", "gamelle animal"),
+        ("Gamelle pour animal", "", "gamelles animaux"),
+        ("Couteau de cuisine", "", "couteaux"),
+        ("Tuyaux de cuivre", "", "tuyau"),
+        ("Jeux de clés", "", "jeu"),
+        ("Collier", "Bijoux", "bijou"),
+        ("Tool box", "", "boxes"),
+    ],
+)
+def test_a_plural_finds_the_singular_in_both_languages(tmp_path, title, category, question):
+    found, exact = Catalog(write(tmp_path, "a.csv", f"id,title,product_type\n1,{title},{category}\n")).search(question)
+    assert exact and titles((found, exact)) == [title]
 
 
 def test_french_elisions(tmp_path):

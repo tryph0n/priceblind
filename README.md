@@ -114,7 +114,7 @@ experience.
 | **No price written by the AI, the model of your choice, no subscription, no access to your database** | **priceblind** |
 
 Whatever you choose, ask one question first: *what stops your assistant from writing a wrong price?* Here, the
-answer is a [file of about 400 lines](priceblind/guard.py) that you can read.
+answer is [one file](priceblind/guard.py) that you can read.
 
 ## Try it
 
@@ -183,8 +183,8 @@ If you have a key for a paid model, measure it: `uv run python -m benchmarks.mes
 a few cents for a small model, and updates the table of the calculator ([guide, in
 French](benchmarks/LISEZMOI.md)).
 
-To work on the code: clone the repository, then `uv run pytest`. It is about 1,800 lines of plain Python. The
-search, the checks and the prices use the standard library only; FastAPI and uvicorn serve the chat box. We
+To work on the code: clone the repository, then `uv run pytest`. It is a small program in plain Python.
+The search, the checks and the prices use the standard library only; FastAPI and uvicorn serve the chat box. We
 would like it to stay that small.
 
 [MIT licence](LICENSE)

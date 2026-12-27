@@ -20,7 +20,24 @@ It has four tools, all read-only:
 | `search_products` | words, category, budget, order | searches, filters and sorts with the real prices |
 | `get_product` | a product | gives the full description and the other sizes or colours |
 | `add_up` | a list of products | writes the total under the answer, with what was added up |
-| `get_delivery` | a postcode | finds the carriers and writes their costs under the answer |
+| `get_delivery` | nothing | writes the carriers, their costs and their areas under the answer |
+
+The customer needs no postcode: when he asks about delivery, the program shows every carrier with the postcodes it
+serves, even if the AI forgets its tool. It recognises the usual words of such a question, not all of them.
+The program does not read the customer's town, postcode or country: the list is always whole, and its heading says
+where the shop delivers (`delivers_to`), or to ask the shop first for a delivery abroad. Under a question only on a
+return or a warranty, it shows no carrier, so that no delivery time reads as the time to return a product.
+
+A question that names no subject ("And to Corsica?") goes on with the one before it: delivery, returns, warranty or
+discounts. The program shows the carriers or your lines again, and removes what the AI says, unless it copies you, says
+that it does not know, asks a question, names a product with its reference, or sends the customer to what is below. "I
+do not know." stays, but "I do not know if we deliver there." does not. This ends when the customer names a product or
+when the AI finds one. A message with a thank-you, or "Are you a robot?", is answered as usual. When the AI calls its
+delivery tool and finds no product, the program takes any question for one on delivery, also a first question or a
+thank-you. The price is high: after a question on delivery, most right answers on another subject
+are lost, and nearly all of them when the AI calls its delivery tool. "Can I pay by card?" shows the carriers,
+and so does "Is it heavy?" if the AI does not look the product up again. The program does not know these subjects, and
+a lost answer is better than a false "yes" on delivery.
 
 When a price matters to the answer, the program gives its conclusion and not the figures: *"Cheapest: Old Port
 blend"*, *"All of them are within the customer's budget"*.
@@ -32,12 +49,14 @@ and removed if it contains:
 
 | Removed | Unless |
 | --- | --- |
-| an amount of money, even the one the customer has just written | it repeats a sentence of your own text, such as "free delivery from 60 €" (or "free shipping from 60 €") |
-| any other number: warranty, weight, percentage | it is in the catalogue or in your text, or the customer wrote it with the same unit ("15 km"), or it is a postcode for which the AI used `get_delivery` |
+| an amount of money, even the one the customer has just written | it repeats a sentence of your own text, such as "free delivery from 60 €" |
+| any other number: warranty, weight, percentage | it is in the catalogue or in your text, or the customer wrote it with the same unit ("15 km") |
 | "yes...", when the customer asks "is it 99 €?" | never: it would confirm a wrong price |
 | a product reference | the product exists |
 | a web address | it is in your text or in the catalogue |
 | a discount, a gift, something free | your text or the catalogue says the same thing in the same words, or the AI is refusing it |
+| a rule on delivery, returns or warranty, or a request for a postcode | it repeats a sentence of your own text: the program shows your lines on the subject itself |
+| "see below", when nothing is below | never |
 | a price comparison | it is about the product that the program itself found to be the cheapest or the most expensive |
 | "within your budget" | the program checked it with the real prices |
 
@@ -60,6 +79,10 @@ If nothing is left, the customer reads "Here is what I found" and sees the produ
 - Discounts, gifts and price comparisons are recognised in English and French, for the usual wordings. "A
   bigger investment" or "it won't break the bank" get through.
 - An amount written in a description without a currency ("Launch offer 149 instead of 199") is seen by the AI.
+- Rules on delivery, returns and warranty are recognised by their usual words. After "Do you deliver to Corsica?", a
+  false "We cover Corsica as well." gets through, with the carriers below. It gets through with no carrier below on a
+  first question in other words ("Do you cover Corsica?"), after a thank-you in the same message ("Thanks, I live in
+  Corsica."), and when the question names a product ("And the Steel Mill, to Corsica?").
 - Some honest sentences are removed by mistake.
 
 **Not checked**
@@ -95,8 +118,8 @@ Three problems mattered more than the engine:
 
 ## The code
 
-About 1,800 lines of Python. The search, the checks and the prices use the standard library only; FastAPI and
-uvicorn serve the chat box. In reading order:
+The search, the checks and the prices use the standard library only; FastAPI and uvicorn serve the chat box. In
+reading order:
 
 | File | Role |
 | --- | --- |

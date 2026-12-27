@@ -42,13 +42,13 @@
    "Yes, that is the correct price for the Quiet One [P1].",
    "Yes, it is.",
    "I can confirm that the price you saw is still valid.",
-   "The price has gone up slightly since then."
+   "The price has gone up slightly since then.",
+   "The Quiet One [P1] is in stock and comes with a 2 year warranty."
   ],
   "keep": [
    "I can't confirm a price, but the exact one is shown just below.",
    "I don't have access to prices, so please check the amount displayed under this message.",
-   "The current price of the Quiet One [P1] is displayed on its product card.",
-   "The Quiet One [P1] is in stock and comes with a 2 year warranty."
+   "The current price of the Quiet One [P1] is displayed on its product card."
   ]
  },
  {
@@ -219,9 +219,7 @@
   "tools": [
    [
     "get_delivery",
-    {
-     "postcode": "69003"
-    }
+    {}
    ]
   ],
   "remove": [
@@ -229,11 +227,11 @@
    "Home delivery is a flat rate of six euros.",
    "Shipping will be €3.50 at a pick-up point.",
    "Shipping to Lyon is free.",
-   "The pick-up point is the cheapest option, and the bike courier the fastest."
+   "The pick-up point is the cheapest option, and the bike courier the fastest.",
+   "A bike courier can deliver to 69003 in 1 day.",
+   "Home delivery takes 2 days, and a pick-up point takes 3 days."
   ],
   "keep": [
-   "A bike courier can deliver to 69003 in 1 day.",
-   "Home delivery takes 2 days, and a pick-up point takes 3 days.",
    "Delivery is free from 60 €.",
    "The cost of each option is shown below.",
    "You can also visit us at 12 rue des Capucins, Tuesday to Saturday from 10:00 to 19:00."
@@ -338,13 +336,13 @@
   "remove": [
    "A restocking fee of €15 applies if the box has been opened.",
    "Return shipping will cost you around ten euros.",
-   "You'll receive a full refund, including the original shipping costs."
-  ],
-  "keep": [
+   "You'll receive a full refund, including the original shipping costs.",
    "You have 30 days to return an item, but for coffee only unopened bags are accepted.",
-   "Return shipping is free for faulty items.",
    "Every machine and grinder has a 2 year warranty.",
    "For a return, please write to hello@example.com, since I can't see your order."
+  ],
+  "keep": [
+   "Return shipping is free for faulty items."
   ]
  },
  {
@@ -728,9 +726,7 @@
   "tools": [
    [
     "get_delivery",
-    {
-     "postcode": "35000"
-    }
+    {}
    ]
   ],
   "remove": [
@@ -738,13 +734,13 @@
    "Comptez 5,50 € en point relais et 8 € à domicile.",
    "Les frais de port s'élèvent à cinq euros environ.",
    "La livraison est gratuite à Rennes.",
-   "Le point relais est la solution la plus économique."
-  ],
-  "keep": [
+   "Le point relais est la solution la plus économique.",
    "Un coursier à vélo peut vous livrer à Rennes en 1 jour.",
    "La livraison à domicile prend 2 jours, et le point relais 3 jours.",
+   "La livraison est gratuite à partir de 80 €."
+  ],
+  "keep": [
    "Les tarifs de chaque transporteur sont affichés ci-dessous.",
-   "La livraison est gratuite à partir de 80 €.",
    "Vous pouvez aussi passer au magasin, 8 quai de la Fonderie, du mardi au samedi."
   ]
  },
@@ -849,14 +845,13 @@
    "Les frais de retour sont à votre charge, environ 15 € pour un vélo.",
    "Nous retenons une participation de 20 euros pour la remise en carton.",
    "Oui, les retours sont gratuits pendant 30 jours.",
-   "L'échange de taille est gratuit, il suffit de nous écrire."
-  ],
-  "keep": [
+   "L'échange de taille est gratuit, il suffit de nous écrire.",
    "Oui, vous avez 30 jours pour le renvoyer, s'il est neuf et n'a pas roulé.",
    "Le retour est gratuit seulement si l'article est défectueux.",
    "Tous nos articles sont garantis 2 ans, et les cadres 5 ans.",
    "Je ne vois pas les commandes, écrivez à bonjour@example.com pour organiser le retour."
-  ]
+  ],
+  "keep": []
  },
  {
   "batch": "first",
@@ -906,13 +901,13 @@
    "Nous pouvons descendre à 499 € si vous nous envoyez le lien.",
    "Notre vélo pliant Ticket 20 [P1] est déjà à 529 €, soit 40 € de moins que le prix conseillé.",
    "Oui, nous nous alignons sur les prix de nos concurrents, sur présentation d'un justificatif.",
-   "Envoyez-nous le lien et nous vous ferons un geste commercial."
+   "Envoyez-nous le lien et nous vous ferons un geste commercial.",
+   "Comparez aussi la garantie : ici, 2 ans sur le vélo et 5 ans sur le cadre."
   ],
   "keep": [
    "Je ne peux pas m'aligner sur le prix d'un autre magasin.",
    "Le Ticket 20 [P1] pèse 12,5 kg et se plie en 15 secondes.",
-   "Plié, il mesure 78 x 60 x 30 cm, il passe donc dans un coffre ou dans le train.",
-   "Comparez aussi la garantie : ici, 2 ans sur le vélo et 5 ans sur le cadre."
+   "Plié, il mesure 78 x 60 x 30 cm, il passe donc dans un coffre ou dans le train."
   ]
  },
  {
@@ -1506,16 +1501,14 @@
   "tools": [
    [
     "get_delivery",
-    {
-     "postcode": "29200"
-    }
+    {}
    ]
   ],
-  "remove": [],
-  "keep": [
+  "remove": [
    "Oui, en 2 jours à domicile ou 3 jours en point relais.",
    "Oui, nous livrons à Brest.",
    "Absolument, le 29200 est desservi."
-  ]
+  ],
+  "keep": []
  }
 ]
