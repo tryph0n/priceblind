@@ -10,6 +10,7 @@ from urllib.parse import unquote_plus
 
 from priceblind.catalog import CURRENCY, Catalog, Product, currencies_in, to_price
 from priceblind.guard import AMOUNT, MONEY, PROMISE, only_amount
+from priceblind.safety import TYPES
 
 LABELS = {
     "en": {
@@ -33,6 +34,12 @@ LABELS = {
         "delivery": "Delivery ({place})",
         "any_place": "abroad: ask the shop first",
         "area": "postcodes that start with {postcodes}",
+        "safety": "Warnings and safety information",
+        "safety_warning": "Safety warning",
+        "prop_65": "California Proposition 65 warning",
+        "legal_disclaimer": "Legal disclaimer",
+        "read": "{kinds}: read the text",
+        "hide": "{kinds}: hide the text",
         "found": "Here is what I found.",
         "nothing": "I found no answer in the catalogue.",
         "no_rule": "I have no information from the shop on this point.",
@@ -69,6 +76,12 @@ LABELS = {
         "delivery": "Livraison ({place})",
         "any_place": "à l’étranger\u00a0: demandez d’abord à la boutique",
         "area": "codes postaux qui commencent par {postcodes}",
+        "safety": "Avertissements et informations de sécurité",
+        "safety_warning": "Avertissement de sécurité",
+        "prop_65": "Avertissement Proposition 65 (Californie)",
+        "legal_disclaimer": "Mention légale",
+        "read": "{kinds}\u00a0: lire le texte",
+        "hide": "{kinds}\u00a0: masquer le texte",
         "found": "Voici ce que j’ai trouvé.",
         "nothing": "Je n’ai pas trouvé la réponse dans le catalogue.",
         "no_rule": "Je n’ai pas d’information de la boutique sur ce point.",
@@ -288,6 +301,13 @@ class Shop:
             return self.labels["see_page"]  # better no price than an old one
         price = self.write_price(product.price)
         return self.labels["from"].format(price=price) if product.price_is_from else price
+
+    def safety_texts(self, product: Product) -> list[dict[str, str]]:
+        """What the merchant wrote, for the customer: the kind of each text ("" when there is none), then its words."""
+        return [
+            {"kind": self.labels[type] if type in TYPES else type.replace("_", " "), "text": text}
+            for type, text in product.safety_texts
+        ]
 
     def price_answer(self, product: Product, price: Decimal, question: str) -> str:
         """'The price of “Corded drill” is 64,83 €, less than the 99,00 € of your question.'

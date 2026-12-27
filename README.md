@@ -6,7 +6,7 @@ avec un [calculateur de coût](https://tryph0n.github.io/priceblind/calculateur.
 **An AI shop assistant that is never told a price.** It understands what the customer needs and explains the
 right product. Your shop writes the prices.
 
-![Left: the customer asks if the grinder is 99 €, and reads that its price is 149 €, more than the 99 € of his question. Right: the AI, which was given no price, wrote that it is indeed €99, and the program removed the sentence.](docs/img/demo.png)
+![Left: the customer asks if the grinder is 99 €, and reads that its price is 149 €, more than the 99 € of his question, with the safety text of the grinder under its card. Right: the AI, which was given no price, wrote that it is indeed €99, and the program removed the sentence.](docs/img/demo.png)
 
 A real exchange, replayed by the demo. The customer gives a wrong price and the AI agrees. On the left, what
 the customer reads: the program gives the real price, beside his own. On the right, what the AI was given, and
@@ -79,7 +79,9 @@ The answers were recorded with two open models. The search, the checks and the p
 - **Take an order,** fill a cart, follow a parcel, give a discount or hand the conversation over to a person.
   If people mostly ask *"where is my order?"*, you need a support tool.
 - **Check the advice.** It checks figures, promises, price comparisons, and your rules on delivery, returns and
-  warranty. The AI can still recommend the wrong grinder, or give wrong opening hours.
+  warranty. The AI can still recommend the wrong grinder, or give wrong opening hours. The program shows the [safety
+  texts of your catalogue](docs/setup.md#warnings-and-safety-information) word for word, but the AI can say something
+  false above them.
 - **Reason about prices.** The AI cannot put together a set within a budget, or say whether a product is worth
   its price. It knows which one is the cheapest, and not by how much.
 - **Correct your data.** A wrong price in your file, or in your own text, is shown as it is.

@@ -5,9 +5,11 @@ import json
 import urllib.error
 
 import pytest
+from conftest import ScriptedModel
 
-from benchmarks.recorder import Budget, Recorder
+from benchmarks.recorder import Budget, Recorder, screen
 from benchmarks.stop import Stop
+from priceblind.assistant import Conversation
 
 # Only what is written costs something, 600 tokens at most: 0.60 dollars set aside for a call, whatever the text sent.
 MODEL = {
@@ -173,3 +175,19 @@ def test_it_stops_before_the_call_that_can_pass_the_limit(recorder):
     asked.ask("Is it light?")
     with pytest.raises(Stop, match=r"\$0.2000 of \$0.75 .* could cost \$0.6000"):  # 0.20 + 0.60
         asked.ask("Is it light?")
+
+
+def test_the_screen_gives_each_safety_text_under_its_card(open_shop):
+    shop = open_shop("""id,title,price,availability,consumer_notice,consumer_notice
+1,Glue,5.00,in_stock,safety_warning:Flammable<br>Toxic,Wear gloves
+2,Glue brush,3.00,in_stock,,
+""")
+    model = ScriptedModel(("search_products", {"words": "glue"}), "The Glue [P1] or the Glue brush [P2].")
+    answer = Conversation(shop, model).ask("Glue?")
+    assert screen(answer).splitlines()[1:] == [
+        "  [card] Glue | 5,00 € | In stock | ",
+        "  [safety] Safety warning: Flammable",
+        "  [safety] Toxic",
+        "  [safety] Wear gloves",
+        "  [card] Glue brush | 3,00 € | In stock | ",
+    ]

@@ -111,7 +111,7 @@
       add(written, reason ? "s" : "span", sentence);
       add(written, "span", reason ? ` (removed: ${reason}) ` : " ");
     }
-    add(slip("The program adds", "program"), "p", "What the chat box shows from the catalogue: the product cards, prices and delivery costs, and the real price when the customer writes an amount.");
+    add(slip("The program adds", "program"), "p", "What the chat box shows from the catalogue: the product cards, prices, safety texts and delivery costs, and the real price when the customer writes an amount.");
   });
 
   document.getElementById("priceblind").addEventListener("priceblind-erase", () => slips.replaceChildren(invitation));

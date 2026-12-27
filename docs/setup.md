@@ -139,10 +139,70 @@ line break, otherwise it is refused, because the export may have been cut. If yo
 | `link`, `image_link` | advised | web addresses |
 | `item_group_id` | for variants | the same value for all sizes and colours of one product |
 | `price_is_from` | no | `yes` if `price` is the lowest of several |
+| `consumer_notice` | for a product with a warning | `safety_warning:"Flammable. Keep away from heat."`, or the text alone. Several columns can have this name: see [Warnings and safety information](#warnings-and-safety-information) |
 | `brand`, `mpn`, `color`, `size`, `material` | no | they can be searched |
 
 These are [Google's names](https://support.google.com/merchants/answer/7052112), except `price_is_from`. Any
 other column is ignored: your purchase price can stay in the file, the program does not load it.
+
+### Warnings and safety information
+
+Write in `consumer_notice` what your product page or the label says about a danger. The customer reads it word for
+word under the product, in each answer that shows this product, whatever the AI says. The AI does not read it: it only
+learns that the website shows it. Without a text, the customer reads nothing about it, and never "no danger".
+
+In the European Union, an online offer must show "any warning or safety information to be affixed to the product or to
+the packaging or included in an accompanying document" ([Regulation (EU) 2023/988, article
+19](http://publications.europa.eu/resource/celex/32023R0988#art_19)). The chat box does not replace your product page:
+write the text on both.
+
+The program reads the [forms of Google](https://support.google.com/merchants/answer/17224374), and a text alone:
+
+| You write | The customer reads |
+| --- | --- |
+| `Flammable. Keep away from heat.` | the text |
+| `safety_warning:"Flammable. Keep away from heat."` | "Safety warning", then the text |
+| `prop_65:"..."`, `legal_disclaimer:"..."` | "California Proposition 65 warning" or "Legal disclaimer", then the text |
+| another type, `choking_hazard:"Small parts."` | your word as the heading, "choking hazard", then the text |
+| a type and no text, `safety_warning:` | nothing: `check` and `serve` warn you |
+| a quote is missing, `safety_warning:"Flammable.` | nothing: in XML, a MySQL export or a cell of a spreadsheet, the product is left out, and `check` names it. Written like this in a CSV file, the whole file is refused. Half a warning can say the opposite of the whole one |
+
+- **Several texts:** one column for each, all with the name `consumer_notice`. In XML, one element for each:
+
+  ```xml
+  <g:consumer_notice>
+    <g:notice_type>safety_warning</g:notice_type>
+    <g:notice_message>Flammable. Keep away from heat.</g:notice_message>
+  </g:consumer_notice>
+  ```
+
+- **A comma or a line break in the text:** a spreadsheet writes the quotes that a CSV file needs. By hand, write
+  `"safety_warning":"Flammable, toxic."` on one line, or `"Flammable, toxic."` for a text alone, with each quote inside
+  the text written twice. A type with a text of several lines needs the form of a spreadsheet, one cell between quotes:
+
+  ```text
+  12,Contact glue,"safety_warning:""Flammable.
+  Keep away from heat."""
+  ```
+
+  - **No closing quote on the line:** the whole file is refused, with the number of the line. The website keeps the
+    previous catalogue.
+  - **No quotes at all:** a comma gives a column too many, and the product is left out. A line break in the last column
+    cuts the text in two: if the second half is a faulty line, `check` names it and the product before it, and both are
+    left out. So a right product just before a faulty line can be left out too.
+  - **What nothing shows:** a second half with all the columns of a product, or a comma in a line where a column is
+    missing. The customer then reads half of the text. Do not put `consumer_notice` in the first column: there, a line
+    break without quotes always leaves the second half with its product, and `check` names only the first half.
+- **HTML:** bold, italics and other tags of style are removed, a line break stays, and a link becomes its words and
+  its address, which nobody can click. Any other tag is shown as you wrote it.
+- **Length:** the program never shortens a text. Google takes 1,000 characters. Up to 200 characters for one product,
+  the chat box shows the text at once. A longer one is always folded, so that the prices stay on the screen of a
+  phone. One line stays visible and names what is folded: "Safety warning: read the text". A click opens the text, and
+  the line becomes "Safety warning: hide the text". The regulation above asks that the offer shows a warning "clearly
+  and visibly", and does not say if a click is allowed: one more reason to write the text on your product page.
+
+The two SQL files for PrestaShop and WooCommerce do not export these texts, because each shop keeps them in its own
+place. Ask your IT person to add a column with the name `consumer_notice`.
 
 ### Then compare with your site
 
@@ -154,8 +214,10 @@ It prints:
 
 - the lines left out, with the reason, and the columns read, ignored and missing. If more than one line in ten
   is unreadable, the whole file is refused;
-- warnings: a stock status that it does not know, a sale price that is ignored, `max_age_hours` or `contact` not
-  set, `delivers_to` without any `[[delivery]]`, or a model without a limit of tokens. `serve` writes them in its log;
+- how many products have a safety text. If it says 0 and your file has some, their column has another name;
+- warnings: a stock status that it does not know, a sale price that is ignored, a type of safety text without its
+  text, `max_age_hours` or `contact` not set, `delivers_to` without any `[[delivery]]`, or a model without a limit of
+  tokens. `serve` writes them in its log;
 - a dozen prices to compare by hand. This finds systematic mistakes, such as prices without tax. It cannot find
   one wrong price among thousands;
 - what customers will be told about your shop: name, language, first sentence of the box, delivery, `info`,
@@ -375,7 +437,7 @@ shop = Shop("shop.toml")
 conversation = Conversation(shop)          # one per visitor
 answer = conversation.ask("Which grinder for espresso?")
 answer["text"]                             # advice, checked, sometimes with the real price at the end
-answer["products"]                         # id, title, price, availability, link, image, note
+answer["products"]                         # id, title, price, availability, link, image, note, safety_texts
 answer["delivery"]                         # carrier, cost, days: when the customer asks about delivery
 answer["total"]                            # of the products that the customer wants together, or ""
 answer["info"]                             # the lines of `info` that the question is about
@@ -399,6 +461,9 @@ first question.
 The `id` is the one of your catalogue. If you already have a product card in your templates, use the `id` and
 draw your own card: the price then comes straight from your shop, with no delay at all. `answer["text"]` can also
 hold the price of the product, from the catalogue file: when this file is late, the two differ.
+
+Draw the `safety_texts` of each product too, whole and next to it: `kind` is the heading, or "", and `text` the
+words of your file. Write them as text, not as HTML.
 
 ## 4. Measure what it brings
 

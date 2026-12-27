@@ -21,7 +21,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import NamedTuple
+from typing import Any, NamedTuple
+from xml.sax.saxutils import quoteattr
+
+from priceblind.safety import SAFETY_COLUMN, SafetyText, as_valid_csv, read_safety_texts
 
 DETAILS = ("brand", "mpn", "color", "size", "material")  # added to the description, so they can be searched
 COLUMNS = (
@@ -39,6 +42,7 @@ COLUMNS = (
     "image_link",
     "item_group_id",
     *DETAILS,
+    SAFETY_COLUMN,
 )
 AVAILABILITY = ("in_stock", "out_of_stock", "preorder", "backorder")
 DOLLARS = set(  # written with $, also as R$, C$ or T$ (Unicode CLDR 49)
@@ -90,6 +94,8 @@ class Product:
     sale_dates: tuple[datetime, datetime] | None
     price_is_from: bool  # the lowest price of several versions
     currencies: set[str]  # as written in the file
+    safety_texts: list[SafetyText]  # for the customer only: neither the search nor the AI reads them
+    has_empty_safety_text: bool  # a type and no text: the text was lost before this file
 
     @property
     def sale_is_wrong(self) -> bool:
@@ -114,14 +120,17 @@ class Product:
 
 # --- Reading the file ---
 
+# One product, see `to_row`, and True when a safety text ends its line: a line break without quotes can have cut it.
+Row = tuple[dict[str, Any], bool]
 
-def read_rows(path: str) -> list[dict[str, str]]:
-    """Return the products of a feed as dictionaries, whatever the file type."""
+
+def read_rows(path: str) -> list[Row]:
+    """Return the products of a feed as dictionaries, whatever the file type: see `to_row`."""
     if not os.path.getsize(path):  # not a file that was cut: there is nothing in it
         return []
     extension = os.path.splitext(path)[1].lower()
     if extension == ".xml":
-        return read_xml(path)
+        return [(row, False) for row in read_xml(path)]
     if extension not in (".csv", ".tsv", ".txt"):
         raise ValueError(f"{path}: expected a .csv, .tsv, .txt or .xml file")
     text = read_text(path)
@@ -131,13 +140,13 @@ def read_rows(path: str) -> list[dict[str, str]]:
     return read_csv(path, text)
 
 
-def read_xml(path: str) -> list[dict[str, str]]:
+def read_xml(path: str) -> list[dict[str, Any]]:
     """RSS or Atom feed: one <item> or <entry> per product."""
     rows = []
     try:
         for _, element in ElementTree.iterparse(path):
             if local_name(element) in ("item", "entry"):
-                rows.append({local_name(child): child.text or child.get("href") or "" for child in element})
+                rows.append(to_row((local_name(child), text_of(child)) for child in element))
                 element.clear()
     except ElementTree.ParseError as error:
         raise ValueError(f"{path}: broken XML, {error}. The export may be cut, or hold & instead of &amp;") from None
@@ -146,6 +155,49 @@ def read_xml(path: str) -> list[dict[str, str]]:
 
 def local_name(element: ElementTree.Element) -> str:
     return element.tag.rpartition("}")[2]
+
+
+def text_of(element: ElementTree.Element) -> str | tuple[str, str]:
+    """The text of an element. For a safety text with a type, both: written into one text, a type can lose its signs."""
+    if column_name(local_name(element)) != SAFETY_COLUMN:
+        return element.text or element.get("href") or ""
+    type, text = "", element.text or ""
+    for child in element:  # <g:notice_type> and <g:notice_message>, or the tags of a text that is alone
+        if column_name(local_name(child)) == "notice_type":
+            type = inner(child)
+        else:
+            text += inner(child) if column_name(local_name(child)) == "notice_message" else with_tags(child)
+        text += child.tail or ""
+    return (type, text) if type.strip() else text
+
+
+def inner(element: ElementTree.Element) -> str:
+    """The text of an element, with the HTML tags that the feed did not escape."""
+    return (element.text or "") + "".join(with_tags(child) + (child.tail or "") for child in element)
+
+
+def with_tags(element: ElementTree.Element) -> str:
+    name = local_name(element)
+    attributes = "".join(f" {key.rpartition('}')[2]}={quoteattr(value)}" for key, value in element.items())
+    return f"<{name}{attributes}>{inner(element)}</{name}>"
+
+
+def to_row(cells: Iterable[tuple[str | None, str | tuple[str, str] | None]]) -> dict[str, Any]:
+    """The cells of one product, with the names of COLUMNS.
+
+    All are texts, except SAFETY_COLUMN: a product can have several, so it is a list of those that hold something. None
+    as a name or as a value: the line has more cells than the file has columns, or fewer.
+    """
+    row: dict[Any, Any] = {}
+    for written, value in cells:
+        name = None if written is None else column_name(written)
+        if name != SAFETY_COLUMN:
+            row[name] = value
+        elif value is None:  # a line too short: it keeps the texts that it has, so it is not taken for an empty line
+            row[None] = None
+        else:
+            row[name] = [*row.get(name, []), *([value] if "".join(value).strip() else [])]
+    return row
 
 
 def read_text(path: str) -> str:
@@ -164,20 +216,33 @@ def read_text(path: str) -> str:
     return text
 
 
-def read_csv(path: str, text: str) -> list[dict[str, str]]:
-    separator = max("\t;,", key=text.partition("\n")[0].count)
-    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=separator, strict=True)
+def read_csv(path: str, text: str) -> list[Row]:
+    header = text.partition("\n")[0]
+    separator = max("\t;,", key=header.count)
+    if SAFETY_COLUMN in column_name(header):
+        text = as_valid_csv(path, text, separator)
+    reader = csv.reader(io.StringIO(text, newline=""), delimiter=separator, strict=True)
+    lines: list[list[str]] = []
+    read = 0  # the lines of the file before the row that is being read
     try:
-        refuse_if_repeated(path, reader.fieldnames or [])
-        rows = list(reader)
-    except csv.Error as error:
-        line = reader.line_num + 1  # line_num counts the lines before the bad one
+        for line in reader:
+            lines.append(line)
+            read = reader.line_num
+    except csv.Error as error:  # the reader sees a missing quote only at the next one, or at the end of the file
         raise ValueError(
-            f"{path}, line {line}: {error}. Inside a value between quotes, a quote is written twice"
+            f"{path}, line {read + 1}: {error}. Inside a value between quotes, a quote is written twice"
         ) from None
-    if separator == "\t" and any("\t" in str(value) for row in rows for value in row.values()):
+    names, *lines = lines
+    refuse_if_repeated(path, names)
+    lines = [line for line in lines if line]
+    if separator == "\t" and any("\t" in cell for line in lines for cell in line):
         raise ValueError(f"{path}: a tab inside a value, a quote may be missing")
-    return rows
+    return to_rows(names, lines)
+
+
+def to_rows(names: list[str], lines: list[list[str]]) -> list[Row]:
+    is_last = bool(names) and column_name(names[-1]) == SAFETY_COLUMN
+    return [(to_row(itertools.zip_longest(names, line)), is_last and bool(line[-1].strip())) for line in lines]
 
 
 def refuse_if_cut(path: str, text: str) -> None:
@@ -189,13 +254,13 @@ def refuse_if_cut(path: str, text: str) -> None:
 
 
 def refuse_if_repeated(path: str, names: Iterable[str]) -> None:
-    """With two columns 'price', nothing says which one is right."""
+    """With two columns 'price', nothing says which one is right. Google asks for one column for each safety text."""
     for name, count in Counter(map(column_name, names)).items():
-        if count > 1 and name in COLUMNS:
+        if count > 1 and name in COLUMNS and name != SAFETY_COLUMN:
             raise ValueError(f"{path}: {count} columns are called {name!r}. Keep only the right one")
 
 
-def read_mysql_export(path: str, text: str) -> list[dict[str, str]]:
+def read_mysql_export(path: str, text: str) -> list[Row]:
     r"""What `mysql --batch` writes: tabs between columns, \n and \t inside them, NULL for nothing."""
     escapes = {"\\n": "\n", "\\t": "\t", "\\0": "", "\\\\": "\\"}
 
@@ -203,8 +268,9 @@ def read_mysql_export(path: str, text: str) -> list[dict[str, str]]:
         return "" if value == "NULL" else re.sub(r"\\[nt0\\]", lambda match: escapes[match[0]], value)
 
     lines = [line.rstrip("\r").split("\t") for line in text.split("\n") if line.strip()]
-    refuse_if_repeated(path, lines[0] if lines else [])
-    return [dict(itertools.zip_longest(lines[0], map(decode, line))) for line in lines[1:]]
+    names = lines[0] if lines else []
+    refuse_if_repeated(path, names)
+    return to_rows(names, [[decode(value) for value in line] for line in lines[1:]])
 
 
 def to_price(text: str, where: str) -> Decimal | None:
@@ -272,10 +338,11 @@ def column_name(name: str) -> str:
     return name.strip().lower().replace(" ", "_")
 
 
-def to_product(row: dict[str, str], number: int) -> Product:
+def to_product(row: dict[str, Any], number: int) -> Product:
     if None in row or None in row.values():
         raise ValueError(f"product {number}: too many or too few columns, the line may be cut")
-    row = {name: value.strip() for written, value in row.items() if (name := column_name(written)) in COLUMNS}
+    notices = row.get(SAFETY_COLUMN, [])
+    row = {name: value.strip() for name, value in row.items() if name in COLUMNS and name != SAFETY_COLUMN}
     where = f"product {number} ({row.get('id') or 'no id'})"
     if not row.get("id") or not row.get("title"):
         raise ValueError(f"{where}: 'id' and 'title' are required")
@@ -291,6 +358,10 @@ def to_product(row: dict[str, str], number: int) -> Product:
     details = [f"{name.capitalize()}: {plain(row[name])}." for name in DETAILS if row.get(name)]
     stock = row.get("availability", "")
     availability = stock.lower().replace(" ", "_")
+    try:
+        safety_texts = [one for notice in notices for one in read_safety_texts(notice)]
+    except ValueError as error:
+        raise ValueError(f"{where}: {error}") from None
     return Product(
         id=row["id"],
         title=title,
@@ -306,6 +377,8 @@ def to_product(row: dict[str, str], number: int) -> Product:
         sale_dates=to_dates(row.get("sale_price_effective_date", ""), where),
         price_is_from=row.get("price_is_from", "").lower() not in ("", "no", "non", "n", "false", "faux", "0"),
         currencies=set(re.findall(CURRENCY, row.get("price", "") + row.get("sale_price", ""))),
+        safety_texts=[one for one in safety_texts if one.text],
+        has_empty_safety_text=any(not one.text for one in safety_texts),
     )
 
 
@@ -332,12 +405,16 @@ class Feed(NamedTuple):
     columns: list[str]  # all of them, also the ones that the program ignores
 
 
+def count_with_safety_text(products: Iterable[Product]) -> int:
+    return sum(bool(product.safety_texts) for product in products)
+
+
 def load(path: str) -> Feed:
     """A few bad lines are left out and reported; more than one in ten means a bad file."""
     products: dict[str, Product] = {}
     problems: list[str] = []
-    rows = [row for row in read_rows(path) if any(row.values())]
-    columns = [column_name(name) for name in dict.fromkeys(name for row in rows for name in row) if name]
+    rows = [(row, can_be_cut) for row, can_be_cut in read_rows(path) if any(row.values())]
+    columns = [name for name in dict.fromkeys(name for row, _ in rows for name in row) if name]
     if not rows:
         raise ValueError(
             f"{path}: no product found. A table needs one line per product below the names of the columns,"
@@ -348,16 +425,25 @@ def load(path: str) -> Feed:
             f"{path}: the columns 'id' and 'title' are required. Columns found: {', '.join(columns)}."
             " In a table, the first line must hold the names of the columns"
         )
-    for number, row in enumerate(rows, start=1):
+    faulty = 0  # without the right products left out before a faulty line: they say nothing against the file
+    before = ""  # the product of the line before, when its safety text can be cut
+    for number, (row, can_be_cut) in enumerate(rows, start=1):
         try:
             product = to_product(row, number)
             if product.id in products:
                 raise ValueError(f"product {number} ({product.id}): this id appears more than once")
             products[product.id] = product
+            before = product.id if can_be_cut else ""
         except ValueError as error:
+            if products.pop(before, None):
+                problems.append(
+                    f"product {number - 1} ({before}): a line break may cut the safety text, because the next line is"
+                    " left out too. Correct that line, or write the whole text between quotes"
+                )
             problems.append(str(error))
-    if not products or len(problems) > len(rows) / 10:
-        raise ValueError(f"{path}: {len(problems)} bad lines out of {len(rows)}. {' / '.join(problems[:3])}")
+            faulty += 1
+    if not products or faulty > len(rows) / 10:
+        raise ValueError(f"{path}: {faulty} bad lines out of {len(rows)}. {' / '.join(problems[:3])}")
     currencies = {currency for product in products.values() for currency in product.currencies}
     if currencies and not set.intersection(*map(currencies_in, currencies)):
         raise ValueError(f"{path}: prices in several currencies ({', '.join(sorted(currencies))})")
@@ -412,6 +498,15 @@ class Catalog:
                 self.path,
                 len(products),
                 len(self.products),
+            )
+        before, now = count_with_safety_text(self.products.values()), count_with_safety_text(products.values())
+        if now < before:
+            log.warning(
+                "%s: %d product(s) with a safety text, the previous file had %d. Does the export still write %s?",
+                self.path,
+                now,
+                before,
+                SAFETY_COLUMN,
             )
         index = make_index(products.values())
         group_sizes = Counter(p.group for p in products.values())

@@ -284,17 +284,18 @@ def test_an_old_catalogue_shows_no_price(shop, talk):
     assert answer["total"] == ""
 
 
-def test_the_card_gives_the_new_price_when_the_catalogue_changes_during_an_answer(tmp_path):
+def test_the_card_gives_the_new_price_and_warning_when_the_catalogue_changes_during_an_answer(tmp_path):
     shop = shop_in(tmp_path, CATALOG)
 
     def model(settings, messages, tools):
-        (tmp_path / "catalog.csv").write_text(CATALOG.replace("189.37", "250.00"), encoding="utf-8")
+        new = "id,title,price,consumer_notice\nA1,Cordless drill 18V,250.00,Wear goggles\n"
+        (tmp_path / "catalog.csv").write_text(new, encoding="utf-8")
         os.utime(tmp_path / "catalog.csv", (1, 1))
         shop.catalog.refresh()
         return {"content": "See below."}, (0, 0)
 
-    answer = Conversation(shop, model).ask("The cordless drill 18V?")
-    assert answer["products"][0]["price"] == "250,00\u00a0€"
+    [card] = Conversation(shop, model).ask("The cordless drill 18V?")["products"]
+    assert (card["price"], card["safety_texts"]) == ("250,00\u00a0€", [{"kind": "", "text": "Wear goggles"}])
 
 
 @pytest.mark.parametrize("days, shown", [(3, "3 days"), ("3-5", "3-5 days")])

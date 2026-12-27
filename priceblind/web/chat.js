@@ -8,6 +8,7 @@
 (() => {
   const server = new URL(".", document.currentScript.src);
   const MAX_KEPT = 50_000;  // characters of the conversation kept in the browser
+  const SHORT = 200;  // characters of safety texts that a customer reads without a click: five lines on a phone
   const MAX_AGE = 60 * 60 * 1000;  // milliseconds since the last answer: a price must not come back the next day
 
   const style = `
@@ -30,7 +31,7 @@
                 border-top: 2px dashed var(--ink); font-weight: 600; }
     .customer .name { font-weight: 400; }
     .answer { margin: 0 0 .9em; max-width: 60ch; white-space: pre-line; }
-    .answer .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .answer .name, .safety .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .product { display: grid; grid-template-columns: 4em minmax(5em, 1fr) auto; gap: .9em; align-items: center;
                padding: .7em 0; border-top: 1px solid var(--line); }
     .product img { width: 4em; height: 4em; object-fit: contain; }
@@ -47,6 +48,16 @@
       .product img { grid-row: span 2; }
       .price { grid-column: -2; justify-self: start; }
     }
+    /* As on the label of a hazardous product: a frame, and its heading in a band. No red and no triangle: the shop, not
+       this box, says how serious it is. */
+    .safety { margin: 0 0 .9em; border: 2px solid var(--ink); font-size: .875em; }
+    .safety summary { padding: .3em .7em; background: var(--ink); color: var(--paper); font-weight: 600;
+                      text-decoration: underline; cursor: pointer; }
+    .talk .safety summary:focus-visible { outline-offset: -4px; }  /* inside the band: outside, it has the colour of the paper */
+    .safety[open] .read, .safety:not([open]) .hide { display: none; }
+    .safety b { display: block; margin: .6em .7em 0; font-weight: 600; }
+    .safety p { max-width: 60ch; margin: .6em .7em; white-space: pre-line; unicode-bidi: plaintext; }
+    .safety b + p { margin-top: 0; }
     .note { font-size: .875em; font-weight: 600; margin: .4em 0 .1em; }
     .total { margin: 0; padding: .7em 0; border-top: 2px solid var(--ink); font-weight: 700; text-align: right; }
     .info, .delivery { margin: .3em 0 0; padding: .6em 0 0; border-top: 1px solid var(--line); list-style: none; font-size: .95em; }
@@ -98,6 +109,26 @@
     const price = make("div", /\d/.test(product.price) ? "price" : "price words", product.price);
     row.append(middle, price);
     return row;
+  }
+
+  // The words of the merchant, never cut and never corrected. The line above them says that there is a warning, and what
+  // a click does, also when they are folded.
+  function safetyBox(product, labels) {
+    const texts = product.safety_texts;
+    const box = make("details", "safety");
+    box.open = texts.reduce((length, { text }) => length + text.length, 0) <= SHORT;
+    const kinds = texts.every(({ kind }) => kind) ? new Set(texts.map(({ kind }) => kind)) : [labels.safety];
+    const line = (action) => make("span", action, labels[action].replace("{kinds}", () => [...kinds].join(", ")));
+    const summary = make("summary");
+    summary.append(line("read"), line("hide"), make("span", "name", `, ${product.title}`));  // the name: for a screen reader
+    box.append(summary);
+    for (const { kind, text } of texts) {
+      if (kind && texts.length > 1) box.append(make("b", "", kind));
+      const words = make("p", "", text);
+      words.dir = "auto";  // a text in Arabic or Hebrew, in a shop in English
+      box.append(words);
+    }
+    return box;
   }
 
   async function mount(host) {
@@ -215,6 +246,8 @@
       for (const product of reply.products) {
         if (product.note) messages.append(make("p", "note", product.note));
         messages.append(productRow(product));
+        // An answer kept by an older version has no safety text.
+        if (product.safety_texts?.length) messages.append(safetyBox(product, labels));
       }
       if (reply.total) messages.append(make("p", "total", reply.total));
       if (reply.delivery.length) {

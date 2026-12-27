@@ -61,6 +61,132 @@ def test_atom_feed_keeps_its_links(tmp_path):
 
 
 @pytest.mark.parametrize(
+    "name, text",
+    [
+        (
+            "a.csv",
+            'id,title,consumer_notice,Consumer Notice\n1,Pan,"safety_warning:""Hot, very: 60 °C""",Contains nuts\n',
+        ),
+        (
+            "a.txt",
+            'id\ttitle\tconsumer_notice\tconsumer_notice\n1\tPan\t"safety_warning":"Hot, very: 60 °C"\tContains nuts\n',
+        ),
+        (
+            "a.tsv",
+            "id\ttitle\tconsumer_notice\tconsumer_notice\n1\tPan\tsafety_warning:Hot, very: 60 °C\tContains nuts\n",
+        ),
+        (
+            "a.xml",
+            """<rss xmlns:g="http://base.google.com/ns/1.0"><item><g:id>1</g:id><title>Pan</title>
+            <g:consumer_notice>
+              <g:notice_type>safety_warning</g:notice_type>
+              <g:notice_message>&lt;b&gt;Hot&lt;/b&gt;, <i>very</i>: 60 °C</g:notice_message>
+            </g:consumer_notice>
+            <g:Consumer_Notice><![CDATA[Contains <b>nuts</b>]]></g:Consumer_Notice></item></rss>""",
+        ),
+    ],
+    ids=["csv", "text file of Google", "mysql", "xml"],
+)
+def test_a_product_keeps_each_of_its_safety_texts(tmp_path, name, text):
+    [pan] = products(write(tmp_path, name, text))
+    assert pan.safety_texts == [("safety_warning", "Hot, very: 60 °C"), ("", "Contains nuts")]
+
+
+@pytest.mark.parametrize(
+    "name, text, texts",
+    [
+        (
+            "a.csv",
+            'id,title,consumer_notice,brand\n1,Pan,"safety_warning":"Hot, even after ""one"" hour",Acme\n',
+            [("safety_warning", 'Hot, even after "one" hour')],
+        ),
+        (
+            "a.csv",
+            'id,title,consumer_notice\n1,Pan,"safety_warning:""Hot, very"",\nlegal_disclaimer:""Read it.\nTwice"""\n',
+            [("safety_warning", "Hot, very"), ("legal_disclaimer", "Read it.\nTwice")],
+        ),
+        (
+            "a.txt",
+            'id\ttitle\tconsumer_notice\n1\tPan\t"safety_warning":"Hot","legal_disclaimer":"Read it"\n',
+            [("safety_warning", "Hot"), ("legal_disclaimer", "Read it")],
+        ),
+        ("a.csv", 'id,title,consumer_notice\n1,Pan,"safety_warning":Hot\n', [("safety_warning", "Hot")]),
+    ],
+    ids=[
+        "comma and quote",
+        "several lines, from a spreadsheet",
+        "several in one cell",
+        "text without quotes",
+    ],
+)
+def test_a_cell_in_the_form_of_google_is_read_whole(tmp_path, name, text, texts):
+    [pan] = products(write(tmp_path, name, text))
+    assert pan.safety_texts == texts
+
+
+@pytest.mark.parametrize(
+    "name, separator, line, problem",
+    [
+        ("a.tsv", "\t", '20\tPan\tsafety_warning:"Hot\tAcme', "product 21 (20): the safety text may be cut"),
+        ("a.csv", ",", '20,Pan,safety_warning:"Hot, even after one hour"', "product 21: too many or too few columns"),
+    ],
+    ids=["no closing quote in a database", "comma in the text and a cell missing"],
+)
+def test_a_product_is_left_out_when_its_safety_text_may_be_cut(tmp_path, name, separator, line, problem):
+    others = [separator.join([str(i), "Cup", "Fragile", "Acme"]) for i in range(20)]
+    header = separator.join(["id", "title", "consumer_notice", "brand"])
+    kept, problems, _ = load(write(tmp_path, name, "\n".join([header, *others, line, ""])))
+    assert len(kept) == 20 and "20" not in kept
+    assert [found[: len(problem)] for found in problems] == [problem]
+
+
+@pytest.mark.parametrize(
+    "rest, problem",
+    [
+        ("even one minute", "product 32: too many or too few columns"),
+        ("milk, nuts, soy, wheat", "product 32 (milk): cannot read the price 'soy'"),
+    ],
+    ids=["another number of columns", "as many columns, and no price"],
+)
+def test_a_product_is_left_out_when_a_line_break_cuts_its_safety_text(tmp_path, rest, problem):
+    good = [f"{i},Cup {i},10,Fragile" for i in range(30)]
+    lines = ["id,title,price,consumer_notice", *good, "30,Pan,20,safety_warning:Never leave it on", rest, ""]
+    kept, problems, _ = load(write(tmp_path, "a.csv", "\n".join(lines)))
+    assert list(kept) == [str(i) for i in range(30)]
+    assert problems[0].startswith("product 31 (30): a line break may cut the safety text")
+    assert problems[1].startswith(problem)
+
+
+def test_a_line_with_only_a_safety_text_is_a_faulty_line_and_not_an_empty_one(tmp_path):
+    good = [f",{i},Cup {i}," for i in range(30)]
+    lines = ["consumer_notice,id,title,consumer_notice", *good, ",30,Pan,Never leave it on", "even one minute", ""]
+    kept, problems, _ = load(write(tmp_path, "a.csv", "\n".join(lines)))
+    assert "30" not in kept and len(problems) == 2
+
+
+def test_a_right_product_left_out_does_not_count_as_a_bad_line(tmp_path):
+    lines = [f"{i},Cup {i},{'oops' if i in (5, 9) else 10},Fragile" for i in range(20)]
+    kept, problems, _ = load(write(tmp_path, "a.csv", "\n".join(["id,title,price,consumer_notice", *lines, ""])))
+    assert len(kept) == 16 and len(problems) == 4
+
+
+def test_a_faulty_product_of_an_xml_feed_takes_no_other_one_with_it(tmp_path):
+    item = "<item><id>{}</id><title>Cup</title><price>{}</price><consumer_notice>Fragile</consumer_notice></item>"
+    items = [item.format(i, 10) for i in range(20)] + [item.format(20, "oops")]
+    kept, problems, _ = load(write(tmp_path, "a.xml", f"<rss>{''.join(items)}</rss>"))
+    assert len(kept) == 20 and len(problems) == 1
+
+
+def test_an_xml_notice_keeps_its_signs_and_its_tags(tmp_path):
+    text = """<rss><item><id>1</id><title>Marbles</title><consumer_notice>
+        <Notice_Type>Age &lt; 3</Notice_Type>
+        <notice_message>Small parts <img xml:lang="en" alt='Read "Choking"'/></notice_message>
+        </consumer_notice></item></rss>"""
+    [marbles] = products(write(tmp_path, "a.xml", text))
+    assert marbles.safety_texts == [("Age < 3", """Small parts <img lang="en" alt='Read "Choking"'></img>""")]
+
+
+@pytest.mark.parametrize(
     "start, price", [("2020-01-01", "12.50"), ("2998-01-01", "15.00")], ids=["running", "not started"]
 )
 def test_a_sale_gives_its_price_once_it_has_started(tmp_path, start, price):
@@ -223,6 +349,14 @@ def test_a_few_bad_lines_are_left_out_and_reported(tmp_path, bad_line):
     assert len(kept) == 20 and len(problems) == 1
 
 
+def test_a_cut_line_is_left_out_also_when_its_safety_text_is_missing(tmp_path):
+    good = [f"{i},Cup {i},Hot," for i in range(20)]
+    kept, problems, _ = load(
+        write(tmp_path, "a.csv", "\n".join(["id,title,consumer_notice,consumer_notice", *good, "20,Mug,Hot", ""]))
+    )
+    assert "20" not in kept and len(problems) == 1
+
+
 def test_empty_spreadsheet_lines_are_ignored(tmp_path):
     assert load(write(tmp_path, "a.csv", "id,title,price\n1,Cup,10\n,,\n,,\n"))[1] == []
 
@@ -248,7 +382,17 @@ def test_an_interrupted_export_is_refused(tmp_path, name, separator):
             'id\ttitle\tprice\n5\t"Retro mug\t12.00\n6\tMonitor 19"\t189.00\n',
             "a.csv: a tab inside a value, a quote may be missing",
         ),
-        ("a.csv", 'id,title\n1,Cup\n2,"19" monitor"\n', "a.csv, line 3: .* a quote is written twice"),
+        ("a.csv", 'id,title\n1,Cup\n2,"Mug\n3,Pot\n4,"Pan"\n', "a.csv, line 3: .* a quote is written twice"),
+        (
+            "a.csv",
+            'id,title,consumer_notice,cost\n1,Cup,,7\n2,Pan,"safety_warning":"Hot, very,7\n3,Screen 19",Sharp,7\n',
+            'a.csv, line 3: the text after "safety_warning": has no closing quote',
+        ),
+        (
+            "a.txt",
+            'id\ttitle\tconsumer_notice\n1\tPan\tsafety_warning:"Hot",prop_65:"Lead.\nNot for babies"\n',
+            "a.txt, line 2: the text after prop_65: has no closing .* several lines, save the file from a spreadsheet",
+        ),
         ("a.xml", "<rss>\n<item><title>Cup & mug</title></item></rss>", "a.xml: broken XML, .*line 2.* cut, .*&amp;"),
         ("a.csv", "sku,name\n1,Cup\n", "'id' and 'title' are required. Columns found: sku, name"),
     ],
@@ -414,8 +558,8 @@ def test_the_letter_next_to_an_apostrophe_is_not_a_word(tmp_path, title, asked):
 
 
 def test_a_file_with_many_bad_lines_is_refused(tmp_path):
-    with pytest.raises(ValueError, match="1 bad lines out of 2"):
-        load(write(tmp_path, "a.csv", "id,title,price\n1,Cup,10\n2,Mug,oops\n"))
+    with pytest.raises(ValueError, match="1 bad lines out of 3"):
+        load(write(tmp_path, "a.csv", "id,title,price,consumer_notice\n1,Cup,10,\n2,Pan,10,Fragile\n3,Mug,oops,\n"))
 
 
 def test_a_file_with_fewer_products_is_used_and_both_counts_are_logged(tmp_path, caplog):
@@ -426,6 +570,15 @@ def test_a_file_with_fewer_products_is_used_and_both_counts_are_logged(tmp_path,
     shop_catalog.search("cup")
     assert titles(shop_catalog.search("mug")) == [] and len(shop_catalog.products) == 1
     assert "1 products, the previous file had 3" in caplog.text
+
+
+def test_a_file_that_lost_safety_texts_is_logged_with_both_counts(tmp_path, caplog):
+    path = write(tmp_path, "a.csv", "id,title,consumer_notice\n1,Cup,Hot\n2,Mug,Hot\n")
+    shop_catalog = Catalog(path)
+    write(tmp_path, "a.csv", "id,title,consumer_notice\n1,Cup,Hot\n2,Mug,\n")
+    os.utime(path, (5, 5))
+    shop_catalog.search("cup")
+    assert "1 product(s) with a safety text, the previous file had 2" in caplog.text
 
 
 def test_each_cause_of_left_out_lines_is_logged_with_its_count(tmp_path, caplog):

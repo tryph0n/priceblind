@@ -14,10 +14,11 @@ from importlib.resources import files
 from typing import Any
 
 from priceblind.assistant import RESULTS, Conversation
-from priceblind.catalog import AVAILABILITY, COLUMNS, Product
+from priceblind.catalog import AVAILABILITY, COLUMNS, Product, count_with_safety_text
 from priceblind.demo import recorded
 from priceblind.guard import shop_lines
 from priceblind.llm import LIMITS, longest_answer, read_key
+from priceblind.safety import SAFETY_COLUMN, to_lines
 from priceblind.server import App, serve
 from priceblind.shop import Shop
 
@@ -151,6 +152,12 @@ def warnings(shop: Shop) -> list[str]:
             f"{wrong_sale} product(s) with a sale price above the normal price, or with no normal price:"
             ' the sale is ignored, the normal price is shown ("on request" when there is none)'
         )
+    no_words = sum(product.has_empty_safety_text for product in products)
+    if no_words:
+        found.append(
+            f"{no_words} product(s) with a type of safety text but no text, in {SAFETY_COLUMN}:"
+            " the customer does not see this warning. Correct what the export writes"
+        )
     if "max_age_hours" not in shop.settings and any(product.price is not None for product in products):
         found.append("max_age_hours is not set: if the export stops, the old prices stay on display")
     if "delivers_to" in shop.settings and not shop.delivery:
@@ -197,6 +204,8 @@ def check(arguments: argparse.Namespace) -> None:
         ("not in the file", [name for name in COLUMNS if name not in columns]),
     ):
         print(f"  columns {title}: {', '.join(names) or 'none'}")
+    # Also when there is none: this is how a merchant sees that the column has another name.
+    print(f"  {count_with_safety_text(products)} with a safety text, read in {SAFETY_COLUMN}")
     for warning in warnings(shop):
         print(f"  warning: {warning}")
     in_file = set().union(*(p.currencies for p in products)) or {"no currency"}
@@ -255,6 +264,10 @@ def chat(arguments: argparse.Namespace) -> None:
                     filter(None, (product["note"], product["title"], product["price"], product["availability"]))
                 )
             )
+            if product["safety_texts"]:
+                print(f"    {shop.labels['safety']}")
+            for line in to_lines(product["safety_texts"]):
+                print(f"    {line}")
         if answer["total"]:
             print(f"  {answer['total']}")
         if answer["delivery"]:

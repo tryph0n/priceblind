@@ -149,6 +149,24 @@ def test_chat_shows_the_lines_of_the_shop(run, tmp_path, monkeypatch, capsys):
     assert text.count("Call us.") == 1  # under the second answer only
 
 
+def test_chat_shows_each_safety_text_under_its_product(run, tmp_path, monkeypatch, capsys):
+    (tmp_path / "logs").mkdir()
+    rows = "id,title,price,consumer_notice,consumer_notice\n1,Glue,5,safety_warning:Flammable<br>Toxic,Wear gloves\n"
+    (tmp_path / "catalog.csv").write_text(rows + "2,Glue brush,3,,\n", encoding="utf-8")
+    model = ScriptedModel(("search_products", {"words": "glue"}), "The Glue [P1] or the Glue brush [P2].")
+    monkeypatch.setattr(cli, "Conversation", lambda shop: Conversation(shop, model))
+    monkeypatch.setattr("sys.stdin", io.StringIO("Glue?\n"))
+    run("chat")
+    under_glue = capsys.readouterr().out.split("  Glue |")[1].split("  Glue brush |")
+    assert under_glue[0].splitlines()[1:] == [
+        "    Warnings and safety information",
+        "    Safety warning: Flammable",
+        "    Toxic",
+        "    Wear gloves",
+    ]
+    assert "safety" not in under_glue[1]
+
+
 def test_chat_never_shows_the_words_of_the_provider(run, tmp_path, monkeypatch):
     def cut(*_):
         raise http.client.BadStatusLine("Bearer sk-secret is wrong")
@@ -171,6 +189,22 @@ def test_check_shows_what_the_program_did_not_understand_in_the_file(run, tmp_pa
     assert "12 left out" in text and "product 121 (120): cannot read the price 'oops'" in text
     assert "120 product(s) with an availability that is not understood, like '2 weeks'" in text
     assert "columns ignored: shelf\n" in text and "max_age_hours is not set" in text
+
+
+@pytest.mark.parametrize("column, count", [("consumer_notice", 1), ("safety_text", 0)])
+def test_check_says_how_many_products_have_a_safety_text(run, tmp_path, capsys, column, count):
+    rows = f"id,title,{column}\n1,Glue,safety_warning:Flammable\n2,Pan,\n"
+    (tmp_path / "catalog.csv").write_text(rows, encoding="utf-8")
+    run("check")
+    assert f"  {count} with a safety text, read in consumer_notice\n" in capsys.readouterr().out
+
+
+def test_check_warns_about_a_safety_text_whose_words_are_missing(run, tmp_path, capsys):
+    rows = "id,title,consumer_notice\n1,Glue,safety_warning:\n2,Pan,\n"
+    (tmp_path / "catalog.csv").write_text(rows, encoding="utf-8")
+    run("check")
+    text = capsys.readouterr().out
+    assert "warning: 1 product(s) with a type of safety text but no text" in text and "0 with a safety text" in text
 
 
 def test_the_report_does_not_call_missing_what_the_shop_sells(run, tmp_path, capsys):

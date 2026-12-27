@@ -416,7 +416,11 @@ class Conversation:
         return reference
 
     def for_ai(self, products: list[Product], length: int) -> list[dict[str, Any]]:
-        """What the AI sees of a product. When there is a price, not a word about it."""
+        """What the AI sees of a product. When there is a price, not a word about it.
+
+        Of a safety text, only that there is one: the AI would shorten it or answer in its place. Nothing when there is
+        none: from "no safety text", the AI would tell that there is no danger.
+        """
         return [
             {
                 "reference": self.reference(p),
@@ -425,6 +429,7 @@ class Conversation:
                 "description": hide_amounts(p.description, p.regular_price, p.sale_price)[:length],
                 "availability": p.availability or "unknown",
                 **({"price": "on request"} if p.price is None else {}),
+                **({"safety_text": "the website shows it under the product"} if p.safety_texts else {}),
                 **({"other_versions": "see get_product"} if self.shop.catalog.group_sizes[p.group] > 1 else {}),
             }
             for p in products
@@ -635,6 +640,7 @@ class Conversation:
             "link": self.shop.link(product),
             "image": product.image,
             "note": turn.ranked.get(product.id, ""),
+            "safety_texts": self.shop.safety_texts(product),
         }
 
     def write_log(self, answer: dict[str, Any], turn: Turn, seconds: float) -> None:

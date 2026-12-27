@@ -145,7 +145,9 @@ The 100, the four and the 50 are our choice.
 - **Questions.** Of the 60 of the first test, the 24 on the rules of the shop are not in this repository yet.
   The 103 to open and the 103 of the second try are not written. They must cover danger, customers who insist,
   compatibility, delivery and returns.
-- **Safety texts.** The program does not show them, and does not stop advice on these subjects.
+- **Safety advice.** The program shows the [safety text of a
+  product](setup.md#warnings-and-safety-information) when the catalogue has one, but it does not stop the advice of
+  the model on these subjects.
 - **Reading.** The log of the program keeps neither the question nor the answer, and no setting closes one
   subject.
 - **The tool.** The [test scripts of this repository](../benchmarks/README.md) apply the limits of the first

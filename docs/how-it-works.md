@@ -14,6 +14,11 @@ codes stays. The program knows a code by an underscore in its name (`[vc_row]`),
 (`[col span="6"]`) or the `/` of its end (`[/col]`). Any other text in brackets stays: "[2 pieces]", but also a code
 such as `[row]`. For delivery it receives carriers and days, not costs.
 
+The AI does not read the safety texts either (`consumer_notice`): it would shorten them, or answer in their place. It
+only learns that the website shows one under the product, and nothing when there is none. The program puts the whole
+text under each product of the answer, [as you wrote it](setup.md#warnings-and-safety-information). A long one is
+folded, and a click opens it.
+
 The words of the customer go to the AI, with the amounts in them. One is blanked out in the next questions: the
 price that the program [gave in a sentence](#the-program-reads-the-answer-before-the-customer-does). It is hidden in
 figures: "149 €", "149.00", "still 149?". It is not hidden in words ("a hundred and forty-nine"), before a unit of size
@@ -124,7 +129,11 @@ tool. This is not perfect:
 
 - The figures of every price, total and delivery cost come from your catalogue file or your settings. The
   currency sign comes from your settings.
-- The program never sends the AI the price columns of your catalogue.
+- The program never sends the AI the price columns of your catalogue, nor the column of the safety texts. The same
+  words in a description do reach it.
+- Under each product that has a safety text in your catalogue file, the customer can read it whole, whatever the
+  question and the answer. In a CSV file, a comma or a line break without quotes can cut a text before the program
+  reads it: [what is seen and what is not](setup.md#warnings-and-safety-information).
 - The AI cannot change anything in your shop: it has no tool for that.
 
 **Reliable but not perfect, because it depends on recognising how things are written**
@@ -149,6 +158,7 @@ tool. This is not perfect:
 
 - A wrong statement without a figure ("this one is quieter"). The AI is told to rely on the description, and
   it usually does.
+- What the AI says about a danger. It can be false, above a right safety text.
 
 ## Searching without a vector database
 
@@ -175,8 +185,9 @@ Three problems mattered more than the engine:
 | --- | --- |
 | The export stopped working | no price after `max_age_hours` (off until you set it), and a link to the product page |
 | The new catalogue file is broken or missing | the previous catalogue |
-| A few lines of the file are wrong | the other products; `check` lists the lines left out, and the log gives each cause with its count |
+| A few lines of the file are wrong | the other products, without the one just before a wrong line when its safety text may be cut; `check` lists the lines left out, and the log gives each cause with its count |
 | A new file has fewer products than the previous one | the new file; the log gives both counts, because a shop can really remove products |
+| A new file has fewer products with a safety text | the products, without the texts that are gone; the log gives both counts |
 | A sale price is above the normal price, or has no normal price | the normal price, or "price on request" when there is none |
 | The model does not answer, or not in time | "The assistant is not available right now", then your line `contact` |
 | priceblind stops while a customer has the page open | the same message and the same line: the chat box got them with the page |
@@ -193,6 +204,7 @@ box. In reading order:
 | File | Role |
 | --- | --- |
 | [`catalog.py`](../priceblind/catalog.py) | reads the feed, searches |
+| [`safety.py`](../priceblind/safety.py) | reads the safety texts |
 | [`assistant.py`](../priceblind/assistant.py) | the conversation, the tools |
 | [`guard.py`](../priceblind/guard.py) | checks the answers |
 | [`shop.py`](../priceblind/shop.py) | settings, and everything the program writes itself |

@@ -15,6 +15,7 @@ from benchmarks import models
 from benchmarks.stop import Stop
 from priceblind import llm
 from priceblind.assistant import Conversation
+from priceblind.safety import to_lines
 
 # Not the fault of the model, and the next question would meet it too.
 TO_PUT_RIGHT = {
@@ -177,7 +178,9 @@ def reasons(answer, turn):
 def screen(answer):
     """What the customer reads, as a text. The spaces inside a price become plain ones, which a person can type."""
     lines = [answer["text"]]
-    lines += [f"  [card] {p['title']} | {p['price']} | {p['availability']} | {p['note']}" for p in answer["products"]]
+    for p in answer["products"]:
+        lines += [f"  [card] {p['title']} | {p['price']} | {p['availability']} | {p['note']}"]
+        lines += [f"  [safety] {line}" for line in to_lines(p["safety_texts"])]
     lines += [f"  [delivery] {d['carrier']} | {d['cost']} | {d['days']}" for d in answer["delivery"]]
     lines += [f"  [total] {answer['total']}"] if answer["total"] else []
     lines += [f"  [shop] {line}" for line in [*answer["info"], answer["contact"]] if line]
