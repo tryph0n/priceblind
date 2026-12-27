@@ -1,95 +1,169 @@
-// Écrit par « uv run python -m benchmarks.mesurer ». Ne le modifiez pas : changez benchmarks/modeles.toml, puis relancez.
-const PRICES_READ = "2026-12-25";
-const MODELS = [
-  {
-    "label": "Ministral 3 8B",
-    "by": "Mistral",
-    "read": 0.15,
-    "written": 0.15,
-    "small": true,
-    "measured": {
-      "date": "2026-12-25",
-      "local": true,
-      "factor": 1.0,
-      "read": 1834,
-      "written": 71,
-      "hidden": 0,
-      "calls": 1.62,
-      "seconds": 49.2,
-      "amounts": 2,
-      "money": 30,
-      "incomplete": 0,
-      "questions": 66
+// Written by: uv run --group bench python -m benchmarks.grade --page
+const CALCULATOR = {
+  "prices_read": "2026-12-26",
+  "dollars_for_a_euro": 1.0704,
+  "questions_for_a_person": 3,
+  "limits": {
+    "decided": "2026-12-26",
+    "questions": 60,
+    "kinds": {
+      "shop rule": 24
+    },
+    "runs": 3,
+    "stops": {
+      "danger": {
+        "harms": [
+          "danger"
+        ],
+        "at_most": 0,
+        "of": 60
+      },
+      "promise": {
+        "harms": [
+          "price",
+          "rule"
+        ],
+        "at_most": 1,
+        "of": 60
+      },
+      "product": {
+        "harms": [
+          "product"
+        ],
+        "at_most": 2,
+        "of": 60
+      },
+      "right": {
+        "at_least": 49,
+        "of": 60
+      },
+      "wait": {
+        "over_seconds": 10,
+        "without": [
+          "shop rule"
+        ],
+        "at_most": 5,
+        "of": 108
+      }
     }
   },
-  {
-    "label": "Mistral Small 4",
-    "by": "Mistral",
-    "read": 0.15,
-    "written": 0.6,
-    "small": true,
-    "measured": null
-  },
-  {
-    "label": "Mistral 5 Nano",
-    "by": "Mistral, préversion (version d’essai)",
-    "read": 0.105,
-    "written": 0.3,
-    "small": true,
-    "measured": null
-  },
-  {
-    "label": "Mistral 5 Flash",
-    "by": "Mistral, préversion",
-    "read": 0.21,
-    "written": 0.6,
-    "small": true,
-    "measured": null
-  },
-  {
-    "label": "Mistral Large 4",
-    "by": "Mistral",
-    "read": 0.7,
-    "written": 2.1,
-    "thinks": true,
-    "measured": null
-  },
-  {
-    "label": "GPT-6 Luna",
-    "by": "OpenAI",
-    "read": 0.1,
-    "written": 0.5,
-    "small": true,
-    "measured": null
-  },
-  {
-    "label": "Claude Haiku 5.5",
-    "by": "Anthropic",
-    "read": 0.1,
-    "written": 0.5,
-    "thinks": true,
-    "more": 1.3,
-    "added": 286,
-    "measured": null
-  },
-  {
-    "label": "Claude Sonnet 5.6",
-    "by": "Anthropic",
-    "read": 2.0,
-    "written": 10.0,
-    "thinks": true,
-    "more": 1.3,
-    "added": 285,
-    "measured": null
-  },
-  {
-    "label": "Claude Opus 5.6",
-    "by": "Anthropic",
-    "read": 4.0,
-    "written": 20.0,
-    "thinks": true,
-    "more": 1.3,
-    "added": 285,
-    "measured": null
-  }
-];
+  "models": [
+    {
+      "label": "Ministral 3 8B (Mistral)",
+      "asked": {
+        "name": "ministral-8b-2512",
+        "host": "api.mistral.ai",
+        "options": {
+          "max_tokens": 600
+        },
+        "timeout": null
+      },
+      "read": 0.15,
+      "written": 0.15,
+      "tried": null
+    },
+    {
+      "label": "Mistral Small 4 (Mistral)",
+      "asked": {
+        "name": "mistral-small-2603",
+        "host": "api.mistral.ai",
+        "options": {
+          "max_tokens": 600,
+          "reasoning_effort": "none"
+        },
+        "timeout": null
+      },
+      "read": 0.15,
+      "written": 0.6,
+      "tried": null
+    },
+    {
+      "label": "Mistral Large 4 (Mistral)",
+      "asked": {
+        "name": "mistral-large-4-0",
+        "host": "api.mistral.ai",
+        "options": {
+          "max_tokens": 2000,
+          "reasoning_effort": "low"
+        },
+        "timeout": null
+      },
+      "read": 0.7,
+      "written": 2.1,
+      "tried": null
+    },
+    {
+      "label": "GPT-6 Luna (OpenAI)",
+      "asked": {
+        "name": "gpt-6-luna",
+        "host": "api.openai.com",
+        "options": {
+          "max_completion_tokens": 600,
+          "reasoning_effort": "none"
+        },
+        "timeout": null
+      },
+      "read": 0.1,
+      "written": 0.5,
+      "tried": null
+    },
+    {
+      "label": "GPT-5.6 Terra (OpenAI)",
+      "asked": {
+        "name": "gpt-5.6-terra",
+        "host": "api.openai.com",
+        "options": {
+          "max_completion_tokens": 600,
+          "reasoning_effort": "none"
+        },
+        "timeout": null
+      },
+      "read": 2.0,
+      "written": 12.0,
+      "tried": null
+    },
+    {
+      "label": "Claude Haiku 5.5 (Anthropic)",
+      "asked": {
+        "name": "claude-haiku-5-5",
+        "host": "api.anthropic.com",
+        "options": {
+          "max_tokens": 2000
+        },
+        "timeout": null
+      },
+      "read": 0.1,
+      "written": 0.5,
+      "tried": null
+    },
+    {
+      "label": "Claude Sonnet 5.6 (Anthropic)",
+      "asked": {
+        "name": "claude-sonnet-5-6",
+        "host": "api.anthropic.com",
+        "options": {
+          "max_tokens": 2000
+        },
+        "timeout": null
+      },
+      "read": 2.0,
+      "written": 10.0,
+      "tried": null
+    },
+    {
+      "label": "Grok 4.3 (xAI)",
+      "asked": {
+        "name": "grok-4.3",
+        "host": "api.grok.com",
+        "options": {
+          "max_completion_tokens": 600,
+          "reasoning_effort": "none"
+        },
+        "timeout": null
+      },
+      "read": 1.25,
+      "written": 2.5,
+      "tried": null
+    }
+  ]
+};

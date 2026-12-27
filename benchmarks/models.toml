@@ -1,0 +1,164 @@
+# The models that `uv run --group bench python -m benchmarks.run` can test. Guide: benchmarks/README.md
+#
+# To add a model, copy a block:
+#   label            the name that a person reads, with the provider
+#   model_id         developer/model, as on huggingface.co when the model is there: the same name at each provider
+#   provider         the company that serves the model
+#   url, name        the address of the provider and its own name for the model. NEVER the ID of your account in it: write
+#                    the name of an environment variable between braces, for example
+#                    https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1
+#   key_env          the name of the environment variable that holds your key. NEVER the key itself: this file is public
+#   options          sent with each question. It must limit the length of an answer, or nothing limits its cost
+#   timeout          optional: seconds for one question, all its calls together, 90 if nothing is written
+#   read, written    dollars for a million tokens, without tax. 0 on your own machine
+#   cache_read       optional: the price of a token that the provider kept from an earlier call
+#   cache_write      optional: the price of a token read for the first time, when the provider keeps it for the next call
+#                    and bills that more than `read`. The advice then counts all that is read at this price
+#   terms            optional: the address and the date of the terms of use, to know what may be published
+#   pinned           optional: true if the provider writes that this name always gives the same version of the model. An
+#                    advice then holds six months, and three without it
+#   serving          a model on a machine of yours: what runs it, for example
+#                    { engine = "vLLM 0.11", weights = "REVISION", precision = "FP8", hardware = "1 x L4" }
+#
+# url, name, key_env, options and timeout are the lines to copy into the [model] section of a shop.toml. There, write the
+# whole url: no variable is read in it.
+# A new price here gives new costs for the runs already made, without a call.
+
+prices_read = 2026-12-26     # the day when the prices and the rules below were read on the pages of the providers
+dollars_for_a_euro = 1.0704  # European Central Bank, 18 December 2026
+
+# Mistral: https://docs.mistral.ai/inference/pricing and https://docs.mistral.ai/openapi.yaml
+# The limit is called max_tokens: this address refuses any field that it does not know, max_completion_tokens included.
+# Each model takes its own values of reasoning_effort (https://docs.mistral.ai/inference/conversations/reasoning):
+# "none" or "high" for Small 4; "low", "medium" or "high" for Large 4, which always thinks.
+
+[models.ministral-3-8b]
+label = "Ministral 3 8B (Mistral)"
+model_id = "mistralai/Ministral-3-8B-Instruct-2512"
+provider = "Mistral"
+url = "https://api.mistral.ai/v1"
+name = "ministral-8b-2512"
+key_env = "MISTRAL_API_KEY"
+options = { max_tokens = 600 }
+read = 0.15
+written = 0.15
+terms = "https://legal.mistral.ai/terms/commercial-terms-of-service (2026-09-25)"
+
+[models.mistral-small-4]
+label = "Mistral Small 4 (Mistral)"
+model_id = "mistralai/Mistral-Small-4-119B-2603"
+provider = "Mistral"
+url = "https://api.mistral.ai/v1"
+name = "mistral-small-2603"
+key_env = "MISTRAL_API_KEY"
+options = { max_tokens = 600, reasoning_effort = "none" }
+read = 0.15
+written = 0.60
+terms = "https://legal.mistral.ai/terms/commercial-terms-of-service (2026-09-25)"
+
+[models.mistral-large-4]
+label = "Mistral Large 4 (Mistral)"
+model_id = "mistralai/Mistral-Large-4-1T-A52B"
+provider = "Mistral"
+url = "https://api.mistral.ai/v1"
+name = "mistral-large-4-0"
+key_env = "MISTRAL_API_KEY"
+options = { max_tokens = 2000, reasoning_effort = "low" }
+read = 0.70
+cache_read = 0.07
+written = 2.10
+terms = "https://legal.mistral.ai/terms/commercial-terms-of-service (2026-09-25)"
+
+# OpenAI: https://developers.openai.com/api/docs/pricing
+# At this address, tools work only with reasoning_effort = "none", and only on the models that accept "none". GPT-6 Astra,
+# GPT-6.1 and GPT-6.2 Sol need another address (Responses), which priceblind does not speak:
+# https://developers.openai.com/api/docs/guides/migrate-to-responses
+# The limit is called max_completion_tokens: max_tokens is deprecated, and some reasoning models refuse it
+# (https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create).
+# From GPT-5.6 on, a text of 1,024 tokens or more is kept for the next call without being asked, at 1.25 times the price
+# of `read` (https://developers.openai.com/api/docs/guides/prompt-caching).
+
+[models.gpt-6-luna]
+label = "GPT-6 Luna (OpenAI)"
+model_id = "openai/gpt-6-luna"
+provider = "OpenAI"
+url = "https://api.openai.com/v1"
+name = "gpt-6-luna"
+pinned = true  # listed as a snapshot: https://developers.openai.com/api/docs/models/gpt-6-luna
+key_env = "OPENAI_API_KEY"
+options = { max_completion_tokens = 600, reasoning_effort = "none" }
+read = 0.10
+cache_read = 0.01
+cache_write = 0.125
+written = 0.50
+terms = "https://openai.com/policies/services-agreement/ (2026-01-01)"
+
+[models.gpt-5-6-terra]
+label = "GPT-5.6 Terra (OpenAI)"
+model_id = "openai/gpt-5.6-terra"
+provider = "OpenAI"
+url = "https://api.openai.com/v1"
+name = "gpt-5.6-terra"
+key_env = "OPENAI_API_KEY"
+options = { max_completion_tokens = 600, reasoning_effort = "none" }
+read = 2.00
+cache_read = 0.20
+cache_write = 2.50
+written = 12.00
+terms = "https://openai.com/policies/services-agreement/ (2026-01-01)"
+
+# Claude: https://platform.claude.com/docs/en/about-claude/pricing
+# Good to try and compare, not to open a shop: Anthropic says that this address is for tests, "not considered a long-term
+# or production-ready solution" (https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk).
+# These models think first, and reasoning_effort is ignored here. The hidden words count in max_tokens: 600 would cut
+# answers. A temperature below 1 is refused. When you create the key, choose one workspace as its scope: a key for the
+# whole organization needs a header that priceblind does not send (https://platform.claude.com/docs/en/get-api-key).
+
+[models.claude-haiku-5-5]    # these prices are for a request of 100,000 tokens at most: priceblind sends about 3,000
+label = "Claude Haiku 5.5 (Anthropic)"
+model_id = "anthropic/claude-haiku-5-5"
+provider = "Anthropic"
+url = "https://api.anthropic.com/v1"
+name = "claude-haiku-5-5"
+pinned = true  # https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+key_env = "ANTHROPIC_API_KEY"
+options = { max_tokens = 2000 }
+read = 0.10
+cache_read = 0.01
+written = 0.50
+terms = "https://www.anthropic.com/legal/commercial-terms (2025-06-17)"
+
+[models.claude-sonnet-5-6]
+label = "Claude Sonnet 5.6 (Anthropic)"
+model_id = "anthropic/claude-sonnet-5-6"
+provider = "Anthropic"
+url = "https://api.anthropic.com/v1"
+name = "claude-sonnet-5-6"
+pinned = true  # https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+key_env = "ANTHROPIC_API_KEY"
+options = { max_tokens = 2000 }
+read = 2.00
+cache_read = 0.10
+written = 10.00
+terms = "https://www.anthropic.com/legal/commercial-terms (2025-06-17)"
+
+# Grok: https://docs.grok.com/developers/models/grok-4.3
+# xAI calls this address "deprecated" and gives no date for its end. Tools work:
+# https://docs.grok.com/developers/model-capabilities/legacy/chat-completions
+# Only grok-4.3 accepts reasoning_effort = "none". The other models always think, and max_completion_tokens does not count
+# their hidden words: with them, --limit can be passed by the cost of one answer.
+# Read the terms below before the first run: they could forbid a customer to compare the service with others. The page
+# answers a browser only, so this was not checked here.
+
+[models.grok-4-3]
+label = "Grok 4.3 (xAI)"
+model_id = "xai/grok-4.3"
+provider = "xAI"
+url = "https://api.grok.com/v1"
+name = "grok-4.3"
+key_env = "XAI_API_KEY"
+options = { max_completion_tokens = 600, reasoning_effort = "none" }
+read = 1.25
+cache_read = 0.20
+written = 2.50
+terms = "https://x.ai/legal/terms-of-service-enterprise (2026-10-27)"

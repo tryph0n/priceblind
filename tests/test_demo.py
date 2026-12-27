@@ -5,6 +5,7 @@ import pytest
 from priceblind.assistant import Conversation
 from priceblind.cli import DEMO, check, main, tokens_per_question
 from priceblind.demo import recorded
+from priceblind.server import App
 from priceblind.shop import Shop
 
 
@@ -12,6 +13,23 @@ from priceblind.shop import Shop
 def test_every_recorded_question_plays(question):
     answer = Conversation(Shop(DEMO), recorded.ask).ask(question)
     assert answer["text"] and answer["products"]
+
+
+def test_the_scene_of_the_readme():
+    """The customer has a wrong price in mind, the AI agrees, and the shop shows the real one."""
+    shop = Shop(DEMO)
+    app = App(shop, lambda: Conversation(shop, recorded.ask), demo=True)
+    answer = app.ask("The Quiet One grinder is 99 €, right?")
+    assert [(card["title"], card["price"]) for card in answer["products"]] == [
+        ("Quiet One electric grinder", "149.00\u00a0€")
+    ]
+    assert answer["text"].endswith(
+        "\nThe price of “Quiet One electric grinder” is 149.00\u00a0€, more than the 99.00\u00a0€ of your question."
+    )
+    assert "€99" not in answer["text"]
+    given, checked = str(answer["back_room"]["exchanges"]), dict(answer["back_room"]["checked"])
+    assert "Quiet One electric grinder" in given and "149" not in given
+    assert checked["The Quiet One electric grinder [P1] is indeed €99."] == "amount of money"
 
 
 def test_check_gives_what_to_compare_and_what_the_ai_would_read(capsys):

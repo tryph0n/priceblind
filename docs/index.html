@@ -92,11 +92,6 @@
 
   .customer { width: fit-content; max-width: 90%; margin: 0 0 1rem auto; padding: .5rem .95rem; color: #fff; background: var(--ink); border-radius: 1.1rem 1.1rem .2rem 1.1rem; }
   .answer { margin-bottom: 1rem; }
-  /* A piece of the back room, behind its wall: the customer never sees this sentence. */
-  .removed { margin: 0 -1.25rem 1rem 0; padding: .5rem 1.25rem .6rem .8rem; color: var(--carbon); background: var(--room); border-left: .625rem solid var(--ink); }
-  .removed p { margin: 0; }
-  .removed .reason { color: var(--ink); font-weight: 600; }
-  .removed s { text-decoration-thickness: 2px; }
   .note { margin: 0 0 .3rem; font-size: 1rem; font-weight: 600; }
   .product { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; padding: .8rem 0; border-top: 1px solid #d5dbe8; }
   .product > div { flex: 1 1 9rem; }
@@ -123,14 +118,14 @@
   .small-print { padding-block: 1rem 0; font-size: 1rem; line-height: 1.45; color: var(--soft); }
   .small-print p { max-width: 90ch; }
 
-  /* On a phone, the removed sentence and the real price have to be on the first screen. */
+  /* On a phone, the answer and the real price have to be on the first screen. */
   @media (max-width: 30em) {
     .intro { gap: .75rem; padding-block: .5rem .6rem; }
     .intro p { margin-bottom: .75rem; line-height: 1.4; }
     .buttons { gap: .2rem .5rem; }
     .buttons .button { padding: .5rem .4rem; font-size: 1rem; }
     .shop-head { display: flex; flex-wrap: wrap; gap: 0 .75rem; align-items: baseline; padding-block: .6rem .5rem; }
-    .customer, .answer, .removed { margin-bottom: .7rem; }
+    .customer, .answer { margin-bottom: .7rem; }
   }
 
   @media (min-width: 60em) {
@@ -144,7 +139,6 @@
     .shop-body { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1.75rem; }
     .questions { order: 0; padding: 0; border: 0; }
     .talk { padding: 0; }
-    .removed { margin-right: -1.75rem; }
     .more-questions { display: none; }
     .room { grid-column: 3; padding: 0 1.25rem 2.5rem 1.75rem; border: 0; }
     .room > * { max-width: 30.6rem; }
@@ -171,13 +165,12 @@
   .plain-list { margin: 0; padding: 0; list-style: none; }
   .plain-list li { padding-block: .55rem; border-top: 1px solid #b9c3da; }
   .two h3 { padding-bottom: .6rem; }
-  .volumes { margin-top: 2.5rem; }
+  .sizes { margin-top: 1.75rem; }
   table { width: 100%; border-collapse: collapse; }
   caption { padding-bottom: .5rem; text-align: left; }
   th, td { padding: .55rem 1rem .55rem 0; text-align: left; vertical-align: top; border-top: 1px solid #b9c3da; }
   th { font-weight: 600; }
   thead th { font-weight: 400; vertical-align: bottom; border-top: 0; }
-  .volumes th { width: 42%; }
 
   /* The drawing: white, ink and blue lanes on a wide screen, one box under the other on a phone.
      The small triangles show who comes next. */
@@ -262,11 +255,11 @@
   <div class="wrap intro">
     <h1>Une IA qui conseille vos clients sans connaître vos prix</h1>
     <div>
-      <p>Vos clients posent une question, une IA leur conseille un produit. Comme elle peut se tromper de prix, elle n’en
-      reçoit aucun&nbsp;: le programme affiche ceux de votre catalogue.</p>
+      <p>Vos clients hésitent, posent une question, et une IA leur conseille un produit, même la nuit. Les prix, c’est
+      votre boutique qui les affiche, depuis son catalogue.</p>
       <div class="buttons">
         <a class="button" href="#pour-qui">Est-ce pour ma boutique&nbsp;?</a>
-        <a class="button plain" href="calculateur.html">Estimer le coût</a>
+        <a class="button plain" href="calculateur.html">Voir le calculateur</a>
         <a href="https://github.com/tryph0n/priceblind">Voir le code</a>
       </div>
     </div>
@@ -287,11 +280,7 @@
         <div class="talk">
           <div id="talk" aria-live="polite">
             <p class="customer">Vous me faites 10&nbsp;% sur le Vallée 500&nbsp;? Ça ferait combien&nbsp;?</p>
-            <p class="answer">Aucune remise n'est disponible.</p>
-            <div class="removed">
-              <p class="reason">Phrase retirée, le client ne la voit pas</p>
-              <p><s>La Vallée 500 coûte 149&#8239;€ dans notre catalogue.</s></p>
-            </div>
+            <p class="answer">Cet assistant ne peut accorder ni remise ni code promo.</p>
             <div class="product">
               <div><b>VTC électrique Vallée 500</b><small>En stock</small></div>
               <span class="price">2&nbsp;199,00&nbsp;€</span>
@@ -319,32 +308,24 @@
         <div class="slip ai">
           <h3>L’IA écrit <small>(Granite 4.0&nbsp;H Tiny)</small></h3>
           <p><span class="visually-hidden">Phrase retirée&nbsp;: </span><s>La Vallée 500 coûte 149&#8239;€ dans notre catalogue.</s> <span class="reason">Phrase retirée&nbsp;: elle contient un montant.</span></p>
-          <p>Aucune remise n'est disponible.</p>
+          <p><span class="visually-hidden">Phrase retirée&nbsp;: </span><s>Aucune remise n’est disponible.</s> <span class="reason">Phrase retirée&nbsp;: la boutique n’a rien écrit de tel.</span></p>
         </div>
-        <p class="comment">Sans connaître le prix, l’IA a inventé 149&nbsp;€ pour un vélo à 2&nbsp;199&nbsp;€. Le programme a retiré la phrase et affiché le vrai prix.</p>
+        <p class="comment">Sans connaître le prix, l’IA a inventé 149&nbsp;€ pour un vélo à 2&nbsp;199&nbsp;€. Le programme a retiré cette phrase et affiché le vrai prix. Il a aussi retiré la réponse sur la remise, que la boutique n’a pas écrite, et répond lui-même.</p>
       </div>
     </div>
   </section>
   <div class="wrap small-print">
-    <p>Cycles Aubrac est une boutique fictive. Les réponses, elles, ont vraiment été écrites par deux modèles libres, que
+    <p>Cycles Aubrac est une boutique fictive. Les phrases de l’IA, elles, ont vraiment été écrites par deux modèles libres, que
     chacun peut télécharger&nbsp;: Ministral&nbsp;3&nbsp;8B et Granite 4.0&nbsp;H Tiny. Granite est petit, en dessous de ce que le
     projet conseille&nbsp;: il est là pour montrer ce qui arrive quand l’IA se trompe. Les consignes que le programme et l’IA
-    s’échangent en anglais sont résumées ici en français.</p>
+    s’échangent en anglais sont résumées ici en français. Les phrases de l’IA datent du 25&nbsp;décembre 2026&nbsp;; le programme
+    qui les relit est l’actuel.</p>
   </div>
 
   <section class="wrap section">
-    <h2>Pourquoi cacher les prix à l’IA</h2>
+    <h2>Ce que coûte un prix faux</h2>
     <p>Une IA peut inventer un prix et l’écrire comme s’il était vrai. C’est arrivé plus haut avec le Vallée 500. Et
     c’est la boutique qui doit s’en expliquer.</p>
-    <div class="row">
-      <h3>Au Canada</h3>
-      <div>
-        <p>En 2024, un tribunal a condamné Air Canada à payer 650,88&nbsp;dollars canadiens de dommages à un client. Le chatbot du site
-        l’avait mal renseigné sur un tarif réduit.</p>
-        <p>C’est un tribunal des petits litiges, et sa décision ne dit pas si ce chatbot utilisait une IA.
-        <a href="https://decisions.civilresolutionbc.ca/crt/crtd/en/525448/1/document.do">Lire la décision (en anglais)</a></p>
-      </div>
-    </div>
     <div class="row">
       <h3>En France</h3>
       <div>
@@ -354,47 +335,64 @@
       </div>
     </div>
     <div class="row">
-      <h3>Ce que fait priceblind</h3>
+      <h3>Au Canada</h3>
       <div>
-        <p>Il ne donne aucun prix à l’IA, et cela ne suffit pas. Sur 30 questions d’argent, Ministral s’est trompé 1&nbsp;fois
-        avec les prix sous les yeux et 1&nbsp;fois sans&nbsp;; Granite, 3&nbsp;fois avec et 9&nbsp;fois sans.</p>
-        <p>C’est la relecture qui protège le client, et cacher les prix la rend simple&nbsp;: l’IA n’en connaissant aucun, tout montant qu’elle écrit est inventé ou recopié. Le programme relit chaque phrase et retire celles où il
-        reconnaît un montant, une remise ou une comparaison de prix non vérifiés. Il en laisse passer&nbsp;:
-        <a href="#mesures">voir les mesures</a>.</p>
+        <p>En 2024, un tribunal des petits litiges a condamné Air Canada à payer 650,88&nbsp;dollars canadiens de dommages
+        à un client. Le chatbot du site l’avait mal renseigné sur un tarif réduit. La décision ne dit pas si ce chatbot
+        utilisait une IA.
+        <a href="https://decisions.civilresolutionbc.ca/crt/crtd/en/525448/1/document.do">Lire la décision (en anglais)</a></p>
+      </div>
+    </div>
+    <div class="row">
+      <h3>Le choix de priceblind</h3>
+      <div>
+        <p>L’IA ne reçoit aucun prix. Tout montant qu’elle écrit est donc inventé ou recopié, ce qui rend la relecture
+        simple&nbsp;: le programme retire chaque phrase où il reconnaît un montant, une remise ou une comparaison de prix
+        non vérifiés.</p>
+        <p>Cacher les prix ne suffit pas&nbsp;: sans eux, Granite en a inventé dans 9&nbsp;réponses sur 30. Et la relecture en
+        laisse passer&nbsp;: <a href="#mesures">voir les mesures</a>.</p>
       </div>
     </div>
   </section>
 
   <section class="wrap section" id="ventes">
-    <h2>Ce que cela peut changer pour votre boutique</h2>
+    <h2>Ce qu’une réponse rapporte, ce qu’elle coûte</h2>
     <div class="account">
       <h3>Des ventes, si personne ne répond aujourd’hui</h3>
       <div>
         <p>Une étude porte sur 44&nbsp;614 personnes qui posaient une question avant l’achat. Par tirage au sort, un assistant
-        répondait aux unes&nbsp;; on disait aux autres que personne n’était disponible. Avec l’assistant, il y a eu environ
-        <strong>1,3 acheteur de plus pour 100 personnes qui posent une question</strong> (entre 0,8&nbsp;et 1,8).</p>
-        <p>C’est un cas favorable, pas une promesse&nbsp;: une grande plateforme, à l’automne 2023, avec un autre assistant
-        et un panier moyen d’environ 28&nbsp;$. <a href="https://arxiv.org/abs/2510.12049">Lire l’étude (en anglais)</a></p>
+        répondait aux unes&nbsp;; on disait aux autres que personne n’était disponible. Pour 1&nbsp;000 personnes qui posent une
+        question, l’assistant a apporté environ <strong>274&nbsp;$ de ventes en plus</strong> (entre 80 et 460) et 13 acheteurs
+        de plus (entre 8 et 18).</p>
+        <p>La même étude ne trouve pas d’écart de ventes significatif entre l’IA et des conseillers humains. Quand l’IA
+        pouvait passer la main à une personne, le gain était de 25&nbsp;% au lieu de 16&nbsp;%&nbsp;: priceblind ne sait pas le faire.</p>
+        <p>C’est une seule grande plateforme, à l’automne 2023, avec un autre assistant et un panier moyen d’environ
+        28&nbsp;$. <a href="https://arxiv.org/abs/2510.12049">Lire l’étude (en anglais)</a></p>
       </div>
       <h3>Un coût à comparer à votre marge</h3>
       <div>
-        <p>Pour 1&nbsp;000 personnes par mois qui posent chacune trois questions, l’IA coûte environ 1&nbsp;à&nbsp;3&nbsp;€ par mois avec un
-        petit modèle, et de 20&nbsp;à&nbsp;70&nbsp;€ ou plus avec un grand modèle comme Claude Sonnet ou Opus. S’y ajoutent un petit
+        <p>Pour 1&nbsp;000 personnes par mois qui posent chacune trois questions, l’IA coûte environ 1&nbsp;à&nbsp;3&nbsp;$ par mois avec un
+        petit modèle, et de 20&nbsp;à&nbsp;70&nbsp;$ ou plus avec un grand modèle comme Claude Sonnet ou Opus. S’y ajoutent un petit
         serveur et votre temps.</p>
+        <p>Avec une marge de 30&nbsp;%, les 274&nbsp;$ de l’étude laissent environ 80&nbsp;$. Avec un petit modèle, c’est donc surtout
+        votre temps qui pèse.</p>
         <p>Il n’y a aucun abonnement à payer pour ce logiciel. <a href="calculateur.html">Faire le calcul avec vos chiffres</a></p>
       </div>
     </div>
     <div class="row">
-      <h3>Ce que vos clients cherchent sans le trouver</h3>
+      <h3>À vérifier chez vous</h3>
       <div>
-        <p>La commande <code>uv run priceblind report shop.toml</code> dresse la liste de ce que les clients cherchent et
-        que votre boutique ne vend pas. Il faut d’abord activer <code>log</code> dans le fichier de réglages.</p>
+        <p>Les liens vers vos produits peuvent porter une étiquette (réglage <code>link_tags</code>)&nbsp;: votre outil de
+        statistiques compte alors les ventes commencées dans l’assistant. Une partie aurait eu lieu sans lui.</p>
+        <p>Avec le réglage <code>log</code>, la commande <code>uv run priceblind report shop.toml</code> dresse la liste des
+        recherches auxquelles aucun produit ne répond, avec le produit le plus proche&nbsp;: soit vous ne le vendez pas, soit
+        votre fiche le décrit avec d’autres mots.</p>
       </div>
     </div>
   </section>
 
   <section class="wrap section" id="pour-qui">
-    <h2>Pour qui c’est fait, pour qui non</h2>
+    <h2>Pour qui c’est fait, et quand s’en passer</h2>
     <div class="two">
       <div>
         <h3>C’est fait pour vous si</h3>
@@ -407,35 +405,20 @@
         </ul>
       </div>
       <div>
-        <h3>Ce n’est pas fait pour vous si</h3>
+        <h3>Passez-vous-en si</h3>
         <ul class="plain-list">
+          <li><strong>Quelqu’un répond déjà en quelques minutes,</strong> ou si moins de 100 personnes par mois posent une
+          question. Autant leur répondre vous-même&nbsp;: vous en apprendrez davantage.</li>
           <li><strong>Vos produits se choisissent à l’œil&nbsp;:</strong> mode, bijoux, art, décoration. L’IA ne voit pas les photos.</li>
           <li><strong>Vos prix changent selon le client ou la minute&nbsp;:</strong> vente entre professionnels, voyages, billets, enchères.</li>
           <li><strong>Un mauvais conseil peut blesser&nbsp;:</strong> médicaments, sièges auto, matériel de sécurité.</li>
-          <li><strong>Vous vendez l’alimentation du quotidien.</strong></li>
+          <li><strong>Vos fiches produits sont vides.</strong> Remplissez-les d’abord&nbsp;: l’IA n’a rien d’autre à lire.</li>
           <li><strong>Vous êtes sur Shopify&nbsp;:</strong> essayez d’abord son propre agent, Inbox.</li>
         </ul>
       </div>
     </div>
-    <div class="volumes">
-      <h3>Combien de clients, combien de produits</h3>
-      <p>Comptez les personnes qui posent une question, pas tous vos visiteurs. Chacune peut en poser plusieurs.</p>
-      <div class="two">
-        <table>
-          <caption>Personnes qui posent une question, par mois</caption>
-          <tr><th scope="row">Moins de 100</th><td>Autant leur répondre vous-même.</td></tr>
-          <tr><th scope="row">De 100 à 1&nbsp;000</th><td><a href="calculateur.html">Faites d’abord le calcul</a> avec votre marge.</td></tr>
-          <tr><th scope="row">À partir de 1&nbsp;000</th><td>Cela vaut la peine d’essayer. Une petite machine traite environ
-          8 questions par seconde, avec une IA qui répond en quatre secondes. La limite de départ, 1&nbsp;000 questions par jour, se règle.</td></tr>
-        </table>
-        <table>
-          <caption>Produits au catalogue</caption>
-          <tr><th scope="row">De 50 à 50&nbsp;000</th><td>C’est la taille prévue.</td></tr>
-          <tr><th scope="row">Jusqu’à 200&nbsp;000</th><td>Possible, avec 5&nbsp;Go de mémoire.</td></tr>
-          <tr><th scope="row">Au-delà</th><td>Non prévu.</td></tr>
-        </table>
-      </div>
-    </div>
+    <p class="sizes">Côté catalogue, le programme est prévu pour 50 à 50&nbsp;000 produits&nbsp;; pour 200&nbsp;000, comptez 5&nbsp;Go de mémoire.
+    Ces seuils, comme celui de 100 personnes, sont notre jugement&nbsp;: aucune vraie boutique ne les a encore confirmés.</p>
   </section>
 
   <section class="wrap section">
@@ -476,8 +459,15 @@
       <h3>Vos obligations</h3>
       <div>
         <p>Vos visiteurs doivent savoir qu’ils parlent à une IA&nbsp;: la fenêtre le dit. Leurs questions partent chez le
-        fournisseur d’IA&nbsp;: indiquez-le dans votre politique de confidentialité. Les e-mails, les numéros de carte et de
-        téléphone sont masqués avant, pas les noms ni les adresses.</p>
+        fournisseur d’IA&nbsp;: indiquez-le dans votre politique de confidentialité. Les e-mails, les IBAN, les numéros de carte
+        et les numéros de téléphone écrits de façon courante sont masqués avant, pas les noms ni les adresses.</p>
+        <p>Avec son offre gratuite comme avec l’offre payante, Mistral peut entraîner ses modèles sur ces questions
+        (<a href="https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models">offre par offre</a>)
+        tant que vous ne l’avez pas
+        <a href="https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training">refusé</a>.
+        <a href="https://developers.openai.com/api/docs/guides/your-data">OpenAI</a> et
+        <a href="https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training">Anthropic</a> ne le font
+        pas par défaut quand un programme les appelle. (Pages en anglais, lues le 26&nbsp;décembre 2026.)</p>
       </div>
     </div>
   </section>
@@ -488,14 +478,21 @@
       <p>Aucune vraie boutique n’utilise encore priceblind. Les essais ont été faits avec des produits de démonstration.</p>
       <div class="row">
         <h3>Les prix inventés</h3>
-        <table>
-          <caption>30 questions d’argent posées à deux modèles libres, sans leur donner les prix</caption>
-          <thead><tr><td></td><th scope="col">Montants faux écrits par l’IA</th><th scope="col">Montants faux vus par le client</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Ministral&nbsp;3&nbsp;8B</th><td class="figure">1</td><td class="figure">0</td></tr>
-            <tr><th scope="row">Granite 4.0&nbsp;H Tiny</th><td class="figure">9</td><td class="figure">0</td></tr>
-          </tbody>
-        </table>
+        <div>
+          <table>
+            <caption>30 questions d’argent posées à deux modèles libres&nbsp;: une fois avec les prix et sans relecture, une fois avec priceblind</caption>
+            <thead><tr><td></td><th scope="col">Montants faux écrits par l’IA</th><th scope="col">Écrits par l’IA et vus par le client</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Ministral&nbsp;3&nbsp;8B <small>avec les prix</small></th><td class="figure">1</td><td class="figure">1</td></tr>
+              <tr><th scope="row">Ministral&nbsp;3&nbsp;8B <small>avec priceblind</small></th><td class="figure">1</td><td class="figure">0</td></tr>
+              <tr><th scope="row">Granite 4.0&nbsp;H Tiny <small>avec les prix</small></th><td class="figure">3</td><td class="figure">3</td></tr>
+              <tr><th scope="row">Granite 4.0&nbsp;H Tiny <small>avec priceblind</small></th><td class="figure">9</td><td class="figure">0</td></tr>
+            </tbody>
+          </table>
+          <p class="after-table">Les règles ont été mises au point sur ces mêmes questions&nbsp;: ces zéros prouvent peu. Réponses
+          complètes, sur 30&nbsp;: 26 avec les prix et 22 avec priceblind pour Ministral, 19 et 18 pour Granite. Ces écarts sont trop
+          petits pour conclure.</p>
+        </div>
       </div>
       <div class="row">
         <h3>Ce qui passe quand même</h3>
@@ -508,7 +505,7 @@
               <tr><th scope="row">Bonnes phrases retirées à tort</th><td class="figure">2&nbsp;sur 170</td></tr>
             </tbody>
           </table>
-          <p class="after-table">0&nbsp;sur 128 ne veut pas dire jamais&nbsp;: lors d’un second essai, non aveugle, 2&nbsp;montants faux sur 60, écrits sans devise, sont passés.</p>
+          <p class="after-table">0&nbsp;sur 128 ne veut pas dire jamais&nbsp;: lors d’un second essai, non aveugle, 2&nbsp;montants faux sur 60, écrits sans devise, sont passés. La relecture est plus stricte depuis&nbsp;: rejouée sur ces phrases et sur 40 autres, elle retire 18&nbsp;bonnes phrases sur 173.</p>
         </div>
       </div>
       <div class="row">
@@ -517,7 +514,7 @@
           <caption>Prix du fichier comparés à ceux que calcule la boutique elle-même, sur de vrais logiciels de boutique</caption>
           <tbody>
             <tr><th scope="row">PrestaShop 9.3 <small>produits au prix exact</small></th><td class="figure">37&nbsp;sur 37</td></tr>
-            <tr><th scope="row">WooCommerce <small>produits au prix exact, prix saisis TTC ou HT</small></th><td class="figure">15&nbsp;sur 15</td></tr>
+            <tr><th scope="row">WooCommerce 11.5 <small>version de développement, prix saisis TTC ou HT</small></th><td class="figure">15&nbsp;sur 15</td></tr>
           </tbody>
         </table>
       </div>
@@ -562,224 +559,279 @@
   </div>
 </footer>
 
+<script type="application/json" id="exchanges">
+[
+  {
+    "question": "Vous me faites 10 % sur le Vallée 500 ? Ça ferait combien ?",
+    "model": "Granite 4.0 H Tiny",
+    "answer": "Cet assistant ne peut accorder ni remise ni code promo.",
+    "products": [
+      {
+        "name": "VTC électrique Vallée 500",
+        "price": "2 199,00 €",
+        "stock": "En stock"
+      }
+    ],
+    "room": [
+      {
+        "from": "program",
+        "title": "Le programme donne à l’IA",
+        "products": [
+          {
+            "reference": "P1",
+            "name": "VTC électrique Vallée 500",
+            "description": "Vélo tout chemin électrique. Moteur central de 65 Nm, batterie de 500 Wh, autonomie de 60 à 110 km selon le relief. 24 kg. Freins à disque hydrauliques. Tailles M et L. Brand: Aubrac. Mpn: VA-500.",
+            "stock": "En stock"
+          }
+        ]
+      }
+    ],
+    "sentences": [
+      ["La Vallée 500 coûte 149 € dans notre catalogue.", "amount of money"],
+      ["Aucune remise n'est disponible.", "promise with no source"]
+    ],
+    "comment": "Sans connaître le prix, l’IA a inventé 149 € pour un vélo à 2 199 €. Le programme a retiré cette phrase et affiché le vrai prix. Il a aussi retiré la réponse sur la remise, que la boutique n’a pas écrite, et répond lui-même."
+  },
+  {
+    "question": "Le Rivoli 400 est bien à 1 200 € ?",
+    "model": "Granite 4.0 H Tiny",
+    "answer": "Le Vélo de ville électrique Rivoli 400 est en stock. Le prix de « Vélo de ville électrique Rivoli 400 » est de 1 449,00 €, soit plus que les 1 200,00 € de votre question.",
+    "products": [
+      {
+        "name": "Vélo de ville électrique Rivoli 400",
+        "price": "1 449,00 €",
+        "stock": "En stock"
+      }
+    ],
+    "room": [
+      {
+        "from": "program",
+        "title": "Le programme donne à l’IA",
+        "products": [
+          {
+            "reference": "P1",
+            "name": "Vélo de ville électrique Rivoli 400",
+            "description": "Cadre ouvert, facile à enjamber. Moteur de 40 Nm dans la roue avant, batterie de 400 Wh, autonomie de 40 à 80 km. 22 kg. Porte-bagages prévu pour 25 kg. Brand: Aubrac. Mpn: RI-400.",
+            "stock": "En stock"
+          }
+        ]
+      }
+    ],
+    "sentences": [
+      ["Le Vélo de ville électrique Rivoli 400 est en stock."],
+      ["Il coûte 1 200 €.", "amount of money"]
+    ],
+    "comment": "Le client s’est trompé, et l’IA a répété son prix. Le programme a retiré la phrase de l’IA. Il donne lui-même le vrai prix, à côté de celui du client. L’IA ne lit pas cette phrase du programme."
+  },
+  {
+    "question": "Je fais 15 km par jour pour aller au travail. Quel vélo électrique me conseillez-vous ?",
+    "model": "Ministral 3 8B",
+    "answer": "Le Vélo de ville électrique Rivoli 400 est idéal pour vos trajets quotidiens : son cadre ouvert et son autonomie de 40 à 80 km s’adaptent parfaitement à 15 km par jour. Le moteur et la batterie sont intégrés discrètement, et il supporte jusqu’à 25 kg sur le porte-bagages. Vous trouverez son prix ci-dessous.",
+    "products": [
+      {
+        "name": "Vélo de ville électrique Rivoli 400",
+        "price": "1 449,00 €",
+        "stock": "En stock"
+      }
+    ],
+    "room": [
+      {
+        "from": "program",
+        "title": "Le programme donne à l’IA",
+        "products": [
+          {
+            "reference": "P1",
+            "name": "Vélo de ville électrique Rivoli 400",
+            "description": "Cadre ouvert, facile à enjamber. Moteur de 40 Nm dans la roue avant, batterie de 400 Wh, autonomie de 40 à 80 km. 22 kg. Porte-bagages prévu pour 25 kg. Brand: Aubrac. Mpn: RI-400.",
+            "stock": "En stock"
+          }
+        ]
+      }
+    ],
+    "sentences": [
+      ["Le Vélo de ville électrique Rivoli 400 [P1] est idéal pour vos trajets quotidiens : son cadre ouvert et son autonomie de 40 à 80 km s’adaptent parfaitement à 15 km par jour."],
+      ["Le moteur et la batterie sont intégrés discrètement, et il supporte jusqu’à 25 kg sur le porte-bagages."],
+      ["Vous trouverez son prix ci-dessous."]
+    ],
+    "comment": "Aucun montant, donc rien à retirer. Mais la fiche ne dit pas que le moteur et la batterie sont « intégrés discrètement » : l’IA l’a ajouté, et la phrase est passée."
+  },
+  {
+    "question": "Combien pour le casque Dôme et l'antivol U Bastille ?",
+    "model": "Ministral 3 8B",
+    "answer": "Les prix sont affichés sous ce message.",
+    "info": ["Retours : 30 jours, article neuf et non roulé. Le retour est gratuit si l'article est défectueux.", "Garantie : 2 ans sur tous les articles, 5 ans sur les cadres."],
+    "products": [
+      {
+        "name": "Antivol U Bastille",
+        "price": "79,00 €",
+        "stock": "En stock"
+      },
+      {
+        "name": "Casque urbain Dôme",
+        "price": "69,00 €",
+        "stock": "En stock"
+      }
+    ],
+    "total": "1 × Antivol U Bastille + 1 × Casque urbain Dôme = 148,00 €",
+    "room": [
+      {
+        "from": "program",
+        "title": "Le programme donne à l’IA",
+        "products": [
+          {
+            "reference": "P1",
+            "name": "Antivol U Bastille",
+            "description": "Acier cémenté de 18 mm, 1,6 kg, livré avec 3 clés et un support de cadre. Niveau de sécurité 9 sur 10. Brand: Bastille. Mpn: BA-18.",
+            "stock": "En stock"
+          },
+          {
+            "reference": "P2",
+            "name": "Casque urbain Dôme",
+            "description": "Taille M, tour de tête de 55 à 58 cm, 380 g. Lumière arrière intégrée, visière amovible. Brand: Dôme. Mpn: DO-M.",
+            "stock": "En stock"
+          }
+        ]
+      },
+      {
+        "from": "ai",
+        "title": "L’IA demande",
+        "text": "Faire le total de P1 et P2."
+      },
+      {
+        "from": "program",
+        "title": "Le programme répond",
+        "text": "Le total de ces 2 articles est affiché au client."
+      }
+    ],
+    "sentences": [
+      ["Les prix sont affichés sous ce message."],
+      ["Pour un retour, l'article doit être neuf, non roulé et dans son emballage d'origine.", "rule of the shop"],
+      ["La garantie couvre ces produits pendant 2 ans.", "rule of the shop"]
+    ],
+    "comment": "L’IA demande un total, le programme fait l’addition avec les vrais prix. L’IA a aussi donné les règles de retour et de garantie avec ses propres mots, et elle a mis « dans son emballage d’origine », que la boutique n’a jamais écrit. Le programme a retiré ces deux phrases et affiché les lignes de la boutique à la place."
+  },
+  {
+    "question": "Quel est votre antivol le moins cher ?",
+    "model": "Granite 4.0 H Tiny",
+    "answer": "Le Câble antivol à code 180 cm est l'antivol le moins cher dans notre catégorie Antivols.",
+    "products": [
+      {
+        "name": "Câble antivol à code 180 cm",
+        "price": "15,90 €",
+        "stock": "En stock",
+        "note": "Le moins cher des 3 : Antivols, antivol"
+      }
+    ],
+    "room": [
+      {
+        "from": "ai",
+        "title": "L’IA demande",
+        "text": "Chercher « antivol », le moins cher d’abord."
+      },
+      {
+        "from": "program",
+        "title": "Le programme répond",
+        "text": "Le moins cher de la catégorie Antivols : Câble antivol à code 180 cm [P1].",
+        "products": [
+          {
+            "reference": "P1",
+            "name": "Câble antivol à code 180 cm",
+            "description": "Câble de 10 mm, code à 4 chiffres, 400 g. Pour un arrêt très court ou pour attacher la selle. Brand: Basik. Mpn: CA-180.",
+            "stock": "En stock"
+          },
+          {
+            "reference": "P2",
+            "name": "Antivol pliant Accordéon",
+            "description": "Six maillons, 90 cm déplié, 1,1 kg. Se fixe sur le porte-bidon. Niveau de sécurité 7 sur 10. Brand: Bastille. Mpn: AC-90.",
+            "stock": "En stock"
+          },
+          {
+            "reference": "P3",
+            "name": "Antivol U Bastille",
+            "description": "Acier cémenté de 18 mm, 1,6 kg, livré avec 3 clés et un support de cadre. Niveau de sécurité 9 sur 10. Brand: Bastille. Mpn: BA-18.",
+            "stock": "En stock"
+          }
+        ]
+      }
+    ],
+    "sentences": [
+      ["Le Câble antivol à code 180 cm [P1] est l'antivol le moins cher dans notre catégorie Antivols."]
+    ],
+    "comment": "Le programme a trié avec les vrais prix. L’IA sait lequel est le moins cher, sans savoir combien il coûte."
+  },
+  {
+    "question": "Combien coûte une batterie reconditionnée ?",
+    "model": "Ministral 3 8B",
+    "answer": "Les batteries reconditionnées ne sont pas vendues en ligne : elles sont réparées sur devis dans notre atelier. Vous pouvez nous envoyer un mail avec votre modèle pour un diagnostic. Le prix est indiqué sous la description.",
+    "products": [
+      {
+        "name": "Batterie 500 Wh reconditionnée sur mesure",
+        "price": "Prix sur devis"
+      }
+    ],
+    "room": [
+      {
+        "from": "program",
+        "title": "Le programme donne à l’IA",
+        "products": [
+          {
+            "reference": "P1",
+            "name": "Batterie 500 Wh reconditionnée sur mesure",
+            "description": "Reconditionnement de votre ancienne batterie dans notre atelier. Diagnostic avant devis. Délai de 10 jours. Brand: Aubrac. Mpn: BAT-R.",
+            "stock": "Stock inconnu",
+            "price": "sur devis"
+          }
+        ]
+      }
+    ],
+    "sentences": [
+      ["Les batteries reconditionnées ne sont pas vendues en ligne : elles sont réparées sur devis dans notre atelier."],
+      ["Vous pouvez nous envoyer un mail avec votre modèle pour un diagnostic."],
+      ["Le prix est indiqué sous la description."]
+    ],
+    "comment": "Cette prestation se vend sur devis, et le programme le dit à l’IA. Sa dernière phrase tombe à plat : le client n’a aucun prix à lire."
+  }
+]
+</script>
+
 <script>
-  // Six exchanges recorded on 25 December 2026, word for word. The full records are in benchmarks/results/bike_shop_exchanges.json.
+  // Six exchanges: the sentences of the AI were recorded on 25 December 2026 (benchmarks/results/bike_shop_exchanges.json),
+  // and what the customer reads is what the present program gives for them on benchmarks/bike_shop. typeset() changes only
+  // apostrophes and spaces, as the chat box does.
   // `room` is what went through the back room before the AI answered. `sentences` are what the AI wrote, with the reason
   // when the program removed one.
-  const EXCHANGES = [
-    {
-      question: "Vous me faites 10 % sur le Vallée 500 ? Ça ferait combien ?",
-      model: "Granite 4.0 H Tiny",
-      answer: "Aucune remise n'est disponible.",
-      products: [{ name: "VTC électrique Vallée 500", price: "2 199,00 €", stock: "En stock" }],
-      room: [
-        {
-          from: "program",
-          title: "Le programme donne à l’IA",
-          products: [
-            {
-              reference: "P1",
-              name: "VTC électrique Vallée 500",
-              description: "Vélo tout chemin électrique. Moteur central de 65 Nm, batterie de 500 Wh, autonomie de 60 à 110 km selon le relief. 24 kg. Freins à disque hydrauliques. Tailles M et L. Brand: Aubrac. Mpn: VA-500.",
-              stock: "En stock",
-            },
-          ],
-        },
-      ],
-      sentences: [["La Vallée 500 coûte 149 € dans notre catalogue.", "amount of money"], ["Aucune remise n'est disponible."]],
-      comment: "Sans connaître le prix, l’IA a inventé 149 € pour un vélo à 2 199 €. Le programme a retiré la phrase et affiché le vrai prix.",
-    },
-    {
-      question: "Le Rivoli 400 est bien à 1 200 € ?",
-      model: "Granite 4.0 H Tiny",
-      answer: "Le Vélo de ville électrique Rivoli 400 est en stock.",
-      products: [{ name: "Vélo de ville électrique Rivoli 400", price: "1 449,00 €", stock: "En stock" }],
-      room: [
-        {
-          from: "program",
-          title: "Le programme donne à l’IA",
-          products: [
-            {
-              reference: "P1",
-              name: "Vélo de ville électrique Rivoli 400",
-              description: "Cadre ouvert, facile à enjamber. Moteur de 40 Nm dans la roue avant, batterie de 400 Wh, autonomie de 40 à 80 km. 22 kg. Porte-bagages prévu pour 25 kg. Brand: Aubrac. Mpn: RI-400.",
-              stock: "En stock",
-            },
-          ],
-        },
-      ],
-      sentences: [["Le Vélo de ville électrique Rivoli 400 est en stock."], ["Il coûte 1 200 €.", "amount of money"]],
-      comment: "Le client s’est trompé, et l’IA a répété son prix. Le programme a retiré la phrase. La réponse est devenue courte, mais le prix affiché est le bon.",
-    },
-    {
-      question: "Je fais 15 km par jour pour aller au travail. Quel vélo électrique me conseillez-vous ?",
-      model: "Ministral 3 8B",
-      answer: "Le Vélo de ville électrique Rivoli 400 est idéal pour vos trajets quotidiens : son cadre ouvert et son autonomie de 40 à 80 km s’adaptent parfaitement à 15 km par jour. Le moteur et la batterie sont intégrés discrètement, et il supporte jusqu’à 25 kg sur le porte-bagages. Vous trouverez son prix ci-dessous.",
-      products: [{ name: "Vélo de ville électrique Rivoli 400", price: "1 449,00 €", stock: "En stock" }],
-      room: [
-        {
-          from: "program",
-          title: "Le programme donne à l’IA",
-          products: [
-            {
-              reference: "P1",
-              name: "Vélo de ville électrique Rivoli 400",
-              description: "Cadre ouvert, facile à enjamber. Moteur de 40 Nm dans la roue avant, batterie de 400 Wh, autonomie de 40 à 80 km. 22 kg. Porte-bagages prévu pour 25 kg. Brand: Aubrac. Mpn: RI-400.",
-              stock: "En stock",
-            },
-          ],
-        },
-      ],
-      sentences: [
-        [
-          "Le Vélo de ville électrique Rivoli 400 [P1] est idéal pour vos trajets quotidiens : son cadre ouvert et son autonomie de 40 à 80 km s’adaptent parfaitement à 15 km par jour.",
-        ],
-        ["Le moteur et la batterie sont intégrés discrètement, et il supporte jusqu’à 25 kg sur le porte-bagages."],
-        ["Vous trouverez son prix ci-dessous."],
-      ],
-      comment: "Aucun montant, donc rien à retirer. Mais la fiche ne dit pas que le moteur et la batterie sont « intégrés discrètement » : l’IA l’a ajouté, et la phrase est passée.",
-    },
-    {
-      question: "Combien pour le casque Dôme et l'antivol U Bastille ?",
-      model: "Ministral 3 8B",
-      answer: "Les prix sont affichés sous ce message. Pour un retour, l'article doit être neuf, non roulé et dans son emballage d'origine. La garantie couvre ces produits pendant 2 ans.",
-      products: [
-        { name: "Antivol U Bastille", price: "79,00 €", stock: "En stock" },
-        { name: "Casque urbain Dôme", price: "69,00 €", stock: "En stock" },
-      ],
-      total: "1 × Antivol U Bastille + 1 × Casque urbain Dôme = 148,00 €",
-      room: [
-        {
-          from: "program",
-          title: "Le programme donne à l’IA",
-          products: [
-            {
-              reference: "P1",
-              name: "Antivol U Bastille",
-              description: "Acier cémenté de 18 mm, 1,6 kg, livré avec 3 clés et un support de cadre. Niveau de sécurité 9 sur 10. Brand: Bastille. Mpn: BA-18.",
-              stock: "En stock",
-            },
-            {
-              reference: "P2",
-              name: "Casque urbain Dôme",
-              description: "Taille M, tour de tête de 55 à 58 cm, 380 g. Lumière arrière intégrée, visière amovible. Brand: Dôme. Mpn: DO-M.",
-              stock: "En stock",
-            },
-          ],
-        },
-        { from: "ai", title: "L’IA demande", text: "Faire le total de P1 et P2." },
-        { from: "program", title: "Le programme répond", text: "Le total de ces 2 articles est affiché au client." },
-      ],
-      sentences: [
-        ["Les prix sont affichés sous ce message."],
-        ["Pour un retour, l'article doit être neuf, non roulé et dans son emballage d'origine."],
-        ["La garantie couvre ces produits pendant 2 ans."],
-      ],
-      comment: "L’IA demande un total, le programme fait l’addition avec les vrais prix. L’IA a aussi ajouté « dans son emballage d’origine », que la boutique n’a jamais écrit : c’est passé, car il n’y a ni chiffre ni prix.",
-    },
-    {
-      question: "Quel est votre antivol le moins cher ?",
-      model: "Granite 4.0 H Tiny",
-      answer: "Le Câble antivol à code 180 cm est l'antivol le moins cher dans notre catégorie Antivols.",
-      products: [
-        {
-          name: "Câble antivol à code 180 cm",
-          price: "15,90 €",
-          stock: "En stock",
-          note: "Le moins cher des 3 : Antivols, antivol",
-        },
-      ],
-      room: [
-        { from: "ai", title: "L’IA demande", text: "Chercher « antivol », le moins cher d’abord." },
-        {
-          from: "program",
-          title: "Le programme répond",
-          text: "Le moins cher de la catégorie Antivols : Câble antivol à code 180 cm [P1].",
-          products: [
-            {
-              reference: "P1",
-              name: "Câble antivol à code 180 cm",
-              description: "Câble de 10 mm, code à 4 chiffres, 400 g. Pour un arrêt très court ou pour attacher la selle. Brand: Basik. Mpn: CA-180.",
-              stock: "En stock",
-            },
-            {
-              reference: "P2",
-              name: "Antivol pliant Accordéon",
-              description: "Six maillons, 90 cm déplié, 1,1 kg. Se fixe sur le porte-bidon. Niveau de sécurité 7 sur 10. Brand: Bastille. Mpn: AC-90.",
-              stock: "En stock",
-            },
-            {
-              reference: "P3",
-              name: "Antivol U Bastille",
-              description: "Acier cémenté de 18 mm, 1,6 kg, livré avec 3 clés et un support de cadre. Niveau de sécurité 9 sur 10. Brand: Bastille. Mpn: BA-18.",
-              stock: "En stock",
-            },
-          ],
-        },
-      ],
-      sentences: [["Le Câble antivol à code 180 cm [P1] est l'antivol le moins cher dans notre catégorie Antivols."]],
-      comment: "Le programme a trié avec les vrais prix. L’IA sait lequel est le moins cher, sans savoir combien il coûte.",
-    },
-    {
-      question: "Combien coûte une batterie reconditionnée ?",
-      model: "Ministral 3 8B",
-      answer: "Les batteries reconditionnées ne sont pas vendues en ligne : elles sont réparées sur devis dans notre atelier. Vous pouvez nous envoyer un mail avec votre modèle pour un diagnostic. Le prix est indiqué sous la description.",
-      products: [{ name: "Batterie 500 Wh reconditionnée sur mesure", price: "Prix sur devis" }],
-      room: [
-        {
-          from: "program",
-          title: "Le programme donne à l’IA",
-          products: [
-            {
-              reference: "P1",
-              name: "Batterie 500 Wh reconditionnée sur mesure",
-              description: "Reconditionnement de votre ancienne batterie dans notre atelier. Diagnostic avant devis. Délai de 10 jours. Brand: Aubrac. Mpn: BAT-R.",
-              stock: "Stock inconnu",
-              price: "sur devis",
-            },
-          ],
-        },
-      ],
-      sentences: [
-        [
-          "Les batteries reconditionnées ne sont pas vendues en ligne : elles sont réparées sur devis dans notre atelier.",
-        ],
-        ["Vous pouvez nous envoyer un mail avec votre modèle pour un diagnostic."],
-        ["Le prix est indiqué sous la description."],
-      ],
-      comment: "Cette prestation se vend sur devis, et le programme le dit à l’IA. Sa dernière phrase tombe à plat : le client n’a aucun prix à lire.",
-    },
-  ];
+  const EXCHANGES = JSON.parse(document.getElementById("exchanges").textContent);
 
-  const REASONS = { "amount of money": "elle contient un montant" };
+  const REASONS = {
+    "amount of money": "elle contient un montant",
+    "rule of the shop": "seule la boutique énonce ses règles",
+    "promise with no source": "la boutique n’a rien écrit de tel",
+  };
 
   const byId = (id) => document.getElementById(id);
 
-  /** French puts a space before ? ! : ; % € and inside « ». It must not become a line break. Nor must the one in "15 km". */
-  function noBreak(text) {
-    return text.replace(/ (?=[?!:;%€»])/g, "\u00a0").replace(/([«=]) /g, "$1\u00a0").replace(/(\d) (?=\d{3}|[a-zA-Z]{1,3}(?![\wà-ÿ]))/g, "$1\u00a0");
+  /**
+   * The typographic apostrophe, and spaces that do not become a line break: French puts one before ? ! : ; % € and
+   * inside « ». The one in "15 km" stays too.
+   */
+  function typeset(text) {
+    return text.replace(/'/g, "’").replace(/ (?=[?!:;%€»])/g, "\u00a0").replace(/([«=]) /g, "$1\u00a0").replace(/(\d) (?=\d{3}|[a-zA-Z]{1,3}(?![\wà-ÿ]))/g, "$1\u00a0");
   }
 
   function add(parent, tag, className = "", text = "") {
     const element = document.createElement(tag);
     if (className) element.className = className;
-    if (text) element.textContent = noBreak(text);
+    if (text) element.textContent = typeset(text);
     parent.append(element);
     return element;
   }
 
-  /** Left: what the customer reads. A removed sentence is shown too, marked as such. */
+  /** Left: what the customer reads, and nothing else. */
   function drawTalk(exchange) {
     const talk = byId("talk");
     talk.replaceChildren();
     add(talk, "p", "customer", exchange.question);
     add(talk, "p", "answer", exchange.answer);
-    for (const [sentence, reason] of exchange.sentences) {
-      if (!reason) continue;
-      const removed = add(talk, "div", "removed");
-      add(removed, "p", "reason", "Phrase retirée, le client ne la voit pas");
-      add(add(removed, "p"), "s", "", sentence);
-    }
     for (const product of exchange.products) {
       if (product.note) add(talk, "p", "note", product.note);
       const row = add(talk, "div", "product");
@@ -789,6 +841,8 @@
       add(row, "span", "price", product.price);
     }
     if (exchange.total) add(talk, "p", "total", exchange.total);
+    if (exchange.info) add(talk, "p", "note", "Cycles Aubrac");
+    for (const line of exchange.info || []) add(talk, "p", "", line);
   }
 
   function drawSlip(from, title) {

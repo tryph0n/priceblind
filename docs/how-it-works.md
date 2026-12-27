@@ -8,22 +8,58 @@ What happens between a customer's question and the answer, what is guaranteed, a
 
 For each product the AI receives the name, category, description, availability, and whether other sizes or
 colours exist. When a price is missing it is told "on request", otherwise nothing. Amounts written inside
-names and descriptions are blanked out: "Was 99 €" becomes "Was [price hidden]". For delivery it receives
-carriers and days, not costs.
+names and descriptions are blanked out: "Was 99 €" becomes "Was [price hidden]". The text inside `<style>` and
+`<script>` tags and the codes of WordPress page builders are not words: they are removed, and the text between two
+codes stays. The program knows a code by an underscore in its name (`[vc_row]`), a value between quotes
+(`[col span="6"]`) or the `/` of its end (`[/col]`). Any other text in brackets stays: "[2 pieces]", but also a code
+such as `[row]`. For delivery it receives carriers and days, not costs.
 
-This is done to avoid mistakes, not to keep a secret: your prices are public anyway.
+The AI does not read the safety texts either (`consumer_notice`): it would shorten them, or answer in their place. It
+only learns that the website shows one under the product, and nothing when there is none. The program puts the whole
+text under each product of the answer, [as you wrote it](setup.md#warnings-and-safety-information). A long one is
+folded, and a click opens it.
 
-It has four tools, all read-only:
+The words of the customer go to the AI, with the amounts in them. One is blanked out in the next questions: the
+price that the program [gave in a sentence](#the-program-reads-the-answer-before-the-customer-does). It is hidden in
+figures: "149 €", "149.00", "still 149?". It is not hidden in words ("a hundred and forty-nine"), before a unit of size
+("149 cm"), or without a currency when its cents are missing ("still 189?" for 189.37 €, "still 5?" for 5.00 €).
+
+So the AI does not get a budget equal to that price ("a grinder for 149 €?"), and cannot search with it. Any other amount
+works. A price that the customer read only on a product card goes to the AI if a question repeats it.
+
+Your prices are public anyway: this is a design choice that keeps the check simple. The AI knows no price, so
+any amount that it writes is invented or copied. [What it changes in the
+answers](measurements.md#does-hiding-the-prices-change-anything).
+
+It has five tools, all read-only:
 
 | Tool | The AI chooses | The program does |
 | --- | --- | --- |
 | `search_products` | words, category, budget, order | searches, filters and sorts with the real prices |
 | `get_product` | a product | gives the full description and the other sizes or colours |
 | `add_up` | a list of products | writes the total under the answer, with what was added up |
-| `get_delivery` | a postcode | finds the carriers and writes their costs under the answer |
+| `get_delivery` | nothing | writes the carriers, their costs and their areas under the answer |
+| `get_contact` | nothing | writes the line `contact` of your settings under the answer. Without this line, the AI does not get the tool |
 
-When a price matters to the answer, the program gives its conclusion and not the figures: *"Cheapest: Old Port
-blend"*, *"All of them are within the customer's budget"*.
+The customer needs no postcode: for a question about delivery, the program shows every carrier with the postcodes it
+serves, even if the AI forgets its tool. It recognises the usual words of such a question, not all of them.
+The program does not read the customer's town, postcode or country: the list is always whole, and its heading says
+where the shop delivers (`delivers_to`), or to ask the shop first for a delivery abroad. Under a question only on a
+return or a warranty, it shows no carrier, so that no delivery time reads as the time to return a product.
+
+A question that names no subject ("And to Corsica?") goes on with the one before it: delivery, returns, warranty or
+discounts. The program shows the carriers or your lines again, and removes what the AI says, unless it copies you, says
+that it does not know, asks a question, names a product with its reference, or sends the customer to what is below. "I
+do not know." stays, but "I do not know if we deliver there." does not when your shop has a line or a carrier on it. This ends when the customer names a product or
+when the AI finds one. A thank-you without a question or a figure, or "Are you a robot?", is answered as usual. When the AI calls its
+delivery tool and finds no product, the program takes any question for one on delivery, also a first question or a
+thank-you. The price is high: after a question on delivery, most right answers on another subject
+are lost, and nearly all of them when the AI calls its delivery tool. "Can I pay by card?" shows the carriers,
+and so does "Is it heavy?" if the AI does not look the product up again. The program does not know these subjects, and
+a lost answer is better than a false "yes" on delivery.
+
+When a price matters to the answer, the program gives its conclusion and not the figures: *"Cheapest in Coffee
+beans: Old Port blend, beans 250 g"*, *"Each one, bought alone, is within the customer's budget"*.
 
 ## The program reads the answer before the customer does
 
@@ -32,16 +68,60 @@ and removed if it contains:
 
 | Removed | Unless |
 | --- | --- |
-| an amount of money, even the one the customer has just written | it repeats a sentence of your own text, such as "free delivery from 60 €" (or "free shipping from 60 €") |
-| any other number: warranty, weight, percentage | it is in the catalogue or in your text, or the customer wrote it with the same unit ("15 km"), or it is a postcode for which the AI used `get_delivery` |
-| "yes...", when the customer asks "is it 99 €?" | never: it would confirm a wrong price |
+| an amount of money, even the one the customer has just written | it repeats a sentence of your own text word for word, such as "Delivery is free from 60 €" |
+| any other number in figures: warranty, weight, percentage. In words ("twelve kilos"), it gets through | it is in the catalogue or in your text, or the customer wrote it with the same unit ("15 km") |
+| "yes...", when the customer asks "is it 99 €?": the program gives the real price, see below | the program has just checked that amount as a budget. Less usual ways to agree ("Yeah") get through |
 | a product reference | the product exists |
-| a web address | it is in your text or in the catalogue |
-| a discount, a gift, something free | your text or the catalogue says the same thing in the same words, or the AI is refusing it |
+| a web address with `www` or `https`, or one that ends in .com, .net, .org, .fr, .eu, .shop, .store, .io or .co. Another one ("shop.de") gets through | it is in your text or in a description of the catalogue |
+| a discount, something free, even when the AI refuses it | it repeats a sentence of your own text word for word |
+| a rule on delivery, returns or warranty, or a request for a postcode | it repeats a sentence of your own text word for word: the program shows your lines on the subject itself |
+| "see below", when nothing is below | never |
 | a price comparison | it is about the product that the program itself found to be the cheapest or the most expensive |
 | "within your budget" | the program checked it with the real prices |
 
-If nothing is left, the customer reads "Here is what I found" and sees the products.
+If nothing is left, the customer reads "Here is what I found" above the products or the lines of your text. With
+nothing to show, the customer reads "I found no answer in the catalogue". When your text has no line on the subject, the
+program says it itself: "I have no information from the shop on this point", or "This assistant cannot give a
+discount or a promo code".
+
+When the question holds one amount and the answer shows one product, the program writes the real price after the text
+of the AI, just above the product card: *The price of “Quiet One electric grinder” is 149.00 €, more than the 99.00 €
+of your question.* It says neither yes nor no, because 99 € may be a budget. The AI does not read this sentence, not
+even with the next question. The program writes nothing when it is not sure of the comparison:
+
+- several amounts, no currency or another one, an amount without VAT or for a unit ("99 €/kg", "99 € a month");
+- another number, which may be a quantity ("3 of them for 300 €"). A size ("40 mm") and a figure of the product
+  from 10 do not count;
+- a question on delivery, returns, warranty or a discount ("10 € off");
+- a total, or a price that is "from", on request, or hidden because the file is too old.
+
+### When the assistant has no answer
+
+A customer without an answer must find a person. The program then writes the line `contact` of your settings, word for
+word, at the end of the answer. It does so when:
+
+- the AI calls `get_contact`: the customer asks how to reach you or asks for a person, or the AI sends the customer to
+  you. The AI does not read the line: it only learns that the customer sees it;
+- the customer reads that the assistant does not know, or has no information from the shop;
+- a search, or a look at your delivery options, leaves nothing to show;
+- no product, rule or carrier is shown, and a sentence of the AI tells the customer to contact, ask or call you: "Ask
+  the shop.", "Contactez-nous." Not after a thank-you: "You are welcome, call us again.";
+- the assistant is not available.
+
+An answer that shows a product or a rule has no such line, unless it also says "I do not know" or the AI calls its
+tool. This is not perfect:
+
+- "I do not know" and "Ask the shop." are recognised in their usual words, in English and French. For the second, the
+  program looks for a verb (contact, ask, call, write to, "demander"...), then for you, at most three words later: "the
+  shop", "our team", "the seller", "us", "la boutique", "nous"... "Give us a call.", "Please ask them.",
+  "Contact our support.", the name of your shop and "I can't help with that." are not recognised: without a call to
+  its tool, the customer gets no line.
+- Under a product or a rule, "Contact us for a quote." gives the line only if the AI calls its tool.
+- The line can come under a good answer: when the AI calls its tool for nothing, or writes "No need to call the shop."
+  or "Customers often ask us that." and nothing else is shown. "Our customers often choose this one." does not give it.
+- When the program answers on the amount of a question, "Is the 99 € grinder quiet?", it takes "I cannot confirm that."
+  and "I cannot confirm that it is quiet." for the price, and the customer gets no line. "I do not know its noise
+  level." gives it.
 
 ### What is certain and what is not
 
@@ -49,7 +129,11 @@ If nothing is left, the customer reads "Here is what I found" and sees the produ
 
 - The figures of every price, total and delivery cost come from your catalogue file or your settings. The
   currency sign comes from your settings.
-- The program never sends the AI the price columns of your catalogue.
+- The program never sends the AI the price columns of your catalogue, nor the column of the safety texts. The same
+  words in a description do reach it.
+- Under each product that has a safety text in your catalogue file, the customer can read it whole, whatever the
+  question and the answer. In a CSV file, a comma or a line break without quotes can cut a text before the program
+  reads it: [what is seen and what is not](setup.md#warnings-and-safety-information).
 - The AI cannot change anything in your shop: it has no tool for that.
 
 **Reliable but not perfect, because it depends on recognising how things are written**
@@ -57,26 +141,39 @@ If nothing is left, the customer reads "Here is what I found" and sees the produ
 - Amounts are recognised next to a currency (€, $, £, "euros", "bucks"...), in figures or in words, or after a
   word like "costs". Without either, some get through: "around two hundred these days", or "it goes for 250
   today" if the catalogue also says 250 g.
-- Discounts, gifts and price comparisons are recognised in English and French, for the usual wordings. "A
-  bigger investment" or "it won't break the bank" get through.
+- Discounts, free things and price comparisons are recognised in English and French, for the usual wordings. "It
+  comes with a gift", "a bigger investment" or "it won't break the bank" get through.
+- The program does not always know what the amount of the customer is for. "Is it 10 € cheaper elsewhere?" and "Can I pay
+  with a gift card of 50 €?" get the real price beside that amount too.
 - An amount written in a description without a currency ("Launch offer 149 instead of 199") is seen by the AI.
+- Rules on delivery, returns and warranty are recognised by their usual words. After "Do you deliver to Corsica?", a
+  false "We cover Corsica as well." gets through, with the carriers below. It gets through with no carrier below on a
+  first question in other words ("Do you cover Corsica?"), after a thank-you in the same message ("Thanks, I live in
+  Corsica."), and when the question names a product ("And the Steel Mill, to Corsica?").
+- In other languages than English and French, most promises and comparisons get through. An amount next to a
+  currency sign is still removed.
 - Some honest sentences are removed by mistake.
 
 **Not checked**
 
 - A wrong statement without a figure ("this one is quieter"). The AI is told to rely on the description, and
   it usually does.
+- What the AI says about a danger. It can be false, above a right safety text.
 
 ## Searching without a vector database
 
-The search is the full-text engine built into SQLite. On 43,000 real products and 480 real queries, it does as
-well as a small embedding model, in about 30 milliseconds and without another service to run. Combining both
-would do a little better: [figures](measurements.md#is-plain-search-good-enough).
+The search is the full-text engine built into SQLite. On a public dataset of 43,000 real products (without
+prices) and 480 real queries, it does as well as a small embedding model, in about 30 milliseconds and without
+another service to run. Combining both would do a little better:
+[figures](measurements.md#is-plain-search-good-enough).
 
 Three problems mattered more than the engine:
 
 - **"The cheapest grinder" is not a pack of grinder cleaning tablets.** When sorting by price, the program
-  first keeps the category of the best match, and the label says what was compared: "Cheapest of 6: Grinders".
+  first keeps the category of the best match, and the label says what was compared: "Cheapest of 4: Grinders,
+  grinder, In stock". When a word of the search is not in the name or the category of the first product, there
+  is no label: [one mistake of this
+  kind](measurements.md#mistakes-that-reached-the-customer-in-the-blind-version) was recorded before this rule.
 - **A small model picks a wrong category or searches in the wrong language.** If a filter leaves nothing, the
   program widens the search instead of answering "we do not have that".
 - **When the customer names a product, the program looks it up itself** and gives it to the AI with the
@@ -86,21 +183,28 @@ Three problems mattered more than the engine:
 
 | Problem | What the customer sees |
 | --- | --- |
-| The export stopped working | no price after `max_age_hours`, and a link to the product page |
+| The export stopped working | no price after `max_age_hours` (off until you set it), and a link to the product page |
 | The new catalogue file is broken or missing | the previous catalogue |
-| A few lines of the file are wrong | the other products; `check` lists the lines left out |
-| The model does not answer | "The assistant is not available right now" |
+| A few lines of the file are wrong | the other products, without the one just before a wrong line when its safety text may be cut; `check` lists the lines left out, and the log gives each cause with its count |
+| A new file has fewer products than the previous one | the new file; the log gives both counts, because a shop can really remove products |
+| A new file has fewer products with a safety text | the products, without the texts that are gone; the log gives both counts |
+| A sale price is above the normal price, or has no normal price | the normal price, or "price on request" when there is none |
+| The model does not answer, or not in time | "The assistant is not available right now", then your line `contact` |
+| priceblind stops while a customer has the page open | the same message and the same line: the chat box got them with the page |
+| priceblind is down when the page loads | your page without the chat box |
 | Someone asks thousands of questions | the same message, after `max_questions_per_day`, for everybody until the next day |
+| One customer asks more than 30 questions in the same conversation, or a very long one | the same message once, then a new conversation that remembers nothing |
 | A supplier hides instructions in a description | at worst a false sentence, or a discount code or web address copied from that description. The AI has no access to orders, customers or prices |
 
 ## The code
 
-About 1,800 lines of Python. The search, the checks and the prices use the standard library only; FastAPI and
-uvicorn serve the chat box. In reading order:
+The search, the checks and the prices use the Python standard library only; FastAPI and uvicorn serve the chat
+box. In reading order:
 
 | File | Role |
 | --- | --- |
 | [`catalog.py`](../priceblind/catalog.py) | reads the feed, searches |
+| [`safety.py`](../priceblind/safety.py) | reads the safety texts |
 | [`assistant.py`](../priceblind/assistant.py) | the conversation, the tools |
 | [`guard.py`](../priceblind/guard.py) | checks the answers |
 | [`shop.py`](../priceblind/shop.py) | settings, and everything the program writes itself |

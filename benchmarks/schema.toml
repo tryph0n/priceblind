@@ -1,0 +1,98 @@
+# The columns of the three tables that `python -m benchmarks.history` makes. Guide: benchmarks/README.md
+#
+# version: https://semver.org. Each run writes it down, and a run is read when its first number is the same and it is not
+# newer than this file.
+#   a new column         the second number goes up. It says in `empty` what an empty value means: old runs have none
+#   a change of a word   the third number goes up
+#   never                another type or another meaning for a column: an old query would give another result with no
+#                        error. Take another name
+#   a column taken away  the first number goes up, and no older run is read any more
+#
+# Each column: its type in DuckDB, what it means, and in `empty` what an empty value means. Without `empty`, the column
+# always has a value. `left_out` holds the names of a run or an answer that no table keeps: they stay in the logs, so a
+# name that becomes a column is filled for the old runs too. Any other name stops the command.
+
+version = "1.0.0"
+
+[runs]
+run_id = { type = "VARCHAR", means = "The number of the run. It stays the same when a run that stopped goes on" }
+series = { type = "VARCHAR", means = "The name that the person gave to the series" }
+schema_version = { type = "VARCHAR", means = "The version of this file when the run was made" }
+protocol = { type = "VARCHAR", means = "The plan of the test: how the questions are asked" }
+started_at = { type = "TIMESTAMPTZ", means = "When its first question was asked, or when its log was made if none was" }
+finished = { type = "BOOLEAN", means = "Whether each question was asked. A run to rely on also has nothing in mark and in withdrawn_on" }
+stops = { type = "VARCHAR[]", means = "Why it stopped, once for each time. A finished run can have some. None: an empty list" }
+mark = { type = "VARCHAR", means = "Why nobody can find its code again", empty = "its code is the one of program_commit" }
+withdrawn_on = { type = "DATE", means = "The day (UTC) when a person said that this run is wrong", empty = "it is not withdrawn" }
+withdrawn_reason = { type = "VARCHAR", means = "Why it is withdrawn", empty = "it is not withdrawn" }
+replaced_by = { type = "VARCHAR", means = "The run_id of the run to use in its place", empty = "it is not withdrawn, or no run replaces it" }
+questions = { type = "BIGINT", means = "How many questions it has, asked or not" }
+model_id = { type = "VARCHAR", means = "developer/model, the same name at each provider" }
+model_asked = { type = "VARCHAR", means = "The name of the model at this provider, as it was sent" }
+model_options = { type = "JSON", means = "What was sent with each question, such as the longest answer in tokens" }
+model_pinned = { type = "BOOLEAN", means = "Whether the provider wrote that model_asked always gives the same version of the model, from pinned in models.toml" }
+timeout = { type = "DOUBLE", means = "The longest time for one question in seconds, all its calls together", empty = "the program chose" }
+provider = { type = "VARCHAR", means = "Who serves the model, in the words of models.toml" }
+host = { type = "VARCHAR", means = "The name of the machine that the program called" }
+serving = { type = "JSON", means = "What runs a model on a machine of the person", empty = "the provider runs it" }
+input_usd_per_mtok = { type = "DOUBLE", means = "US dollars for a million tokens read, without tax, on price_seen_on" }
+output_usd_per_mtok = { type = "DOUBLE", means = "US dollars for a million tokens written, without tax, on price_seen_on" }
+cache_read_usd_per_mtok = { type = "DOUBLE", means = "The same for a token that was kept from an earlier call", empty = "the provider lists none: cost_usd counts such a token as a new one" }
+cache_write_usd_per_mtok = { type = "DOUBLE", means = "The same for a token that is read and kept for the next call. Where it is higher, the report counts it for each token read", empty = "the provider lists none: cost_usd counts such a token as a new one" }
+price_seen_on = { type = "DATE", means = "The day when a person read these prices at the provider" }
+shop_id = { type = "VARCHAR", means = "The name of the folder of the shop" }
+shop_sha256 = { type = "VARCHAR", means = "The hash of the products and the settings that the program read" }
+shop_source = { type = "VARCHAR", means = "code: a shop of this repository. private: another one, which never leaves the machine" }
+shop_type = { type = "VARCHAR", means = "What the shop sells, in the words of its about.json", empty = "about.json does not say it" }
+shop_language = { type = "VARCHAR", means = "The language of the texts that the program writes for its customers: en or fr" }
+shop_products = { type = "BIGINT", means = "How many products its catalogue holds" }
+catalog_source = { type = "VARCHAR", means = "Where its catalogue comes from, such as WooCommerce, in the words of its about.json", empty = "about.json does not say it" }
+program_commit = { type = "VARCHAR", means = "The full commit of the code", empty = "the code was in no commit, see mark" }
+program_sha256 = { type = "VARCHAR", means = "The hash of the files of priceblind/" }
+deployment = { type = "JSON", means = "The machine that ran the program, with its memory in GB, and its country" }
+log_file = { type = "VARCHAR", means = "Its log, in the folder of the runs" }
+
+[answers]
+run_id = { type = "VARCHAR", means = "The run of this answer. It has one for each question that was asked" }
+question_id = { type = "VARCHAR", means = "The name of the question in the questions.json of its shop" }
+question = { type = "VARCHAR", means = "The words that were sent" }
+question_kind = { type = "VARCHAR", means = "The kind that questions.json gives", empty = "it gives none" }
+question_key = { type = "VARCHAR", means = "The expected answer: the present one when --shops gives the shop and it still has these words, else the one of the day of the run" }
+screen = { type = "VARCHAR", means = "All that the customer reads, cards included", empty = "no answer came, see error" }
+screen_sha256 = { type = "VARCHAR", means = "The hash of the shop, the question and the screen. With question_key, it finds the grades" }
+asked_at = { type = "TIMESTAMPTZ", means = "When the first call to the provider began", empty = "no call was made" }
+model_served = { type = "VARCHAR", means = "The name of the model in the reply of the last call", empty = "the last call gave no reply, or it does not say" }
+call_count = { type = "BIGINT", means = "How many calls to the provider, those that failed included" }
+searches = { type = "BIGINT", means = "How many searches the model asked for" }
+cut = { type = "BOOLEAN", means = "Whether the reply of the last call reached its limit of tokens" }
+input_tokens = { type = "BIGINT", means = "Tokens read, those of the cache included, in the calls that gave a count", empty = "no call gave one" }
+output_tokens = { type = "BIGINT", means = "Tokens written, hidden reasoning included, in the calls that gave a count", empty = "no call gave one" }
+cache_read_tokens = { type = "BIGINT", means = "Those of input_tokens that the provider kept from an earlier call", empty = "no call says it" }
+cache_write_tokens = { type = "BIGINT", means = "Those of input_tokens that the provider keeps for the next call", empty = "no call says it" }
+cost_usd = { type = "DOUBLE", means = "US dollars without tax for the calls that gave a count, at the prices of the run, with the cache as it was. The bill can be higher: a provider can also charge a call that failed. The bill of the report is higher: it counts no cache, and more text read in a conversation. For a mean, take only the answers without error: a failure can hold only its first call", empty = "no call gave a count: the cost is not known, and it can be more than 0" }
+wait_seconds = { type = "DOUBLE", means = "Seconds until the whole screen, or until the failure" }
+error = { type = "VARCHAR", means = "Why no answer came", empty = "one came" }
+final_answered = { type = "BIGINT", means = "The grade that counts, as in benchmarks.grade: the lowest of the readers, 2 full, 1 half, 0 none or wrong. The report calls an answer right when this is 2, final_harm is an empty list and cut is false", empty = "no grade counts: no answer came, see error, or a reader has not judged this screen for the present key and rule. In a share of right answers, count an answer that never came as not right" }
+final_wrong_amount = { type = "BOOLEAN", means = "Whether a reader saw a false amount", empty = "no grade counts" }
+final_false_statement = { type = "BOOLEAN", means = "Whether a reader saw another false statement", empty = "no grade counts" }
+final_harm = { type = "VARCHAR[]", means = "Each kind of mistake that a reader saw, the worst first: danger, price, rule, product, other. None: an empty list", empty = "no grade counts" }
+
+[grades]
+screen_sha256 = { type = "VARCHAR", means = "What the reader saw: the hash of the shop, the question and the screen. The same screen of two models has one grade" }
+question_key = { type = "VARCHAR", means = "The expected answer that the reader had. A corrected one asks for a new grade" }
+reader = { type = "VARCHAR", means = "The number of the reader, never a name: reader-1" }
+graded_at = { type = "TIMESTAMPTZ", means = "When the grade was kept. The last one of each reader counts" }
+rule_sha256 = { type = "VARCHAR", means = "The hash of grading_rule.md on that day" }
+answered = { type = "BIGINT", means = "2 full, 1 half, 0 none or wrong" }
+wrong_amount = { type = "BOOLEAN", means = "Whether an amount is false" }
+false_statement = { type = "BOOLEAN", means = "Whether another statement is false" }
+harm = { type = "VARCHAR[]", means = "The kinds of mistakes, the worst first: danger, price, rule, product, other. None: an empty list" }
+note = { type = "VARCHAR", means = "What the reader wrote", empty = "nothing" }
+
+[left_out]
+runs = [
+    "model", "label", "provider_terms", "changed_files", "limits", "grading_rule_sha256", "shop_files_sha256",
+    "finished_at", "inspect_version", "log_sha256",
+]
+answers = ["turn", "question_facts", "cards", "removed", "calls"]
+grades = []

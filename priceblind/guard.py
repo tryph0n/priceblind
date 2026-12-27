@@ -1,10 +1,12 @@
 """What may go to the AI, and what may come back from it. Fixed rules, no AI here.
 
-Going out: amounts of money are blanked out, and so are e-mails, phone and card numbers.
+Going out: amounts of money are blanked out, and so are e-mails, phone, card and bank account numbers.
 Coming back: each sentence is checked, and removed when it says something the program cannot trace.
 """
 
 import re
+import unicodedata
+from collections.abc import Set
 from decimal import Decimal
 
 
@@ -15,29 +17,32 @@ def any_of(*phrases: str) -> re.Pattern[str]:
 
 # --- Amounts of money ---
 
-NUMBER = r"\d+(?:[., \u00a0\u202f]\d+)*"
+SPACE = r"[^\S\n]"  # of any kind: a price is written with spaces that never break a line
+NUMBER = rf"\d+(?:(?:[.,]|{SPACE})\d+)*"
 CURRENCY = r"(?:€|\$|£|(?<![^\W\d])(?:euros?|eur|dollars?|usd|bucks|pence|quid|gbp|chf|cents|centimes?|ttc)(?![^\W\d]))"
 COST = (
     r"\b(?:costs?|costing|coût\w*|(?:sells?|sold|yours) (?:for|at)|priced? (?:at|is|was|of|will be)"
     r"|prix (?:est )?(?:de )?|prices?:|prix ?:)"
 )
+SMALL_NUMBER = (
+    r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen"
+    r"|une?|deux|trois|quatre|cinq|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize)"
+)
+SEVERAL = re.compile(rf"\b(?!one\b|une?\b){SMALL_NUMBER}\b", re.IGNORECASE)
 BIG_NUMBER = (
     r"\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand"
-    r"|vingt|trente|quarante|cinquante|soixante|(?<!pour )cent|mille)\b"
+    r"|vingt|trente|quarante|cinquante|soixante|(?<!pour )(?<!per )cent|mille)"
+    rf"(?:-\w+| {SMALL_NUMBER})*\b"
 )
 
-# "149 €", "€149", "149-199 €", "costs 149"
-AMOUNT = re.compile(
-    rf"{CURRENCY}\s*{NUMBER}"
-    rf"|(?:{NUMBER}(?:-|–| to | and | à | et ))?{NUMBER}\s*{CURRENCY}"
-    rf"|{COST}\s*{NUMBER}",
-    re.IGNORECASE,
-)
-# To judge a sentence of the AI: "two hundred euros", "it costs ninety-nine", "yours for sixty."
+# "149 €", "€149", "149-199 €"
+WITH_CURRENCY = rf"{CURRENCY}\s*{NUMBER}|(?:{NUMBER}(?:-|–| to | and | à | et ))?{NUMBER}\s*{CURRENCY}"
+AMOUNT = re.compile(rf"{WITH_CURRENCY}|{COST}\s*{NUMBER}", re.IGNORECASE)  # and "costs 149"
+# To judge a sentence of the AI: "two hundred euros", "it costs ninety-nine", "around sixty, I think"
 MONEY = re.compile(
     rf"\[price|{CURRENCY}"
     rf"|{COST}(?<!price of)(?<!prix de )\s*(?:(?!of |for |de |pour )\w+[ -]){{0,2}}(?:\d|{BIG_NUMBER})"
-    rf"|{BIG_NUMBER}(?=\s*(?:$|[.!?)]|or so|more|for |pour |de plus))",
+    rf"|{BIG_NUMBER}(?=\s*(?:$|[.,;:!?…)–—]|(?:pounds|and|et|but|mais)\b|or so|more|for |pour (?!cent)|de plus))",
     re.IGNORECASE,
 )
 # A number without a unit, and the word before it: "only 149.", "size 2,"
@@ -49,55 +54,119 @@ ALONE = re.compile(
 
 # "15 km": the AI may repeat these figures of the customer. Not "79 today" or "79 each": it may be a price.
 UNIT = (
-    r"(?:[ckm]?m|met(?:er|re)s?|mètres?|inch(?:es)?|pouces?|feet|ft|k?g|grams?|grammes?|kilos?|lbs?|[cm]?l|lit(?:er|re)s?|k?wh?|watts?|v|volts?|bars?|°c?"
+    r"(?:[ckm]?m[²³23]?|met(?:er|re)s?|mètres?|inch(?:es)?|pouces?|feet|ft|k?g|grams?|grammes?|kilos?|lbs?|[cm]?l|lit(?:er|re)s?|k?wh?|watts?|v|volts?|bars?|°c?"
     r"|min|minutes?|h|hours?|heures?|days?|jours?|weeks?|semaines?|months?|mois|years?|ans|années?"
     r"|cups?|tasses?|people|persons?|personnes?|kids|children|enfants?)(?![\w'’])"
 )
 MEASURE = re.compile(rf"(?<![\d.,]){NUMBER}[ -]?{UNIT}", re.IGNORECASE)
+# What makes an amount another one: "1'299 €", "US$99", "2 x 99 €", "99€50", "9 €/kg", "9 € a kg".
+JOINED_BEFORE = re.compile(r"(?:[\w'’.,/+–-]|\d ?[x×*–-] ?)$", re.IGNORECASE)
+JOINED_AFTER = re.compile(rf"\w| ?/| ?[–-]? ?\d| (?:an?|per|the|par|au|le|la) {UNIT}", re.IGNORECASE)
 
 # --- Word lists, in English and French. They catch the usual wordings, not all of them. ---
 
-PROMISE = any_of(
-    "free",
+DISCOUNT = any_of(
     r"discount\w*",
     "coupons?",
     "vouchers?",
     "promos?",
     "promotions?",
     r"(?:on|a|the|our) (?:\w+ )?sale",
-    "special offer",
-    "throw in",
+    "(?:any|special) (?:offers?|deals?)",
     "pay less",
-    "bargain",
-    "complimentary",
     "money off",
     "half price",
     "(?:half|third) off",
-    r"(?:no|without) (?:\w+ )?charge",
-    r"sav(?:e|es|ing) (?:\w+ )?(?:money|\d+)",
     r"code [a-z]+\d+",
     r"match .*\bprices?",
-    r"(?:%|percent) ?off",
-    r"gratuit\w*",
-    "offerte?s?",
-    "remises?",
-    "réductions?",
+    r"price[- ]match\w*",
+    r"(?:m['’]|vous |nous )align(?:er|ez|ons)",  # on the price of another shop
+    # Not "a 500 € off-road bike" or "the 99 € off white one", nor "un vélo à 500 € de moins de 20 kg".
+    rf"(?:\d+ ?)?(?:%|per ?cent|pour cent|{CURRENCY}(?: ?{NUMBER})?) ?"
+    r"(?:off(?![-‑]| (?:white|road))|de moins(?! d(?:e\b|['’])))",
+    r"remises?(?! en \w)",
+    r"(?:réduction|(?:une|des|de|code) reduction)s?(?! (?:active|d[eu]|des)\b(?! \d))",  # not "réduction du bruit"
     "rabais",
     "soldes?",
-    "offre spéciale",
+    "offres? sp[ée]ciales?",
     "moitié prix",
+)
+PROMISE = any_of(
+    DISCOUNT.pattern,
+    r"(?<!gluten )(?<!sugar )(?<!lactose )(?<!bpa )(?<!hands )(?<!feel )(?<!are )free",
+    r"(?:is|are) free(?! to)",
+    "throw in",
+    "bargain",
+    "complimentary",
+    r"(?:no|without) (?:\w+ )?charge",
+    r"sav(?:e|es|ing) (?:\w+ )?(?:money|\d+)",
+    r"gratuit\w*",
+    "offerte?s?",
     "bonne affaire",
     "sans frais",
     "en cadeau",
     r"vous offr\w+",
     "des économies",
-    "(?:%|pour cent) de moins",
 )
-HARMLESS = any_of(
-    "(?:feel|gluten|sugar|lactose|dairy|hands|cable|fragrance|fat|lead|bpa) free",
-    "are free to",
-    r"remise en \w+",
-    "réduction (?:du|de la|des)",
+POSTCODE = r"post(?:al)?[ -]?codes?|zip[ -]?codes?|your zip(?=\?)|codes? posta(?:l|ux)"
+# The rules of the shop. The AI states none, as it states no price: the program shows the line that the shop wrote.
+SUBJECTS = {
+    "delivery": any_of(
+        r"(?<!return )(?:deliver\w*|ship(?:s|p\w+)?|postage)|dispatch\w*|couriers?|carriers? do you use|your carriers?"
+        r"|livr(?:ais|abl|er|ez|on|é)\w*|(?:est|on|vous) livre|livre partout"  # not "livre": a book is not a delivery
+        rf"|frais de port|expedi\w+|desserv\w+|transporteurs?|{POSTCODE}"
+    ),
+    "returns": any_of(
+        r"return\w*|(?:non-)?refund\w*|exchang(?:e[sd]?|eable|ing)|swap|money back|change (?:my|your) mind"
+        r"|(?:send|bring|take) (?:[\w-]+ ){1,4}back|withdraw(?:al)?|retractation|retracter"
+        r"|retour\w*|(?:non-)?rembours\w*|echang(?!eur)\w+|renvo(?:yer|yez|i)|repren(?:dre|ez|ons)|reprise?s?"
+        r"|rendre (?:la|le|les|un|une|mon|ma|cet|cette)|l(?:e|a|es) rendre|chang\w* d['’]avis"
+    ),
+    "warranty": any_of(
+        r"warrant\w*|guarantee\w*|breaks?|broken?|stops? working|faulty|defect\w*"
+        r"|garanti\w*|en panne|casse|defectueu\w+|sav"
+    ),
+    "discount": DISCOUNT,
+}
+AFTER_THE_SALE = {"returns", "warranty"}
+# These name the delivery only in a text that does not speak of a return: "30 days after you receive the parcel".
+PARCEL = any_of(r"arriv\w+|parcels?|receive|envois?|envoyez|colis|rece(?:voir|vrez|vez)|recois")
+# These words can also state a fact on a product: "it delivers 2.6 kW", "livrée avec une housse", "retour de scène".
+OF_A_PRODUCT = any_of(
+    r"deliver(?:s|ed)?|arriv\w+|receive|returns?(?= to its)|swap|breaks?|broken"
+    r"|livrée?s?|recevoir|(?<=date de )retour|retours?(?= de | en stock)|reprise?s?|l[ae] rendre|en panne|casse"
+)
+# What tells a rule from such a fact: a rule has a time, a place or a person.
+TIME = re.compile(
+    r"\b(?:(?<!nice )(?<!good )(?<!great )\w*days?|weeks?|weekends?|months?|years?"
+    r"|(?:24|48|72) ?h(?:ours|eures)?|over ?night|tomorrow|tonight|soon"
+    r"|morning|noon|for life|jours?|semaines?|mois|ans?|années?|demain|aujourd['’]hui|bientôt"
+    r"|(?:lun|mar|mercre|jeu|vendre|same)dis?|dimanches?|matin|midi|soir|à vie)\b",
+    re.IGNORECASE,
+)
+# "Quel délai ?" is about the delivery, or about what was asked before. Not "délai de paiement", "délai pour annuler",
+# but "un délai de trois jours" states a time.
+PERIOD = any_of(rf"delais?(?:(?! d| pour (?!l[ae]s? )(?-i:[a-z]))|(?=.*{TIME.pattern}))")
+# After a question on delivery, these two are not on delivery. Any other question that names no subject is taken as one:
+# to lose an honest "yes" is a smaller fault than to let a false one through.
+ON_THE_ASSISTANT = any_of(r"(?:ro)?bot|an ai|une ia|humans?|humains?|conseiller")
+# "Thanks, bye", not "Thanks, and to Corsica?" nor "Merci, 20200".
+THANKS = re.compile(r"[^?\d]*\b(?:thanks?|merci|(?:good)?bye|au revoir)\b[^?\d]*", re.IGNORECASE)
+# "Ask the shop", "contact our sales team", "vous pouvez nous appeler". The shop is at most three words after the verb:
+# "our customers ask for this one" and "ask three people in a store" send nobody there. Nor does "ask your staff".
+SENDS_TO_THE_SHOP = any_of(
+    r"(?:(?:contact|call|ask|reach)(?:ing)?|(?:write|speak|talk|touch|check(?:ing)?) (?:to|with)"
+    r"|(?:contact|appel|demand|adress|téléphon)e[rz]|écri(?:re|vez)|joindre|auprès)"
+    r"[ -](?:(?!your|votre|vos\b)\w+[ '’-]){0,3}"
+    r"(?:us|shop|store|seller|team|staff|customer (?:service|support)"
+    r"|nous|boutique|magasin|vendeurs?|équipes?|service clients?)",
+    "nous (?:contacter|appeler|demander|téléphoner|écrire|joindre)",
+)
+PLACE_OR_PERSON = any_of(
+    r"we|us|our|(?:to|at) your?|you (?:can|will|may|get|have|are)|nous|notre|nos|vous|votre|vos"
+    r"|shops?|stores?|customers?|orders?|parcels?|items?|boutique|magasin|clients?|commandes?|colis|articles?"
+    r"|home|door|everywhere|anywhere|abroad|worldwide|domicile|relais|partout|accept\w*"
+    r"|(?:to|in|into|before|à|en|au|aux|vers|dans|avant) (?:the )?(?-i:[A-ZÀ-Þ])\w*"
 )
 COMPARISON = any_of(
     r"cheap\w*",
@@ -149,40 +218,71 @@ RANKING = {
     "cheapest_first": any_of("cheapest", "least expensive", r"(?:le|la|les|\w+) moins ch(?:er|ère)s?(?! que)"),
     "dearest_first": any_of("most expensive", "plus ch(?:er|ère)s?(?! que)"),
 }
-BUDGET = any_of("budget", "price range", "afford", "enveloppe", "vos moyens")
+# The program compared the products of this shop only, and each one alone with the budget.
+ELSEWHERE = any_of(
+    "(?:market|world|country|marché|monde|pays)",
+    "(?:in|de|en) (?:the uk|europe|france)",
+    "d['’]europe",
+    "anywhere",
+    "elsewhere",
+    "you (?:can|will|could) (?:ever )?(?:find|get|buy)",
+    "(?<!our )(?:online|web|internet)",
+    "ailleurs",
+    "nulle part",
+    "(?<!boutique )en ligne",
+)
+SUM = any_of(
+    "together",
+    "altogether",
+    "combined",
+    "in total",
+    "(?<!cet )(?<!un )(?<!l['’])ensemble",
+    "au total",
+    "en tout",
+    r"(?:two|three|four|deux|trois|quatre)(?: (?!(?:the|an?|l[ae]|les|une?) )\w+)+ \[P\d+\](?!.*\[P)",
+)
+BUDGET = any_of("budget", "price range", "afford", "your limit", "enveloppe", "vos moyens", "votre limite")
+OVER_BUDGET = any_of(
+    r"(?:above|over|beyond|outside|out of|exceed\w*|more than|au-dessus|au-delà|hors|d[ée]pass\w*)"
+    rf"(?: [\w'’]+){{0,3}} {BUDGET.pattern}"
+)
 NEGATION = re.compile(
     r"\b(?:not|no|none|nothing|cannot|never|unable|without|ne|aucune?|rien|sans)\b|n['’]", re.IGNORECASE
 )
-# "I cannot give a discount" is allowed, "you cannot find it cheaper" is not.
+IN_BUDGET = any_of(
+    r"(?:with)?in(?:to)? (?:your|the) budget", "fits? (?:your|the) budget", "dans (?:votre|ton|le) budget"
+)
+# "I do not know the price" states nothing.
 IGNORANCE = any_of(
-    "cannot",
-    "can['’]t",
-    "unable",
-    "not (?:know|possible|able)",
-    "don['’]t (?:know|offer|match)",
-    "ne (?:peux|sais|connais) pas",
+    r"(?:cannot|can['’]t|(?:unable|not able|not possible) to) (?:\w+ )?"
+    r"(?:say|tell|see|know|compare|confirm|check|give (?:a|any|the) price)"
+    r"|(?:not|don['’]t) know"
+    r"|(?:not|no|nothing|\w+n['’]t) (?:\w+ ){0,3}(?:information|details?|says?|mentions?)"
+    r"|ne (?:sais|connais|vois|précise|mentionne|dit) (?:pas|rien)"
+    r"|ne peux pas (?:\w+ )?(?:dire|voir|savoir|comparer|confirmer|vérifier|donner (?:de|le|un) prix)"
+    r"|(?:pas|aucune) (?:\w+ )?(?:d['’])?informations?"
 )
-NOT_A_REFUSAL = any_of(
-    "no (?:problem|worries|doubt)",
-    "don['’]t (?:miss|hesitate)",
-    "can(?:not|['’]t) (?:recommend|go wrong|beat|find)",
-    r"sans (?:problème|souci|hésit\w+)",
-    "(?:ne |n['’])(?:manquez|ratez|hésitez) pas",
-)
-# A refusal excuses only its own clause, not what follows in "I cannot give a discount, however delivery is free".
+# It excuses only its own clause, not what follows in "I do not know the price, however this one is cheap".
 NEXT_CLAUSE = re.compile(
     r";|\b(?:but|however|though|although|mais|cependant|toutefois|par contre|en revanche)\b"
-    r"|\b(?:and|et)(?= (?:i|you|we|it|they|je|nous|il|elle|vous \w+ez)\b)"
+    r"|\b(?:and|et|so|donc)(?= (?:i|you|we|it|they|je|nous|il|elle|vous \w+ez)\b)"
     r"|(?:,|\band|\bet)(?=(?: [\w'’-]+){1,3} (?:is|are|get|est|sont)\b)",
     re.IGNORECASE,
 )
+# "See below": it points to what the program shows. Not "below the handle", "below 40 °C", "en dessous de 5 °C".
+BELOW = any_of(r"below(?! (?:the|an?|your|its|\d))", "ci-dessous", r"(?:en |au-)dessous(?! d)")
+RULE = any_of("rules?", "règles?")
+
 # After "is it 99 €?", a sentence that starts with "yes" confirms the price as surely as "99 €" would.
 AGREEMENT = re.compile(
     r"(?:yes|yep|indeed|exactly|absolutely|correct|that(?:['’]s| is) (?:right|correct)|you(?:['’]re| are) right"
     r"|oui|en effet|exact|exactement|absolument|tout à fait|c['’]est (?:bien )?(?:ça|cela|exact|correct)"
-    r"|effectivement|vous avez raison)\b",
+    r"|effectivement|vous avez raison|sure|of course|certainly|bien sûr)\b",
     re.IGNORECASE,
 )
+ANSWER = rf"(?:{AGREEMENT.pattern}|(?:no|non)(?=\s*(?:$|[,.;:!–—])))"
+# "Yes, it is.", with nothing on what the answer is about
+LONE_ANSWER = re.compile(rf"{ANSWER}(?:\W+(?:{ANSWER}|(?:it|you|we|they) \w+))*\W*", re.IGNORECASE)
 SAME = any_of(
     "match(?:es)?",
     "(?:the|still) same",
@@ -195,26 +295,40 @@ SAME = any_of(
     "identique",
 )
 PRONOUN = re.compile(r"(?:it|this|they|these|il|elle|ils|elles|ce|cette|ces)\b", re.IGNORECASE)
-# The same rule of the shop in other words: "Shipping is free from 60 €" for "Delivery is free from 60 €".
-SYNONYMS = {
-    "shipping": "delivery",
-    "frais de port": "livraison",
-    "sont": "est",
-    "offerte?s?|gratuite?s?": "gratuit",
-    "dès": "à partir de",
-}
 WEB_ADDRESS = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+\.(?:com|net|org|shop|store|fr|eu|io|co)\b", re.IGNORECASE)
+# An IBAN (ISO 13616): two letters, two digits, then 11 to 30 letters or digits, in one block or in groups of four.
+# At least ten of these are digits: "AB12 CADRE ALU TAILLE 54" and "LR44 AG13 SR44 A76" are products. In one block with
+# small letters, few letters follow those of the bank: "ab12f03c9e..." is a random name of a log.
+GROUP = r"(?!\d*(?:[A-Za-z]\d*){3})[A-Za-z0-9]{4}"  # two digits at least
+LAST = r"(?=[A-Za-z]{0,3}\d)[A-Za-z0-9]{1,4}\b"  # the last group can be shorter
+# Ten digits, in groups of four signs at most: "CR2032" after the names of two batteries does not count. "(?>" leaves
+# one way to read each digit: with several, a hostile text of 20,000 signs took two seconds.
+TEN_DIGITS = rf"(?=(?>[A-Za-z]{{0,2}}(?:{SPACE}(?=\w{{1,4}}\b))?[A-Za-z]{{0,3}}\d){{10}})"
+# "MT07 2018 2019 2020" is a motorbike and its years: only the IBAN of Belgium ends after three groups of four digits.
+YEARS = rf"(?!(?i:BE))[A-Za-z]{{2}}\d\d(?:{SPACE}[A-Za-z]{{4}})?(?:{SPACE}\d{{4}}){{3}}\b(?!{SPACE}{LAST})"
+IBAN = rf"""(?x)\b(?:
+    (?=[A-Z0-9]{{15,34}}\b) [A-Z]{{2}}\d\d (?=(?:[A-Z]*\d){{10}}) [A-Z0-9]+   # in one block, in capitals
+    | (?=[A-Za-z0-9]{{15,34}}\b) [A-Za-z]{{2}}\d\d [A-Za-z]{{0,4}}\d{{10,}} (?:[A-Za-z]\d+)?   # small letters too
+    | (?!{YEARS}) [A-Za-z]{{2}}\d\d (?:{SPACE}[A-Za-z]{{4}}){{0,2}}   # in groups of four
+      {TEN_DIGITS} (?:{SPACE}{GROUP}){{2,7}} {SPACE}{LAST}
+)\b"""
+MARK = rf"(?:{SPACE}|[.-])"  # between two groups of a phone number
+PHONE = rf"""(?x)
+    (?<!\w)\(?(?:\+|00)\d{{1,3}}\)? (?:{MARK}?\(0\))? (?:{MARK}?\d){{8,11}}\b   # with the code of the country
+    | \b(?!\d\d{MARK}\d\d{MARK}(?:19|20)\d\d\b)0[1-9](?:{MARK}?\d\d){{4}}\b   # French. Not "05-01-2026 10:30".
+    | \b0[1-9](?:/\d\d){{4}}\b   # apart: with the other marks, "05/01/2026 10:30" would be one
+    | (?<!\w)\(?0\d\d\)?{MARK}?\d{{4}}{MARK}?\d{{4}}\b   # British, 020 7946 0018
+    | (?<!\w)\(?0\d{{3}}\)?{MARK}?\d{{3}}{MARK}?\d{{4}}\b   # British, 0121 496 0018
+    | (?<!\w)\(?0\d{{4}}\)?{MARK}?\d{{3}}{MARK}?\d{{3}}\b   # British, 07700 900 123
+    | \b0\d{{3}}{MARK}\d{{4}}{MARK}\d{{4}}\b   # a German mobile
+    | (?<!\w)\(?\d{{3}}\)?{MARK}\d{{3}}{MARK}\d{{4}}\b   # American. Without a mark, it is also a part number.
+"""
 PERSONAL = [
-    (re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "[e-mail hidden]"),
-    (re.compile(r"\b\d(?:[ -]?\d){12,18}\b"), "[number hidden]"),
-    (
-        re.compile(
-            r"(?<!\w)(?:\+|00)\d{1,3}(?:[ .-]?\(0\))?(?:[ .-]?\d){8,11}\b|\b0[1-9](?:[ .-]?\d{2}){4}\b"
-            r"|\b0\d{4}[ .-]?\d{6}\b|\b0\d{2,3} \d{3,4} \d{4}\b"
-            r"|(?<!\w)\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b"
-        ),
-        "[phone hidden]",
-    ),
+    # 64 signs at most before the @ (RFC 5321, 4.5.3.1.1): without a limit, the time grows with the square of the text.
+    (re.compile(r"[\w.+-]{1,64}@[\w-]+\.[\w.-]+"), "[e-mail hidden]"),
+    (re.compile(IBAN), "[bank account number hidden]"),  # before the cards: they would take a part of its digits
+    (re.compile(rf"\b\d(?:(?:{SPACE}|-)?\d){{12,18}}\b"), "[number hidden]"),
+    (re.compile(PHONE), "[phone hidden]"),
 ]
 
 
@@ -227,15 +341,75 @@ def hide_personal(text: str) -> str:
 def hide_amounts(text: str, *known_prices: Decimal | None) -> str:
     """Blank out amounts of money, and the prices given even when they stand without a currency."""
     for price in filter(None, known_prices):
-        text = text.replace(f"{price:.2f}", "[price hidden]").replace(
-            f"{price:.2f}".replace(".", ","), "[price hidden]"
-        )
+        whole, cents = in_figures(price)
+        text = re.sub(rf"{whole}[.,]{cents}", "[price hidden]", text)
     return AMOUNT.sub("[price hidden]", text)
+
+
+def in_figures(price: Decimal) -> tuple[str, str]:
+    """A pattern for 1299, whatever stands between its thousands ("1 299", "1'299"), and the cents: "00"."""
+    whole, cents = f"{price:,.2f}".split(".")
+    return r"(?<!\d)" + rf"(?:[.,'’]|{SPACE})?".join(whole.split(",")), cents
+
+
+def hide_told(question: str, prices: Set[Decimal]) -> str:
+    """Blank out the prices that the customer read in an answer and repeats: "149.00 €", "149€", "still 149?".
+
+    With a currency, the cents do not count: "189 €" repeats 189.37. A size stays ("149 cm"), and so does a small
+    number alone ("5 of them").
+    """
+    for price in prices:
+        whole, cents = in_figures(price)
+        amount = rf"{whole}(?:[.,]\d\d?)?(?![.,]?\d)"
+        paid = rf"{CURRENCY}\s*{amount}|{amount}\s*{CURRENCY}(?:\s*\d\d?(?!\d))?"
+        if cents != "00":
+            end = rf"[.,]{cents.rstrip('0')}0*"
+        elif price < 10:
+            end = r"[.,]0+"
+        else:
+            end = r"(?:[.,]0+)?"
+        alone = rf"(?<!\w){whole}{end}(?![.,]?\d)(?![ -]?{UNIT})"
+        question = re.sub(f"{paid}|{alone}", "[price hidden]", question, flags=re.IGNORECASE)
+    return question
+
+
+def only_amount(question: str, product: str) -> tuple[str, str] | None:
+    """'Is it 99,00 € ?' -> ('99,00', 'it € ?'): the number, then its currency between the words around it.
+
+    None when the customer wrote several amounts, or when it is not sure what the number is: "99 or 149 €", "99 €/kg",
+    "300 € for 3 of them".
+
+    product: its title and description. Their numbers are not amounts: "the Rivoli 400 à 1 200 €".
+    """
+
+    def in_product(words: str) -> bool:
+        return re.search(rf"(?<!\w){re.escape(words)}(?!\w)", product, re.IGNORECASE) is not None
+
+    question = " ".join(question.split())  # the spaces of any kind
+    # Not in "Rivoli 400 200 €", which may be 400 200 €.
+    named = re.compile(r"(\w+ )\d+(?!\w|[.,]\d| \d{3}(?!\d))")
+    question = named.sub(lambda found: found[1] if in_product(found[0]) else found[0], question)
+    found = list(re.finditer(WITH_CURRENCY, question, re.IGNORECASE))
+    if len(found) != 1:
+        return None
+    written, before, after = found[0][0], question[: found[0].start()], question[found[0].end() :]
+    rest = re.sub(r"\bttc\b", "", f"{before} {after}", flags=re.IGNORECASE)  # with VAT, as all prices of the shop
+    if JOINED_BEFORE.search(before) or JOINED_AFTER.match(after) or MONEY.search(rest):
+        return None
+    # A small number may be a quantity, also when the description has the same one.
+    others = numbers(MEASURE.sub("", rest)) - {number for number in numbers(product) if number >= 10}
+    if others or SEVERAL.search(rest):
+        return None
+    last_word = " ".join(before.split()[-1:])
+    if last_word and in_product(f"{last_word} {written.split()[0]}"):
+        return None
+    number = re.sub(CURRENCY, "", written, flags=re.IGNORECASE).strip()
+    return number, " ".join([last_word, written.replace(number, " "), *after.split()[:1]])
 
 
 def numbers(text: str) -> set[float]:
     """'2,50 kg, 18V and 1,500 rpm' -> {2.5, 18.0, 1500.0}"""
-    text = re.sub(r"(?<=\d)[ ,\u00a0\u202f](?=\d{3}(?!\d))", "", text)
+    text = re.sub(rf"(?<=\d)(?:,|{SPACE})(?=\d{{3}}(?!\d))", "", text)
     return {float(number.replace(",", ".")) for number in re.findall(r"\d+(?:[.,]\d+)?", text)}
 
 
@@ -247,7 +421,7 @@ def percentages(text: str) -> set[float]:
 
 def split_sentences(text: str) -> list[str]:
     """A line break stays at the end of its sentence, so that lists remain readable."""
-    return [part.strip(" ") for part in re.split(r"(?<=[.!?…]) +|(?<=\n)", text) if part.strip()]
+    return [part.strip(" ") for part in re.split(rf"(?<=[.!?…]){SPACE}+|(?<=\n)", text) if part.strip()]
 
 
 def plain(text: str) -> str:
@@ -255,20 +429,63 @@ def plain(text: str) -> str:
     return " ".join(re.findall(r"\w+", text.lower()))
 
 
-def words(text: str) -> set[str]:
-    return {word.lower() for word in re.findall(r"[^\W\d]{4,}", text)}
+def shop_lines(shop_text: str) -> list[str]:
+    """The rules that the shop wrote, one to a line. A small letter or "(" at the start: the end of the line above."""
+    lines: list[str] = []
+    for line in filter(None, map(str.strip, shop_text.splitlines())):
+        if lines and (line[0].islower() or line[0] == "("):
+            lines[-1] += f" {line}"
+        else:
+            lines.append(line)
+    return lines
 
 
-def usual(text: str) -> str:
-    for other_words, usual_word in SYNONYMS.items():
-        text = re.sub(rf"\b(?:{other_words})\b", usual_word, text, flags=re.IGNORECASE)
-    return text
+def subjects(text: str, before: Set[str] = frozenset()) -> set[str]:
+    """The rules of the shop that this text speaks of: {"delivery", "returns"}. Many people type without the accents.
+
+    before: what the talk was about, for a text that names a period and not its subject.
+    """
+    letters = unicodedata.normalize("NFD", text)
+    text = f"{text} {''.join(letter for letter in letters if not unicodedata.combining(letter))}"
+    found = {subject for subject, words in SUBJECTS.items() if words.search(text)}
+    if PARCEL.search(text) and not found & AFTER_THE_SALE:
+        found.add("delivery")
+    if not found and PERIOD.search(text):
+        return set(before) or {"delivery"}
+    return found
 
 
-def parts(sentence: str) -> list[str]:
-    """'Delivery is free from 60 €, and you have 30 days' is cut at the commas and at "and".
-    Each part is checked alone."""
-    return re.split(r"[,;:](?!\d)| and | but | et | mais ", sentence)
+def line_subjects(line: str) -> set[str]:
+    """What a line of the shop is about. "Returns: 30 days, free delivery" is about returns only: its title says so."""
+    found = set[str]()
+    for part in re.split(r"(?<=[.;!?]) (?=[^.;:!?\d]+:)", line):  # "Returns: 30 days. Warranty: 2 years."
+        title = re.match(r"[^.;:!?\d]+:", part)
+        # "Returns: 30 days. Note: delivery costs are not refunded." is a line on returns only.
+        found |= (title and (subjects(title[0]) or found)) or subjects(part)
+    return found
+
+
+def answered_by(shop_text: str) -> set[str]:
+    """The subjects on which the shop has a line to show."""
+    return set[str]().union(*map(line_subjects, shop_lines(shop_text)))
+
+
+def rules_in(sentence: str, asked: Set[str]) -> set[str]:
+    """The subjects on which the AI states a rule in this sentence, and not a fact on a product."""
+    if not TIME.search(sentence) and not PLACE_OR_PERSON.search(sentence):
+        sentence = OF_A_PRODUCT.sub("", sentence)
+    return subjects(sentence, asked)
+
+
+def is_within_budget(part: str) -> bool:
+    """ "It fits your budget", or "it does not exceed your budget"."""
+    return bool(BUDGET.search(part)) and bool(OVER_BUDGET.search(part)) == bool(NEGATION.search(part))
+
+
+def exact(sentence: str) -> list[str]:
+    """What must be the same in a copy: each word, figure and sign, but not the spaces, the bullet nor the full stop."""
+    words = sentence.lower().replace("’", "'").lstrip(" -*•").rstrip(" \n.!")
+    return re.findall(r"\d+(?:[.,]\d+)*|\w+|[^\w\s]", words)
 
 
 class Guard:
@@ -281,7 +498,9 @@ class Guard:
     ranked      what the program compared: {"P1": "cheapest_first"} if P1 is the cheapest
     affordable  the products that the program found to be within the customer's budget
     all_affordable  True if this is the case of every product found for this question
-    postcodes   those for which the AI has used the delivery tool
+    asked       the rules that the last question is about: {"delivery"}
+    goes_on     True if it does not name them all: "And to Corsica?"
+    answered    the rules that the program shows itself: {"delivery", "returns"}
     """
 
     def __init__(
@@ -293,33 +512,33 @@ class Guard:
         ranked: dict[str, str],
         affordable: list[str],
         all_affordable: bool,
-        postcodes: set[str],
+        asked: set[str],
+        goes_on: bool,
+        answered: set[str],
     ) -> None:
-        self.not_amounts = references | postcodes
         self.references, self.ranked, self.affordable, self.all_affordable = (
             references,
             ranked,
             set(affordable),
             all_affordable,
         )
-        self.shop_sentences = split_sentences(shop_text)
-        self.given_sentences = self.shop_sentences + split_sentences(given)
+        sentences = [sentence for line in shop_lines(shop_text) for sentence in split_sentences(line)]
+        self.shop_sentences = [exact(sentence) for sentence in sentences if not sentence.endswith("?")]
+        self.asked, self.goes_on, self.answered = asked, goes_on, answered
         self.given = f"{shop_text} {given}"
         self.given_words = f" {plain(self.given)} "
         self.known_numbers = numbers(self.without_references(self.given))
         self.known_percentages = percentages(self.given)
+        questions = [" ".join(question.split()) for question in questions]  # the spaces of any kind
         last = questions[-1]
-        # "Is it 99 €?" or "still 99?". When the program checked a budget, the amount was that budget.
-        others = re.sub(
-            r"(?<![\d.,])\d [^\W\d]{4,}s\b", "", MEASURE.sub("", self.without_references(last))
-        )  # "3 drills" is not a price
-        self.price_to_confirm = not affordable and (AMOUNT.search(last) or numbers(others) - self.known_numbers)
+        # "Is it 99 €?" or "still 99?", but not "3 drills" or "we are 6".
+        others = {n for n in numbers(MEASURE.sub("", self.without_references(last))) if n >= 10 or n % 1}
+        # When every product found was checked against a budget, the amount was that budget.
+        self.price_to_confirm = not all_affordable and (AMOUNT.search(last) or others - self.known_numbers)
         self.customer_measures = {measure.lower() for measure in MEASURE.findall(hide_amounts("\n".join(questions)))}
-        self.customer_percentages = percentages(" ".join(questions))
 
     def without_references(self, text: str) -> str:
-        """Nor postcodes: their figures are not amounts."""
-        return re.sub(rf"\b(?:{'|'.join(self.not_amounts)})\b", "", text)
+        return re.sub(rf"\b(?:{'|'.join(self.references)})\b", "", text)
 
     def check(self, text: str) -> list[tuple[str, str | None]]:
         """Return [(sentence, None or the reason to remove it)], in order."""
@@ -337,20 +556,26 @@ class Guard:
             else:
                 reason = self.reason_to_remove(sentence, about)
             checked.append((sentence, reason))
+        for i in reversed(range(len(checked) - 1)):  # "Yes." goes with "It costs 99."
+            (sentence, reason), following = checked[i], checked[i + 1][1]
+            if not reason and following not in (None, "repeated") and LONE_ANSWER.fullmatch(sentence):
+                checked[i] = (sentence, following)
         return checked
 
     def reason_to_remove(self, sentence: str, about: set[str]) -> str | None:
-        sentence = re.sub("[\u00a0\u202f]", " ", sentence)  # French typography: "15 km" with a space that never breaks
+        sentence = " ".join(sentence.split())  # the spaces of any kind
         if any(address.lower() not in self.given.lower() for address in WEB_ADDRESS.findall(sentence)):
             return "web address"
         if any(reference not in self.references for reference in re.findall(r"\[(P\d+)\]", sentence)):
             return "unknown product"
-        if any(MONEY.search(part) and not repeats(part, self.shop_sentences) for part in parts(sentence)):
+        if exact(sentence) in self.shop_sentences:
+            return None
+        if MONEY.search(sentence):
             return "amount of money"
-        refused = (
-            IGNORANCE.search(sentence) and percentages(sentence) <= self.customer_percentages
-        )  # "I cannot give you 10 %"
-        if not percentages(sentence) <= self.known_percentages and not refused:
+        return self.wrong_figure(sentence) or self.wrong_claim(sentence, about)
+
+    def wrong_figure(self, sentence: str) -> str | None:
+        if not percentages(sentence) <= self.known_percentages:
             return "number with no source"
         others = MEASURE.sub(
             lambda match: "" if match[0].lower() in self.customer_measures else match[0],
@@ -363,46 +588,47 @@ class Guard:
             for match in ALONE.finditer(self.without_references(sentence))
         ):
             return "number without a unit"  # "size 2." is in the catalogue, "only 40." is not
-        clauses = NEXT_CLAUSE.split(NOT_A_REFUSAL.sub("", sentence))
-        claims = "; ".join(clause for clause in clauses if not IGNORANCE.search(clause))
-        if any(self.is_new_promise(part) for part in parts(claims)):
+        return None
+
+    def wrong_claim(self, sentence: str, about: set[str]) -> str | None:
+        if PROMISE.search(sentence):
             return "promise with no source"
-        about_price = PRICE.search(claims) and not SHOWN.search(claims) and not repeats(claims, self.shop_sentences)
+        # "What is your budget?" states nothing, "Do you want the Steel Mill, which is within your budget?" does.
+        # "What is your postcode?" goes too: the customer need not give it, and sees the area of each carrier.
+        whole = IN_BUDGET.search(sentence) or re.search(POSTCODE, sentence, re.IGNORECASE)
+        stated = sentence if whole else re.sub(r"[^,;:–—]*\?$", "", sentence)
+        if any(self.is_a_rule(clause) for clause in NEXT_CLAUSE.split(stated)):
+            return "rule of the shop"
+        claims = "; ".join(clause for clause in NEXT_CLAUSE.split(sentence) if not IGNORANCE.search(clause))
+        about_price = PRICE.search(claims) and not SHOWN.search(claims)
         if (about_price or COMPARISON.search(claims)) and not self.is_ranked(sentence, about):
             return "price comparison"
         if self.price_to_confirm and (AGREEMENT.match(sentence) or (PRICE.search(sentence) and SAME.search(sentence))):
             return "agrees with a price"
-        if (
-            BUDGET.search(claims)
-            and not NEGATION.search(claims)
-            and not (about <= self.affordable if about else self.all_affordable)
-        ):
+        # "Don't worry, it fits your budget": a negation counts only up to the comma.
+        in_budget = any(is_within_budget(part) for part in re.split("[,;:–—]", stated))
+        if in_budget and (SUM.search(sentence) or not (about <= self.affordable if about else self.all_affordable)):
             return "budget not checked"
         return None
 
+    def is_a_rule(self, clause: str) -> bool:
+        """On delivery, returns or warranty. No list of words can tell a full rule from a cut one: none is accepted."""
+        clause, rules = clause.strip(), rules_in(clause, self.asked)
+        ignores = IGNORANCE.search(clause)
+        # After "can I return it?", "Yes, of course." and "Within 30 days." state the rule too.
+        # After "and to Corsica?", any other words can: "We cover Corsica as well."
+        answers = (
+            TIME.search(clause)
+            or re.match(ANSWER, clause, re.IGNORECASE)
+            or (self.goes_on and clause and not ignores and not BELOW.search(clause))
+        )
+        if not rules and answers and not re.search(r"\[P\d+\]", clause):
+            rules = self.asked
+        if ignores:
+            return bool(rules & self.answered)  # the line of the shop is a better answer
+        return bool(rules)
+
     def is_ranked(self, sentence: str, about: set[str]) -> bool:
-        """ "The cheapest" is right for the cheapest only, and "cheaper than elsewhere" never is."""
+        """ "The cheapest" is right for the cheapest of this shop only, and "cheaper than elsewhere" never is."""
         order = self.ranked.get(*about) if len(about) == 1 else None
-        return bool(order and RANKING[order].search(sentence))
-
-    def is_new_promise(self, part: str) -> bool:
-        """A discount or a gift that nobody announced. "No discount" is not a promise."""
-        part = HARMLESS.sub("", part)
-        promise = PROMISE.search(part)
-        return (
-            promise is not None
-            and not NEGATION.search(part[: promise.start()])
-            and not repeats(part, self.given_sentences)
-        )
-
-
-def repeats(part: str, sentences: list[str]) -> bool:
-    """True if a sentence of the shop says the same: same figures, and all the words ("free delivery from 60 €").
-    For an amount, no word may be missing: "Gift wrapping costs 5 €" does not mean that the mug costs 5 €."""
-    for sentence in sentences:
-        same_words = (
-            words(usual(part)) == words(usual(sentence)) if MONEY.search(part) else words(part) <= words(sentence)
-        )
-        if same_words and numbers(part) == numbers(sentence):
-            return True
-    return False
+        return bool(order and RANKING[order].search(sentence)) and not ELSEWHERE.search(sentence)

@@ -1,0 +1,351 @@
+"""Says which files of a test can leave this machine, and sends them when it is asked to. Guide: benchmarks/README.md
+
+uv run --env-file FILE --group bench python -m benchmarks.backup SERIES ...
+uv run --env-file FILE --group bench python -m benchmarks.backup SERIES ... --send OWNER/NAME
+uv run --env-file FILE --group bench python -m benchmarks.backup --send OWNER/NAME
+
+What is on a server cannot be taken back, so each doubt is a refusal, and no option skips the check.
+"""
+
+import argparse
+import hashlib
+import io
+import json
+import re
+import struct
+import tempfile
+import tomllib
+import zipfile
+import zlib
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+
+import zstandard
+
+from benchmarks import dataset, hub, logs, models, private, repository, schema, sheet, withdrawals
+from benchmarks.stop import Stop, whole_path
+
+BESIDE = {".eval-set-id", "eval-set.json", "logs.json"}  # Inspect writes them for itself: they are not sent
+
+
+class Refusal(Exception):
+    """Why a file must stay here: the kind of the problem, never what was found. A terminal is copied in reports."""
+
+
+@dataclass
+class Log:
+    """A log whose source is right: what was read of it, and what must be searched in all the files that go with it."""
+
+    content: bytes
+    texts: dict[str, str]
+    run: dict
+    answers: list[dict]
+    public: set  # what everybody can read already, in the files of its shop
+    values: dict[str, str]  # what must be nowhere, with its kind
+
+
+class Check:
+    """Tries each file, and keeps why it must stay here. One refusal, and none can leave."""
+
+    def __init__(self, data):
+        self.refusals = {}  # (name, reason): nothing. The same one can come from two runs
+        # What must be nowhere, with its kind.
+        self.values = dict.fromkeys(map(str, (Path.home(), repository.FOLDER, data)), "a folder of this machine")
+
+    def attempt(self, name, act, *given):
+        try:
+            return act(*given)
+        except Refusal as reason:
+            self.refuse(name, str(reason))
+        except Stop:
+            self.refuse(name, "it cannot be read. benchmarks.history says why")
+        except Exception as error:  # of any kind, and its text can quote the file
+            self.refuse(name, f"it cannot be checked ({type(error).__name__})")
+
+    def refuse(self, name, reason):
+        self.refusals.setdefault((name, reason))
+
+    def end(self):
+        if self.refusals:
+            shown = [describe(name, reason, self.values) for name, reason in self.refusals]
+            raise Stop("\n".join([*shown, "\nSo no file can leave this machine"]))
+
+
+def main():
+    given = read_command()
+    try:
+        files = check(given.data, given.series)
+        if given.send:
+            server, files = prepare(given.data, given.send, files)
+        show(files)
+    except Stop as problem:
+        raise SystemExit(f"{problem}\nNothing was sent") from None
+    except KeyboardInterrupt:
+        raise SystemExit("\nStopped from the keyboard. Nothing was sent") from None
+    if not given.send:
+        print("\nThe check found nothing against these files. Nothing was sent. --send OWNER/NAME sends them")
+        return
+    names = ", ".join(dict.fromkeys(given.series))
+    try:
+        number = server.send(files, f"Add {names}" if names else "Update the grades, the withdrawals and the tables")
+    except Stop as problem:
+        raise SystemExit(f"\n{problem}") from None
+    print(f"\nThese files are in {server.name}, which is private, in the commit {number}")
+
+
+def read_command():
+    parser = argparse.ArgumentParser(prog="python -m benchmarks.backup", description=__doc__.partition("\n")[0])
+    parser.add_argument(
+        "series", nargs="*", help="names given to benchmarks.run. None: --send sends the later grades and withdrawals"
+    )
+    parser.add_argument("--data", type=whole_path, default=logs.DATA, help=f"runs and grades: {logs.DATA} by default")
+    parser.add_argument("--send", metavar="OWNER/NAME", help="send them to this private dataset of Hugging Face")
+    given = parser.parse_args()
+    if not given.series and not given.send:
+        parser.error("name a series, or give --send alone for the grades and withdrawals written since the last copy")
+    return given
+
+
+def show(files):
+    lines = [f"{name}  {len(content) / 1000:.1f} kB" for name, content in files.items()]
+    print("\n".join(lines), flush=True)  # now: what goes wrong next is said after it, in a file too
+
+
+def prepare(data, name, files):
+    """The private dataset with this name, and all that must change in it: {name: bytes}.
+
+    files: those of new series, checked. What was written since about the runs that it holds goes with them.
+    """
+    server = hub.Dataset(name)
+    dataset.compare(server.files, files, data)
+    with tempfile.TemporaryDirectory(prefix="dataset-") as place:
+        folder = Path(place).resolve()
+        server.download(folder)
+        dataset.compare_logs(folder, data)
+        try:
+            for path, content in check_later_notes(data, folder).items():
+                files[path] = dataset.merge(path, files.get(path, b""), content)
+            changed = dataset.fill(folder, files)
+        except Stop as problem:  # this folder is gone when a person reads its name
+            raise Stop(str(problem).replace(str(folder), server.name)) from None
+    if not changed:
+        raise Stop("The dataset holds all the grades and withdrawals of its runs already: there is nothing to send")
+    return server, changed
+
+
+def check(data, series):
+    """The files that can leave, as they were read: {name: bytes}. A file can change after the check: send these bytes.
+
+    They are the logs of these series, and what a person wrote about them: withdrawals and grades. One refusal, and
+    none can leave, or a series would look complete on the server without its bad run.
+    """
+    kept, checked, found = repository.ask_server() if series else [], Check(data), {}
+    for path in list_logs(data / "runs", dict.fromkeys(series)):
+        name = path.relative_to(data).as_posix()
+        if log := checked.attempt(name, read_log, path, data, kept):
+            found[name] = log
+    for log in found.values():
+        checked.values |= log.values
+    numbers = Counter(log.run["run_id"] for log in found.values())
+    files = {}
+    for name, log in found.items():
+        if numbers[log.run["run_id"]] > 1:
+            checked.refuse(name, "another file of these series holds the same run")
+        checked.attempt(name, search, {"its name": name} | log.texts, checked.values, log.public)
+        files[name] = log.content
+    notes = read_notes(data, [(log.run, log.answers) for log in found.values()], checked)
+    files |= search_notes(notes, set().union(*(log.public for log in found.values())), checked)
+    checked.end()
+    return files
+
+
+def check_later_notes(data, folder):
+    """What was written here about the runs of the dataset, and is not in it yet: {name: bytes}.
+
+    folder: the files of the dataset. A run can be graded again or withdrawn after its copy, and no series brings this.
+    """
+    checked, runs = Check(data), logs.read_others(folder / "runs", [])
+    notes = {}
+    for name, content in read_notes(data, runs, checked).items():
+        held = dataset.read_held(folder, name)
+        if dataset.merge(name, held, content) != held:
+            notes[name] = content
+    seen, public = "\n".join([*notes, *(content.decode() for content in notes.values())]), set()
+    for run, answers in runs:
+        # The key of a model that nobody uses any more is not asked for, when nothing new is about its runs.
+        if any(number in seen for number in (run["run_id"], *(answer["screen_sha256"] for answer in answers))):
+            name = f"runs/{run['log_file']}"
+            checked.values |= checked.attempt(name, list_values, run) or {}
+            public |= checked.attempt(name, read_shop, run, answers) or set()
+    files = search_notes(notes, public, checked)
+    checked.end()
+    return files
+
+
+def describe(name, reason, values):
+    """The line of a refusal. A name can hold a secret too: of the file, or of a text in it, which the reason gives."""
+    if private.search(name, values):
+        name = "a file whose name holds what must not be shown"
+    if private.search(reason, values):
+        reason = "it holds what must not be shown in the name of one of its texts"
+    return f"{name}: {reason}"
+
+
+def list_logs(folder, series):
+    for name in series:
+        if name not in {path.name for path in folder.glob("*/")}:
+            raise Stop(f"There is no series {name} here")
+        paths = [path for path in list_folder(folder / name) if path.name not in BESIDE]
+        if not paths:
+            raise Stop(f"The series {name} holds no run")
+        yield from paths
+
+
+def list_folder(folder):
+    """What is in it: nothing, when nobody made it. A folder that cannot be read must not look empty."""
+    try:
+        return sorted(folder.iterdir())
+    except FileNotFoundError:
+        return []
+    except OSError as error:
+        raise Stop(f"The folder {folder.name} cannot be read ({type(error).__name__})") from None
+
+
+def read_notes(data, runs, checked):
+    """What a person wrote about these runs, and nothing about another one: {name: bytes}."""
+    paths = {withdrawals.locate(data / "runs", run["run_id"]) for run, _ in runs}
+    screens = {answer["screen_sha256"] for _, answers in runs for answer in answers}
+    found = {}
+    for path in list_folder(data / "runs" / withdrawals.PLACE):
+        if path in paths:
+            name = path.relative_to(data).as_posix()
+            found[name] = checked.attempt(name, read_withdrawal, path, data)
+    for path in list_folder(data / "grades"):
+        if path.suffix == ".jsonl":
+            name = path.relative_to(data).as_posix()
+            found[name] = checked.attempt(name, read_grades, path, data, screens)
+    return {name: content for name, content in found.items() if content}
+
+
+def search_notes(notes, public, checked):
+    for name, content in notes.items():
+        checked.attempt(name, search, {"its name": name, "its text": content.decode()}, checked.values, public)
+    return notes
+
+
+def read_file(path, data):
+    """The bytes of a file of this folder, read once."""
+    if any(place.is_symlink() for place in (path, *path.parents) if place.is_relative_to(data) and place != data):
+        raise Refusal("a symbolic link leads to it, maybe out of this folder")
+    if not path.is_file():
+        raise Refusal("it is not a file")
+    return path.read_bytes()
+
+
+def read_log(path, data, kept):
+    if path.suffix != ".eval":
+        raise Refusal("this kind of file is not known here. Move it out of the folder of the series")
+    content = read_file(path, data)
+    texts = read_archive(content)
+    run, answers = logs.read_run(path, content)
+    if not run["finished"] or len(answers) != run["questions"]:
+        raise Refusal("its run is not finished")
+    if logs.mark(run):
+        raise Refusal("the program that made it is not in a commit, or had changes")
+    commit = run["program_commit"]
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit) or not repository.is_kept(commit, kept):
+        raise Refusal(
+            "the commit of its program is not on main, and no tag holds it, on the server, "
+            "or git cannot see it here (a shallow clone: git fetch --unshallow)"
+        )
+    return Log(content, texts, run, answers, read_shop(run, answers), list_values(run))
+
+
+def read_archive(content):
+    """The texts of a compressed log: {name: text}. A tool that searches the file itself sees none of them.
+
+    Nothing else can be in it, because nobody would see what it says. Not looked at: the fixed fields of the archive,
+    about 40 bytes for each text. No program writes a secret there.
+    """
+    texts, end = {}, 0
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        for member in archive.infolist():
+            # The lengths are in APPNOTE.TXT of PKWARE: 4.3.7 here, 4.3.12 and 4.3.16 below.
+            place = member.header_offset
+            more = place + 30 + len(member.filename.encode())
+            start = more + int.from_bytes(content[place + 28 : place + 30], "little")
+            known = place == end
+            end = start + member.compress_size
+            # The sizes again (4.5.3), in a log that Inspect wrote while it asked.
+            sizes = struct.pack("<HHQQ", 1, 16, member.file_size, member.compress_size)
+            if not known or content[more:start] not in (b"", sizes) or not holds_only(content[start:end], member):
+                raise Refusal("its archive holds more than its texts")
+            texts[member.filename] = archive.read(member).decode()  # an error, when the checksum is not the same
+            json.loads(texts[member.filename])
+    if len(content) != end + sum(46 + len(name.encode()) for name in texts) + 22:  # also when two have one name
+        raise Refusal("its archive holds more than its texts")
+    return texts
+
+
+def holds_only(packed, member):
+    """Is the text of this member all that these bytes hold? zipfile stops at the size that it was told, in silence."""
+    if member.compress_type == zipfile.ZIP_STORED:
+        return len(packed) == member.file_size
+    deflated = member.compress_type == zipfile.ZIP_DEFLATED
+    unpacker = zlib.decompressobj(wbits=-15) if deflated else zstandard.ZstdDecompressor().decompressobj()
+    size = len(unpacker.decompress(packed))
+    return size == member.file_size and unpacker.eof and not unpacker.unused_data
+
+
+def read_shop(run, answers):
+    """What everybody can read in the files of the shop, which must be those of this repository, questions included."""
+    names = {name: f"benchmarks/{run['shop_id']}/{name}" for name in run["shop_files_sha256"]}
+    files = {name: repository.read_file(run["program_commit"], path) for name, path in names.items()}
+    if None in files.values() or any(
+        hashlib.sha256(content).hexdigest() != run["shop_files_sha256"][name] for name, content in files.items()
+    ):
+        raise Refusal("the files of its shop are not those of this repository")
+    known = {line["question"] for line in json.loads(files["questions.json"])}
+    if {answer["question"] for answer in answers} - known:
+        raise Refusal("one of its questions is not in this repository")
+    return set().union(*(private.find_forms(content.decode()) for content in files.values()))
+
+
+def list_values(run):
+    """The key of the provider and the parts of its address that are not public, as this machine has them now."""
+    settings = repository.read_file(run["program_commit"], "benchmarks/models.toml").decode()
+    block = tomllib.loads(settings)["models"][run["model"]]
+    variables = [*re.findall(models.VARIABLE, block["url"]), *filter(None, [block.get("key_env")])]
+    try:
+        return {models.read_variable(run["model"], variable): f"the value of {variable}" for variable in variables}
+    except Stop as problem:
+        raise Refusal(f"what is not known cannot be searched. {problem}") from None
+
+
+def read_withdrawal(path, data):
+    content = read_file(path, data)
+    schema.check(withdrawals.Withdrawal, json.loads(content.decode()), path)
+    return content
+
+
+def read_grades(path, data, screens):
+    """The lines about these screens only: the others can be about a shop that is not public."""
+    lines = read_file(path, data).splitlines(keepends=True)
+    content = b"".join(line for line in lines if json.loads(line)["screen_sha256"] in screens)
+    sheet.parse_session(content.decode())
+    return content
+
+
+def search(texts, values, public):
+    """texts: {where: text}. The refusal says the first place of each kind."""
+    found = {}
+    for where, text in texts.items():
+        for kind in private.search(f"{where}\n{text}", values, public):
+            found.setdefault(kind, where)
+    if found:
+        raise Refusal(f"it holds {', '.join(f'{kind} (in {where})' for kind, where in sorted(found.items()))}")
+
+
+if __name__ == "__main__":
+    main()

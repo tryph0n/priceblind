@@ -1,0 +1,306 @@
+import os
+
+import pytest
+from conftest import CATALOG, SETTINGS
+
+from priceblind.shop import LABELS, Shop
+
+
+@pytest.mark.parametrize(
+    "right, wrong, message",
+    [
+        ('postcodes = ["75"]', 'postcodes = "75"', "postcodes must be a list of texts"),
+        ('postcodes = ["75"]', "postcodes = [75]", "postcodes must be a list of texts"),
+        ('postcodes = ["75"]', "postcodes = []", "postcodes must be a list of texts"),
+        ("cost = 14.90", 'cost = "14.90"', "cost must be a number"),
+        ("cost = 14.90", "cost = true", "cost must be a number"),
+        ("cost = 14.90", "cost = -5", "cost must be a number"),
+        ("cost = 14.90", "cost = nan", "cost must be a number"),
+        ("cost = 14.90", "cost = inf", "cost must be a number"),
+        ("cost = 14.90", 'cost = "free"', "0 for a free delivery"),
+        ("cost = 14.90", "cost = 14,90", "shop.toml: .* line 8, .* a number with a point"),
+        ("cost = 14.90", "", "'cost' is missing in .delivery"),
+        ("days = 3", "days = 2.5", "days must be a whole number, like 3, or two between quotes"),
+        ("days = 3", 'days = "3"', "days must be a whole number"),
+        ("days = 3", 'days = "3-3"', "days must be a whole number"),
+        ('name = "Test shop"', "", "'name' is missing at the top"),
+        ('name = "Test shop"', 'name = "Test shop"\nmax_age_hours = "48"', "max_age_hours must be a number"),
+        ("days = 3", 'days = 3\n[model]\nurl = "http://localhost:1/v1"', "'name' is missing in .model"),
+        ("days = 3", 'days = 3\n[model]\nurl = "localhost:1/v1"', "url must be an address"),
+        ("days = 3", 'days = 3\n[model]\ntimeout = "60"', "timeout must be a number"),
+        ("days = 3", "days = 3\n[model]\ntimeout = 0", "timeout must be a number"),
+        ('name = "Test shop"', 'name = "Test shop"\nsite = "www.example.com"', "site must be like"),
+        ('name = "Test shop"', 'name = "Test shop"\nsite = "https://example.com/shop"', "site must be like"),
+        ('name = "Test shop"', 'name = "Test shop"\nsite = "https://example.com?x"', "site must be like"),
+        ('name = "Test shop"', 'name = "Test shop"\nsite = "https://www.café.fr"', "its form in xn--"),
+        ('name = "Test shop"', 'name = "Test shop"\ncontact = 199001234', "contact must be a text between quotes"),
+        ('name = "Test shop"', 'name = "Test shop"\nlanguage = "de"', "language must be one of en, fr"),
+        ('"catalog.csv"', r'"C:\boutique\flux.csv"', "catalog must be a path between quotes, written with /"),
+        ('price_example = "1 234,56 €"', "price_example = 1234.56", "price_example must be a text"),
+        ("1 234,56 €", "1 234,56 quid", "the currency must be"),
+        ("1 234,56 €", "1 234,56 € HT", "a price with VAT included"),
+        ("1 234,56 €", "1 234,56 € HTVA", "a price with VAT included"),
+        ("1 234,56 €", "€1,234.56 exc. VAT", "a price with VAT included"),
+        ("1 234,56 €", "€1,234.56 exclusive of VAT", "a price with VAT included"),
+        ("1 234,56 €", "$1,234.56 ex GST", "a price with VAT included"),
+        ("1 234,56 €", "€1,234.56 + 20% VAT", "a price with VAT included"),
+        ("1 234,56 €", "€1,234.56 (VAT excluded)", "a price with VAT included"),
+        ('name = "Test shop"', 'Name = "Test shop"', "unknown setting 'Name'. Accepted here: name, catalog"),
+        (SETTINGS[SETTINGS.index("[[delivery]]") :], "[delivery]", "sections that start with \\[\\[delivery"),
+        (SETTINGS[SETTINGS.index("[[delivery]]") :], "delivery = [4.90]", "sections that start with \\[\\[delivery"),
+    ],
+)
+def test_a_setting_that_would_mislead_a_customer_is_refused_at_the_start(tmp_path, right, wrong, message):
+    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+    (tmp_path / "shop.toml").write_text(SETTINGS.replace(right, wrong), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        Shop(tmp_path / "shop.toml")
+
+
+@pytest.mark.parametrize(
+    "example, expected",
+    [
+        ("1 234,56 €", "1\u00a0290,50\u00a0€"),
+        ("1\u202f234,56 €", "1\u00a0290,50\u00a0€"),
+        ("€1,234.56", "€1,290.50"),
+        ("CHF 1234.56", "CHF\u00a01290.50"),
+        ("$1,234.56 CAD", "$1,290.50\u00a0CAD"),
+        ("1.234,56 US$", "1.290,50\u00a0US$"),
+        ("$1,234.56 + tax", "$1,290.50 + tax"),
+        ("€1,234.56 incl. VAT, excl. shipping", "€1,290.50 incl. VAT, excl. shipping"),
+    ],
+)
+def test_a_price_is_written_like_the_example_with_no_line_break_before_its_currency(tmp_path, example, expected):
+    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+    (tmp_path / "shop.toml").write_text(SETTINGS.replace("1 234,56 €", example), encoding="utf-8")
+    assert Shop(tmp_path / "shop.toml").write_price(1290.5) == expected
+
+
+@pytest.mark.parametrize("written", ["3-5", " 3 \u2013 5 ", "3 à 5", "3 to 5"])
+def test_a_range_of_days_is_always_shown_with_a_hyphen(tmp_path, written):
+    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+    (tmp_path / "shop.toml").write_text(SETTINGS.replace("days = 3", f'days = "{written}"'), encoding="utf-8")
+    assert [option["days"] for option in Shop(tmp_path / "shop.toml").delivery] == [1, "3-5"]
+
+
+def test_the_settings_may_start_with_the_mark_of_notepad_but_must_be_in_utf_8(tmp_path):
+    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+    (tmp_path / "shop.toml").write_text(SETTINGS, encoding="utf-8-sig")
+    assert Shop(tmp_path / "shop.toml").name == "Test shop"
+    (tmp_path / "shop.toml").write_text(SETTINGS, encoding="cp1252")
+    with pytest.raises(ValueError, match=r"shop\.toml, line 4: .* Save the file again as UTF-8"):
+        Shop(tmp_path / "shop.toml")
+
+
+def test_the_currency_of_the_shop_is_compared_with_the_file(tmp_path):
+    (tmp_path / "catalog.csv").write_text("id,title,price\n1,Cup,10 USD\n", encoding="utf-8")
+    (tmp_path / "shop.toml").write_text(SETTINGS, encoding="utf-8")
+    with pytest.raises(ValueError, match="in USD, but price_example shows"):
+        Shop(tmp_path / "shop.toml")
+
+
+def test_an_old_file_hides_the_prices_but_a_quote_stays_a_quote(tmp_path):
+    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+    os.utime(tmp_path / "catalog.csv", (0, 0))
+    (tmp_path / "shop.toml").write_text("max_age_hours = 24\n" + SETTINGS, encoding="utf-8")
+    shop = Shop(tmp_path / "shop.toml")
+    assert shop.price_label(shop.catalog.products["A1"]) == "See the price on the product page"
+    assert shop.price_label(shop.catalog.products["A7"]) == "Price on request"
+
+
+@pytest.mark.parametrize(
+    "language, place, heading",
+    [
+        ("en", "France and Belgium", "Delivery (France and Belgium)"),
+        ("fr", "France et Belgique", "Livraison (France et Belgique)"),
+        ("en", " ", "Delivery (abroad: ask the shop first)"),
+    ],
+    ids=["said by the shop", "in French", "left blank"],
+)
+def test_the_heading_of_the_carriers_says_where_the_shop_delivers(tmp_path, language, place, heading):
+    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+    (tmp_path / "shop.toml").write_text(
+        f'language = "{language}"\ndelivers_to = "{place}"\n{SETTINGS}', encoding="utf-8"
+    )
+    assert Shop(tmp_path / "shop.toml").labels["delivery"] == heading
+
+
+def shop_with(tmp_path, line):
+    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+    (tmp_path / "shop.toml").write_text(line + "\n" + SETTINGS, encoding="utf-8")
+    return Shop(tmp_path / "shop.toml")
+
+
+@pytest.mark.parametrize(
+    "line, notice",
+    [
+        ("", "You are talking to an AI. It never sees prices: the shop writes them."),
+        (
+            'language = "fr"',
+            "Vous parlez à une IA. Elle ne voit jamais les prix\u00a0: c’est la boutique qui les affiche.",
+        ),
+        ('language = "fr"\nnotice = "Elle lit notre catalogue."', "Vous parlez à une IA. Elle lit notre catalogue."),
+        (
+            'notice = "Say <b>hi</b>, \\"quoted\\"\\nsecond line"',
+            'You are talking to an AI. Say <b>hi</b>, "quoted" second line',
+        ),
+        ('notice = "You are talking to a person."', "You are talking to an AI. You are talking to a person."),
+    ],
+    ids=[
+        "by default",
+        "French by default",
+        "set in French",
+        "markup and line break as text",
+        "cannot remove it",
+    ],
+)
+def test_the_notice_always_says_that_it_is_an_ai(tmp_path, line, notice):
+    assert shop_with(tmp_path, line).labels["notice"] == notice
+
+
+@pytest.mark.parametrize("value", ['""', '"  "', "3"])
+def test_an_empty_notice_or_not_a_text_stops_the_program(tmp_path, value):
+    with pytest.raises(ValueError, match="notice must be a text between quotes, not empty"):
+        shop_with(tmp_path, f"notice = {value}")
+
+
+def test_each_language_has_the_same_labels():
+    assert LABELS["fr"].keys() == LABELS["en"].keys()
+
+
+def test_the_french_texts_use_the_typographic_apostrophe():
+    assert [text for text in LABELS["fr"].values() if "'" in text] == []
+
+
+def price_answer(folder, question, example="1 234,56 €", language="en", price="1449.00"):
+    """What the program says of the price of its only product. The numbers in its name and description are no price."""
+    (folder / "catalog.csv").write_text(
+        f"id,title,description,price\n1,Rivoli 400,10 speeds and 2 lights,{price}\n", encoding="utf-8"
+    )
+    (folder / "shop.toml").write_text(
+        f'language = "{language}"\n{SETTINGS.replace("1 234,56 €", example)}', encoding="utf-8"
+    )
+    shop = Shop(folder / "shop.toml")
+    product = shop.catalog.products["1"]
+    return shop.price_answer(product, product.price, question)
+
+
+@pytest.mark.parametrize(
+    "language, question, sentence",
+    [
+        (
+            "en",
+            "Is it 1 200 €?",
+            "The price of “Rivoli 400” is 1\u00a0449,00\u00a0€, more than the 1\u00a0200,00\u00a0€ of your question.",
+        ),
+        (
+            "fr",
+            "Est-il à 1 200 € ?",
+            "Le prix de «\u00a0Rivoli 400\u00a0» est de 1\u00a0449,00\u00a0€,"
+            " soit plus que les 1\u00a0200,00\u00a0€ de votre question.",
+        ),
+        (
+            "fr",
+            "J’ai 2 000 €, est-ce un bon choix ?",
+            "Le prix de «\u00a0Rivoli 400\u00a0» est de 1\u00a0449,00\u00a0€,"
+            " soit moins que les 2\u00a0000,00\u00a0€ de votre question.",
+        ),
+        ("fr", "Il est à 1 449 € ?", "Le prix de «\u00a0Rivoli 400\u00a0» est de 1\u00a0449,00\u00a0€."),
+    ],
+    ids=["in English", "in French", "in French, a budget", "in French, the right price"],
+)
+def test_the_price_is_given_in_the_language_of_the_shop(tmp_path, language, question, sentence):
+    assert price_answer(tmp_path, question, language=language) == sentence
+
+
+@pytest.mark.parametrize(
+    "question, compared",
+    [
+        ("1200€?", "more than the 1 200,00 € of"),
+        ("€1200?", "more than the 1 200,00 € of"),
+        ("Is it 1\u202f200,00 €?", "more than the 1 200,00 € of"),
+        ("Does it cost 1200 euros?", "more than the 1 200,00 € of"),
+        ("Is it 1 449,01 €?", "less than the 1 449,01 € of"),
+        ("Is it 1449,00 €?", "is 1 449,00 €."),
+        ("1 200 € TTC ?", "more than the 1 200,00 € of"),
+        ("The Rivoli 400 à 1 200 €?", "more than the 1 200,00 € of"),
+        ("With its 10 speeds, 1 200 €?", "more than the 1 200,00 € of"),
+    ],
+    ids=[
+        "no space",
+        "currency before",
+        "a narrow space",
+        "currency in words",
+        "one cent more",
+        "the right price",
+        "with VAT",
+        "after the number of the model",
+        "beside a figure of the description",
+    ],
+)
+def test_an_amount_is_read_in_each_usual_form(tmp_path, question, compared):
+    assert compared in price_answer(tmp_path, question).replace("\u00a0", " ")
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Is it 1200?",
+        "Is it 1200 € or 1300 €?",
+        "Is it 1200 or 1300 €?",
+        "Is it 1200-1300 €?",
+        "Is it 1200 € or two thousand euros?",
+        "Is it 1200€50?",
+        "Is it 99 €/kg?",
+        "Is it 99 € a month?",
+        "Il est à 99 € par mois ?",
+        "3 Rivoli 400 for 1200 €?",
+        "Is it 1200 € for 2 of them?",
+        "Three of them for 1200 €?",
+        "Is it 2 x 600 €?",
+        "Is it 1'200 €?",
+        "Is it 1,200 €?",
+        "Is it 1200 € HT?",
+        "Is it 1200 € before tax?",
+        "Il est à 1200 € sans TVA ?",
+        "Is it $1200?",
+        "The Rivoli 400 200 €?",
+    ],
+    ids=[
+        "no currency",
+        "two amounts",
+        "two numbers and one currency",
+        "a range",
+        "an amount in words",
+        "cents after the currency",
+        "a price for a unit",
+        "a price for a unit in words",
+        "a price for a unit in French words",
+        "several items",
+        "as many items as a figure of the description",
+        "several items in words",
+        "a number of times",
+        "an unknown sign in the thousands",
+        "a comma that may be a decimal one",
+        "without VAT",
+        "without VAT, in words",
+        "without VAT, in French words",
+        "another currency",
+        "a model number that may be thousands",
+    ],
+)
+def test_nothing_is_compared_when_the_amount_is_not_certain(tmp_path, question):
+    assert price_answer(tmp_path, question) == ""
+
+
+@pytest.mark.parametrize(
+    "price, question, is_compared",
+    [
+        ("1449.00 CAD", "Is it $1,200.00?", True),
+        ("1449.00 CAD", "Is it $1,200.00 US?", False),
+        ("1449.00", "Is it 1200 USD?", False),
+    ],
+    ids=["the dollar of the shop", "another dollar", "a shop that does not say which dollar"],
+)
+def test_a_dollar_is_compared_only_with_the_same_dollar(tmp_path, price, question, is_compared):
+    assert bool(price_answer(tmp_path, question, example="$1,234.56", price=price)) == is_compared

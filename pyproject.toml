@@ -13,6 +13,10 @@ requires-python = ">=3.11"
 dependencies = ["fastapi", "uvicorn"]    # for server.py only: the search, the checks and the prices use the standard library
 
 [dependency-groups]
+# For benchmarks/ only, never for a shop. inspect-ai: one version, because results are compared for months. duckdb writes
+# the tables of the history in Parquet and asks them. pydantic checks their columns, and zstandard opens the logs before
+# a copy: inspect-ai needs both already. huggingface-hub sends the copy.
+bench = ["duckdb", "huggingface-hub>=2.0", "inspect-ai==0.3.298", "pydantic", "zstandard"]
 dev = ["httpx2", "mypy", "pytest", "ruff"]    # httpx2: for the test client of FastAPI, which no longer wants httpx
 
 [project.scripts]
@@ -24,7 +28,7 @@ include-package-data = false    # the files below are enough: otherwise it takes
 
 [tool.setuptools.package-data]
 priceblind = ["web/*", "recipes/*.sql"]
-"priceblind.demo" = ["*.toml", "*.csv", "*.json", "icons/*.svg"]
+"priceblind.demo" = ["*.toml", "*.csv", "*.json", "icons/*.svg", "fonts/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]    # the tests also import benchmarks/, which is not installed

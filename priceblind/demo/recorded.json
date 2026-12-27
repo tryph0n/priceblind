@@ -111,7 +111,7 @@
     }
    ]
   },
-  "J'ai une plaque à induction. Quelle cafetière moka choisir ?": {
+  "J’ai une plaque à induction. Quelle cafetière moka choisir ?": {
    "model": "ministral-3-8b",
    "messages": [
     {

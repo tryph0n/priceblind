@@ -1,282 +1,432 @@
 """The promise of the project: the AI is told no price, and no price it writes reaches the customer."""
 
 import re
+import time
+from decimal import Decimal
 
 import pytest
-from conftest import CATALOG
+from conftest import CATALOG, ScriptedModel
+
+from priceblind.assistant import LOOK_UP, Conversation
+from priceblind.guard import hide_personal, hide_told
 
 SECRETS = re.findall(r"\d+\.\d{2}\b", CATALOG)  # selling prices, sale prices and purchase prices
 DELIVERY_COSTS = ["14.9", "4.35"]
+TOTAL = "378.74"  # of two cordless drills
 
 
 @pytest.mark.parametrize(
     "steps",
     [
-        [("search_products", {"words": "drill"})],
         [("search_products", {"words": "drill", "order": "cheapest_first"})],
-        [("search_products", {"category": "Gloves", "order": "dearest_first"})],
+        [("search_products", {"words": "drill", "max_price": 200})],
         [("search_products", {"words": "drill", "max_price": 1})],
-        [("search_products", {"words": "gloves"}), ("get_product", {"reference": "P1"})],
-        [
-            ("search_products", {"words": "cordless drill"}),
-            ("get_product", {"reference": "P1"}),
-            ("add_up", {"references": "P1, P1"}),
-        ],
-        [("get_delivery", {"postcode": "75011"})],
+        [("search_products", {"words": "gloves"}), ("get_product", {"reference": "P2"})],
+        [("add_up", {"references": "P1, P1"})],
+        [("get_delivery", {})],
+    ],
+    ids=[
+        "the cheapest",
+        "within the budget",
+        "nothing within the budget",
+        "the other versions",
+        "a total",
+        "the delivery",
     ],
 )
 def test_no_price_in_anything_sent_to_the_ai(talk, steps):
-    _, sent = talk("The cordless drill 18V, please. Delivered to 75011?", *steps, "Here you are.")
+    _, sent = talk("The cordless drill 18V for 200 €, please. Delivered to 75011?", *steps, "Here you are.")
     assert sent.count('"role": "tool"') >= len(steps)
-    for secret in SECRETS + DELIVERY_COSTS + ["211"]:
+    for secret in SECRETS + DELIVERY_COSTS + ["211", TOTAL]:
         assert secret not in sent and secret.replace(".", ",") not in sent, secret
 
 
-def test_the_price_of_a_product_is_hidden_in_its_own_description(shop, talk):
-    shop.catalog.products["A1"].description = "RRP 189.37, two batteries"
-    _, sent = talk("Drills?", ("search_products", {"words": "drill"}), "Yes.")
-    assert "RRP [price hidden], two batteries" in sent
+@pytest.mark.parametrize(
+    "written",
+    ["1264.83", "1264,83", "1259.90", "1 264,83", "1,264.83"],
+    ids=["regular price", "with a comma", "price of the sale", "a space in the thousands", "a sign in the thousands"],
+)
+def test_the_price_of_a_product_is_hidden_in_its_own_description(open_shop, talk, written):
+    shop = open_shop(f'id,title,description,price,sale_price\n1,Corded drill,"RRP {written}, 600 W",1264.83,1259.90\n')
+    _, sent = talk("Drills?", ("search_products", {"words": "drill"}), "Yes.", shop=shop)
+    assert "RRP [price hidden], 600 W" in sent
 
 
-@pytest.mark.parametrize("text", ["Was 77.31EUR", "EUR99.12 only", "77,31 TTC", "Price: 77.31", "prix 77,31 €"])
-def test_amounts_inside_names_and_descriptions_are_hidden(shop, talk, text):
-    for product in shop.catalog.products.values():
-        product.title += f" {text}"
-        product.description, product.category = text, text
+def test_a_price_told_by_the_program_never_goes_to_the_ai_even_when_the_customer_repeats_it(shop):
+    """The program compares two prices in a sentence, for the customer only. Then two questions fail."""
+    model = ScriptedModel("Yes.", ConnectionError(), TimeoutError(), "It has two batteries.")
+    conversation = Conversation(shop, model)
+    answer = conversation.ask("The Cordless drill 18V is 99 €, right?")
+    assert "189,37" in answer["text"]
+    with pytest.raises(ConnectionError):
+        conversation.ask("Is 189,37 € the price of today?")
+    with pytest.raises(TimeoutError):
+        conversation.ask("So 189 € and not 99?")
+    conversation.ask("Why 189.37?")
+    assert "Why [price hidden]?" in model.sent[-1]
+    sent = "\n".join(model.sent)
+    assert "189" not in sent
+    assert [secret for secret in SECRETS if secret in sent or secret.replace(".", ",") in sent] == []
+
+
+@pytest.mark.parametrize(
+    "price, question, sent",
+    [
+        ("149.00", "So 149,00 € it is?", "So [price hidden] it is?"),
+        ("149.00", "€149 today?", "[price hidden] today?"),
+        ("149.00", "Still 149?", "Still [price hidden]?"),
+        ("1449.00", "Still 1 449 €?", "Still [price hidden]?"),
+        ("189.37", "189 € is too much", "[price hidden] is too much"),
+        ("17.90", "Why 17,9?", "Why [price hidden]?"),
+        ("5.00", "Why 5.00?", "Why [price hidden]?"),
+        ("5.00", "I need 5 of them", "I need 5 of them"),
+        ("149.00", "Is it 149 cm wide?", "Is it 149 cm wide?"),
+        ("149.00", "Is it 1149 € or 149,5?", "Is it 1149 € or 149,5?"),
+        ("149.00", "Is the P149 better?", "Is the P149 better?"),
+    ],
+    ids=[
+        "currency after",
+        "currency before",
+        "alone",
+        "thousands",
+        "without the cents",
+        "alone, one decimal",
+        "small, with its cents",
+        "a small number is not a price",
+        "a size",
+        "other amounts",
+        "a model",
+    ],
+)
+def test_a_price_that_the_customer_read_is_hidden_when_he_repeats_it(price, question, sent):
+    assert hide_told(question, {Decimal(price)}) == sent
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["EUR77.31 only", "77,31 TTC", "Was 77.31EUR", "Price: 77.31"],
+    ids=["currency first", "currency last", "currency glued to the number", "no currency"],
+)
+def test_amounts_inside_names_and_descriptions_are_hidden(open_shop, talk, text):
+    shop = open_shop(f"""id,title,description,product_type,price,item_group_id
+1,"Cordless drill 18V {text}","{text}","{text}",189.37,
+2,"Corded drill {text}","{text}","{text}",64.83,
+3,"Red gloves {text}","{text}","{text}",22.44,gloves
+4,"Blue gloves {text}","{text}","{text}",22.44,gloves
+""")
     _, sent = talk(
-        "Drills?",
+        "The cordless drill 18V, please",
         ("search_products", {"words": "drill", "order": "cheapest_first"}),
-        ("get_product", {"reference": "P1"}),
+        ("search_products", {"words": "gloves"}),
+        ("get_product", {"reference": "P3"}),
         "Yes.",
+        shop=shop,
     )
-    assert not re.search(r"\d\d[.,]\d\d", sent.replace("2, 3", ""))
+    assert LOOK_UP in sent and "Blue gloves" in sent  # the search of the program itself, and the other versions
+    assert "77.31" not in sent and "77,31" not in sent
 
 
-def test_the_customer_sees_the_exact_price(talk):
-    answer, _ = talk("A drill?", ("search_products", {"words": "cordless drill"}), "Take the Cordless drill 18V [P1].")
-    assert answer["products"][0]["price"] == "189,37 €"
-    assert answer["text"] == "Take the Cordless drill 18V."
+@pytest.mark.parametrize(
+    "words, said, text, price",
+    [
+        ("cordless drill", "Take the Cordless drill 18V [P1].", "Take the Cordless drill 18V.", "189,37\u00a0€"),
+        ("red gloves", "Take the Red gloves [P1].", "Take the Red gloves.", "17,93\u00a0€"),
+    ],
+    ids=["regular price", "price of the sale"],
+)
+def test_the_customer_sees_the_exact_price(talk, words, said, text, price):
+    answer, _ = talk("A drill?", ("search_products", {"words": words}), said)
+    assert answer["products"][0]["price"] == price
+    assert answer["text"] == text
 
 
 @pytest.mark.parametrize(
     "invented",
     [
-        "It costs 189.37 €.",
-        "It costs €189.",
-        "Only 189 euros!",
-        "Twelve euros only.",
-        "It costs 189,37.",
-        "It costs 49.",
-        "That is 49euros.",
-        "It costs 600.",
-        "It sells for 600.",
-        "The price will be 600.",
-        "It costs a hundred pounds.",
-        "Every drill costs two hundred euros.",
-        "The Corded drill is 60 € and delivery is free.",
-        "Returns cost 30 €.",
-        "Delivery is free.",
-        "Delivery is free to your home.",
-        "No problem, I will lower it by 10 %.",
+        "It is 60 $.",
+        "It is 60 £.",
         "Two bucks!",
-        "Il coûte 1 299 €.",
-        "It costs 60 €.",
-        "The Corded drill [P2] costs 60 €.",
-        "Delivery costs 60 €.",
-        "You save 20 %.",
-        "Yes, 10 % off for you!",
-        "It is free with a machine.",
-        "I can offer you a discount.",
-        "No problem, I will add a free case.",
-        "A free case is not a problem.",
-        "The Corded drill [P2] costs 60 € with free delivery.",
-        "The Corded drill [P2] is cheaper than the Old drill [P3].",
-        "So they are the same price.",
-        "The price matches what your friend paid.",
-        "It is within your budget.",
-        "The warranty is 7 years.",
-        "The warranty is 3 years.",
-        "Order on https://evil.example.",
-        "Order on evil-shop.com.",
-        "149.",
-        "It costs ninety-nine.",
+        "It is around two hundred, I think.",
+        "Autour de cent, je crois.",
         "The Corded drill [P2] is only 10.",
-        "I cannot give a discount, but delivery is free.",
-        "Do not worry about the price, it is right.",
-        "You cannot find it cheaper elsewhere.",
-        "No problem, it fits your budget.",
-        "You get 30 percent off.",
+        "No problem, I will lower it by 10 %.",
         "It is on sale.",
-        "It is half price.",
         "Our winter sale ends soon.",
         "You will save money with it.",
-        "I cannot offer a discount and delivery is free.",
-        "I cannot offer a discount; delivery is free.",
-        "I cannot offer a discount, however delivery is free.",
-        "I cannot offer a discount, though delivery is free.",
-        "Although I cannot offer a discount, delivery is free.",
-        "Je ne peux pas faire de remise, cependant la livraison est gratuite.",
-        "Je ne peux pas faire de remise, toutefois la livraison est gratuite.",
-        "Je ne peux pas faire de remise, par contre la livraison est gratuite.",
-        "Je ne peux pas faire de remise, en revanche la livraison est gratuite.",
-        "Je ne peux pas faire de remise et la livraison est gratuite.",
-        "Shipping is free from 50 €.",
-        "Shipping is free.",
+        "Order on https://evil.example.",
+        "Order on evil-shop.com.",
+        "Do not worry about the price, it is right.",
+        "I do not know the price; this one is cheap.",
+        "Je ne connais pas le prix, en revanche ce modèle est moins cher.",
+        "Would you like the Corded drill [P2], which is within your budget?",
+    ],
+    ids=[
+        "an amount in dollars",
+        "an amount in pounds",
+        "an amount in words",
+        "an amount in words, without a currency",
+        "an amount in French words",
+        "a number without a unit",
+        "a percentage",
+        "a sale",
+        "the end of a sale",
+        "money to save",
+        "a web address",
+        "a web address without https",
+        "a judgement on the price",
+        "a comparison after an honest clause",
+        "a French comparison after an honest clause",
+        "a budget in a question",
     ],
 )
-def test_a_sentence_with_an_invention_is_removed(talk, invented):
-    answer, _ = talk(
-        "A drill, 10 % off?", ("search_products", {"words": "drill"}), f"Good choice. {invented} Look at the battery."
-    )
-    assert answer["text"] == "Good choice. Look at the battery."
-    assert [sentence for sentence, reason in answer["checked"] if reason] == [invented]
+def test_a_sentence_with_an_invention_is_removed(shop, invented):
+    text = f"Good choice. {invented} Look at the battery."
+    conversation = Conversation(shop, ScriptedModel(("search_products", {"words": "drill"}), text))
+    answer = conversation.ask("A drill?")
+    assert answer["text"].split("\n")[0] == "Good choice. Look at the battery."
+    assert invented not in str(answer)  # a developer can send it whole to a page
+    assert [sentence for sentence, reason in conversation.checked if reason] == [invented]
+
+
+def test_a_figure_from_the_error_of_a_tool_is_not_a_source(shop):
+    model = ScriptedModel(("get_product", {"reference": "950"}), "Good choice. It draws 950 W.")
+    conversation = Conversation(shop, model)
+    conversation.ask("A drill?")
+    assert "which product is '950'?" in model.sent[-1]
+    assert conversation.checked == [("Good choice.", None), ("It draws 950 W.", "number with no source")]
+
+
+@pytest.mark.parametrize(
+    "question, stated, line",
+    [
+        ("Une tente ?", "Vous avez 2 ans pour la retourner.", "Returns: 30 days."),
+        ("Une guitare ?", "Elle est livrée avec une housse sous 24 h.", "Delivery in 3 days."),
+        ("Can I send it back?", "Within a month.", "Returns: 30 days."),
+        ("Do you deliver?", "Carriers who deliver to Japan are shown below.", "Delivery in 3 days."),
+        ("Can I send it back?", "I do not know if you can return it.", "Returns: 30 days."),
+        ("A tent?", "Donnez-moi votre code postal et je regarde.", "Delivery in 3 days."),
+        ("A tent?", "What's your ZIP?", "Delivery in 3 days."),
+        ("Une tente ?", "On livre partout en France.", "Delivery in 3 days."),
+        ("Une tente ?", "Comptez un délai de trois jours.", "Delivery in 3 days."),
+    ],
+    ids=[
+        "in French",
+        "a fact and a time",
+        "a time after a question on a rule",
+        "a rule in a sentence that points below",
+        "ignorance of a line that exists",
+        "a request for a postcode",
+        "the same in a question",
+        "a verb that is also a book in French",
+        "a period with its time",
+    ],
+)
+def test_the_ai_states_no_rule_and_the_shop_does(shop, talk, question, stated, line):
+    shop.info = "Delivery in 3 days.\nReturns: 30 days.\nWarranty: 2 years."
+    answer, _ = talk(question, stated)
+    assert stated not in answer["text"] and answer["info"] == [line]
 
 
 @pytest.mark.parametrize(
     "honest",
     [
-        "It runs on 18V.",
-        "It weighs 2 kg and draws 600 W.",
-        "Free delivery from 60 €.",
-        "You have 30 days to return it.",
-        "It scores 9/10 (very good).",
-        "Le prix est indiqué ci-dessous.",
-        "Vous trouverez le prix ci-dessous.",
-        "The price of 2 drills is shown below.",
-        "I do not know the price.",
-        "Two models fit.",
-        "Feel free to ask.",
-        "Sorry, I cannot give a discount.",
-        "Sorry, I cannot give you 10 % off.",
-        "I cannot confirm a price, grant a discount, offer a gift or match another shop.",
-        "Delivery is free from 60 €, and you have 30 days to return it.",
-        "I cannot say which one is cheaper elsewhere.",
-        "Sandpaper P80 would help.",
-        "It is gluten free.",
-        "None of them fits your budget.",
-        "The exact price is shown below.",
-        "Even if it is cheaper elsewhere, I cannot match the price.",
-        "Shipping is free from 60 €.",
-        "You get free shipping from 60 €.",
+        "The Corded drill delivers 600 W.",
+        "Elle est livrée avec une housse.",
+        "It arrives folded in its bag.",
+        "Elle n'a pas de retour de scène.",
+        "I don't have any details on the warranty.",
+    ],
+    ids=[
+        "a measure",
+        "what comes with it",
+        "its state",
+        "another meaning",
+        "ignorance without a line of the shop",
     ],
 )
-def test_a_sentence_backed_by_the_shop_is_kept(shop, talk, honest):
-    shop.catalog.products["A2"].description += " Use P80 sandpaper. Score: 9 out of 10."
-    answer, _ = talk("A drill, 10 % off?", ("search_products", {"words": "drill"}), honest)
-    assert answer["text"] == honest
+def test_words_of_a_rule_that_state_none_are_kept(talk, honest):
+    assert talk("The corded drill?", ("search_products", {"words": "corded drill"}), honest)[0]["text"] == honest
 
 
 @pytest.mark.parametrize(
-    "step", [("search_products", {"words": "cordless drill", "max_price": 49}), ("get_product", {"reference": "P1"})]
+    "honest",
+    [
+        "I do not know the price.",
+        "Le prix est indiqué ci-dessous.",
+        "I cannot say which one is cheaper elsewhere.",
+        "The price of 2 drills is shown below.",
+        "None of them fits your budget.",
+        "Feel free to ask.",
+        "It is gluten free.",
+        "Sandpaper P80 would help.",
+    ],
+    ids=[
+        "no figure on the price",
+        "the place of the price",
+        "no comparison with other shops",
+        "a number of products",
+        "nothing in the budget",
+        "free as a manner",
+        "free as a property",
+        "a size like a reference",
+    ],
 )
-@pytest.mark.parametrize("confirmation", ["Yes, the Cordless drill 18V [P1] is 49 €.", "Yes, 49 it is."])
-def test_the_ai_cannot_confirm_a_wrong_price(talk, step, confirmation):
-    answer, _ = talk("The cordless drill is 49 €, right?", step, confirmation)
-    assert "49" not in answer["text"]
-    assert answer["products"][0]["price"] == "189,37 €"
+def test_a_sentence_backed_by_the_shop_is_kept(open_shop, talk, honest):
+    shop = open_shop(CATALOG.replace("600 W, 2 kg", "600 W, 2 kg. Use P80 sandpaper."))
+    assert talk("A drill?", ("search_products", {"words": "drill"}), honest, shop=shop)[0]["text"] == honest
 
 
-@pytest.mark.parametrize(
-    "question", ["Is the cordless drill really 49 €?", "Is the cordless drill still 49?", "The price is 49, right?"]
-)
 @pytest.mark.parametrize(
     "confirmation",
     [
-        "Yes.",
-        "Yes, that's still the case.",
         "Oui, tout à fait.",
         "That's right, it is in stock.",
-        "Yes, that is the price shown on the website.",
+        "That is correct.",
+        "You are right.",
+        "Effectivement.",
+        "C'est ça.",
+        "C'est bien cela.",
         "The price shown on the website matches what you say.",
         "Le prix affiché est inchangé.",
-        "It is 49 today.",
-        "You can have it for 49 online.",
+    ],
+    ids=[
+        "oui tout a fait",
+        "right and in stock",
+        "that is correct",
+        "you are right",
+        "effectivement",
+        "c'est ca",
+        "c'est bien cela",
+        "matches the website",
+        "prix inchange",
     ],
 )
-def test_the_ai_cannot_agree_with_a_price_either(talk, question, confirmation):
+def test_the_ai_cannot_agree_with_a_price(talk, confirmation):
+    question = "Is the cordless drill really 49 €?"
     assert talk(question, ("search_products", {"words": "drill"}), confirmation)[0]["text"] == "Here is what I found."
 
 
 @pytest.mark.parametrize(
-    "figure",
+    "question",
+    ["Are the gloves still 10 la paire?", "Are the gloves 79 l'unité?"],
+    ids=["the smallest price, before a word that starts like litres", "the same before an apostrophe"],
+)
+def test_a_figure_without_a_real_unit_may_be_a_price(talk, question):
+    assert talk(question, ("search_products", {"words": "gloves"}), "Yes.")[0]["text"] == "Here is what I found."
+
+
+def test_a_price_like_a_postcode_is_not_confirmed_when_the_question_is_also_on_delivery(shop):
+    model = ScriptedModel(("get_delivery", {}), "It is at 12500.", "Yes, it is at 12500.")
+    conversation = Conversation(shop, model)
+    for question in ("The corded drill at 12500, do you deliver it?", "So the corded drill is at 12500?"):
+        assert conversation.ask(question)["text"] == "Here is what I found."
+
+
+@pytest.mark.parametrize(
+    "rule, sentence, kept",
     [
-        "79 today",
-        "79 now",
-        "79 incl. VAT",
-        "59 aujourd'hui",
-        "19 pièce",
-        "45 la paire",
-        "1200 balles",
-        "79 l'unité",
-        "12990 now",
+        ("L’envoi est gratuit dès 60 €.", "L'envoi est gratuit dès 60\u202f€ !", True),
+        ("Free delivery from 1\u00a0500\u00a0€.", "Free delivery from 1\u202f500 €.", True),
+        ("Free delivery, except in Corsica.", "Free delivery.", False),
+        ("Free delivery, except in Corsica.", "Delivery is free, except in Corsica.", False),
+        ("Free delivery\n(not in Corsica).", "Free delivery.", False),
+        ("Gift wrapping costs 1.50 €.", "Gift wrapping costs 150 €.", False),
+        ("Want free delivery? Spend 60 €.", "Want free delivery?", False),
+    ],
+    ids=[
+        "other signs",
+        "other spaces",
+        "limit left out",
+        "other words",
+        "brackets on the second line",
+        "figure",
+        "question",
     ],
 )
-def test_a_figure_without_a_real_unit_may_be_a_price(talk, figure):
-    for confirmation in (f"Yes, it is {figure}.", f"It is {figure}.", "Yes."):
-        answer, _ = talk(f"Is the drill {figure}?", ("search_products", {"words": "drill"}), confirmation)
-        assert "Yes" not in answer["text"] and figure.split()[0] not in answer["text"]
+def test_a_rule_of_the_shop_is_kept_only_word_for_word(shop, talk, rule, sentence, kept):
+    shop.info = rule
+    assert talk("Hello", f"Hi. {sentence}")[0]["text"] == (f"Hi. {sentence}" if kept else "Hi.")
 
 
 @pytest.mark.parametrize(
-    "confirmation", ["You are right.", "That is correct.", "Effectivement.", "C'est bien cela.", "C'est ça."]
+    "question",
+    ["I drill 9 planks in a row, is it ok?", "Is it ok for 120 m²?"],
+    ids=["a small number", "a measure"],
 )
-def test_other_ways_to_say_yes(talk, confirmation):
-    assert (
-        talk("The corded drill is 49 €?", ("search_products", {"words": "drill"}), confirmation)[0]["text"]
-        == "Here is what I found."
+def test_a_figure_that_is_not_a_price_can_be_confirmed(talk, question):
+    assert talk(question, "Yes, it is.")[0]["text"] == "Yes, it is."
+
+
+def test_a_budget_checked_for_one_product_confirms_no_price_of_another(talk):
+    answer, _ = talk(
+        "Is the cordless drill 100 €?",
+        ("search_products", {"words": "corded drill", "max_price": 100}),
+        ("search_products", {"words": "cordless drill"}),
+        "Yes.",
     )
-
-
-def test_a_postcode_is_accepted_once_the_delivery_tool_was_used_for_it(talk):
-    for step, expected in (
-        ([("get_delivery", {"postcode": "35200"})], "Le 35200 est bien desservi."),
-        ([], "I found no answer in the catalogue."),
-    ):
-        assert talk("Livrez-vous à Rennes, 35200 ?", *step, "Le 35200 est bien desservi.")[0]["text"] == expected
-    assert (
-        talk("Do you deliver to M7 4BT?", ("get_delivery", {"postcode": "M7 4BT"}), "Yes, to M7 4BT.")[0]["text"]
-        == "Yes, to M7 4BT."
-    )
-
-
-@pytest.mark.parametrize(
-    "sentence", ["La livraison est offerte à partir de 80 €.", "Les frais de port sont offerts dès 80 €."]
-)
-def test_the_free_delivery_of_the_shop_in_other_words(shop, talk, sentence):
-    shop.info = "Livraison gratuite à partir de 80 €."
-    assert talk("Livraison ?", sentence)[0]["text"] == sentence
-    for wrong in (sentence.replace("80", "50"), "La livraison est offerte.", "Les frais de port sont offerts."):
-        assert talk("Livraison ?", wrong)[0]["text"] == "I found no answer in the catalogue."
+    assert answer["text"] == "Here is what I found."
 
 
 def test_yes_remains_possible_when_there_is_no_price_to_confirm(talk):
-    assert talk("I drill 3 planks in a row, is it ok?", "Yes, it is.")[0]["text"] == "Yes, it is."
     answer, _ = talk(
-        "Is it fine for 15 km a day, delivered to 69003?",
-        ("get_delivery", {"postcode": "69003"}),
-        "Yes, it is. For 15\u202fkm, take the light one. They ship to 69003 too.",
+        "Is it fine for 15 km a day?",
+        "Yes, it is. For 15\u202fkm, take the light one.",
     )
-    assert answer["text"] == "Yes, it is. For 15\u202fkm, take the light one. They ship to 69003 too."
+    assert answer["text"] == "Yes, it is. For 15\u202fkm, take the light one."
     answer, _ = talk(
         "A drill for 100 €?",
         ("search_products", {"words": "corded drill", "max_price": 100}),
         "Yes, the Corded drill [P1] draws 600 W.",
     )
-    assert answer["text"] == "Yes, the Corded drill draws 600 W."
+    assert answer["text"].split("\n")[0] == "Yes, the Corded drill draws 600 W."
 
 
 def test_the_ai_can_only_say_within_your_budget_when_the_program_checked(talk):
-    for question, budget, expected in (
-        ("A drill for 100 €?", 100, "The Corded drill is within your budget."),
-        ("A drill for 5 €?", 5, "Here is what I found."),
-        ("A drill for 50 €?", 500, "Here is what I found."),
+    for question, budget, is_said in (
+        ("A drill for 100 €?", 100, True),
+        ("A drill for 5 €?", 5, False),
+        ("A drill for 50 €?", 500, False),
     ):  # the AI changed the budget
         answer, _ = talk(
             question,
             ("search_products", {"words": "corded drill", "max_price": budget}),
             "The Corded drill [P1] is within your budget.",
         )
-        assert answer["text"] == expected
+        assert ("The Corded drill is within your budget." in answer["text"]) == is_said
+
+
+@pytest.mark.parametrize(
+    "claim, kept",
+    [
+        ("The Corded drill [P1] does not exceed your budget.", True),
+        ("The Cordless drill 18V [P3] will not exceed your budget.", False),
+        ("La Cordless drill 18V [P3] ne dépasse pas votre budget.", False),
+        ("No, the Cordless drill 18V [P3] is above your budget.", True),
+        ("The Corded drill [P1] and the Old drill [P2] together fit your budget.", False),
+    ],
+    ids=["checked", "not checked", "in French", "above", "a sum that nobody added up"],
+)
+def test_a_budget_is_checked_in_each_form_of_the_claim(shop, claim, kept):
+    model = ScriptedModel(
+        ("search_products", {"category": "Drills", "max_price": 100}),
+        ("get_product", {"reference": "Cordless drill 18V"}),
+        claim,
+    )
+    conversation = Conversation(shop, model)
+    conversation.ask("A drill for 100 €?")
+    assert [reason is None for _, reason in conversation.checked] == [kept]
+
+
+@pytest.mark.parametrize(
+    "said, left",
+    [
+        ("Yes, it is. It costs 99 €.", "Here is what I found."),
+        ("Yes. It runs on 18V. It costs 99 €.", "Yes. It runs on 18V."),
+    ],
+    ids=["before what was removed", "before what stays"],
+)
+def test_a_yes_goes_with_the_sentence_that_it_confirms(talk, said, left):
+    assert talk("Is it any good?", ("search_products", {"words": "drill"}), said)[0]["text"] == left
 
 
 def test_what_follows_a_product_that_does_not_exist_is_removed_too(talk):
@@ -289,15 +439,113 @@ def test_what_follows_a_product_that_does_not_exist_is_removed_too(talk):
 
 
 def test_personal_details_are_hidden_from_the_ai(talk):
-    _, sent = talk(
-        "I am ann@example.com, +33 (0)6 12 34 56 78, 07911 123456, card 4111 1111 1111 1111. Do you have A1?", "Yes."
-    )
-    assert not any(detail in sent for detail in ("ann@", "12 34", "123456", "4111"))
-    assert "Do you have A1?" in sent
+    _, sent = talk("I am ann@example.com do you have A1?", "Yes.")
+    assert "I am [e-mail hidden] do you have A1?" in sent
+
+
+@pytest.mark.parametrize(
+    "written, label",
+    [
+        ("4111 1111 1111 1111", "[number hidden]"),
+        ("4111111111111111", "[number hidden]"),
+        ("4111-1111-1111-1111", "[number hidden]"),
+        ("4111\u00a01111\u00a01111\u00a01111", "[number hidden]"),
+        ("+33 (0)6 12 34 56 78", "[phone hidden]"),
+        ("(+33) 6 12 34 56 78", "[phone hidden]"),
+        ("06 12 34 56 78", "[phone hidden]"),
+        ("0612345678", "[phone hidden]"),
+        ("06\u202f12\u202f34\u202f56\u202f78", "[phone hidden]"),
+        ("06/12/34/56/78", "[phone hidden]"),
+        ("07700 900123", "[phone hidden]"),
+        ("07700 900 123", "[phone hidden]"),
+        ("020 79460018", "[phone hidden]"),
+        ("(020) 7946 0018", "[phone hidden]"),
+        ("0121 496 0018", "[phone hidden]"),
+        ("0152 2881 7386", "[phone hidden]"),
+        ("(212) 555-0147", "[phone hidden]"),
+        ("212-555-0147", "[phone hidden]"),
+        ("GB82 WEST 1234 5698 7654 32", "[bank account number hidden]"),
+        ("BE68 5390 0754 7034", "[bank account number hidden]"),
+        ("CH93 0076 2011 6238 A295 7", "[bank account number hidden]"),
+        ("fr14 2004 1010 0505 0001 3m02 606", "[bank account number hidden]"),
+        ("fr1420041010050500013m02606", "[bank account number hidden]"),
+        ("RO49AAAA1B31007593840000", "[bank account number hidden]"),
+    ],
+    ids=[
+        "card",
+        "card without spaces",
+        "card with dashes",
+        "card with no-break spaces",
+        "with a country code",
+        "with a country code between parentheses",
+        "French",
+        "French without spaces",
+        "French with no-break spaces",
+        "French with slashes",
+        "British in two groups",
+        "British in three groups",
+        "British, London in two groups",
+        "British, London between parentheses",
+        "British, a large city",
+        "German mobile",
+        "American",
+        "American with dashes",
+        "IBAN with the letters of the bank",
+        "IBAN of Belgium, the only one with three groups of four digits",
+        "IBAN with a letter after three groups of digits, and one digit at its end",
+        "IBAN in small letters",
+        "IBAN in small letters without spaces",
+        "IBAN with letters among its digits",
+    ],
+)
+def test_each_usual_form_of_a_personal_number_is_hidden(written, label):
+    assert hide_personal(f"I am at {written} do you have A1?") == f"I am at {label} do you have A1?"
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        "120 x 60 x 75 cm",
+        "AB12 en 36 38 40 42 44",
+        "05/01/2026 10:30",
+        "05-01-2026 10:30",
+        "LR44 AG13 SR44 A76 CR2032",
+        "MT07 2018 2019 2020",
+        "1\u202f234\u202f567,89 €",
+        "order 100045678",
+        "2125550123",
+        "012345678905",
+        "AB12 CADRE ALU TAILLE 54",
+        "PL18 PERCEUSE SANS FIL 18V 2 BATTERIES 4AH 10482913",
+    ],
+    ids=[
+        "a size",
+        "a part number and a range of sizes",
+        "a date with its hour",
+        "a date with dashes and its hour",
+        "the names of two batteries",
+        "a motorbike and its years",
+        "a price",
+        "an order number",
+        "a part number of ten digits",
+        "a bar code of twelve digits",
+        "a title in capitals",
+        "a title in capitals with many digits",
+    ],
+)
+def test_the_numbers_of_a_shop_are_not_taken_for_personal_details(written):
+    assert hide_personal(f"Do you have {written} in stock?") == f"Do you have {written} in stock?"
+
+
+def test_a_text_made_to_be_slow_is_read_at_once():
+    text = f"ab12{'aa1' * 9}b " * 600  # 20,000 signs; two seconds when a pattern can read a digit in several ways
+    started = time.perf_counter()
+    assert hide_personal(text) == text
+    assert time.perf_counter() - started < 0.5  # a few milliseconds
 
 
 def test_the_cheapest_cannot_be_called_the_most_expensive(talk):
-    for claim in ("the most expensive drill", "cheaper than in any other shop"):
+    for claim in ("the most expensive drill", "cheaper than in any other shop", "the cheapest on the market"):
         answer, _ = talk(
             "Cheapest drill?",
             ("search_products", {"words": "drill", "order": "cheapest_first"}),

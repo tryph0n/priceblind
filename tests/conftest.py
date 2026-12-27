@@ -33,7 +33,7 @@ A7,Made-to-measure gate,"Steel",Gates,,,,,777.77
 
 
 class ScriptedModel:
-    """Plays a list of steps: a text, or (tool, arguments). Keeps everything it was sent."""
+    """Plays a list of steps: a text, (tool, arguments), or an error to raise. Keeps everything it was sent."""
 
     def __init__(self, *steps):
         self.steps, self.sent = list(steps), []
@@ -41,6 +41,8 @@ class ScriptedModel:
     def __call__(self, model, messages, tools):
         self.sent.append(json.dumps([messages, tools], ensure_ascii=False))
         step = self.steps.pop(0)
+        if isinstance(step, Exception):
+            raise step
         if isinstance(step, str):
             return {"role": "assistant", "content": step}, (0, 0)
         name, arguments = step
@@ -48,18 +50,28 @@ class ScriptedModel:
         return {"role": "assistant", "content": None, "tool_calls": [call]}, (0, 0)
 
 
+def shop_in(folder, catalog):
+    (folder / "shop.toml").write_text(SETTINGS, encoding="utf-8")
+    (folder / "catalog.csv").write_text(catalog, encoding="utf-8")
+    return Shop(folder / "shop.toml")
+
+
 @pytest.fixture
 def shop(tmp_path):
-    (tmp_path / "shop.toml").write_text(SETTINGS, encoding="utf-8")
-    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
-    return Shop(tmp_path / "shop.toml")
+    return shop_in(tmp_path, CATALOG)
+
+
+@pytest.fixture
+def open_shop(tmp_path_factory):
+    """Open the test shop on another catalogue. It has its own folder: a shop reads its file again when it changes."""
+    return lambda catalog: shop_in(tmp_path_factory.mktemp("shop"), catalog)
 
 
 @pytest.fixture
 def talk(shop):
     """Ask one question to a scripted model. Return the answer and everything the model was sent."""
 
-    def run(question, *steps):
+    def run(question, *steps, shop=shop):
         model = ScriptedModel(*steps)
         return Conversation(shop, model).ask(question), "\n".join(model.sent)
 

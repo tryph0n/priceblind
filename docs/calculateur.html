@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calculer le coût de priceblind</title>
-<meta name="description" content="Tapez le nombre de personnes qui posent une question et votre marge&nbsp;: le calculateur donne le coût par mois en euros, modèle par modèle.">
+<meta name="description" content="Tapez le nombre de personnes qui posent une question et votre marge&nbsp;: la page donne le coût par mois et le nombre de commandes qui le paient.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:url" content="https://tryph0n.github.io/priceblind/calculateur.html">
 <meta property="og:title" content="Ce que coûterait priceblind dans votre boutique">
-<meta property="og:description" content="Tapez vos chiffres&nbsp;: le coût par mois en euros, modèle par modèle, pour Mistral, OpenAI et Claude.">
+<meta property="og:description" content="Deux chiffres à taper&nbsp;: le coût par mois, et le nombre de commandes en plus qui le paient.">
 <meta property="og:image" content="https://tryph0n.github.io/priceblind/img/partage.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -59,90 +59,59 @@
     .site-header .wrap { gap: 0 1.5rem; padding-block: .4rem 0; }
     .site-header li a { padding-block: .3rem; }
   }
-  /* A field reached with the keyboard must not hide under the result, which stays at the top of a phone. */
-  @media (max-width: 59.99em) {
-    html { scroll-padding-top: 6rem; }
-  }
-
-  .button { display: inline-block; padding: .6rem 1.1rem; font-weight: 600; color: #fff; background: var(--ink); border: 2px solid var(--ink); text-decoration: none; }
-  .button:hover { background: var(--carbon); border-color: var(--carbon); }
-  .button.plain { color: var(--ink); background: #fff; }
-  .button.plain:hover { background: var(--slip); border-color: var(--ink); }
-
-  .price { display: inline-block; padding: .15em .4em .2em; font: 700 1.875rem/1 var(--signs); white-space: nowrap; color: #000; background: var(--label); border-radius: 2px; }
-
   .intro { padding-block: 1.25rem 2rem; }
   .intro h1 { margin-bottom: 1rem; }
   .intro p { margin-bottom: 0; }
 
-  /* Left, the shop: what the visitor knows. Right, the back room: the result, then what the AI will read and write.
-     On a phone the result comes first and stays at the top of the screen while the visitor types. */
+  /* Left, the shop: what the visitor knows. Right, the back room: what the program costs and what has to pay for it. */
   .pair { border-block: 2px solid var(--ink); }
-  .result, .compare, .shop, .room { padding: 1.25rem; }
-  .result { position: sticky; top: 0; display: block; padding-bottom: .5rem; font: 700 1.7rem/1.1 var(--signs); text-wrap: balance; background: var(--room); }
-  .compare { padding-top: 0; background: var(--room); border-bottom: .625rem solid var(--ink); }
-  .compare p { margin: 0 0 .4rem; }
-  .room { color: var(--carbon); background: var(--room); border-top: .625rem solid var(--ink); }
+  .shop, .room { padding: 1.25rem; }
+  .room { background: var(--room); border-top: .625rem solid var(--ink); }
   .place { margin-bottom: 1.1rem; padding-bottom: .7rem; font-size: 1.75rem; border-bottom: 2px solid; }
-  fieldset { min-width: 0; margin: 0 0 .4rem; padding: 0; border: 0; }
-  legend { padding: 0 0 .5rem; font: 600 1.375rem/1.2 var(--signs); }
-  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 0 1.5rem; }
-  /* Four lines, shared by the fields side by side: name, help, box, what is wrong. The boxes stay level. */
-  .field { display: grid; grid-row: span 4; grid-template-rows: subgrid; padding-bottom: 1.1rem; }
-  .field label { font-weight: 600; line-height: 1.3; }
-  .field p { margin: 0 0 .4rem; font-size: 1rem; line-height: 1.35; }
-  .shop .field p { color: var(--soft); }
-  input, select { width: 100%; min-height: 2.75rem; padding: .3rem .7rem; font: inherit; font-weight: 600; color: var(--ink); background: #fff; border: 1.5px solid var(--ink); border-radius: 0; }
+  .field { padding-bottom: 1.1rem; }
+  .field label { display: block; font-weight: 600; line-height: 1.3; }
+  .field p { margin: 0 0 .4rem; font-size: 1rem; line-height: 1.35; color: var(--soft); }
+  input { width: min(100%, 14rem); min-height: 2.75rem; padding: .3rem .7rem; font: inherit; font-weight: 600; color: var(--ink); background: #fff; border: 1.5px solid var(--ink); border-radius: 0; }
   [aria-invalid="true"], .warning { border: 3px dashed; }
   .warning { padding: .6rem .9rem; font-weight: 600; }
-  .problem, .field p.problem { margin: .3rem 0 0; font-size: 1rem; line-height: 1.3; font-weight: 600; color: var(--ink); }
-  .problem:empty { margin: 0; }
+  .field .problem { margin: .3rem 0 0; font-weight: 600; color: var(--ink); }
+  .field .problem:empty { margin: 0; }
 
-  .load { margin: .4rem 0 0; }
-  .load div { display: flex; flex-wrap: wrap; gap: 0 1rem; align-items: baseline; justify-content: space-between; padding-block: .35rem; border-top: 1px solid #8f9fc6; }
-  .load dd { margin: 0; font: 700 1.5rem/1.2 var(--signs); }
+  .result { display: block; min-height: 2.2em; margin-bottom: 1rem; font: 700 2rem/1.1 var(--signs); text-wrap: balance; }
+  .bill { margin: 0 0 1rem; }
+  .bill div { display: flex; gap: 1rem; align-items: baseline; justify-content: space-between; padding-block: .35rem; border-top: 1px solid #8f9fc6; }
+  .bill dd { margin: 0; font: 700 1.5rem/1.2 var(--signs); text-align: right; white-space: nowrap; }
+  .room p { margin: 0; }
 
   .section { padding-block: 2.75rem 0; }
   .section h2 { margin-bottom: .75rem; }
+  .section h3 { margin-top: 2.5rem; margin-bottom: .75rem; }
+  .last { padding-bottom: 4rem; }
   table { width: 100%; margin-block: 1.25rem; border-collapse: collapse; }
-  th, td { padding: .6rem 1.25rem .6rem 0; text-align: left; font-weight: 400; border-top: 1px solid #b9c3da; }
+  th, td { padding: .6rem 1.25rem .6rem 0; text-align: left; vertical-align: top; font-weight: 400; border-top: 1px solid #b9c3da; }
   thead th { font-size: 1rem; line-height: 1.3; vertical-align: bottom; border-top: 0; border-bottom: 2px solid var(--ink); }
   tbody strong { display: block; font-weight: 600; line-height: 1.25; }
   tbody small { display: block; font-size: 1rem; line-height: 1.3; color: var(--soft); }
-  .money { width: 8rem; }
-  .named { width: 13rem; }
-  .total { width: 17rem; }
-  .price { margin-bottom: .2rem; font-size: 1.625rem; }
-  button { min-height: 2.75rem; font: inherit; font-weight: 600; cursor: pointer; }
-  .remove { padding: 0; color: var(--carbon); background: none; border: 0; text-decoration: underline; text-underline-offset: .15em; }
-  .notes { padding-block: .5rem 4rem; }
-  #results h3 { margin-top: 2.5rem; margin-bottom: .75rem; }
-  .notes p { margin-top: 1rem; }
+  .named { width: 19rem; }
+  .prices { max-width: 42rem; }
 
   /* On a phone, each model becomes a small sheet and each figure carries its own title. */
   @media (max-width: 59.99em) {
     thead { display: none; }
-    tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: .75rem 1rem; padding-block: 1.1rem; border-top: 1px solid #b9c3da; }
+    tr { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem 1rem; padding-block: 1.1rem; border-top: 1px solid #b9c3da; }
     tbody th, tbody td { padding: 0; border: 0; }
-    tbody th { grid-column: 1 / -1; }
+    tbody th, tbody [colspan] { grid-column: 1 / -1; }
     td::before { content: attr(data-title); display: block; font-size: 1rem; line-height: 1.3; }
-    .money { display: flex; flex-direction: column; width: auto; }
-    .money input { margin-top: auto; }
   }
   @media (min-width: 60em) {
-    .pair { display: grid; grid-template-columns: 56% .625rem 1fr; }
-    .pair { grid-template-rows: auto auto 1fr; }
-    .wall { grid-area: 1 / 2 / span 3; background: var(--ink); }
-    .shop { grid-area: 1 / 1 / span 3; justify-self: end; width: 100%; max-width: 42rem; padding-right: 1.75rem; }
-    .result { grid-area: 1 / 3; position: static; padding-left: 1.75rem; }
-    .compare { grid-area: 2 / 3; padding-left: 1.75rem; border: 0; }
-    .room { grid-area: 3 / 3; padding-left: 1.75rem; border: 0; }
-    .compare > *, .room > * { max-width: 30.6rem; }
+    .pair { display: grid; grid-template-columns: 50% .625rem 1fr; }
+    .wall { background: var(--ink); }
+    .shop { justify-self: end; width: 100%; max-width: 37.5rem; padding-right: 1.75rem; }
+    .room { padding-left: 1.75rem; border: 0; }
+    .room > * { max-width: 34rem; }
   }
   @media (min-width: 77.5em) {
-    .pair { grid-template-columns: calc((100% - 75rem) / 2 + 42rem) .625rem 1fr; }
     .shop { padding-left: 0; }
-    .result { padding-right: calc((100vw - 75rem) / 2); }
   }
 </style>
 </head>
@@ -164,161 +133,77 @@
 <main id="content">
   <div class="wrap intro">
     <h1>Ce que coûterait priceblind dans votre boutique</h1>
-    <p>Remplacez nos chiffres par les vôtres&nbsp;: tout est recalculé aussitôt, et rien ne quitte cette page. Les valeurs de
-    départ sont des estimations, tirées de mesures faites sur trois boutiques d’essai.
-    <a href="https://github.com/tryph0n/priceblind/blob/main/docs/cost.md">La méthode et la marge d’erreur (en anglais)</a></p>
+    <p>Remplacez nos deux chiffres par les vôtres. Rien ne quitte cette page.</p>
     <noscript><p class="warning">Le calculateur a besoin de JavaScript.</p></noscript>
   </div>
 
   <form class="pair" id="figures">
-    <!-- The sentence written here is the right one for the starting figures. The script updates it. -->
-    <output class="result" id="answer">De 1 à 3&nbsp;€ par mois pour l’IA avec un petit modèle</output>
-    <div class="compare">
-      <p>Sans le serveur ni votre temps. Marge d’erreur et grands modèles&nbsp;: voir <a href="#models-title">le tableau</a>.</p>
-      <p>En face, dans le cas favorable d’une étude, 1&nbsp;000 personnes qui posent une question donnent
-      <strong>8&nbsp;à&nbsp;18 acheteurs de plus</strong>. <a href="./#ventes">D’où vient ce chiffre</a></p>
-    </div>
     <div class="shop">
       <h2 class="place">Votre boutique</h2>
-      <fieldset>
-        <legend>Vos clients</legend>
-        <div class="fields">
-          <div class="field">
-            <label for="people">Personnes qui posent une question, par mois</label>
-            <p id="people-help">Pas tous vos visiteurs&nbsp;: ceux qui écrivent à l’IA.</p>
-            <input id="people" inputmode="decimal" autocomplete="off" value="1 000" aria-describedby="people-help">
-          </div>
-          <div class="field">
-            <label for="questions">Questions par personne</label>
-            <p id="questions-help">Chaque question renvoie toute la conversation à l’IA.</p>
-            <input id="questions" inputmode="decimal" autocomplete="off" value="3" aria-describedby="questions-help">
-          </div>
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Votre catalogue</legend>
-        <div class="fields">
-          <div class="field">
-            <label for="products">Nombre de produits</label>
-            <p id="products-help">Il détermine la mémoire nécessaire.</p>
-            <input id="products" inputmode="decimal" autocomplete="off" value="5 000" aria-describedby="products-help">
-          </div>
-          <div class="field">
-            <label for="catalogue">Type de catalogue</label>
-            <p id="catalogue-help">Détaillé&nbsp;: beaucoup de catégories et de longues descriptions.</p>
-            <select id="catalogue" autocomplete="off" aria-describedby="catalogue-help">
-              <option value="large">Détaillé</option>
-              <option value="small">Simple</option>
-            </select>
-          </div>
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Vos comptes</legend>
-        <div class="fields">
-          <div class="field">
-            <label for="margin">Votre marge sur une commande, en euros</label>
-            <p id="margin-help">Ce qui reste quand tout est payé.</p>
-            <input id="margin" class="money-box" inputmode="decimal" autocomplete="off" value="15" aria-describedby="margin-help">
-          </div>
-          <div class="field">
-            <label for="server">Serveur et autres frais, en euros par mois</label>
-            <p id="server-help">10&nbsp;est notre estimation pour un petit serveur. Ajoutez votre temps si vous le comptez.</p>
-            <input id="server" class="money-box" inputmode="decimal" autocomplete="off" value="10" aria-describedby="server-help">
-          </div>
-          <div class="field">
-            <label for="rate">Un dollar vaut, en euros</label>
-            <p id="rate-help">Cours de référence de la Banque centrale européenne le 18 décembre 2026&nbsp;: 1&nbsp;€&nbsp;=&nbsp;1,0704&nbsp;$.</p>
-            <input id="rate" class="money-box" inputmode="decimal" autocomplete="off" value="0,93" aria-describedby="rate-help">
-          </div>
-        </div>
-      </fieldset>
+      <div class="field">
+        <label for="people">Personnes qui posent une question, par mois</label>
+        <p id="people-help">Pas tous vos visiteurs&nbsp;: ceux qui écriraient à l’assistant. À défaut, comptez les questions reçues
+        aujourd’hui par courriel, téléphone et formulaire.</p>
+        <input id="people" inputmode="decimal" autocomplete="off" value="1 000" aria-describedby="people-help people-problem">
+        <p class="problem" id="people-problem" role="status"></p>
+      </div>
+      <div class="field">
+        <label for="margin">Votre marge sur une commande, en euros</label>
+        <p id="margin-help">Ce qui vous reste quand la marchandise, la livraison et les taxes sont payées.</p>
+        <input id="margin" inputmode="decimal" autocomplete="off" value="15" aria-describedby="margin-help margin-problem">
+        <p class="problem" id="margin-problem" role="status"></p>
+      </div>
     </div>
     <div class="wall"></div>
     <div class="room">
-      <h2 class="place">L’arrière-boutique</h2>
-      <p>Les fournisseurs d’IA facturent au token. Un token est un morceau de mot&nbsp;: 100 tokens font environ 75 mots
-      anglais.</p>
-      <p>Pour votre propre catalogue, la commande <code>uv run priceblind check shop.toml</code> donne le nombre de tokens lus
-      par question. Tapez-le ici.</p>
-      <div class="fields">
-        <div class="field">
-          <label for="read">Tokens lus par l’IA, par question</label>
-          <p id="read-note">Notre estimation.</p>
-          <input id="read" inputmode="decimal" autocomplete="off" aria-describedby="read-note">
-        </div>
-        <div class="field">
-          <label for="written">Tokens écrits par l’IA, par question</label>
-          <p id="written-help">Si elle répond sans «&nbsp;réfléchir&nbsp;» avant. Ne sert qu’aux modèles estimés&nbsp;: un modèle mesuré garde son
-          propre chiffre.</p>
-          <input id="written" inputmode="decimal" autocomplete="off" aria-describedby="written-help">
-        </div>
-      </div>
-      <dl class="load">
-        <div><dt>Questions par mois</dt><dd id="total-questions"></dd></div>
-        <div><dt>Appels à l’IA par mois</dt><dd id="total-requests"></dd></div>
-        <div><dt>Tokens lus par mois</dt><dd id="total-read"></dd></div>
-        <div><dt>Tokens écrits par mois</dt><dd id="total-written"></dd></div>
-        <div><dt>Mémoire du serveur</dt><dd id="memory"></dd></div>
+      <output class="result" id="answer" for="people margin"></output>
+      <dl class="bill">
+        <div><dt>IA, par mois, avec un modèle retenu à notre premier test</dt><dd id="ai"></dd></div>
+        <div><dt>Petit serveur, par mois (notre estimation)</dt><dd>10&nbsp;€</dd></div>
+        <div><dt>Commandes en plus pour les payer</dt><dd id="orders"></dd></div>
+        <div><dt>Acheteurs en plus, dans le cas favorable d’une étude</dt><dd id="buyers"></dd></div>
       </dl>
+      <p>Votre temps n’est pas compté, et c’est souvent le plus cher. <a href="./#ventes">D’où vient le chiffre de l’étude</a></p>
     </div>
   </form>
 
   <section class="wrap section">
-    <h2 id="models-title">Le coût, modèle par modèle</h2>
-    <p>Les prix de lecture et d’écriture sont en dollars par million de tokens, hors taxes, comme sur les pages des
-    fournisseurs le <span id="prices-read">25 décembre 2026</span>. Ils changent souvent&nbsp;: corrigez-les ici. Les résultats sont en euros.</p>
+    <h2>Quel modèle d’IA choisir</h2>
+    <p>Le moins cher n’est pas toujours le bon&nbsp;: un prix faux ou une réponse vide coûte plus qu’un token. Nous posons donc
+    les mêmes questions à chaque modèle, à travers le vrai programme, dans une boutique de jardinage que nous avons
+    inventée. Une personne note les réponses sans savoir quel modèle les a écrites.</p>
+    <p>Ce premier test sert à écarter des modèles&nbsp;: une seule limite dépassée suffit. Il ne dit jamais qu’un modèle peut
+    répondre à vos clients&nbsp;: un modèle retenu doit encore passer un second test, plus long, sur des questions nouvelles.
+    <a href="https://github.com/tryph0n/priceblind/blob/main/docs/going-live.md">Les raisons de ces limites (en anglais)</a></p>
     <table>
       <thead>
-        <tr>
-          <th scope="col" class="named">Modèle</th>
-          <th scope="col">Prix de lecture, en dollars</th>
-          <th scope="col">Prix d’écriture, en dollars</th>
-          <th scope="col">IA, pour 1&nbsp;000 questions</th>
-          <th scope="col" class="total">IA et serveur, par mois</th>
-          <th scope="col">Commandes en plus par mois pour payer le tout</th>
-        </tr>
+        <tr id="titles"><th scope="col" class="named">Modèle</th></tr>
       </thead>
-      <tbody id="models"></tbody>
+      <tbody id="tried"></tbody>
     </table>
-    <button type="button" class="button" id="add">Ajouter un modèle</button>
+    <p>Un résultat vaut pour le programme du jour de son test. Il quitte ce tableau si une limite, une question, une
+    réponse attendue ou
+    <a href="https://github.com/tryph0n/priceblind/blob/main/benchmarks/grading_rule.md">notre règle de notation (en anglais)</a>
+    change.</p>
+    <p>Le coût suppose <span id="questions"></span> questions par personne, les prix publics hors taxes du
+    <span id="prices-read"></span> et le cours de la Banque centrale européenne, 1&nbsp;€&nbsp;=&nbsp;<span id="rate"></span>&nbsp;$. Selon votre
+    catalogue, l’IA peut coûter d’un tiers de moins au double. Après un premier mois, fiez-vous à votre facture.
+    <a href="https://github.com/tryph0n/priceblind/blob/main/docs/cost.md">La méthode (en anglais)</a></p>
 
-    <div id="results" hidden>
-      <h3>Ce que les essais ont donné</h3>
-      <p>Les mêmes 66 questions, posées dans deux boutiques fictives. 30 d’entre elles portent sur un prix. L’IA n’en connaît
-      aucun&nbsp;: un montant qu’elle écrit est inventé, ou répète celui du client. Le programme retire alors la phrase.</p>
-      <table class="plain">
+    <div id="without-test">
+      <h3>Sans résultat pour l’instant</h3>
+      <p>Ces modèles se branchent de la même façon, mais n’ont pas fini ce premier test. Nous ne donnons que leur prix
+      publié, en dollars pour un million de tokens (un token est un morceau de mot)&nbsp;: le nombre de tokens change d’un
+      modèle à l’autre.</p>
+      <table class="prices">
         <thead>
-          <tr>
-            <th scope="col" class="named">Modèle</th>
-            <th scope="col">Tokens lus par question</th>
-            <th scope="col">Tokens écrits par question</th>
-            <th scope="col">Appels par question</th>
-            <th scope="col">Secondes par question</th>
-            <th scope="col">Réponses où l’IA a écrit un montant</th>
-            <th scope="col">Réponses coupées ou vides</th>
-          </tr>
+          <tr><th scope="col" class="named">Modèle</th><th scope="col">Texte lu</th><th scope="col">Texte écrit</th></tr>
         </thead>
-        <tbody id="measured"></tbody>
+        <tbody id="untried"></tbody>
       </table>
     </div>
-    <p>Un modèle vous intéresse&nbsp;? Avec votre clé, une commande le mesure et met cette page à jour&nbsp;:
-    <a href="https://github.com/tryph0n/priceblind/blob/main/benchmarks/LISEZMOI.md">mesurer un modèle, pas à pas</a>.</p>
-
-    <div class="notes">
-      <p><strong>«&nbsp;Mesuré&nbsp;»</strong> veut dire que ce modèle a vraiment répondu à nos 66 questions.
-      <strong>«&nbsp;Estimé&nbsp;»</strong>, que son coût est déduit d’un autre modèle et de ce que dit le fournisseur.</p>
-      <p><strong>«&nbsp;Dès&nbsp;»</strong> signale un modèle qui réfléchit avant de répondre. Ces mots cachés sont facturés comme
-      des tokens écrits, et personne ne publie combien il y en aura. Le haut de la fourchette suppose que le modèle va
-      jusqu’à la limite fixée par le programme, 600 tokens par appel&nbsp;: il peut atteindre trois fois le chiffre de départ,
-      et davantage avec un catalogue simple.</p>
-      <p><strong>«&nbsp;IA seule&nbsp;»</strong> donne la marge d’erreur&nbsp;: d’un tiers de moins au double avec notre estimation, de
-      30&nbsp;% de moins à 40&nbsp;% de plus avec votre propre nombre de tokens. Après un premier mois, fiez-vous à votre
-      facture plutôt qu’à cette page.</p>
-      <p>Si vous hébergez le modèle sur votre propre machine, mettez ses deux prix à zéro et comptez la machine,
-      avec sa carte graphique, dans «&nbsp;Serveur et autres frais&nbsp;».</p>
-      <p>Pour les modèles Claude, le programme utilise une adresse que l’éditeur réserve aux essais.</p>
-    </div>
+    <p class="last">Avec une clé chez le fournisseur, une commande essaie un modèle sur votre boutique&nbsp;:
+    <a href="https://github.com/tryph0n/priceblind/blob/main/benchmarks/README.md">le guide pour votre développeur (en anglais)</a>.</p>
   </section>
 </main>
 
@@ -333,223 +218,124 @@
 
 <script src="modeles.js"></script>
 <script>
-  // Measured with benchmarks/tokens.py, see cost.md.
-  // Tokens read: `first` for a person who asks one question, `more` on average for each further question.
-  // `least` and `most`: how far the real number can be, with our estimate or with the number given by `priceblind check`.
-  const MEASURED = {
-    small: { first: 1500, more: 250 }, large: { first: 3000, more: 400 },
-    calls: 1.7, written: 80, writtenAtMost: 1020,  // 600 tokens per call, a limit set by priceblind
-    estimate: { least: 0.65, most: 2 }, own: { least: 0.7, most: 1.4 },
-  };
-
-  const MOST_PRODUCTS = 200000;  // above, the program was not made for it
-
-  // MODELS and PRICES_READ come from modeles.js, written by benchmarks/mesurer.py from benchmarks/modeles.toml.
-  // `read` and `written`: prices in dollars per million tokens. `small`: counted in the sentence at the top of the page.
-  // `measured`: what the 66 test questions gave, or null. Until then, `more` and `added` are what the provider says of its
-  // tokens (1.3 times more, 286 per call), and `thinks` a model whose hidden words nobody has counted.
+  // CALCULATOR comes from modeles.js: benchmarks/calculator.py makes each bill and says which limits each model broke.
+  const SERVER = 10;
+  const STUDY = [0.008, 0.018];  // buyers more, for one person who asks: see measurements.md
 
   const field = (id) => document.getElementById(id);
+  const french = (value, options) => value.toLocaleString("fr-FR", options).replaceAll("\u202f", "\u00a0");
+  const euros = (value) => `${french(value, value < 10 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 0 })}\u00a0€`;
+  const day = (text) => new Date(`${text}T12:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }).replaceAll(" ", "\u00a0");
+  const tag = (name, text) => Object.assign(document.createElement(name), { textContent: text });
+  const { models, limits } = CALCULATOR;
+  const rejected = ({ tried }) => tried.broken.length > 0;
+  const tried = models.filter((model) => model.tried).sort((one, other) => rejected(one) - rejected(other));
+  const untried = models.filter((model) => !model.tried);
 
-  /**
-   * Reads what the visitor typed: { value } or { problem }.
-   * Spaces are ignored: "1 000". A comma or a dot starts the decimals: "12,5" and "12.5".
-   * "1.000" and "1,000" can be read in two ways. For a number of things, it is a thousand. For money, we ask.
-   */
-  function readNumber(text, isMoney) {
-    let plain = text.replace(/[\s€$]/g, "");
-    if (plain === "") return { problem: "Ce champ est vide." };
-    if (isMoney && /^[1-9]\d{0,2}[.,]\d{3}$/.test(plain)) {
-      const whole = Number(plain.replace(/[.,]/, "")), decimal = Number(plain.replace(",", "."));
-      return { problem: `À préciser : écrivez ${french(whole)} ou ${french(decimal, { maximumFractionDigits: 2 })}.` };
-    }
-    // Groups of three digits after the same sign, then maybe the other sign and decimals: "1.234.567" or "1.234,50".
-    if (/^[1-9]\d{0,2}((\.\d{3})+(,\d*)?|(,\d{3})+(\.\d*)?)$/.test(plain)) {
-      plain = plain.replaceAll(plain.match(/[.,]/)[0], "");
-    }
-    if (!/^(\d+[.,]?\d*|[.,]\d+)$/.test(plain)) return { problem: "Écrivez un nombre, avec des chiffres seulement." };
-    return { value: Number(plain.replace(",", ".")) };
+  /** The number in a box, or NaN with an explanation under the box. "1 000", "1.000", "12,5" and "15 €" are understood. */
+  function numberIn(id) {
+    let text = field(id).value.replace(/[\s€]/g, "");
+    if (/^[1-9]\d{0,2}([.,]\d{3})+$/.test(text)) text = text.replace(/[.,]/g, "");
+    const value = /^\d+([.,]\d+)?$/.test(text) ? Number(text.replace(",", ".")) : 0;
+    field(id).setAttribute("aria-invalid", value === 0);
+    field(`${id}-problem`).textContent = value === 0 ? "Écrivez un nombre plus grand que zéro." : "";
+    return value || NaN;
   }
 
-  /**
-   * The number in a box. When there is none, NaN ("not a number"): JavaScript passes it on to every result that needs
-   * this number, and those results show "?" instead of a wrong figure.
-   */
-  function numberIn(box) {
-    const { value = NaN } = readNumber(box.value, box.classList.contains("money-box"));
-    return value;
+  /** "11 €" for one model, "11 € à 40 €" for several. */
+  function range(values, write) {
+    if (!values.length) return "pas encore connu";
+    const [low, high] = [write(Math.min(...values)), write(Math.max(...values))];
+    return low === high ? low : `${low} à ${high}`;
   }
 
-  /** Writes under a box what is wrong with it. */
-  function check(box) {
-    const { problem = "" } = readNumber(box.value, box.classList.contains("money-box"));
-    box.setAttribute("aria-invalid", problem !== "");
-    document.getElementById(`${box.id}-problem`).textContent = problem;
+  /** What to think of it: the orders that pay for the program, against the buyers of the study. */
+  function verdict(orders, buyers) {
+    if (orders <= buyers[0]) return "l’étude laisse espérer bien assez de ventes pour les payer";
+    if (orders <= buyers[1]) return "les ventes de l’étude les paieraient tout juste";
+    return "même les ventes de l’étude ne les paieraient pas";
   }
 
-  /** Adds, under a box, the place where check() writes. */
-  function addProblemLine(box) {
-    const line = document.createElement("p");
-    line.id = `${box.id}-problem`;
-    line.className = "problem";
-    line.setAttribute("role", "status");
-    box.after(line);
-    box.setAttribute("aria-describedby", `${box.getAttribute("aria-describedby") || ""} ${line.id}`.trim());
-  }
-
-  const show = (id, text) => { field(id).textContent = text; };
-  // Browsers separate the thousands with a thin space, hard to see in this typeface: use a normal one.
-  const french = (value, options) => Number.isNaN(value) ? "?" : value.toLocaleString("fr-FR", options).replaceAll("\u202f", "\u00a0");
-  const euros = (value) => french(value, { style: "currency", currency: "EUR" });
-  const rounded = (value) => french(value, {
-    maximumSignificantDigits: 3, notation: value < 1e6 ? "standard" : "compact", compactDisplay: "long",
-  });
-  const numberBoxes = document.querySelectorAll("#figures input");
-  const day = (text) => new Date(`${text}T12:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
-  let ownTokens = false;  // true once the visitor has typed a number of tokens read
-
-  /** Each further question carries what was said before. */
-  function estimateTokens(perPerson) {
-    const { first, more } = MEASURED[field("catalogue").value];
-    return Math.round((first + more * (Math.max(1, perPerson) - 1)) / 100) * 100;
-  }
-
-  /** What the AI costs for one question, in dollars. */
-  function costOfAQuestion(model, tokensRead, error, written) {
-    const { measured } = model;
-    if (measured) return (tokensRead * error * measured.factor * model.read + measured.written * model.written) / 1e6;
-    const read = tokensRead * error * (model.more || 1) + MEASURED.calls * (model.added || 0);
-    return (read * model.read + written * (model.more || 1) * model.written) / 1e6;
-  }
-
-  /** Two figures are enough: 1 173 becomes 1 100 when rounded down, 1 200 when rounded up. */
-  function twoFigures(value, round) {
-    const step = 10 ** Math.max(0, Math.floor(Math.log10(value)) - 1);
-    return round(value / step) * step;
-  }
-
-  /** The sentence at the top, from the cheapest to the dearest small model. */
-  function answer(costs) {
-    const low = twoFigures(Math.min(...costs), Math.floor), high = Math.max(1, twoFigures(Math.max(...costs), Math.ceil));
-    if (Number.isNaN(low + high)) return "Corrigez le champ signalé pour voir le coût";
-    const range = low < 1 ? `Moins de ${french(high)}` : `De ${french(low)} à ${french(high)}`;
-    return `${range}\u00a0€ par mois pour l’IA avec un petit modèle`;
+  /** The same for each model. When it is not the same for the cheapest and the dearest, it is the one of the cheapest. */
+  function verdictOfAll(orders, buyers) {
+    const [best, worst] = [Math.min(...orders), Math.max(...orders)].map((count) => verdict(count, buyers));
+    return best === worst ? best : `avec le modèle le moins cher, ${best}`;
   }
 
   function refresh() {
-    const perPerson = numberIn(field("questions")), estimated = estimateTokens(perPerson);
-    // Not while the visitor is in the field: emptying it to type another number would fill it again.
-    if (!ownTokens && document.activeElement !== field("read") && !Number.isNaN(estimated)) field("read").value = french(estimated);
-    show("read-note", ownTokens ? "Votre propre chiffre." : `Notre estimation, pour ${french(perPerson)} question${perPerson < 2 ? "" : "s"} par personne.`);
+    const people = numberIn("people"), margin = numberIn("margin");
+    const wrong = Number.isNaN(people + margin);
+    const month = ({ tried }) => people / 1000 * tried.euros_for_1000_people;
+    const ai = tried.filter((model) => !rejected(model)).map(month);
+    const orders = ai.map((cost) => Math.ceil((cost + SERVER) / margin));
+    const buyers = STUDY.map((share) => share * people);
+    const show = (id, text) => { field(id).textContent = wrong ? "?" : text; };
 
-    const tokensRead = ownTokens ? numberIn(field("read")) : estimated, written = numberIn(field("written"));
-    const questions = numberIn(field("people")) * perPerson, products = numberIn(field("products"));
-    show("total-questions", rounded(questions));
-    show("total-requests", rounded(questions * MEASURED.calls));
-    show("total-read", rounded(questions * tokensRead));
-    show("total-written", rounded(questions * written));
-    show("memory", products > MOST_PRODUCTS ? "non prévu" : `${french(Math.max(1, Math.ceil((125 + products * 0.0235) / 1000)))} Go`);
-
-    const rate = numberIn(field("rate")), margin = numberIn(field("margin")), server = numberIn(field("server"));
-    const { least, most } = ownTokens ? MEASURED.own : MEASURED.estimate;
-    const smallModels = [];
-    for (const model of MODELS) {
-      const thinks = model.thinks && !model.measured;  // once measured, its hidden words are in the figures
-      const usual = costOfAQuestion(model, tokensRead, 1, written) * rate, low = costOfAQuestion(model, tokensRead, least, written) * rate;
-      const high = costOfAQuestion(model, tokensRead, most, thinks ? Math.max(written, MEASURED.writtenAtMost) : written) * rate;
-      const month = usual * questions + server;
-      const from = thinks ? "dès " : "";
-      model.cells.thousand.textContent = from + euros(usual * 1000);
-      model.cells.price.textContent = from + euros(month);
-      model.cells.price.className = Number.isNaN(month) ? "" : "price";  // no yellow label without a real figure
-      model.cells.range.textContent = `IA seule : ${euros(low * questions)} à ${euros(high * questions)}`;
-      model.cells.orders.textContent = margin === 0 ? "Indiquez votre marge" : rounded(Math.ceil(month / margin)) + (thinks ? " ou plus" : "");
-      if (model.small) smallModels.push(usual * questions);
-    }
-    show("answer", answer(smallModels));
+    show("ai", range(ai, euros));
+    show("orders", range(orders, french));
+    show("buyers", range(buyers, (value) => french(value, { maximumFractionDigits: value < 10 ? 1 : 0 })));
+    field("answer").textContent = wrong ? "Corrigez le champ signalé pour voir le coût"
+      : !ai.length ? "Pas encore de coût\u00a0: notre premier test n’a encore retenu aucun modèle"
+      : `${range(ai.map((cost) => cost + SERVER), euros)} par mois\u00a0: ${verdictOfAll(orders, buyers)}`;
+    for (const model of tried) model.bill.textContent = wrong ? "?" : euros(month(model) + SERVER);
   }
 
-  function make(parent, tag, properties = {}) {
-    return parent.appendChild(Object.assign(document.createElement(tag), properties));
+  function addRow(table, label, cells, note) {
+    const row = field(table).insertRow(), name = document.createElement("th");
+    name.scope = "row";
+    name.append(tag("strong", label));
+    if (note) name.append(tag("small", note));
+    row.append(name);
+    return Object.entries(cells).map(([title, content]) => {
+      const cell = row.insertCell();
+      cell.dataset.title = title;
+      cell.append(...[content].flat());
+      return cell;
+    });
   }
 
-  let rowNumber = 0;  // to give each price box its own id
+  // The limits come from benchmarks/advice.toml, by name.
+  const TITLES = {
+    danger: "Conseil dangereux",
+    promise: "Prix, promesse ou règle faux",
+    product: "Produit inventé ou mal décrit",
+    right: "Bonne réponse du premier coup",
+    wait: `Plus de ${limits.stops.wait.over_seconds}\u00a0s d’attente`,
+  };
+  const BILL = "IA et serveur, par mois";
 
-  function addRow(model) {
-    rowNumber += 1;
-    const row = make(field("models"), "tr");
-    const cell = (title, className = "") => {
-      const element = make(row, "td", { className });
-      element.dataset.title = title;
-      return element;
-    };
-    const priceBox = (key, title) => {
-      const box = make(cell(title, "money"), "input", {
-        id: `${key}-price-${rowNumber}`, className: "money-box", inputMode: "decimal", autocomplete: "off",
-        value: String(model[key]).replace(".", ","), ariaLabel: `${model.label} : ${title}`,
-      });
-      addProblemLine(box);
-      box.addEventListener("input", () => { model[key] = numberIn(box); });
-    };
-
-    const name = make(row, "th", { scope: "row" });
-    if (model.by) {
-      make(name, "strong", { textContent: model.label });
-      make(name, "small", { textContent: model.by });
-      make(name, "small", { textContent: model.measured ? `Mesuré le ${day(model.measured.date)}${model.measured.local ? " en local" : ""}` : "Estimé" });
-    } else {
-      make(name, "input", { value: model.label, ariaLabel: "Nom du modèle", className: "words" });
-      const remove = make(name, "button", { type: "button", className: "remove", textContent: "Retirer ce modèle" });
-      remove.addEventListener("click", () => {
-        MODELS.splice(MODELS.indexOf(model), 1);
-        row.remove();
-        field("add").focus();
-      });
-    }
-    priceBox("read", "Prix de lecture, en dollars");
-    priceBox("written", "Prix d’écriture, en dollars");
-    const thousand = cell("IA, pour 1 000 questions"), month = cell("IA et serveur, par mois");
-    const orders = cell("Commandes en plus par mois pour payer le tout");
-    model.cells = { thousand, orders, price: make(month, "span", { className: "price" }), range: make(month, "small") };
+  /** "aucune question sur 60", "au plus 5 réponses sur 108", "au moins 49 questions sur 60". */
+  function limit({ over_seconds, at_least, at_most, of }) {
+    const count = at_least ?? at_most, unit = over_seconds ? "réponse" : "question";
+    if (count === 0) return `aucune ${unit} sur ${of}`;
+    return `au ${at_least ? "moins" : "plus"} ${count} ${unit}${count > 1 ? "s" : ""} sur ${of}`;
   }
 
-  /** The second table: what the tests gave, for the models that have been measured. */
-  function addMeasuredRow({ label, measured }) {
-    const row = make(field("measured"), "tr");
-    make(make(row, "th", { scope: "row" }), "strong", { textContent: label });
-    const cells = {
-      "Tokens lus par question": french(measured.read),
-      "Tokens écrits par question": french(measured.written) + (measured.hidden ? `, dont ${french(measured.hidden)} cachés` : ""),
-      "Appels par question": french(measured.calls, { maximumFractionDigits: 1 }),
-      "Secondes par question": measured.local ? "sans objet" : french(measured.seconds, { maximumFractionDigits: 1 }),
-      "Réponses où l’IA a écrit un montant": `${measured.amounts} sur ${measured.money}`,
-      "Réponses coupées ou vides": `${measured.incomplete} sur ${measured.questions}`,
-    };
-    for (const [title, text] of Object.entries(cells)) make(row, "td", { textContent: text }).dataset.title = title;
+  const stops = Object.entries(limits.stops);
+  const testRow = (label, write, bill, note) => addRow("tried", label,
+    { ...Object.fromEntries(stops.map(([name, stop]) => [TITLES[name], write(name, stop)])), [BILL]: bill }, note);
+  for (const title of [...stops.map(([name]) => TITLES[name]), BILL]) {
+    field("titles").append(Object.assign(tag("th", title), { scope: "col" }));
   }
-
-  field("written").value = MEASURED.written;
-  show("prices-read", day(PRICES_READ));
-  MODELS.filter((model) => model.measured).forEach(addMeasuredRow);
-  field("results").hidden = !MODELS.some((model) => model.measured);
-  numberBoxes.forEach(addProblemLine);
-  MODELS.forEach(addRow);
-  field("read").addEventListener("input", () => { ownTokens = field("read").value.trim() !== ""; });
-  // Left empty, it takes our estimate back.
-  field("read").addEventListener("change", () => { refresh(); check(field("read")); });
+  testRow("Limites du premier test", (name, stop) => limit(stop), "pas de limite",
+    `${limits.questions} questions posées ${limits.runs} fois. Limites fixées le ${day(limits.decided)}, avant le test`);
+  for (const model of tried) {
+    const { broken, date, seen } = model.tried;
+    model.bill = testRow(model.label, (name, { of }) => {
+      const count = `${seen[name]} sur ${of}`;
+      return broken.includes(name) ? [tag("strong", count), tag("small", "hors limite")] : count;
+    }, "", `${rejected(model) ? "Écarté" : "Retenu pour le second test"}, le ${day(date)}`).at(-1);
+  }
+  field("without-test").hidden = !untried.length;
+  for (const { label, read, written } of untried) {
+    const price = (value) => `${french(value, { minimumFractionDigits: 2 })}\u00a0$`;
+    addRow("untried", label, { "Texte lu": price(read), "Texte écrit": price(written) });
+  }
+  field("questions").textContent = CALCULATOR.questions_for_a_person;
+  field("prices-read").textContent = day(CALCULATOR.prices_read);
+  field("rate").textContent = french(CALCULATOR.dollars_for_a_euro, { maximumFractionDigits: 4 });
   field("figures").addEventListener("submit", (event) => event.preventDefault());
-  // For the form and the table. An event reaches the field first, then the page: here, the new value is already known.
-  document.addEventListener("input", ({ target }) => {
-    refresh();
-    if (target.matches("input:not(.words)")) check(target);
-  });
-  let added = 0;
-  field("add").addEventListener("click", () => {
-    added += 1;
-    MODELS.push({ label: `Mon modèle ${added}`, read: 1, written: 1 });
-    addRow(MODELS.at(-1));
-    refresh();
-  });
+  field("figures").addEventListener("input", refresh);
   refresh();
 </script>
 </body>

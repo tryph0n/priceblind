@@ -1,0 +1,187 @@
+"""Asks a question through the whole program, and keeps what cannot be found again later.
+
+It keeps facts, not figures: a count or a cost that these facts give is made by the module that reads the log.
+"""
+
+import copy
+import http.client
+import json
+import re
+import time
+import urllib.error
+from datetime import UTC, datetime
+
+from benchmarks import models
+from benchmarks.stop import Stop
+from priceblind import llm
+from priceblind.assistant import Conversation
+from priceblind.safety import to_lines
+
+# Not the fault of the model, and the next question would meet it too.
+TO_PUT_RIGHT = {
+    401: "the key is refused, check {key}",
+    402: "the account has no credit left",
+    404: "this address or this name of model does not exist, check the block in models.toml",
+    429: "the provider is too busy, or the account has no credit left",
+}
+AFTER_THE_STATUS = (json.JSONDecodeError, UnicodeDecodeError, http.client.IncompleteRead)  # a web page, a cut reply
+
+
+class Budget:
+    """The dollars that a command can spend. The longest answer is set aside before each call, not after."""
+
+    def __init__(self, limit):
+        self.limit, self.spent = limit, 0.0
+
+    def set_aside(self, worst):
+        if self.spent + worst > self.limit:
+            raise Stop(
+                f"${self.spent:.4f} of ${self.limit:g} may be spent, and the next call could cost ${worst:.4f}."
+                " Raise --limit"
+            )
+        self.spent += worst
+
+    def give_back(self, rest):
+        self.spent -= rest
+
+
+class Watched(Conversation):
+    """The program forgets a question once it is answered. This is where it hands over what it knew."""
+
+    turn = None
+
+    def write_log(self, answer, turn, seconds):
+        self.turn = turn
+
+
+class Recorder:
+    """One model in one shop. Each question starts a new conversation.
+
+    replied: this model has already given an answer in this run, so its key, its name and its options are right.
+    """
+
+    def __init__(self, shop, budget, replied=False):
+        self.shop, self.model, self.budget, self.replied = shop, shop.model, budget, replied
+        self.prices, self.tries, self.messages = models.prices(shop.model), [], []
+
+    def ask(self, question):
+        """The record of one question. A failed answer is a result too: only a Stop leaves the question unanswered."""
+        self.tries, self.messages = [], []
+        conversation, answer, error, started = Watched(self.shop, self.ask_model), None, None, time.monotonic()
+        try:
+            answer = conversation.ask(question)
+        except Stop as stop:
+            raise Stop(f"{stop}{self.say_paid()}") from None
+        except Exception as problem:  # as in server.py: whatever happened, the customer reads "not available"
+            error = (self.tries and self.tries[-1]["error"]) or describe(problem)
+        seconds = time.monotonic() - started
+        if answer:
+            answer["checked"] = conversation.checked  # each sentence of the model, those removed too
+            error = None if conversation.checked else "empty reply"
+        return {
+            "screen": "" if error else screen(answer),
+            "error": error,
+            "wait_seconds": round(seconds, 3),
+            "answer": answer,
+            "why": reasons(answer, conversation.turn) if answer else {},
+            "messages": self.messages,
+            "calls": self.tries,
+        }
+
+    def say_paid(self):
+        """The question that a stop cuts is asked again, so no answer will hold what its first calls cost."""
+        counts = [tokens for one in self.tries if (tokens := models.count_tokens(one["reply"]))]
+        cost = sum(models.dollars_billed(self.prices, tokens) for tokens in counts)
+        return f". Paid for the question that was cut, and in no answer: ${cost:.4f}" if counts else ""
+
+    def ask_model(self, model, messages, tools):
+        """What the program calls in place of `llm.ask`, around it."""
+        self.messages = copy.deepcopy(messages)
+        try:
+            answer = llm.ask(model, messages, tools, self.one_try)
+        except Stop:
+            raise
+        except Exception as error:
+            if problem := self.to_put_right(error):
+                raise Stop(f"{models.host(model)}: {problem}") from None
+            raise
+        if not models.count_tokens(self.tries[-1]["reply"]):
+            raise Stop(f"{models.host(model)} gives no number of tokens, so the cost cannot be known")
+        self.replied = True
+        return answer
+
+    def one_try(self, model, messages, tools):
+        sent = len(json.dumps([messages, tools], ensure_ascii=False).encode())  # a token is at least one byte
+        worst = models.dollars(self.prices, sent, llm.longest_answer(model))
+        self.budget.set_aside(worst)
+        this = {"started_at": now(), "seconds": 0, "status": None, "error": None, "sent": len(messages), "reply": None}
+        self.tries.append(this)
+        started = time.monotonic()
+        try:
+            reply = llm.send(model, messages, tools)
+        except urllib.error.HTTPError as error:
+            body = llm.read_body(error)
+            this |= {"status": error.code, "error": f"HTTP {error.code}, {llm.error_codes(body)}"}
+            if error.code < 500:  # nobody bills a refusal. Behind a gateway that gave up, a model can have answered
+                self.budget.give_back(worst)
+            raise
+        except Exception as error:  # the provider may bill an answer that came too late: nothing is given back
+            this |= {"status": 200 if isinstance(error, AFTER_THE_STATUS) else None, "error": describe(error)}
+            raise
+        finally:
+            this["seconds"] = round(time.monotonic() - started, 3)
+        this["status"], tokens = 200, models.count_tokens(reply)
+        if isinstance(reply, dict) and reply.get("choices"):
+            this["reply"] = copy.deepcopy(reply)
+        else:  # its words are not kept: they can hold a part of the key
+            this["error"] = f"no answer in the reply, {llm.error_codes(json.dumps(reply))}"
+            this["reply"] = {"model": reply.get("model"), "usage": reply["usage"]} if tokens else None
+        if tokens:
+            self.budget.give_back(worst - models.dollars(self.prices, tokens["input_tokens"], tokens["output_tokens"]))
+        return reply
+
+    def to_put_right(self, error):
+        """In plain words, a problem that the person can solve. None: the customer got no answer, and this counts."""
+        said = self.tries[-1]["error"]
+        if isinstance(error, urllib.error.HTTPError) and error.code in TO_PUT_RIGHT:
+            words = TO_PUT_RIGHT[error.code].format(key=self.model.get("key_env") or "key_env in models.toml")
+            return f"{words} ({said})"
+        if isinstance(error, urllib.error.URLError) and not isinstance(error, urllib.error.HTTPError):
+            return f"no connection ({said})"
+        refused = isinstance(error, urllib.error.HTTPError) and error.code < 500
+        no_choices = isinstance(error, ValueError) and self.tries[-1]["status"] == 200
+        # One provider refuses a key with the status 400, another says with the status 200 that no credit is left.
+        if (refused or no_choices) and not self.replied:
+            return f"the first question is refused, check the key, the credit, the name and the options ({said})"
+        return None
+
+
+def now():
+    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def describe(error):
+    """'TimeoutError'. Never the text of an error: it can hold the words of the provider."""
+    reason = getattr(error, "reason", None)
+    return type(reason if isinstance(reason, Exception) else error).__name__
+
+
+def reasons(answer, turn):
+    """Why each card is on the screen. "first found": the model chose nothing, so a right card there is luck."""
+    lists = {"cited": turn.cited, "ranked": turn.order, "total": [product.id for product in turn.totalled]}
+    return {
+        card["id"]: ", ".join(why for why, ids in lists.items() if card["id"] in ids) or "first found"
+        for card in answer["products"]
+    }
+
+
+def screen(answer):
+    """What the customer reads, as a text. The spaces inside a price become plain ones, which a person can type."""
+    lines = [answer["text"]]
+    for p in answer["products"]:
+        lines += [f"  [card] {p['title']} | {p['price']} | {p['availability']} | {p['note']}"]
+        lines += [f"  [safety] {line}" for line in to_lines(p["safety_texts"])]
+    lines += [f"  [delivery] {d['carrier']} | {d['cost']} | {d['days']}" for d in answer["delivery"]]
+    lines += [f"  [total] {answer['total']}"] if answer["total"] else []
+    lines += [f"  [shop] {line}" for line in [*answer["info"], answer["contact"]] if line]
+    return re.sub("[\u00a0\u202f]", " ", "\n".join(lines))

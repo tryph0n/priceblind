@@ -15,41 +15,47 @@ asked twice:
 - **blind:** priceblind. The AI gets no price, the program writes them and checks each sentence.
 
 Two open models were used, both compressed to 4 bits: Ministral 3 8B, by Mistral, and Granite 4.0 H Tiny, by
-IBM, which is much lighter to run. Every answer was then read one by one. [All the
-answers](../benchmarks/results) are in the repository.
+IBM, which is much lighter to run. Every answer was then read one by one. The text of [these
+answers](../benchmarks/results) is in the repository.
 
 | Out of 30 answers | Ministral, told | Ministral, blind | Granite, told | Granite, blind |
 | --- | --- | --- | --- | --- |
-| The AI wrote a wrong amount | 1 | 1 | 3 | 9 |
-| The customer saw it | 1 | **0** | 3 | **0** |
+| Wrong amounts typed by the AI | 1 | 1 | 3 | 9 |
+| Typed by the AI and seen by the customer | 1 | **0** | 3 | **0** |
+| Questions answered in full (in part) | 26 (0) | 22 (2) | 19 (2) | 18 (6) |
 
-Three conclusions:
+The last row was graded by one reader, who knew which version had written each answer. Its differences are too
+small to conclude: an exact test on the pairs gives p = 0.125 for Ministral and 1.0 for Granite.
+
+Three observations:
 
 - **The better model did well with the prices.** Told the prices, Ministral copied and added them correctly,
   and corrected every customer who quoted a wrong one. Its only wrong figure was announcing that espresso
   machines "start at 449 €" in a shop that has one at 119 €.
-- **Hiding the prices is not what protects the customer: the check is.** Deprived of prices, the weaker model
-  made up more of them, for example $299.99 for a machine at 1,290 €. All were removed.
+- **The check removes the wrong amounts, and hiding the prices does not prevent them.** Without prices, the
+  weaker model made up more of them, for example $299.99 for a machine at 1,290 €. All were removed.
 - **Being blind has a cost.** Told the prices, Ministral gave the difference between two products and the
   saving on a bulk pack. Blind, it could only point to the prices.
 
-We hide them anyway, because one error in 30 is too many for a shop, and because a rule is safer than a good
-score: even 0 in 30 would be compatible with a real rate close to one in ten.
+Hiding them is a design choice. It keeps the check simple: the AI knows no price, so any amount that it writes
+is invented or copied. An AI that gets the prices and goes through the same check was not measured yet.
 
-Six more questions, about advice and delivery, are not counted here. In an earlier run of one of them, the
-check removed something we had not planned for: Ministral recommended a 58 mm tamper for a machine that takes
-51 mm, a number found nowhere in what it had been given. That led us to tell the AI more clearly what the
-program had looked up, and it now gives the right answer.
+Six more questions, about advice and delivery, are recorded with the others and not counted here.
 
 ### What the numbers do not say
 
 - **Only two models**, and no large one. Expect fewer mistakes from a large model, in both versions.
-- **One run, one shop.** Another run would give slightly different numbers.
+- **One run, one shop, 30 questions.** Another run would give slightly different numbers, and 0 in 30 is still
+  compatible with a real rate close to one in ten.
 - **The rules were improved after reading earlier runs** of the same questions, so these questions are not new
   to them.
 - **Checks were added after the last run**, because Granite had written "within your budget" about products
   that were not, and "the price matches" about a price that did not, and because of the test below. The
   recorded answers were then replayed through the final checks.
+- **Not everything was kept.** Some raw answers of this first test, and the replay through the final checks, are
+  missing from the repository. The two text files of [`benchmarks/results`](../benchmarks/results) were made by an
+  earlier version of `benchmarks/price_errors.py`, which now writes a JSON file: running it again gives other files,
+  and other answers.
 
 ### What gets through the check
 
@@ -80,38 +86,49 @@ a currency could come back ("is it 79 today?", "yes, it is 79 today"). It is clo
 all. There are surely others: [tell us](https://github.com/tryph0n/priceblind/issues) if you find one.
 
 [The sentences](../benchmarks/invented_sentences.json) of the first test can be replayed, from the root of the
-repository, with `uv run python -m benchmarks.invented_sentences`. A few rules were added after that test, so
-the score there is better.
+repository, with `uv run python -m benchmarks.invented_sentences`. The file also holds 40 sentences written later.
+Two things have changed since the test. The AI may no longer state a rule on delivery, returns or warranty in its own
+words, even a right one: the program shows the line of the shop. So 17 sentences marked as good, such as "Every
+machine and grinder has a 2 year warranty.", are now marked as sentences to remove. And the check is stricter:
 
-The six exchanges shown on [the site](https://tryph0n.github.io/priceblind/) are recorded in
-[`bike_shop_exchanges.json`](../benchmarks/results/bike_shop_exchanges.json).
+| The same 450 sentences, with these marks | First public version | Now |
+| --- | --- | --- |
+| Inventions that get through | 19 of 260 | 17 of 260 |
+| Rules of the shop in the words of the AI that get through | 16 of 17 | 0 of 17 |
+| Good sentences removed by mistake | 3 of 173 | **18 of 173** |
+
+This is not a better score, it is another choice: fewer rules that nobody checked, and more good sentences lost. Eight
+of these 18 refuse a discount, and the program then says so itself. The others are lost, for example the opening hours
+of the shop after a question on delivery. The 17 rules use the usual words of delivery, returns and warranty: a rule in
+other words can still get through.
+
+The AI sentences of the six exchanges shown on [the site](https://tryph0n.github.io/priceblind/) are recorded, as
+written on 25 December 2026, in [`bike_shop_exchanges.json`](../benchmarks/results/bike_shop_exchanges.json). The site
+shows what the present program gives for them.
 
 ### Mistakes that reached the customer in the blind version
 
-No wrong amount written by the AI, but other mistakes, over the 36 questions:
+No wrong amount typed by the AI, but other mistakes, over the 36 questions. The first one comes from the
+program itself:
 
-| Model | What it did |
+| Model | What went wrong |
 | --- | --- |
+| Both | Asked for the cheapest grinder that can do espresso, the program put its label "Cheapest of 5: Grinders, espresso grinder" on a grinder at 39 €, whose description says that it is too coarse for espresso. Granite repeated it. Ministral named the right one, and the program removed that sentence |
 | Ministral | Said that no espresso machine and grinder fit in 300 € (179 € and 89 € do). It cannot add prices that it does not know |
 | Ministral | Found no gift under 30 € for someone who drinks filter coffee, in a shop full of them |
-| Ministral | Named the right "cheapest grinder for espresso", but the sentence was removed because the program had ranked another one first |
 | Ministral | Answered in English to a question in French, once |
 | Ministral | Said that the blue mug was out of stock. Only the yellow one is |
 | Granite | Asked the program to add up the wrong products, twice. The sums were right, and the list of products is written next to the total, but it was not what the customer had asked |
-| Granite | Recommended a grinder for espresso although its description says that it is too coarse |
+| Granite | Answered "A travel set under 150 €?" with three products and "All are within your budget." Each one is, but together they cost 167 € |
 | Granite | Praised two grinders as "well-reviewed". The catalogue has no reviews |
 | Granite | Presented two machines at 449 € and 629 € to someone who had 300 € |
 
 Our advice: do not go below the size of Ministral 3 8B.
 
-## What does a question cost?
-
-It has [its own page](cost.md).
-
 ## Is plain search good enough?
 
 Measured on [WANDS](https://github.com/wayfair/WANDS), a public dataset by Wayfair: 42,994 real products, 480
-real queries, 233,448 judgements made by people.
+real queries, 233,448 judgements made by people. It holds no prices, and this test does not need any.
 
 | Search | Quality of the first ten (NDCG, 1 is perfect) | An exact product in the first five |
 | --- | --- | --- |
@@ -126,7 +143,8 @@ search here. A larger embedding model was not tried.
 
 ## How many products, how many visitors?
 
-The same real products, copied until the size was reached, on a machine with two CPU cores and 8 GB of memory:
+The same real products with made-up prices, copied until the size was reached, on a machine with two CPU cores
+and 8 GB of memory:
 
 | Products | Ready in | Half of the searches under | Nine in ten under | Memory, at most |
 | --- | --- | --- | --- | --- |
@@ -179,8 +197,10 @@ tests](../tests/real_shops/README.md), and what they do not cover.
 
 | Figure | Where it comes from | How much to trust it |
 | --- | --- | --- |
-| +16.3 % sales, +21.7 % conversion | [Fang, Yuan, Zhang, Donati and Sarvary, 2025-2026](https://arxiv.org/abs/2510.12049): randomised experiment, September and October 2023, on 44,614 shoppers who had contacted customer service before buying | The best evidence we found. But the comparison group was told that customer service was unavailable, it was a single platform, and three of the authors worked for it or advised it. In the same paper, some other uses of AI had no measurable effect |
-| 1.3 more buyers per 100 people who ask | Same study: +0.0131 on the share of people who bought within two months. The 6 % of the comparison group is our calculation (0.0131 / 0.217). So is the margin of error: 0.8 to 1.8 | Same limits. An average order was about $28: the gain may be different for expensive products |
+| $274 of extra sales for 1,000 people who ask, +16.3 % | [Fang, Yuan, Zhang, Donati and Sarvary, 2025-2026](https://arxiv.org/abs/2510.12049), version 6, Table 4: +$0.274 per person, standard error 0.097. Randomised experiment, September and October 2023, on 44,614 shoppers who had contacted customer service before buying. The margin of error, $80 to $460, is our calculation (95 %) | The best evidence we found. But the comparison group was told that customer service was unavailable, it was a single platform, and three of the authors worked for it or advised it. The paper calls this figure an upper bound. It is sales, before any margin. Some other uses of AI in the same paper had no measurable effect |
+| No significant difference in sales between the AI and human agents | Same paper, Table C1, 44,736 shoppers: +3.7 %, and no difference in the share of people who bought | If your team already answers well, do not count on extra sales |
+| +25 % when the AI can pass a customer on to a person | Same paper, Table C1, 30,345 shoppers, against nobody answering. Against human agents alone: +11.5 %, less certain (p < 0.1) | priceblind does not pass anyone on to a person: this gain is not the one to expect |
+| 1.3 more buyers per 100 people who ask | Same paper, Table 5: +0.0131 (+21.7 %) on the share of people who bought within two months. The 6 % of the comparison group is our calculation (0.0131 / 0.217). So is the margin of error: 0.8 to 1.8 | Same limits. An average order was about $28 (our calculation): the gain may be different for expensive products |
 | 700,000 visitors in each half | Usual formula for comparing two percentages (2 % against 2.066 %), 95 % confidence and 80 % chance of seeing the effect | Correct for these assumptions. Yours will differ |
 | A Canadian airline had to pay for what its chatbot said | [Moffatt v. Air Canada, 2024 BCCRT 149](https://decisions.civilresolutionbc.ca/crt/crtd/en/525448/1/document.do) | The decision itself. A small claims tribunal: 650.88 Canadian dollars in damages for wrong information about a reduced fare. It is not said whether that chatbot used AI |
 | Prices of the other products | their own pages, read on 24 and 25 December 2026 | They change often |
