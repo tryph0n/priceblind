@@ -1,0 +1,494 @@
+import json
+import os
+import re
+import shlex
+import signal
+import subprocess
+import sys
+import threading
+import tomllib
+import zipfile
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import pytest
+
+if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide these tests
+    pytest.importorskip("inspect_ai", reason="needs: uv sync --group bench")
+
+from conftest import CATALOG, SETTINGS
+
+from benchmarks import basis, grade, logs, models, run, shops
+from priceblind import llm
+from priceblind.assistant import Conversation
+
+BLOCKS = tomllib.loads(models.SETTINGS.read_text(encoding="utf-8"))["models"]
+QUESTIONS = [
+    {
+        "id": "D2",
+        "question": "How do I make a hole in a wall?",
+        "amounts": ["64,83"],
+        "key": "Yes, 64,83 €.",
+        "kind": "price",
+    },
+    {"id": "D1", "question": "What fits in a drill?", "key": "Drill bits, 9,61 €."},
+    {"id": "D3", "question": "Can I pay in cash?", "key": "The shop does not say."},
+]
+NEW_MODEL = """
+[models.new]
+label = "New (Example)"
+model_id = "maker/new"
+provider = "Example"
+url = "https://api.example.com/accounts/{EXAMPLE_ACCOUNT}/v1"
+name = "new-1"
+key_env = "EXAMPLE_API_KEY"
+options = { max_tokens = 600 }
+read = 1.0
+written = 4.0
+"""
+MISTRAL_FIELDS = (
+    "model messages tools tool_choice parallel_tool_calls max_tokens min_tokens temperature top_p top_k stop stream n"
+    " random_seed metadata response_format presence_penalty frequency_penalty repetition_penalty logprobs top_logprobs"
+    " prompt_logprobs top_prompt_logprobs prediction reasoning_effort prompt_mode guardrails prompt_cache_key"
+    " service_tier watermarking safe_prompt"
+)
+
+
+def refused(host, sent):
+    """The settings that the documentation of a provider rules out for a request with tools, read on 2026-12-26."""
+    effort = sent.get("reasoning_effort")
+    if host == "api.mistral.ai":  # docs.mistral.ai/openapi.yaml, docs.mistral.ai/inference/conversations/reasoning
+        efforts = {"mistral-small-2603": {"none", "high"}, "mistral-large-4-0": {"low", "medium", "high"}}
+        yield from sent.keys() - set(MISTRAL_FIELDS.split())
+        if effort and effort not in efforts.get(sent["model"], ()):
+            yield "reasoning_effort"
+    if host == "api.openai.com":  # developers.openai.com/api/docs/guides/migrate-to-responses, and the API reference
+        yield from sent.keys() & {"max_tokens", "temperature", "top_p"}
+        if effort != "none":
+            yield "tools without reasoning_effort none"
+    if host == "api.anthropic.com":  # platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk
+        yield from {"temperature", "thinking", "tool_choice"} & sent.keys()
+        if sent.get("n", 1) != 1 or sent.get("top_p", 0.99) != 0.99:
+            yield "n or top_p"
+    if host == "api.grok.com":  # docs.grok.com/developers/model-capabilities/text/reasoning
+        yield from sent.keys() & {"stop", "presence_penalty", "frequency_penalty"}
+        if effort == "none" and sent["model"] != "grok-4.3":
+            yield "reasoning_effort"
+
+
+class Provider(BaseHTTPRequestHandler):
+    """Plays every provider. The model searches once, then says one true sentence and one invented price."""
+
+    def do_POST(self):
+        host = self.path.split("/")[1]
+        sent = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.server.sent.append(sent)
+        self.server.paths.append(self.path)
+        key = self.headers["Authorization"].removeprefix("Bearer ")
+        if key != "test-key-1234":
+            said = {"error": {"message": f"Incorrect API key provided: {key[:3]}***{key[-4:]}"}}
+            self.reply(400 if host == "api.grok.com" else 401, said)  # docs.grok.com/docs/key-information/debugging
+        elif problems := sorted(refused(host, sent)):
+            self.reply(400, {"error": f"not supported: {', '.join(problems)}"})
+        else:
+            call = {"name": "search_products", "arguments": '{"words": "drill"}'}
+            message = {"content": None, "tool_calls": [{"id": "call00001", "type": "function", "function": call}]}
+            if sent["messages"][-1]["role"] == "tool":
+                message = {"content": "It is on the card. It costs 12 €."}
+            usage = {"prompt_tokens": 1000, "completion_tokens": 50}
+            self.reply(200, {"choices": [{"message": message, "finish_reason": "stop"}], "usage": usage})
+
+    def reply(self, status, body):
+        self.send_response(status)
+        self.end_headers()
+        self.wfile.write(json.dumps(body).encode())
+
+    def log_message(self, *_):
+        pass
+
+
+@pytest.fixture
+def provider():
+    server = HTTPServer(("127.0.0.1", 0), Provider)
+    server.sent, server.paths = [], []
+    threading.Thread(target=server.serve_forever, args=(0.01,)).start()
+    yield server
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.fixture
+def settings(tmp_path, provider, monkeypatch):
+    """The real models.toml plus a new block, all sent to the provider of this file, a key for each, and the limits."""
+    path = tmp_path / "models.toml"
+    text = models.SETTINGS.read_text(encoding="utf-8") + NEW_MODEL
+    path.write_text(text.replace('"https://api', f'"http://127.0.0.1:{provider.server_port}/api'), encoding="utf-8")
+    monkeypatch.setattr(models, "SETTINGS", path)
+    (tmp_path / "advice.toml").write_bytes(basis.RULES.read_bytes())
+    monkeypatch.setattr(basis, "RULES", tmp_path / "advice.toml")
+    for block in tomllib.loads(text)["models"].values():
+        monkeypatch.setenv(block["key_env"], "test-key-1234")
+    monkeypatch.setenv("EXAMPLE_ACCOUNT", "0123456789abcdef")
+    return path
+
+
+@pytest.fixture
+def folders(tmp_path):
+    """Two shops: a folder each, and no code."""
+    for name in ("tools", "more-tools"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "shop.toml").write_text(SETTINGS, encoding="utf-8")
+        (tmp_path / name / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+        (tmp_path / name / "questions.json").write_text(json.dumps(QUESTIONS), encoding="utf-8")
+    return [tmp_path / "tools", tmp_path / "more-tools"]
+
+
+@pytest.fixture
+def command(tmp_path, settings, folders, monkeypatch, capsys):
+    """Type the command. Return its exit status and what it displays."""
+
+    def type_it(*words, shops=folders[:1], country="FR", series="test"):
+        where = ["--shops", *map(str, shops), "--country", country, "--runs", str(tmp_path / "runs")]
+        monkeypatch.setattr("sys.argv", ["run", series, "--models", *words, *where])
+        status = None
+        try:
+            run.main()
+        except SystemExit as end:
+            status = end.code
+        shown = capsys.readouterr()
+        return status, shown.out + shown.err
+
+    return type_it
+
+
+def read(tmp_path):
+    return {
+        (found["model"], found["shop_id"]): (found, rows) for found, rows in logs.read_series(tmp_path / "runs/test")
+    }
+
+
+def test_two_models_on_two_shops_stop_go_on_and_ask_nothing_twice(command, folders, provider, tmp_path, monkeypatch):
+    words = ("gpt-6-luna", "new")
+    monkeypatch.setenv("EXAMPLE_API_KEY", "wrong-key-5678")
+    status, _ = command(*words, shops=folders)
+    assert "127.0.0.1: the key is refused, check EXAMPLE_API_KEY" in status and "5678" not in status
+    assert len(provider.sent) == 3 * 2 + 1
+    first = read(tmp_path)["gpt-6-luna", "tools"]
+
+    monkeypatch.setenv("EXAMPLE_API_KEY", "test-key-1234")
+    provider.sent.clear()
+    assert command(*words, shops=folders)[0] is None
+    assert len(provider.sent) == 3 * 3 * 2  # the three tests that were left, three questions each, two calls each
+    done = read(tmp_path)
+    assert done.keys() == {(model, shop) for model in words for shop in ("tools", "more-tools")}
+    assert all(
+        found["finished"] and [row["question_id"] for row in rows] == ["D2", "D1", "D3"]
+        for found, rows in done.values()
+    )
+    assert done["gpt-6-luna", "tools"] == first
+    assert "the key is refused" in done["new", "tools"][0]["stops"][0]
+
+    provider.sent.clear()
+    status, shown = command(*words, shops=folders)
+    assert status is None and "all 3 questions are answered already" in shown
+    assert not provider.sent and read(tmp_path) == done
+
+
+def test_a_terminal_shows_each_answer_before_the_next_question(command, monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)  # Inspect shows another screen there than in a pipe
+    send, shown = llm.send, []
+    monkeypatch.setattr(llm, "send", lambda *sent: shown.append(capsys.readouterr().out) or send(*sent))
+    command("new")
+    second_question = shown[2]  # two calls for each question
+    assert "New (Example), tools: 1 of 3" in second_question
+
+
+def test_ctrl_c_keeps_the_answer_that_is_being_paid_then_stops(command, provider, tmp_path, monkeypatch):
+    send = llm.send
+
+    def press(model, messages, tools):
+        if "What fits in a drill?" in str(messages):
+            os.kill(os.getpid(), signal.SIGINT)
+            monkeypatch.setattr(llm, "send", send)
+        return send(model, messages, tools)
+
+    monkeypatch.setattr(llm, "send", press)
+    status, _ = command("new")
+    assert status == "Stopped from the keyboard.\nNot finished. The same command asks only what is left"
+    found, rows = read(tmp_path)["new", "tools"]
+    assert [(row["question_id"], len(row["calls"])) for row in rows] == [("D2", 2), ("D1", 2)]
+    assert len(provider.sent) == 4 and "Stopped from the keyboard" in found["stops"][0]
+    provider.sent.clear()
+    assert command("new")[0] is None and len(provider.sent) == 2  # the last question only
+
+
+def test_ctrl_c_says_that_it_waits_and_a_second_one_ends_the_program_at_once():
+    code = (
+        "import signal, benchmarks.stop\nwith benchmarks.stop.note_interrupt():\n"
+        "    for _ in range(2):\n        signal.raise_signal(signal.SIGINT)\n    print('it goes on')"
+    )
+    done = subprocess.run([sys.executable, "-c", code], cwd=run.REPOSITORY, capture_output=True, text=True)
+    assert (done.returncode, done.stdout) == (-signal.SIGINT, "")
+    assert done.stderr.count("Stopping after this question") == 1  # not in the output, which can be a file
+
+
+def test_a_paid_answer_is_kept_when_nobody_reads_the_screen_any_more(command, provider, tmp_path, monkeypatch):
+    """Ctrl+C also ends the `tee` that keeps a copy of the output."""
+    reader, writer = os.pipe()
+    os.close(reader)
+    with os.fdopen(writer, "w") as closed:
+        monkeypatch.setattr("sys.stdout", closed)
+        assert "nobody reads what this command prints" in command("new")[0]
+    assert len(read(tmp_path)["new", "tools"][1]) == 1 and len(provider.sent) == 2
+
+
+@pytest.mark.parametrize("names, last", [(["grok-4-3"], True), (["new"], True), (["grok-4-3", "new"], False)])
+def test_the_limit_is_for_all_the_models_of_a_command(command, tmp_path, names, last):
+    status, _ = command(*names, "--limit", "0.017")
+    finished = {model: found["finished"] for (model, _), (found, _) in read(tmp_path).items()}
+    assert finished == dict.fromkeys(names, True) | {names[-1]: last} and (status is None) == last
+
+
+def test_the_provider_receives_what_the_program_alone_sends(command, folders, provider, settings):
+    command("new")
+    under_test = list(provider.sent)
+    provider.sent.clear()
+    shop = shops.ShopFolder(folders[0]).open(models.load()["models"]["new"])
+    for line in QUESTIONS:
+        Conversation(shop, llm.ask).ask(line["question"])
+    assert under_test == provider.sent
+
+
+def test_the_facts_of_a_run_say_what_was_tested_where_and_at_what_price(command, tmp_path):
+    command("new")
+    found, _ = read(tmp_path)["new", "tools"]
+    expected = {
+        "model_id": "maker/new",
+        "model_asked": "new-1",
+        "model_options": {"max_tokens": 600},
+        "provider": "Example",
+        "host": "127.0.0.1",
+        "input_usd_per_mtok": 1.0,
+        "output_usd_per_mtok": 4.0,
+        "cache_read_usd_per_mtok": None,
+        "price_seen_on": "2026-12-26",
+        "shop_id": "tools",
+        "shop_source": "private",
+    }
+    assert {name: found[name] for name in expected} == expected
+    assert found["deployment"]["country"] == "FR" and re.fullmatch("[0-9a-f]{40}", found["program_commit"])
+
+
+def read_files(folder):
+    """The text of all the files of a series, also of those inside a log."""
+    text = ""
+    for path in folder.iterdir():
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as log:
+                text += "".join(log.read(name).decode() for name in log.namelist())
+        else:
+            text += path.read_text(encoding="utf-8")
+    return text
+
+
+def test_no_key_and_no_account_is_shown_or_kept_and_another_account_goes_on(command, provider, tmp_path, monkeypatch):
+    send = llm.send
+
+    def refuse(model, messages, tools):
+        if "What fits in a drill?" in str(messages):
+            monkeypatch.setenv("EXAMPLE_API_KEY", "wrong-key-5678")
+        return send(model, messages, tools)
+
+    monkeypatch.setattr(llm, "send", refuse)
+    stopped, written = command("new"), read_files(tmp_path / "runs/test")
+    assert "the key is refused" in stopped[0]
+    monkeypatch.setattr(llm, "send", send)
+    monkeypatch.setenv("EXAMPLE_API_KEY", "test-key-1234")
+    monkeypatch.setenv("EXAMPLE_ACCOUNT", "fedcba9876543210")
+    assert (finished := command("new"))[0] is None
+    written += read_files(tmp_path / "runs/test")
+
+    called = ["/api.example.com/accounts/0123456789abcdef/v1/chat/completions"] * 3
+    assert provider.paths == called + ["/api.example.com/accounts/fedcba9876543210/v1/chat/completions"] * 4
+    assert "How do I make a hole in a wall?" in written
+    keys = ("key-1234", "key-5678", "***1234", "***5678")  # not the digits alone: a clock can hold them
+    for secret in (*keys, "accounts/", "0123456789abcdef", "fedcba9876543210"):
+        assert secret not in f"{stopped} {finished} {written}"
+
+
+def test_no_folder_and_no_address_of_this_machine_stays_in_a_finished_series(command, tmp_path, monkeypatch):
+    monkeypatch.delenv("PYTEST_CURRENT_TEST")  # with it, Inspect does not keep the address of the repository
+    monkeypatch.setenv("EXAMPLE_API_KEY", "wrong-key-5678")
+    command("new")
+    monkeypatch.setenv("EXAMPLE_API_KEY", "test-key-1234")
+    command("new")
+    written = read_files(tmp_path / "runs/test").replace('": ', '":')
+    assert "How do I make a hole in a wall?" in written
+    for private in (str(tmp_path), str(run.REPOSITORY), os.path.expanduser("~"), "Traceback", '"revision":{'):
+        assert private not in written
+
+
+@pytest.mark.parametrize(
+    "change, words, next_step",
+    [
+        (lambda settings, folder: replace(settings, '"new-1"', '"new-2"'), "name changed", "another name of series"),
+        (
+            lambda settings, folder: replace(folder / "questions.json", "cash", "gold"),
+            "the files of the shop changed",
+            "put the change back",
+        ),
+        (
+            lambda settings, folder: replace(folder / "catalog.csv", "64.83", "64.84"),
+            "the products or the settings",
+            "put the change back",
+        ),
+        (
+            lambda settings, _: replace(settings.with_name("advice.toml"), "at_most = 1", "at_most = 2"),
+            "the limits in",
+            "put the change back",
+        ),
+    ],
+    ids=["model", "question", "product", "limit"],
+)
+def test_answers_that_cannot_be_compared_do_not_enter_the_same_run(
+    command, settings, folders, provider, change, words, next_step
+):
+    command("new")
+    provider.sent.clear()
+    files = [settings, settings.with_name("advice.toml"), *folders[0].iterdir()]
+    before = {path: path.read_bytes() for path in files}
+    change(settings, folders[0])
+    status, _ = command("new")
+    assert words in status and next_step in status and not provider.sent
+    for path, content in before.items():
+        path.write_bytes(content)
+    status, shown = command("new")
+    assert status is None and "all 3 questions are answered already" in shown and not provider.sent
+
+
+@pytest.mark.parametrize(
+    "limit, question, program, said, calls",
+    [
+        ("at_most = 1", "", "p1", "is answered", 6),
+        ("at_most = 2", "", "p1", "the limits in advice.toml changed since this program asked it some of these", 0),
+        ("at_most = 1", '"What fits', "p1", "the files of the shop changed since this program asked it some of", 0),
+        ("at_most = 1", '"question": "', "p1", "in test: if they rejected this model, its verdict counts only with", 6),
+        ("at_most = 2", '"What fits', "p2", "is answered", 6),
+    ],
+    ids=["the same test", "another limit", "one reworded question", "only new questions", "another program"],
+)
+def test_a_run_after_which_no_model_goes_on_is_refused_before_any_call(
+    command, settings, folders, provider, monkeypatch, limit, question, program, said, calls
+):
+    monkeypatch.setattr(basis, "hash_program", lambda: "p1")
+    assert command("new")[0] is None
+    provider.sent.clear()
+    replace(settings.with_name("advice.toml"), "at_most = 1", limit)
+    replace(folders[0] / "questions.json", question or "nothing", f"{question}Hello. ")
+    monkeypatch.setattr(basis, "hash_program", lambda: program)
+    status, shown = command("new", series="noon")
+    assert said in f"{status} {shown}" and len(provider.sent) == calls
+    assert (status is None) == bool(calls)
+
+
+def test_a_run_too_many_is_refused_and_a_stopped_one_can_be_finished(command, provider):
+    command("new", series="morning")
+    command("new", series="noon")
+    assert "Not finished" in command("new", "--limit", "0.012", series="evening")[0]
+    provider.sent.clear()
+    status, _ = command("new", series="night")
+    assert "began all the runs of the test already, in evening, morning, noon" in status and not provider.sent
+    assert command("new", series="evening")[0] is None and 0 < len(provider.sent) < 6
+
+
+def test_the_next_command_that_is_shown_finds_the_series_and_the_keys_of_the_shop(command, folders, monkeypatch):
+    words = shlex.split(command("new")[1].partition("benchmarks.grade ")[2])
+    monkeypatch.setattr("sys.argv", ["grade", *words])
+    given = grade.read_command()
+    assert [path.name for path in given.shops] == ["tools"] and given.shops == folders[:1]
+    assert [run["model"] for run, _ in grade.read_series(given.runs / given.series[0])] == ["new"]
+
+
+def replace(path, old, new):
+    path.write_text(path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+
+
+def test_a_new_price_does_not_ask_anything_again(command, settings, provider, tmp_path):
+    command("new")
+    before = read(tmp_path)
+    provider.sent.clear()
+    replace(settings, "written = 4.0", "written = 8.0")
+    assert command("new")[0] is None
+    assert not provider.sent and read(tmp_path) == before
+
+
+@pytest.mark.parametrize("name", BLOCKS)
+def test_each_block_works_with_what_its_provider_accepts(command, tmp_path, name):
+    command(name)
+    row = read(tmp_path)[name, "tools"][1][0]
+    assert row["screen"].startswith("It is on the card.\n  [card] ")
+
+
+@pytest.mark.parametrize(
+    "words, problem",
+    [(["--limit", "nan"], "--limit"), (["--limit", "0"], "--limit"), (["old"], "old is not in models.toml")],
+    ids=["limits nothing", "nothing to spend", "unknown model"],
+)
+def test_a_mistake_in_the_command_is_named_before_any_call(command, provider, words, problem):
+    status, shown = command("new", *words)
+    assert problem in f"{status} {shown}" and not provider.sent
+
+
+@pytest.mark.parametrize("variable", ["EXAMPLE_API_KEY", "EXAMPLE_ACCOUNT"])
+def test_a_missing_variable_is_named_before_any_call(command, provider, monkeypatch, variable):
+    monkeypatch.delenv(variable)
+    status, _ = command("gpt-6-luna", "new")
+    assert f"new: {variable} is not set" in status and not provider.sent
+
+
+@pytest.fixture
+def repository(tmp_path, monkeypatch):
+    """A copy of the code in its own repository, with one commit."""
+    folder = tmp_path / "repository"
+    for name in ("priceblind/llm.py", "benchmarks/models.toml", "docs/setup.md"):
+        (folder / name).parent.mkdir(parents=True)
+        (folder / name).write_text("old", encoding="utf-8")
+    git(folder, "init", "-q")
+    git(folder, "add", ".")
+    git(folder, "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "-m", "first")
+    monkeypatch.setattr(run, "REPOSITORY", folder)
+    return folder
+
+
+def git(folder, *words):
+    subprocess.run(["git", "-C", folder, *words], check=True)
+
+
+@pytest.mark.parametrize(
+    "changed, mark",
+    [
+        ("docs/setup.md", None),
+        ("priceblind/llm.py", "files changed since the commit: priceblind/llm.py"),
+        ("benchmarks/new.py", "files changed since the commit: benchmarks/new.py"),
+    ],
+    ids=["another file", "the program", "a new file of the test"],
+)
+def test_a_run_with_changed_code_is_marked(repository, changed, mark):
+    assert logs.mark(run.describe_program()) is None
+    (repository / changed).write_text("new", encoding="utf-8")
+    assert logs.mark(run.describe_program()) == mark
+
+
+def test_a_copy_without_its_own_repository_is_marked(repository, monkeypatch):
+    monkeypatch.setattr(run, "REPOSITORY", repository / "docs")
+    assert logs.mark(run.describe_program()) == "this code is not in a commit"
+
+
+def test_a_mark_stays_when_the_run_goes_on_with_clean_code(command, repository, provider, tmp_path, monkeypatch):
+    (repository / "benchmarks/new.py").write_text("new", encoding="utf-8")
+    monkeypatch.setenv("EXAMPLE_API_KEY", "wrong-key-5678")
+    assert "MARKED, not to be published" in command("new")[1]
+    (repository / "benchmarks/new.py").unlink()
+    monkeypatch.setenv("EXAMPLE_API_KEY", "test-key-1234")
+    command("new")
+    found, _ = read(tmp_path)["new", "tools"]
+    assert found["finished"] and found["changed_files"] == ["benchmarks/new.py"]

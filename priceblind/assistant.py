@@ -123,6 +123,7 @@ class Turn:
     ranked: dict[str, str] = field(default_factory=dict)  # product id -> "Cheapest of 6: Grinders"
     order: dict[str, str] = field(default_factory=dict)  # product id -> "cheapest_first" or "dearest_first"
     affordable: set[str] = field(default_factory=set)  # ids of the products found within the customer's budget
+    cited: list[str] = field(default_factory=list)  # ids of the products that the AI named in its answer
     tokens: list[int] = field(default_factory=lambda: [0, 0])
 
 
@@ -423,6 +424,7 @@ class Conversation:
         cited = [
             self.references[reference] for reference in re.findall(r"\bP\d+\b", text) if reference in self.references
         ]
+        turn.cited = cited
         spoken = self.asked.union(*(self.spoken_of(said, why) for said, why in checked))
         if self.asked & AFTER_THE_SALE and "delivery" not in self.asked:
             spoken.discard("delivery")  # under "how long to return it?", the "1 day" of a carrier reads as the answer

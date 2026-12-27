@@ -1,11 +1,15 @@
 # What does it cost?
 
 For 1,000 people a month who ask three questions each, the AI costs **about one to three dollars a month with
-a small model**, and 20 to 70 or more with a large one such as Claude Sonnet or Opus. Add the server, and
-above all your time.
+a small model**, and 20 to 70 or more with a large one such as Claude Sonnet or Opus. For Claude, this is only an
+estimate. On 26 December 2026 we asked each model two single questions in the demo shop: for each question,
+Haiku 5.5 read about 2,490 tokens and wrote 520, Sonnet 5.6 read 2,500 and wrote 260. That makes $1.50 and $23 a
+month, and people who ask three questions in a row add about a quarter to what is read. Add the server, and above
+all your time.
 
 [The calculator](https://tryph0n.github.io/priceblind/calculateur.html) (in French) does this with your own
-numbers.
+numbers, for the models that our first test does not reject. None has finished it yet: until then, use the
+calculation below.
 
 ## The calculation
 
@@ -22,8 +26,8 @@ uv run priceblind check shop.toml
 ```
 
 One line says how many tokens the AI would read per question in *your* shop, if people ask three questions
-each. The program measures the texts that it would send, and applies factors found in the tests below. Type
-this number in the calculator.
+each. The program measures the texts that it would send, and applies factors found in the tests below. Put
+this number in the calculation above, with 80 tokens written.
 
 ## What we measured
 
@@ -47,51 +51,48 @@ for a search first.
 
 ## Model by model
 
-[The calculator](https://tryph0n.github.io/priceblind/calculateur.html) has the table, in French. Prices were
-read on the providers' own pages ([Mistral](https://docs.mistral.ai/inference/pricing),
-[OpenAI](https://developers.openai.com/api/docs/pricing),
-[Anthropic](https://platform.claude.com/docs/en/about-claude/pricing)) and checked on a second official page.
-They are in [`benchmarks/modeles.toml`](../benchmarks/modeles.toml), which says when.
+The calculator gives the cost of the models that took [the test](../benchmarks/README.md): the same questions, asked
+three times through the whole program in a shop invented for it, and graded by a person who does not know which model
+answered. It says which ones the test rejects. The others still need a second, longer test before they answer
+customers. Of a model without a result it gives only the published price: nobody can say how many tokens a model
+uses before it is tried.
 
-**You can measure a paid model yourself.** With your key, `uv run python -m benchmarks.mesurer` asks it 66
-questions, costs a few cents for a small model, and updates the table ([guide, in
-French](../benchmarks/LISEZMOI.md)). A measured model replaces its estimate. For the others:
+No model has a result yet. An older try is the only one so far: Ministral 3 8B, on our machine, 44 questions
+in the conversations above, 2,762 tokens read and 79 written on average. Nobody graded its answers, so it is not in
+the calculator.
 
-- **« Dès » ("from")** before a cost means that the model thinks before it answers, and that we found no way
-  to turn this off at the address used by priceblind. These hidden words are billed as written tokens, and
-  nobody publishes how many there will be. The highest figure after « IA seule » ("AI alone") supposes that
-  the model goes to the limit set by priceblind, 600 tokens per call.
-- **A cost without « dès »** supposes that the reasoning is off, with the options given in the [setup
-  guide](setup.md#2-give-it-a-model).
-- **Claude** is there to compare. Anthropic says that this address is for tests, not for production.
-- **The larger OpenAI models** are not in the table: their pages say that they do not call tools at this
-  address, or do not say that they do.
+The prices, their date and the pages where we read them are in
+[`benchmarks/models.toml`](../benchmarks/models.toml).
+
+**Try a paid model yourself**: [one command and a limit in dollars](../benchmarks/README.md). You grade the
+answers, and the report then gives the cost of the model, its wait and your grades.
+
+Two things make a model cost more than its price says:
+
+- **It thinks before it answers.** These hidden words are billed as written tokens. Turn the reasoning off
+  where the provider allows it, with the options of `models.toml`. Mistral Large 4 always thinks. So does
+  Claude at the address used by priceblind: its page gives no way to turn this off there.
+- **It cuts text in smaller pieces.** Anthropic says that its recent models count about 30 % more tokens than
+  its older ones.
 
 ## How far off can it be?
 
-**With the calculator's starting values: from a third less to twice as much.** Your categories, your
-descriptions and your customers are not ours.
+**The calculator: from a third less to twice as much.** It supposes three questions per person, a server at
+10 € a month, and the rate of the euro written in [`benchmarks/models.toml`](../benchmarks/models.toml). Your
+categories, your descriptions and your customers are not ours. The test asks single questions: in a conversation of
+three, each question reads about a quarter more, and the bill counts it.
 
 **With the number given by `check`: about 30 % less to 40 % more.** That is the difference between two sizes
 of the same model on the same questions, because one searches more often than the other.
 
-What moves the bill most, in order:
+What moves the bill most is the model: its price goes from 1 to 20 between Claude Haiku and Claude Sonnet. Then
+come a long text about your shop in `info`, long lists of categories, and questions that need a search.
 
-| | Effect on the tokens read |
-| --- | --- |
-| The model you choose | none, but its price goes from 1 to 40 |
-| A 3,000-character text about your shop in `info` | 25 to 50 % more |
-| 40 long category names instead of 9 short ones | about 45 % more |
-| Everybody asks something that needs a search | about 45 % more |
-| Descriptions of 300 characters instead of 130 | about 20 % more. Beyond 300, no effect: search results are cut there |
+Not counted:
 
-And what we could not check:
-
-- **Each provider cuts text in its own way.** We counted with Mistral's. OpenAI's public tokenizer gave 5 %
-  fewer tokens on the same texts. Anthropic says that its recent models count about 30 % more tokens than its
-  older ones: we added 30 % for Claude.
-- **Repeated text can be cheaper.** OpenAI charges less for what it has just read. On our conversations, that
-  would halve the price of reading. It is not counted here.
+- **Repeated text can be cheaper.** OpenAI charges a tenth for what it has just read, and a quarter more the
+  first time. On our conversations, that would halve the price of reading. The bill counts
+  everything at the price of a first reading.
 - **Data kept in Europe costs 10 % more** at Mistral and OpenAI, for the models that offer it. Anthropic's own
   service only offers a US option.
 

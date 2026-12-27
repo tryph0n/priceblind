@@ -63,6 +63,20 @@ def test_a_passing_problem_is_tried_again_once(ask, error, pause):
         ask(error, error, ANSWER)
 
 
+def test_who_sends_the_requests_itself_sees_each_try(monkeypatch):
+    replies, seen = [refusal(503), ANSWER], []
+
+    def one_try(*request):
+        seen.append(request)
+        if isinstance(reply := replies.pop(0), Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(llm.time, "sleep", lambda seconds: None)
+    assert llm.ask({"name": "test"}, ["question"], ["tool"], one_try)[0]["content"] == "Hi."
+    assert seen == [({"name": "test"}, ["question"], ["tool"])] * 2
+
+
 @pytest.mark.parametrize(
     "error",
     [refusal(401), refusal(429, **{"Retry-After": "60"}), TimeoutError(), urllib.error.URLError(TimeoutError())],

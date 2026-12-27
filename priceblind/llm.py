@@ -8,6 +8,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from typing import Any
 
 LONGEST_PAUSE = 5  # seconds: a customer is waiting
@@ -15,12 +16,18 @@ LONGEST_PAUSE = 5  # seconds: a customer is waiting
 log = logging.getLogger(__name__)
 
 
+Send = Callable[[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]], dict[str, Any]]
+
+
 def ask(
-    model: dict[str, Any], messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+    model: dict[str, Any], messages: list[dict[str, Any]], tools: list[dict[str, Any]], one_try: Send | None = None
 ) -> tuple[dict[str, Any], tuple[int, int]]:
-    """Send the conversation, return the model's message and the number of tokens (read, written)."""
+    """Send the conversation, return the model's message and the number of tokens (read, written).
+
+    benchmarks/ gives its own `one_try`, around `send`: it records each request, also one that fails and is sent again.
+    """
     try:
-        body = send_twice(model, messages, tools)
+        body = send_twice(one_try or send, model, messages, tools)
     except urllib.error.HTTPError as error:
         log.warning("The provider refused: %s, %s", error.code, error_codes(read_body(error)))
         # Its reason phrase is free text, like the body: only the standard one goes to a log or a screen (RFC 9112, 4).
@@ -56,16 +63,18 @@ def error_codes(said: str) -> str:
     return " ".join(code for code in codes if re.fullmatch(r"[\w.-]{1,50}", code)) or "no code"
 
 
-def send_twice(model: dict[str, Any], messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> dict[str, Any]:
+def send_twice(
+    one_try: Send, model: dict[str, Any], messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+) -> dict[str, Any]:
     """A passing problem gets one other try."""
     try:
-        return send(model, messages, tools)
+        return one_try(model, messages, tools)
     except (OSError, http.client.HTTPException) as error:
         pause = pause_before_retry(error)
         if pause is None:
             raise
     time.sleep(pause)
-    return send(model, messages, tools)
+    return one_try(model, messages, tools)
 
 
 def pause_before_retry(error: Exception) -> float | None:

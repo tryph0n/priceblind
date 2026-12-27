@@ -13,6 +13,7 @@ requires-python = ">=3.11"
 dependencies = ["fastapi", "uvicorn"]    # for server.py only: the search, the checks and the prices use the standard library
 
 [dependency-groups]
+bench = ["inspect-ai==0.3.298"]    # for benchmarks/ only, never for a shop. One version: results are compared for months
 dev = ["httpx2", "mypy", "pytest", "ruff"]    # httpx2: for the test client of FastAPI, which no longer wants httpx
 
 [project.scripts]

@@ -1,0 +1,36 @@
+id,title,description,product_type,price,sale_price,availability,link,item_group_id,size
+201,Tuyau d’arrosage Souplo 25 m,"Tuyau souple à trois couches, diamètre 15 mm, pression 8 bars. Raccords non fournis.",Arrosage,29.90 EUR,,in_stock,https://example.com/produits/201,TA,25 m
+202,Tuyau d’arrosage Souplo 50 m,"Tuyau souple à trois couches, diamètre 15 mm, pression 8 bars. Raccords non fournis.",Arrosage,47.90 EUR,,in_stock,https://example.com/produits/202,TA,50 m
+203,Tuyau extensible Zéphyr 15 m,"Tuyau léger qui triple de longueur sous la pression. Pour l’eau froide seulement, 6 bars au plus.",Arrosage,24.90 EUR,,out_of_stock,https://example.com/produits/203,,
+204,Dévidoir mural Roulo,Se fixe au mur. Reçoit 30 m de tuyau de 15 mm au plus. Vis et chevilles fournies.,Arrosage,64.00 EUR,,in_stock,https://example.com/produits/204,,
+205,Programmateur d’arrosage Klok,"Se visse sur le robinet et ouvre l’eau jusqu’à deux fois par jour. Fonctionne avec une pile de 9 V, non fournie.",Arrosage,39.90 EUR,31.90 EUR,in_stock,https://example.com/produits/205,,
+206,Kit goutte-à-goutte 20 plants,"Tuyau, piquets et goutteurs pour 20 plants en pleine terre ou en pots. Se branche sur un robinet ou sur un programmateur.",Arrosage,27.50 EUR,,in_stock,https://example.com/produits/206,,
+207,Arrosoir en zinc 9 L,"Arrosoir en zinc avec pomme en laiton. Pèse 1,6 kg à vide.",Arrosage,34.00 EUR,,in_stock,https://example.com/produits/207,,
+208,Arrosoir en plastique 11 L,Arrosoir léger avec pomme amovible. Plastique recyclé.,Arrosage,9.90 EUR,,in_stock,https://example.com/produits/208,,
+209,Récupérateur d’eau 300 L,"Cuve à raccorder à la gouttière, avec robinet. Le socle est vendu à part.",Arrosage,89.00 EUR,,in_stock,https://example.com/produits/209,,
+210,Socle pour récupérateur 300 L,Surélève la cuve de 32 cm pour glisser un arrosoir sous le robinet.,Arrosage,25.00 EUR,,in_stock,https://example.com/produits/210,,
+211,Sécateur Merle,"Lames croisées qui coupent net le bois vert jusqu’à 20 mm : rosiers, arbustes, jeunes branches. Pour droitier.",Coupe et taille,24.90 EUR,,in_stock,https://example.com/produits/211,,
+212,Sécateur Merle pour gaucher,"Le même sécateur à lames croisées, monté pour la main gauche. Bois vert jusqu’à 20 mm.",Coupe et taille,29.90 EUR,,in_stock,https://example.com/produits/212,,
+213,Sécateur à enclume Pic-vert,Pour le bois mort jusqu’à 25 mm. Écrase les tiges vertes : à éviter sur les rosiers.,Coupe et taille,19.90 EUR,,in_stock,https://example.com/produits/213,,
+214,Coupe-branches télescopique Héron,Manches de 65 à 100 cm. Coupe des branches jusqu’à 40 mm.,Coupe et taille,54.00 EUR,,in_stock,https://example.com/produits/214,,
+215,Cisaille à haie Mésange,Cisaille légère pour le buis et les feuillages fins. Trop faible pour une haie de thuyas.,Coupe et taille,22.00 EUR,,in_stock,https://example.com/produits/215,,
+216,Cisaille à haie Faucon,"Lames crantées de 25 cm pour les haies épaisses : thuyas, lauriers, troènes.",Coupe et taille,46.00 EUR,,in_stock,https://example.com/produits/216,,
+217,Taille-haie sur batterie Buse 18 V,"Lame de 52 cm, coupe jusqu’à 16 mm : convient aux thuyas. Batterie 18 V et chargeur vendus à part.",Coupe et taille,119.00 EUR,99.00 EUR,in_stock,https://example.com/produits/217,,
+218,Batterie 18 V avec chargeur,"Batterie de 4 Ah et son chargeur, pour le taille-haie Buse et le coupe-bordures Grillon.",Coupe et taille,59.00 EUR,,in_stock,https://example.com/produits/218,,
+219,Couteau désherbeur,Lame étroite pour arracher les racines entre les dalles et dans les massifs.,Outils à main,14.50 EUR,,in_stock,https://example.com/produits/219,,
+220,Bêche Taupe,"Fer forgé, manche en frêne de 90 cm. Pour retourner la terre.",Outils à main,42.00 EUR,,in_stock,https://example.com/produits/220,,
+221,Fourche-bêche Taupe,"Quatre dents forgées, manche en frêne de 90 cm. Pour les terres lourdes.",Outils à main,45.00 EUR,,in_stock,https://example.com/produits/221,,
+222,Grelinette Carabe 4 dents,"Ameublit la terre sans la retourner et sans se baisser. Deux manches de 110 cm, on travaille le dos droit.",Outils à main,79.00 EUR,,in_stock,https://example.com/produits/222,,
+223,Transplantoir en inox,Petite pelle à main pour repiquer les plants. Graduée en centimètres.,Outils à main,12.00 EUR,,in_stock,https://example.com/produits/223,,
+224,Coupe-bordures sur batterie Grillon 18 V,Fil de 30 cm de largeur de coupe. Batterie 18 V et chargeur vendus à part.,Coupe et taille,75.00 EUR,,in_stock,https://example.com/produits/224,,
+225,"Gants de jardin en cuir, taille 8","Cuir de chèvre souple, manchette longue contre les épines.",Protection,16.50 EUR,,in_stock,https://example.com/produits/225,GA,8
+226,"Gants de jardin en cuir, taille 10","Cuir de chèvre souple, manchette longue contre les épines.",Protection,16.50 EUR,,in_stock,https://example.com/produits/226,GA,10
+227,Terreau potager 40 L,"Terreau enrichi en compost pour les légumes, en pleine terre ou en bac.",Terreaux et engrais,11.90 EUR,,in_stock,https://example.com/produits/227,TP,40 L
+228,Terreau potager 70 L,"Terreau enrichi en compost pour les légumes, en pleine terre ou en bac.",Terreaux et engrais,17.90 EUR,,in_stock,https://example.com/produits/228,TP,70 L
+229,Terreau semis 20 L,Terreau fin et léger pour faire lever les graines en godets.,Terreaux et engrais,8.90 EUR,,in_stock,https://example.com/produits/229,,
+230,Engrais tomates 1 kg,Granulés à épandre au pied des tomates toutes les trois semaines. Utilisable en agriculture biologique.,Terreaux et engrais,9.50 EUR,,in_stock,https://example.com/produits/230,,
+231,Châssis de semis en bois,"Petit abri vitré de 100 x 60 cm à poser au sol, pour semer dès février.",Serres et abris,69.00 EUR,,in_stock,https://example.com/produits/231,,
+232,Serre tunnel 6 m²,"Arceaux en acier et bâche armée, 3 x 2 m. Se monte à deux.",Serres et abris,139.00 EUR,,in_stock,https://example.com/produits/232,,
+233,Serre en verre Orangerie 9 m²,"Serre en verre trempé, pose comprise. Prix selon le terrain, après une visite.",Serres et abris,,,in_stock,https://example.com/produits/233,,
+234,Coffret de graines pour débuter,"Dix variétés faciles : radis, laitue, haricot, courgette, basilic. Avec un calendrier des semis.",Semences,19.50 EUR,,in_stock,https://example.com/produits/234,,
+235,Graines de tomate ancienne,"Un sachet de 30 graines, variété Noire de Crimée. Semis en mars.",Semences,3.90 EUR,,in_stock,https://example.com/produits/235,,

@@ -1,0 +1,105 @@
+import pytest
+
+from benchmarks import models
+from benchmarks.stop import Stop
+
+BLOCK = {
+    "label": "Small (Provider)",
+    "model_id": "maker/small",
+    "provider": "Provider",
+    "url": "https://api.example.com/accounts/0123456789/v1",
+    "name": "small-1",
+    "key_env": "PROVIDER_API_KEY",
+    "options": {"max_tokens": 600},
+    "read": 1.0,
+    "written": 4.0,
+}
+
+
+@pytest.mark.parametrize(
+    "change, problem",
+    [
+        ({"model_id": None}, "needs: model_id"),
+        ({"cache_reads": 0.1}, "names that mean nothing here: cache_reads"),
+        ({"read": "0.10"}, "read must be a number"),
+        ({"options": {}}, "options must hold max_tokens"),
+        ({"options": {"max_tokens": "600"}}, "a whole number above 0 without quotes"),
+        ({"options": {"max_completion_tokens": -1}}, "a whole number above 0"),
+        ({"url": "api.example.com/v1"}, "url must start with"),
+        ({"url": "https://api.example.com/{account}/v1"}, "braces hold the name of a variable"),
+        ({"url": "https://{ACCOUNT}.example.com/v1"}, "the name of a machine"),
+        ({"key_env": "sk-abc123"}, "key_env must be the name of a variable"),
+        ({"key_env": None}, "say what it is, for example serving ="),
+    ],
+    ids=[
+        "missing",
+        "unknown",
+        "price as text",
+        "no limit",
+        "limit as text",
+        "a limit that lowers the cost set aside",
+        "no scheme",
+        "not a variable",
+        "variable in the name of the machine",
+        "key in the file",
+        "own machine not described",
+    ],
+)
+def test_a_mistake_in_a_block_is_named_before_any_call_and_a_key_is_not_repeated(change, problem):
+    block = {name: value for name, value in (BLOCK | change).items() if value is not None}
+    with pytest.raises(Stop, match=problem) as refusal:
+        models.check_block("small", block)
+    assert "abc123" not in str(refusal.value)
+
+
+def test_an_id_in_the_address_comes_from_the_environment_and_a_wrong_one_is_not_repeated(monkeypatch):
+    block = BLOCK | {"url": "https://api.example.com/accounts/{EXAMPLE_ACCOUNT}/v1"}
+    monkeypatch.setenv("PROVIDER_API_KEY", "test-key-1234")
+    monkeypatch.setenv("EXAMPLE_ACCOUNT", " 0123456789abcdef\n")
+    assert models.connect("small", block)["url"] == "https://api.example.com/accounts/0123456789abcdef/v1"
+    monkeypatch.setenv("EXAMPLE_ACCOUNT", "0123456789abcdef/v1?")
+    with pytest.raises(Stop, match="EXAMPLE_ACCOUNT must hold only letters, digits") as refusal:
+        models.connect("small", block)
+    assert "0123456789" not in str(refusal.value)
+
+
+def reply(usage):
+    return {"choices": [{"message": {"content": "Yes."}}], "usage": usage}
+
+
+@pytest.mark.parametrize(
+    "usage, counts",
+    [
+        ({"prompt_tokens": 1000, "completion_tokens": 50}, (1000, 50, None, None)),
+        ({"prompt_tokens": 1000, "completion_tokens": 10, "total_tokens": 1050}, (1000, 50, None, None)),
+        (
+            {
+                "prompt_tokens": 1000,
+                "completion_tokens": 50,
+                "prompt_tokens_details": {"cached_tokens": 600, "cache_write_tokens": 300},
+            },
+            (1000, 50, 600, 300),
+        ),
+        ({}, None),
+        ("many", None),
+        ({"prompt_tokens": 1000, "completion_tokens": 50, "prompt_tokens_details": {"cached_tokens": "600"}}, None),
+    ],
+    ids=["plain", "hidden words in the total only", "cache", "nothing", "text", "text in the cache"],
+)
+def test_the_tokens_of_a_reply(usage, counts):
+    found = models.count_tokens(reply(usage))
+    assert (tuple(found.values()) if found else None) == counts
+
+
+def test_the_cost_with_and_without_the_cache():
+    prices = models.prices(BLOCK | {"cache_read": 0.1, "cache_write": 1.25})
+    # 600 kept at 0.1, 300 written to the cache at 1.25, 100 new at 1, 50 written at 4
+    tokens = {"input_tokens": 1000, "output_tokens": 50, "cache_read_tokens": 600, "cache_write_tokens": 300}
+    assert models.dollars_billed(prices, tokens) == pytest.approx(0.000735)
+    # 1,000 read at the dearest price of a first reading, 50 written
+    assert models.dollars(prices, 1000, 50) == pytest.approx(0.00145)
+
+
+def test_without_a_price_for_the_cache_a_token_costs_what_a_new_one_does():
+    tokens = {"input_tokens": 1000, "output_tokens": 50, "cache_read_tokens": 600, "cache_write_tokens": 300}
+    assert models.dollars_billed(models.prices(BLOCK), tokens) == pytest.approx(0.0012)

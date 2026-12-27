@@ -1,0 +1,228 @@
+"""Gives the answers of a test to a reader, then prints its figures and an advice. Guide: benchmarks/README.md
+
+uv run --group bench python -m benchmarks.grade SERIES ... --reader 1
+uv run --group bench python -m benchmarks.grade SERIES ...
+uv run --group bench python -m benchmarks.grade --page       # after a new price in models.toml
+"""
+
+import argparse
+import json
+from functools import partial
+from pathlib import Path
+
+from benchmarks import advice, basis, calculator, figures, logs, models, report, sheet, shops
+from benchmarks.recorder import now
+from benchmarks.stop import Stop
+
+GRADES = logs.DATA / "grades"
+SAME_NAME = ("shop_id", "host", "model_asked")
+
+
+def main():
+    given = read_command()
+    try:
+        folders = [given.runs / series for series in given.series]
+        runs = without_copies(found for folder in folders for found in read_series(folder))
+        runs.sort(key=lambda found: (found[0]["started_at"], found[0]["log_file"]))
+        present = {shop.id: {line["question"]: line for line in shop.questions} for shop in shops.load(given.shops)}
+        if corrected := use_present_keys(runs, present):
+            print(f"Keys corrected since these answers, to be graded with the new ones: {', '.join(corrected)}\n")
+        grades = sheet.by_screen(sheet.load_grades(given.grades))
+        if given.reader:
+            serve_reader(runs, grades, given.grades, given.reader)
+            return
+        settings, (plan, month) = models.load(), basis.load_plan()
+        left_out = logs.read_others(given.runs, folders) if runs else []
+        look = partial(study, settings=settings, plan=plan, month=month, grades=grades, present=present)
+        tests = [
+            [look(same, **find_others(same, runs, left_out)) for same in group(test, basis.SAME_MODEL)]
+            for test in group(runs, basis.SAME_TEST)
+        ]
+        warn_about_grades(runs, grades)
+        for test in tests:
+            report.print_test(test, plan, month)
+        if given.page:
+            garden = shops.ShopFolder(shops.GARDEN)
+            calculator.write(settings, plan, month, garden, [found for test in tests for found in test])
+    except Stop as problem:
+        raise SystemExit(str(problem)) from None
+
+
+def read_command():
+    def folder(text):
+        return Path(text).expanduser().resolve()
+
+    def reader(text):
+        if not text.isdecimal():
+            raise argparse.ArgumentTypeError("a number, not a name: the grades can be published")
+        return int(text)
+
+    parser = argparse.ArgumentParser(prog="python -m benchmarks.grade", description=__doc__.partition("\n")[0])
+    parser.add_argument("series", nargs="*", help="names given to benchmarks.run: three runs are three series")
+    parser.add_argument("--reader", type=reader, metavar="N", help="write the sheet of this reader, read the form back")
+    parser.add_argument("--shops", nargs="+", type=folder, default=[shops.GARDEN], metavar="FOLDER", help="their keys")
+    parser.add_argument("--runs", type=folder, default=logs.RUNS, help=f"{logs.RUNS} by default")
+    parser.add_argument("--grades", type=folder, default=GRADES, help=f"{GRADES} by default")
+    parser.add_argument("--page", action="store_true", help="put the figures in docs/modeles.js, for the calculator")
+    given = parser.parse_args()
+    if not given.series and not given.page:
+        parser.error("give the names of the series")
+    return given
+
+
+def read_series(folder):
+    if not (runs := logs.read_series(folder)):
+        raise Stop(f"{folder} holds no run")
+    return runs
+
+
+def without_copies(runs):
+    """A copy of a series is not a second run."""
+    return list({run["run_id"]: (run, answers) for run, answers in runs}.values())
+
+
+def use_present_keys(runs, present):
+    """A key that was corrected is for the old answers too: they are read again, not asked again. Give its questions."""
+    corrected = set()
+    for run, answers in runs:
+        for answer in answers:
+            line = present.get(run["shop_id"], {}).get(answer["question"])
+            if line and line["key"] != answer["question_key"]:
+                corrected.add(f"{run['shop_id']} {line['id']}")
+            if line:
+                answer |= {"question_key": line["key"], "question_facts": logs.facts_of(line)}
+    return sorted(corrected)
+
+
+def group(runs, names):
+    """The runs that have the same values for these names."""
+    found = {}
+    for run, answers in runs:
+        same = json.dumps([run.get(name) for name in names], sort_keys=True)
+        found.setdefault(same, []).append((run, answers))
+    return list(found.values())
+
+
+def find_others(same, given, left_out):
+    """What else was asked to this model in this shop, by the names of the series: see `find_tries` of basis.py.
+
+    variants: the series left out that are about another candidate.
+    """
+    first, mine = same[0][0], {run["run_id"] for run, _ in same}
+    questions = {answer["question"] for _, answers in same for answer in answers}
+    every = without_copies([*left_out, *given])
+    others = [(run, answers) for run, answers in every if answers and run["run_id"] not in mine]
+    again, apart = map(basis.name_series, basis.find_tries(first, questions, others))
+    same_name = [found for found in others if all(found[0][name] == first[name] for name in SAME_NAME)]
+    said = {*again, *apart, *basis.name_series(given)}
+    variants = [name for name in basis.name_series(same_name) if name not in said]
+    return {"again": again, "apart": apart, "variants": variants}
+
+
+def serve_reader(runs, grades, folder, number):
+    """Keep what the reader has written since the last time, then write what is left to read.
+
+    Another rule gives another form, an empty one: a grade that was given with the old rule must be confirmed by hand.
+    """
+    screens, reader, rule = sheet.list_screens(runs), f"reader-{number}", sheet.hash_rule()
+    text, form = (folder / "sheets" / f"{reader}-{rule[:8]}{suffix}" for suffix in (".txt", ".csv"))
+    lines, sign = sheet.read_form(form)
+    last = {name: sheet.last_grades(answer, grades).get(reader) for name, answer in screens.items()}
+    mine = {name: grade if grade and sheet.fits(grade, screens[name]) else None for name, grade in last.items()}
+    new, refused = [], {}
+    for name, answer in screens.items():
+        if not any(lines.get(name, {}).values()):
+            lines[name] = sheet.to_line(mine[name])
+            continue
+        try:
+            grade = sheet.to_grade(lines[name])
+        except ValueError as problem:
+            refused[name] = problem
+            continue
+        if mine[name] is None or any(grade[mark] != mine[name][mark] for mark in sheet.MARKS):
+            new.append({name: answer[name] for name in ("screen_sha256", "question_key")} | grade)
+            mine[name] = grade
+    if new:
+        print(f"{len(new)} grades kept in {sheet.save_session(folder, reader, now(), new)}")
+    sheet.write_sheet(text, screens)
+    others = [name for name in lines if name not in screens]  # of another series: they stay in the form of this reader
+    sheet.write_form(form, {name: lines[name] for name in [*screens, *others]}, sign)
+    for name, problem in refused.items():
+        print(f"{name} does not count yet: {problem}")
+    if doubtful := [name for name, grade in mine.items() if grade and not agrees(screens[name], grade)]:
+        print(f"Read these again, the grade does not agree with the amounts on the screen: {', '.join(doubtful)}")
+    chosen = set(screens if number == 1 else sheet.choose_again(screens, grades, reader))
+    # And what this reader graded before: without a new look, a grade for an old rule or key stops the verdict.
+    to_read = [name for name in screens if name in chosen or last[name]]
+    left = [name for name in to_read if mine[name] is None or name in refused]  # refused: an old grade can still count
+    if not left:
+        print(f"All the {len(to_read)} screens are graded")
+        return
+    print(f"{len(left)} of {len(to_read)} screens to grade. Read {text}, fill {form}, then type the same command again")
+    if number > 1:
+        print(f"Only these: {', '.join(left)}")
+
+
+def agrees(answer, grade):
+    """A full answer without the expected amounts, or the opposite, is often a mistake of the reader."""
+    amounts = answer["question_facts"].get("amounts")
+    return not amounts or sheet.shows(answer, amounts) == (grade["answered"] == 2)
+
+
+def warn_about_grades(runs, grades):
+    old, split = {}, []
+    for name, answer in sheet.list_screens(runs).items():
+        found = sheet.last_grades(answer, grades)
+        for reader in sorted(who for who, grade in found.items() if not sheet.fits(grade, answer)):
+            old.setdefault(reader, []).append(name)
+        counted = sheet.find_grade(answer, grades)
+        if counted and any(
+            grade[mark] != counted[mark] for grade in found.values() for mark in sheet.MARKS if mark != "note"
+        ):
+            split.append(name)
+    for reader, names in old.items():
+        print(
+            f"NOT COUNTED before {reader} confirms them: these grades are for another version of grading_rule.md or"
+            f" another key: {', '.join(names)}\n"
+        )
+    if split:
+        print(f"The readers do not agree, so the lower grade counts, and each mistake: {', '.join(split)}\n")
+
+
+def study(runs, settings, plan, month, grades, present, again, apart, variants):
+    """All that is said of one model in one shop."""
+    find_grade = partial(sheet.find_grade, grades=grades)
+    run, answers = runs[-1][0], [answer for _, answers in runs for answer in answers]  # the label of the last run
+    block = settings["models"].get(run["model"])
+    if block and (block["name"], models.host(block)) != (run["model_asked"], run["host"]):
+        block = None  # the name in models.toml is for another model now: its price is not the price of these answers
+    found = figures.count(answers, find_grade, len(runs)) if answers else None
+    finished = all(run["finished"] for run, _ in runs)
+    prices = models.prices(block) if block else run
+    bill = partial(figures.euros, found, prices, settings["dollars_for_a_euro"], month)
+    return {
+        "label": run["label"],
+        "block": block,
+        "runs": [run for run, _ in runs],
+        "finished": finished,
+        "marks": [f"{run['series']}, {run['label']}: {mark}" for run, _ in runs if (mark := logs.mark(run))],
+        "tested_on": min(run["started_at"] for run, _ in runs)[:10],
+        "figures": found,
+        "rests_on": basis.describe_basis([run for run, _ in runs], answers),
+        "again": again,
+        "apart": apart,
+        "variants": variants,
+        "verdict": found
+        and basis.settle(advice.judge(found, plan, finished), basis.find_doubts(run, answers, plan, present), again),
+        "bills": found and {count: bill(count) for count in month["conversations"]},
+        "prices_seen_on": settings["prices_read"].isoformat() if block else run["price_seen_on"],
+        "mistakes": {
+            sheet.code(answer): grade
+            for answer in answers
+            if answer["screen"] and (grade := find_grade(answer)) and grade["harm"]
+        },
+    }
+
+
+if __name__ == "__main__":
+    main()

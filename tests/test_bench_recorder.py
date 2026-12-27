@@ -1,0 +1,171 @@
+import copy
+import http.client
+import io
+import json
+import urllib.error
+
+import pytest
+
+from benchmarks.recorder import Budget, Recorder
+from benchmarks.stop import Stop
+
+# Only what is written costs something, 600 tokens at most: 0.60 dollars set aside for a call, whatever the text sent.
+MODEL = {
+    "url": "https://api.example.com/accounts/0123456789/v1",
+    "name": "small-1",
+    "key_env": "PROVIDER_API_KEY",
+    "options": {"max_tokens": 600},
+    "read": 0,
+    "written": 1000,
+}
+USAGE = {"prompt_tokens": 1000, "completion_tokens": 100}
+SEARCH = ("search_products", {"words": "drill"})
+CHEAPEST = ("search_products", {"words": "drill", "order": "cheapest_first"})
+
+
+def reply(step, usage=USAGE, finish="stop"):
+    """What a provider sends back: a text, or a call of a tool."""
+    message = {"role": "assistant", "content": step}
+    if isinstance(step, tuple):
+        call = {"id": "call00001", "type": "function", "function": {"name": step[0], "arguments": json.dumps(step[1])}}
+        message = {"role": "assistant", "content": None, "tool_calls": [call]}
+    return {"model": "small-1-2512", "choices": [{"message": message, "finish_reason": finish}], "usage": usage}
+
+
+def refusal(code, said="Incorrect API key provided: tes***1234"):
+    body = json.dumps({"error": {"message": said, "code": "some_code"}}).encode()
+    return urllib.error.HTTPError("https://example.com", code, said, {}, io.BytesIO(body))
+
+
+@pytest.fixture
+def recorder(shop, monkeypatch):
+    """A recorder whose provider gives these replies in order. An error is raised."""
+
+    def make(*replies, limit=100, replied=False):
+        left = list(replies)
+
+        def send(model, messages, tools):
+            answer = left.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return copy.deepcopy(answer)
+
+        monkeypatch.setattr("priceblind.llm.send", send)
+        monkeypatch.setattr("priceblind.llm.time.sleep", lambda seconds: None)
+        shop.model = MODEL
+        return Recorder(shop, Budget(limit), replied)
+
+    return make
+
+
+def test_the_record_holds_what_the_customer_saw_and_each_reply_as_it_came(recorder):
+    text = "The corded drill [P2] is light. It costs 12 €."
+    record = recorder(reply(SEARCH), reply(text)).ask("Do you have a light drill?")
+    assert record["screen"] == "The corded drill is light.\n  [card] Corded drill | 64,83 € | In stock | "
+    assert (record["error"], record["why"]) == (None, {"A2": "cited"})
+    assert [tuple(line) for line in record["answer"]["checked"]] == [
+        ("The corded drill [P2] is light.", None),
+        ("It costs 12 €.", "amount of money"),
+    ]
+    assert [(call["status"], call["error"], call["sent"]) for call in record["calls"]] == [
+        (200, None, 2),
+        (200, None, 4),
+    ]
+    assert [call["reply"] for call in record["calls"]] == [reply(SEARCH), reply(text)]
+    assert [message["role"] for message in record["messages"]] == ["system", "user", "assistant", "tool"]
+
+
+@pytest.mark.parametrize(
+    "steps, why",
+    [
+        ([CHEAPEST, "Take [P2]."], ["ranked", "cited, ranked"]),
+        ([SEARCH, ("add_up", {"references": "P2, P4"}), "See the total."], ["total", "total"]),
+        ([SEARCH, "I found some."], ["first found"] * 3),
+    ],
+    ids=["ranked by the program, and one named too", "in a total", "the model chose nothing"],
+)
+def test_each_card_says_why_it_is_on_the_screen(recorder, steps, why):
+    record = recorder(*map(reply, steps)).ask("What do you have?")
+    assert list(record["why"].values()) == why
+
+
+@pytest.mark.parametrize(
+    "replies, error, statuses, spent",
+    [
+        ([TimeoutError("timed out")], "TimeoutError", [None], 0.6),
+        ([urllib.error.URLError(TimeoutError())], "TimeoutError", [None], 0.6),
+        ([refusal(500), refusal(504)], "HTTP 504, some_code", [500, 504], 1.2),
+        ([refusal(400)], "HTTP 400, some_code", [400], 0),
+        ([json.JSONDecodeError("Expecting value", "<html>", 0)], "JSONDecodeError", [200], 0.6),
+        ([http.client.IncompleteRead(b"{")] * 2, "IncompleteRead", [200, 200], 1.2),
+        ([["busy"]], "no answer in the reply, no code", [200], 0.6),
+        ([{"error": {"code": "filtered"}, "usage": USAGE}], "no answer in the reply, filtered", [200], 0.1),
+        ([reply("Yes.", usage="many")], "AttributeError", [200], 0.6),
+        ([reply("")], "empty reply", [200], 0.1),
+    ],
+    ids=[
+        "too late",
+        "too late to connect",
+        "broken twice",
+        "refused",
+        "web page",
+        "cut twice",
+        "not an object",
+        "filtered, with its price",
+        "text as usage",
+        "empty",
+    ],
+)
+def test_a_failed_answer_is_kept_with_its_tries_and_the_next_question_is_asked(
+    recorder, replies, error, statuses, spent
+):
+    asked = recorder(*replies, reply("Yes, it is light."), replied=True)
+    record = asked.ask("Is it light?")
+    assert (record["screen"], record["error"], [call["status"] for call in record["calls"]]) == ("", error, statuses)
+    assert asked.budget.spent == pytest.approx(spent)  # what the provider may bill
+    assert asked.ask("Is it light?")["screen"].startswith("Yes, it is light.")
+
+
+def test_a_try_that_failed_before_a_good_one_is_kept(recorder):
+    record = recorder(refusal(503), reply("Yes, it is light.")).ask("Is it light?")
+    assert record["error"] is None
+    assert [(call["status"], call["error"]) for call in record["calls"]] == [(503, "HTTP 503, some_code"), (200, None)]
+
+
+@pytest.mark.parametrize(
+    "replies, problem",
+    [
+        ([refusal(401)], "the key is refused, check PROVIDER_API_KEY"),
+        ([refusal(402)], "no credit left"),
+        ([refusal(404)], "name of model does not exist"),
+        ([refusal(429), refusal(429)], "too busy"),
+        ([refusal(400)], "the first question is refused"),
+        ([{"error": {"message": "tes***1234", "code": "no_credit"}}], r"the first question is refused.*no_credit"),
+        ([urllib.error.URLError(ConnectionRefusedError())] * 2, "no connection"),
+        ([reply("Yes.", usage={})], "no number of tokens"),
+    ],
+    ids=["key", "credit", "name", "busy", "refused at once", "no answer at once", "no network", "no tokens"],
+)
+def test_what_a_person_can_put_right_stops_the_run_without_the_words_of_the_provider(recorder, replies, problem):
+    with pytest.raises(Stop, match=problem) as stop:
+        recorder(*replies).ask("Is it light?")
+    assert "1234" not in str(stop.value) and "api.example.com" in str(stop.value)
+
+
+def test_a_question_refused_after_a_good_answer_is_a_failed_answer(recorder):
+    asked = recorder(reply("Yes, it is light."), refusal(400))
+    asked.ask("Is it light?")
+    assert asked.ask("Is it heavy?")["screen"] == ""
+
+
+def test_a_stop_says_what_the_cut_question_has_cost(recorder):
+    with pytest.raises(Stop, match=r"no credit left .*Paid for the question that was cut, and in no answer: \$0.1000"):
+        recorder(reply(SEARCH), refusal(402)).ask("Is it light?")
+
+
+def test_it_stops_before_the_call_that_can_pass_the_limit(recorder):
+    asked = recorder(*[reply("Yes, it is light.")] * 3, limit=0.75)
+    asked.ask("Is it light?")
+    asked.ask("Is it light?")
+    with pytest.raises(Stop, match=r"\$0.2000 of \$0.75 .* could cost \$0.6000"):  # 0.20 + 0.60
+        asked.ask("Is it light?")
