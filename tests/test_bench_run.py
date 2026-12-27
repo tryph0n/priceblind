@@ -19,7 +19,7 @@ from conftest import CATALOG, SETTINGS
 
 from benchmarks import basis, grade, logs, models, run, shops
 from priceblind import llm
-from priceblind.assistant import Conversation
+from priceblind.assistant import TOOLS, Conversation
 
 BLOCKS = tomllib.loads(models.SETTINGS.read_text(encoding="utf-8"))["models"]
 QUESTIONS = [
@@ -54,7 +54,14 @@ MISTRAL_FIELDS = (
 
 
 def refused(host, sent):
-    """The settings that the documentation of a provider rules out for a request with tools, read on 2026-12-26."""
+    """What must be in every request, then the settings that the documentation of a provider rules out with tools.
+
+    Read on 2026-12-26.
+    """
+    if not sent.get("tools"):
+        yield "no tools"
+    if not sent.keys() & {"max_tokens", "max_completion_tokens"}:
+        yield "no limit of tokens"
     effort = sent.get("reasoning_effort")
     if host == "api.mistral.ai":  # docs.mistral.ai/openapi.yaml, docs.mistral.ai/inference/conversations/reasoning
         efforts = {"mistral-small-2603": {"none", "high"}, "mistral-large-4-0": {"low", "medium", "high"}}
@@ -83,8 +90,8 @@ class Provider(BaseHTTPRequestHandler):
         sent = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.sent.append(sent)
         self.server.paths.append(self.path)
-        key = self.headers["Authorization"].removeprefix("Bearer ")
-        if key != "test-key-1234":
+        scheme, _, key = self.headers["Authorization"].partition(" ")
+        if (scheme, key) != ("Bearer", "test-key-1234"):
             said = {"error": {"message": f"Incorrect API key provided: {key[:3]}***{key[-4:]}"}}
             self.reply(400 if host == "api.grok.com" else 401, said)  # docs.grok.com/docs/key-information/debugging
         elif problems := sorted(refused(host, sent)):
@@ -426,6 +433,14 @@ def test_each_block_works_with_what_its_provider_accepts(command, tmp_path, name
     command(name)
     row = read(tmp_path)[name, "tools"][1][0]
     assert row["screen"].startswith("It is on the card.\n  [card] ")
+
+
+def test_a_model_without_options_still_gets_a_limit_of_tokens(provider, monkeypatch):
+    """Each block of models.toml has options, the settings file of a shop may have none."""
+    monkeypatch.setenv("EXAMPLE_API_KEY", "test-key-1234")
+    url = f"http://127.0.0.1:{provider.server_port}/api.example.com/v1"
+    llm.ask({"url": url, "name": "new-1", "key_env": "EXAMPLE_API_KEY"}, [{"role": "user", "content": "Hi"}], TOOLS)
+    assert provider.sent[0]["max_tokens"] > 0
 
 
 @pytest.mark.parametrize(

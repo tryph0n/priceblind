@@ -1,6 +1,8 @@
 import asyncio
 import json
 import urllib.error
+from datetime import date
+from types import SimpleNamespace
 
 import pytest
 from conftest import ScriptedModel
@@ -77,10 +79,29 @@ def test_a_busy_conversation_answers_at_once(shop):
     assert app.ask("Again", first["conversation"])["text"] == "Hi."  # free, and only the second question of the day
 
 
-def test_the_daily_limit_protects_the_bill(shop, post):
+def test_the_daily_limit_protects_the_bill_until_the_next_day(shop, monkeypatch):
+    calendar = SimpleNamespace(today=lambda: date(2026, 1, 31))
+    monkeypatch.setattr(server, "date", calendar)
     shop.settings["max_questions_per_day"] = 1
-    assert post({"question": "Hello"}, "Hi.")[1]["text"] == "Hi."
-    assert post({"question": "Hello"}, "Hi.")[1]["text"].startswith("The assistant is not available")
+    app = App(shop, lambda: Conversation(shop, ScriptedModel("Hi.")))
+    assert [app.ask("Hello")["text"] for _ in range(2)] == ["Hi.", shop.labels["error"]]
+    calendar.today = lambda: date(2026, 2, 1)
+    assert [app.ask("Hello")["text"] for _ in range(2)] == ["Hi.", shop.labels["error"]]
+
+
+def test_a_conversation_closes_after_its_limit_of_questions(shop, monkeypatch):
+    monkeypatch.setattr(server, "MAX_QUESTIONS", 2)
+    model = ScriptedModel("Hi.", "Hi again.", "One too many.")
+    app = App(shop, lambda: Conversation(shop, model))
+    conversation = app.ask("Hello")["conversation"]
+    assert [app.ask("Hello", conversation)["text"] for _ in range(2)] == ["Hi again.", shop.labels["error"]]
+    assert len(model.sent) == 2
+
+
+def test_a_shop_without_a_daily_limit_still_gets_one(shop):
+    app = App(shop, lambda: Conversation(shop, ScriptedModel("Hi.")))
+    app.questions_today = 1000
+    assert app.ask("Hello")["text"] == shop.labels["error"]
 
 
 def test_the_daily_limit_is_logged_once(shop, caplog):

@@ -1,8 +1,10 @@
 import json
+import os
 
 import pytest
-from conftest import CATALOG, SETTINGS, ScriptedModel
+from conftest import CATALOG, SETTINGS, ScriptedModel, shop_in
 
+from priceblind import assistant
 from priceblind.assistant import Conversation
 from priceblind.shop import Shop
 
@@ -173,14 +175,31 @@ def test_the_program_adds_up(talk):
     assert answer["total"] == "2 × Corded drill + 1 × Drill bits = 139,27\u00a0€"
 
 
-def test_the_program_never_guesses_which_product_to_add_up(shop, talk):
-    shop.catalog.products["A1"].title = "Insulated steel press 1 L"
-    shop.catalog.products["A2"].title = "Steel press 1 L"
-    answer, _ = talk("?", ("add_up", {"references": "steel press 1 l"}), "See below.")
+@pytest.fixture
+def presses(open_shop):
+    return open_shop("""id,title,price
+1,Insulated steel press 1 L,189.37
+2,Steel press 1 L,64.83
+3,Gloves,22.44
+4,Gloves,17.93
+""")
+
+
+def test_a_product_is_added_up_by_its_whole_title(presses, talk):
+    answer, _ = talk("?", ("add_up", {"references": "steel press 1 l"}), "See below.", shop=presses)
     assert answer["total"] == "1 × Steel press 1 L = 64,83\u00a0€"
-    for near in ("leather gloves", "Quiet steel press 1 L", "Steel press 1 L, red"):
-        answer, sent = talk("?", ("add_up", {"references": near}), ("get_product", {"reference": near}), "See below.")
-        assert answer["total"] == "" and answer["products"] == [] and sent.count("which product is") >= 2
+
+
+@pytest.mark.parametrize(
+    "near",
+    ["insulated steel press", "Quiet steel press 1 L", "Steel press 1 L, red", "Gloves"],
+    ids=["part of a title", "a word before the title", "a word after the title", "the title of two products"],
+)
+def test_the_program_never_guesses_which_product_to_add_up(presses, talk, near):
+    answer, sent = talk(
+        "?", ("add_up", {"references": near}), ("get_product", {"reference": near}), "See below.", shop=presses
+    )
+    assert answer["total"] == "" and answer["products"] == [] and sent.count("which product is") >= 2
 
 
 def test_a_title_with_a_comma_is_one_product(shop, talk):
@@ -241,9 +260,13 @@ def test_an_old_catalogue_shows_no_price(shop, talk):
     assert answer["total"] == ""
 
 
-def test_the_total_and_the_card_agree_when_the_catalogue_changes_during_an_answer(shop):
+def test_the_card_gives_the_new_price_when_the_catalogue_changes_during_an_answer(tmp_path):
+    shop = shop_in(tmp_path, CATALOG)
+
     def model(settings, messages, tools):
-        shop.catalog.products["A1"].regular_price = 250
+        (tmp_path / "catalog.csv").write_text(CATALOG.replace("189.37", "250.00"), encoding="utf-8")
+        os.utime(tmp_path / "catalog.csv", (1, 1))
+        shop.catalog.refresh()
         return {"content": "See below."}, (0, 0)
 
     answer = Conversation(shop, model).ask("The cordless drill 18V?")
@@ -463,6 +486,13 @@ def test_a_bug_in_a_tool_is_logged_without_the_words_of_the_customer(shop, talk,
     monkeypatch.setattr(shop.catalog, "variants", variants)
     talk("I am Ann, a corded drill?", ("get_product", {"reference": "Corded drill"}), "Sorry.")
     assert "ValueError in variants" in caplog.text and "Ann" not in caplog.text
+
+
+def test_a_model_that_only_calls_tools_is_stopped(shop, monkeypatch):
+    monkeypatch.setattr(assistant, "MAX_STEPS", 2)
+    model = ScriptedModel(*[("search_products", {"words": "drill"})] * 3)
+    answer = Conversation(shop, model).ask("A drill?")
+    assert len(model.sent) == 2 and answer["text"] == "Here is what I found."
 
 
 def test_an_empty_answer_is_logged(talk, caplog):

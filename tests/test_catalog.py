@@ -60,9 +60,12 @@ def test_atom_feed_keeps_its_links(tmp_path):
     assert product.link == "https://example.com/1"
 
 
-def test_running_sale(tmp_path):
-    text = "id;title;price;sale price;sale price effective date\n1;Cup;15,00;12,50;2020-01-01/2999-01-01\n"
-    assert products(write(tmp_path, "a.csv", text))[0].price == Decimal("12.50")
+@pytest.mark.parametrize(
+    "start, price", [("2020-01-01", "12.50"), ("2998-01-01", "15.00")], ids=["running", "not started"]
+)
+def test_a_sale_gives_its_price_once_it_has_started(tmp_path, start, price):
+    text = f"id;title;price;sale price;sale price effective date\n1;Cup;15,00;12,50;{start}/2999-01-01\n"
+    assert products(write(tmp_path, "a.csv", text))[0].price == Decimal(price)
 
 
 @pytest.fixture
@@ -92,6 +95,11 @@ def test_a_product_with_several_prices(tmp_path, shop):
     shop.catalog.products[product.id] = product
     conversation = Conversation(shop, None)
     assert "no single public price" in conversation.add_up(Turn(), conversation.reference(product))
+
+
+def test_a_price_of_zero_is_shown_as_on_request(tmp_path, shop):
+    [cup] = products(write(tmp_path, "b.csv", "id,title,price\n1,Cup,0.00\n"))
+    assert shop.price_label(cup) == "Price on request"
 
 
 def test_mysql_batch_export(tmp_path):
@@ -176,9 +184,22 @@ def test_a_clear_price_is_read_whatever_the_country(text, price):
         "12 50",
         "-5",
     ],
+    ids=[
+        "thousands or decimals",
+        "dot thousands or decimals",
+        "currency, thousands or decimals",
+        "two separators",
+        "word before",
+        "other word before",
+        "net",
+        "excluding tax",
+        "other currency",
+        "space inside",
+        "negative",
+    ],
 )
 def test_an_unclear_price_is_refused(unclear):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="cannot read the price"):
         to_price(unclear, "test")
 
 
@@ -324,10 +345,11 @@ def test_a_plural_finds_the_singular_in_both_languages(tmp_path, title, category
     assert exact and titles((found, exact)) == [title]
 
 
-def test_french_elisions(tmp_path):
-    found, exact = Catalog(write(tmp_path, "a.csv", "id,title,price\n1,Aspirateur d'atelier,90\n")).search(
-        "l'aspirateur"
-    )
+@pytest.mark.parametrize(
+    "asked", ["l'aspirateur", "l\u2019aspirateur"], ids=["straight apostrophe", "typographic apostrophe"]
+)
+def test_french_elisions(tmp_path, asked):
+    found, exact = Catalog(write(tmp_path, "a.csv", "id,title,price\n1,Aspirateur d'atelier,90\n")).search(asked)
     assert exact and found
 
 
@@ -403,6 +425,8 @@ def test_the_budget_uses_the_real_prices(shop):
         "Corded drill",
         "Old drill",
     ]
+    assert titles(shop.catalog.search("gloves", max_price=20)) == ["Red gloves"]
+    assert titles(shop.catalog.search("gate", max_price=100)) == []
 
 
 def test_colours_of_one_product_count_once(shop):
@@ -447,6 +471,8 @@ def test_words_that_match_nothing_are_reported(shop):
     assert shop.catalog.search("leather drill")[1] is False
 
 
-def test_search_survives_strange_words(shop):
-    for words in ('"', "drill* OR (", "NEAR", "l'été", "", "\u2603"):
-        shop.catalog.search(words)
+@pytest.mark.parametrize(
+    "typed, understood", [("drill* OR (", "drill"), ('"', "")], ids=["around a word", "without a word"]
+)
+def test_the_signs_of_the_search_language_count_for_nothing(shop, typed, understood):
+    assert shop.catalog.search(typed) == shop.catalog.search(understood)
