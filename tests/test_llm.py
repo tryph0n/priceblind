@@ -182,11 +182,13 @@ def test_a_lasting_problem_is_not(ask, error):
     [
         (400, '{"error": {"message": "Bad request: Ann", "type": "invalid_request_error"}}', "invalid_request_error"),
         (400, '[{"error": {"message": "Bad request: Ann", "status": "INVALID_ARGUMENT"}}]', "INVALID_ARGUMENT"),
+        (429, '{"errors": [{"message": "No neurons left for Ann", "code": 3036}], "success": false}', "3036"),
+        (400, '{"error": {"code": "invalid_model"}, "errors": ["Bad request: Ann"]}', "invalid_model"),
         (200, '{"error": {"message": "No credit left for Ann", "code": 402}}', "402"),
         (400, '{"error": {"code": "bad request: Ann"}}', "no code"),
         (502, "<html>Ann</html>", "no code"),
     ],
-    ids=["object", "list", "status 200", "a sentence as a code", "web page"],
+    ids=["object", "list", "list of errors", "object and list", "status 200", "a sentence as a code", "web page"],
 )
 def test_the_error_of_the_provider_is_logged_without_the_words_of_the_customer(ask, caplog, status, body, code):
     if status == 200:
