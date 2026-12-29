@@ -192,6 +192,7 @@ def check_later_notes(data, folder):
         if dataset.merge(name, held, content) != held:
             notes[name] = content
     add_keys_of_graders(notes, checked)
+    kept = repository.ask_server() if notes else []
     seen, public = "\n".join([*notes, *(content.decode() for content in notes.values())]), set()
     # The planted answers are about no run, and a reply on them can quote the public e-mail of their shop.
     of_planted = {shops.GARDEN.name} if any(line["planted"] for line in list_replies(notes)) else set()
@@ -202,7 +203,7 @@ def check_later_notes(data, folder):
         if is_named:
             checked.values |= checked.attempt(name, list_values, run) or {}
         if is_named or run["shop_id"] in of_planted:
-            public |= checked.attempt(name, read_shop, run, answers) or set()
+            public |= checked.attempt(name, read_shop, run, answers, kept) or set()
     files = search_notes(notes, public, checked)
     checked.end()
     return files
@@ -315,7 +316,7 @@ def read_log(path, data, kept):
             "the commit of its program is not on main, and no tag holds it, on the server, "
             "or git cannot see it here (a shallow clone: git fetch --unshallow)"
         )
-    return Log(content, texts, run, answers, read_shop(run, answers), list_values(run))
+    return Log(content, texts, run, answers, read_shop(run, answers, kept), list_values(run))
 
 
 def read_archive(content):
@@ -354,13 +355,18 @@ def holds_only(packed, member):
     return size == member.file_size and unpacker.eof and not unpacker.unused_data
 
 
-def read_shop(run, answers):
-    """What everybody can read in the files of the shop, which must be those of this repository, questions included."""
-    names = {name: f"benchmarks/{run['shop_id']}/{name}" for name in run["shop_files_sha256"]}
-    files = {name: repository.read_file(run["program_commit"], path) for name, path in names.items()}
-    if None in files.values() or any(
-        hashlib.sha256(content).hexdigest() != run["shop_files_sha256"][name] for name, content in files.items()
-    ):
+def read_shop(run, answers, kept):
+    """What everybody can read in the files of the shop, which must be those of this repository, questions included.
+
+    The content is the proof, and not the folder of the day: a shop can be tried first and committed after.
+    """
+    place, expected = f"benchmarks/{run['shop_id']}", run["shop_files_sha256"]
+    for commit in itertools.chain([run["program_commit"]], repository.list_versions(place, kept)):
+        files = {name: repository.read_file(commit, f"{place}/{name}") for name in expected}
+        # All of them in one commit: a mix of two versions is a shop that nobody published.
+        if all(one is not None and hashlib.sha256(one).hexdigest() == expected[name] for name, one in files.items()):
+            break
+    else:
         raise Refusal("the files of its shop are not those of this repository")
     known = {shops.words_of(line) for line in json.loads(files["questions.json"])}
     if {answer["question"] for answer in answers} - known:

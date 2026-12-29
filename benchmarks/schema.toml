@@ -12,7 +12,7 @@
 # always has a value. `left_out` holds the names of a run or an answer that no table keeps: they stay in the logs, so a
 # name that becomes a column is filled for the old runs too. Any other name stops the command.
 
-version = "1.5.0"
+version = "1.5.1"
 
 [runs]
 run_id = { type = "VARCHAR", means = "The number of the run. It stays the same when a run that stopped goes on" }
@@ -43,7 +43,7 @@ cache_write_usd_per_mtok = { type = "DOUBLE", means = "The same for a token that
 price_seen_on = { type = "DATE", means = "The day when a person read these prices at the provider" }
 shop_id = { type = "VARCHAR", means = "The name of the folder of the shop" }
 shop_sha256 = { type = "VARCHAR", means = "The hash of the products and the settings that the program read" }
-shop_source = { type = "VARCHAR", means = "code: a shop of this repository. private: another one, which never leaves the machine" }
+shop_source = { type = "VARCHAR", means = "Where the folder of the shop was on the day of the run. code: in this repository. private: elsewhere. Its files can be the same as those of the repository: a run is copied to a server only when they are" }
 shop_type = { type = "VARCHAR", means = "What the shop sells, in the words of its about.json", empty = "about.json does not say it" }
 shop_language = { type = "VARCHAR", means = "The language of the texts that the program writes for its customers: en or fr" }
 shop_products = { type = "BIGINT", means = "How many products its catalogue holds" }

@@ -218,6 +218,42 @@ def test_a_question_that_is_not_in_the_repository_is_refused(run, refusal, folde
     assert f"{problem} this repository" in (shown := refusal()) and "Jean" not in shown
 
 
+@pytest.mark.parametrize(
+    ("versions", "sent", "leaves"),
+    [
+        pytest.param(["the same"], True, True, id="after the run"),
+        pytest.param(["the same", "one letter"], True, True, id="in an old version"),
+        pytest.param(["the same"], False, False, id="only on this machine"),
+        pytest.param(["one letter"], True, False, id="with another letter"),
+        pytest.param(["old questions", "old settings"], True, False, id="each file in another commit"),
+    ],
+)
+def test_a_shop_is_public_when_one_commit_of_the_server_holds_its_files(
+    run, refusal, folder, here, versions, sent, leaves
+):
+    (questions, settings), old = (folder / f"tools/{name}" for name in ("questions.json", "shop.toml")), {}
+    for path in (questions, settings):
+        old[path.name] = path.read_text(encoding="utf-8")
+        path.write_text(old[path.name].replace("Free", "All free").replace("in cash?", "in coins?"), encoding="utf-8")
+    assert all(path.read_text(encoding="utf-8") != old[path.name] for path in (questions, settings))
+    run()  # its program is in a commit that holds the old shop
+    for version in versions:
+        shutil.copytree(folder / "tools", here / "benchmarks/tools", dirs_exist_ok=True)
+        if version == "one letter":
+            text = settings.read_text(encoding="utf-8").replace("All free", "Al free")
+            (here / "benchmarks/tools/shop.toml").write_text(text, encoding="utf-8")
+        elif version != "the same":
+            name = {"old questions": "questions.json", "old settings": "shop.toml"}[version]
+            (here / f"benchmarks/tools/{name}").write_text(old[name], encoding="utf-8")
+        cloning.commit(here, version)
+    if sent:
+        git(here, "push", "-q", "origin", "main")
+    if leaves:
+        assert list(backup.check(folder, ["morning"]))
+    else:
+        assert "the files of its shop are not those of this repository" in refusal()
+
+
 def test_a_key_that_is_not_given_is_a_refusal_because_it_cannot_be_searched(run, refusal, monkeypatch):
     run()
     monkeypatch.delenv("EXAMPLE_API_KEY")

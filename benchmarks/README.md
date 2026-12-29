@@ -542,8 +542,10 @@ One refusal, and no file can leave. No option skips the check. A refusal names t
 what was found. It refuses, unless all of this is true:
 
 - **Each run can be made again by anybody.** It is finished. Its shop and its questions are in this repository, the same
-  to the letter. The commit of its program had no change, and is on `main` or held by a tag, on the server and not only
-  here. If not, [keep its commit with a tag](#ask). In a shallow clone, first type `git fetch --unshallow`.
+  to the letter, in one commit: the one of its program, or any other that the server keeps. The folder that you gave to
+  `benchmarks.run` does not matter. The commit of its program had no change. The server keeps a commit of `main` or of a
+  tag, not one that is only here. If not, [keep it with a tag](#ask). In a shallow clone, first type
+  `git fetch --unshallow`.
 - **Each file is known and whole.** The folder of a series holds logs only (the files that Inspect writes beside them
   are not sent), and no link. No run is there twice.
 - **Nothing private is in them.** No key, account number, home or temporary folder, e-mail, phone, card or bank account.
@@ -766,7 +768,8 @@ A file `about.json` in the folder says what a later comparison of shops needs an
 `{"shop_type": "kettles", "catalog_source": "PrestaShop export"}`. Write it before the first run of a test, because all
 its runs need the same files.
 
-The results of a shop outside this repository are marked `private`, and they never reach the public calculator.
+The results of a shop whose folder is outside this repository are marked `private`, and they never reach the public
+calculator.
 
 ## Add a model
 
