@@ -28,6 +28,21 @@ timeout = 600
 read = 4.00
 written = 20.00
 
+# https://platform.claude.com/docs/en/models/sonnet-5-5/overview
+# The only grader that can replace one of the two: `replacement` in advice.toml. In the place of Gemma, both graders come
+# from the company of the two voting models, which can make them blind to the same faults: a publication must say it.
+[models.claude-sonnet-5-5]
+label = "Claude Sonnet 5.5 (Anthropic)"
+model_id = "anthropic/claude-sonnet-5-5"
+provider = "Anthropic"
+url = "https://api.anthropic.com/v1"
+name = "claude-sonnet-5-5"
+key_env = "ANTHROPIC_API_KEY"
+options = { max_tokens = 16000 }
+timeout = 600
+read = 2.00
+written = 10.00
+
 # https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/
 # 10,000 neurons a day are free, for the whole account: https://developers.cloudflare.com/workers-ai/platform/pricing/
 # This model costs 9,091 neurons for a million tokens read and 27,273 for a million written, which is its price in dollars
