@@ -868,7 +868,17 @@ def test_an_empty_answer_is_logged(talk, caplog):
     assert "no answer" in caplog.text
 
 
-@pytest.mark.parametrize("text", ["<think>hm</think>Hello.", "hm</think>Hello.", "Hello.<think>and then"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<think>hm</think>Hello.",
+        "hm</think>Hello.",
+        "Hello.<think>and then",
+        "<think>hm</thi\u00adnk>Hello.",
+        "Hello.<thi\u00adnk>and then",
+    ],
+    ids=["whole", "no start", "no end", "soft hyphen in the end tag", "soft hyphen in the start tag"],
+)
 def test_thoughts_are_not_shown(talk, text):
     assert talk("Hi", text)[0]["text"] == "Hello."
 

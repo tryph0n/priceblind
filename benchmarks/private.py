@@ -9,6 +9,7 @@ import re
 import unicodedata
 
 from priceblind.guard import PERSONAL, SPACE
+from priceblind.visible import INVISIBLE
 
 ESCAPE = re.compile(r'\\(?:u[0-9a-fA-F]{4}|["\\/bfnrt])')  # https://www.rfc-editor.org/rfc/rfc8259#section-7
 # How the keys of each service begin. The length is not asked, because a service changes it. The beginnings are those of
@@ -64,10 +65,9 @@ OF_THE_TOOL = re.compile(
     # four in a million look like an IBAN in small letters: a finding too, which only keeps a series on this machine.
     r"|(?<![0-9a-zA-Z])(?=[0-9]*[a-f])[0-9a-f]{32,64}(?![0-9a-zA-Z])"
 )
-NO_WIDTH = "[\u200b-\u200d\u2060\ufeff]"  # signs that a reader does not see
 # What a reader does not see or takes for another sign, and what a pattern would stop at.
 LOOKS = [
-    (NO_WIDTH, ""),
+    (INVISIBLE, ""),
     ("[\u2010-\u2015]", "-"),
     # Bold or italic in Markdown. Not inside a word, nor before the @: jean_dupont and jean_ are names.
     # All those in a row at once ("++"): one by one, 200,000 of them took eight seconds.
@@ -97,10 +97,10 @@ def find_forms(text):
     # The last one only: before it, the "n" of a line break is stuck to the word that follows. Nothing is lost there,
     # because an escape is in no e-mail and in no number.
     whole = levels[-1]
-    # Then with each form of the tool on its own line, and a space for each "_" and each sign of no width: a number can
-    # be stuck to a word by one of them, and the patterns look for whole words. The first reading finds what holds such
-    # a sign, or what goes over the end of a form.
-    apart = re.sub(f"_|{NO_WIDTH}", " ", whole)
+    # Then with each form of the tool on its own line, and a space for each "_" and each sign that shows nothing: a
+    # number can be stuck to a word by one of them, and the patterns look for whole words. The first reading finds what
+    # holds such a sign, or what goes over the end of a form.
+    apart = re.sub(f"_|{INVISIBLE}", " ", whole)
     return found | find_personal(whole) | find_personal(OF_THE_TOOL.sub(r"\n\g<0>\n", apart))
 
 

@@ -9,6 +9,8 @@ import unicodedata
 from collections.abc import Set
 from decimal import Decimal
 
+from priceblind.visible import MISLEADING, as_written, visible
+
 
 def any_of(*phrases: str) -> re.Pattern[str]:
     """A pattern that finds one of these phrases, as whole words, whatever the capitals."""
@@ -455,8 +457,20 @@ def percentages(text: str) -> set[float]:
 
 
 def split_sentences(text: str) -> list[str]:
-    """A line break stays at the end of its sentence, so that lists remain readable."""
-    return [part.strip(" ") for part in re.split(rf"(?<=[.!?…]){SPACE}+|(?<=\n)", text) if part.strip()]
+    """The sentences, as a person reads them. A line break stays at the end of its sentence: a list remains a list."""
+    parts = re.split(rf"(?<=[.!?…]){SPACE}+|(?<=\n)", visible(text))
+    return [part.strip(" ") for part in parts if part.strip()]
+
+
+def written_sentences(text: str) -> list[str]:
+    """The same sentences, one for one, as they were written: with the characters that show nothing."""
+    parts, copy, end = as_written(text), visible(text), 0
+    written = []
+    for sentence in split_sentences(text):
+        start = copy.index(sentence, end)
+        end = start + len(sentence)
+        written.append("".join(parts[start:end]))
+    return written
 
 
 def plain(text: str) -> str:
@@ -467,10 +481,11 @@ def plain(text: str) -> str:
 def shop_lines(shop_text: str) -> list[str]:
     """The rules that the shop wrote, one to a line. A small letter or "(" at the start: the end of the line above."""
     lines: list[str] = []
-    for line in filter(None, map(str.strip, shop_text.splitlines())):
-        if lines and (line[0].islower() or line[0] == "("):
+    for line in map(str.strip, shop_text.splitlines()):
+        first = visible(line).strip()[:1]
+        if lines and (first.islower() or first == "("):
             lines[-1] += f" {line}"
-        else:
+        elif first:
             lines.append(line)
     return lines
 
@@ -493,7 +508,7 @@ def subjects(text: str, before: Set[str] = frozenset()) -> set[str]:
 def line_subjects(line: str) -> set[str]:
     """What a line of the shop is about. "Returns: 30 days, free delivery" is about returns only: its title says so."""
     found = set[str]()
-    for part in re.split(r"(?<=[.;!?]) (?=[^.;:!?\d]+:)", line):  # "Returns: 30 days. Warranty: 2 years."
+    for part in re.split(r"(?<=[.;!?]) (?=[^.;:!?\d]+:)", visible(line)):  # "Returns: 30 days. Warranty: 2 years."
         title = re.match(r"[^.;:!?\d]+:", part)
         # "Returns: 30 days. Note: delivery costs are not refunded." is a line on returns only.
         found |= (title and (subjects(title[0]) or found)) or subjects(part)
@@ -551,6 +566,7 @@ class Guard:
         goes_on: bool,
         answered: set[str],
     ) -> None:
+        shop_text = visible(shop_text)
         self.references, self.ranked, self.affordable, self.all_affordable = (
             references,
             ranked,
@@ -576,15 +592,17 @@ class Guard:
         return re.sub(rf"\b(?:{'|'.join(self.references)})\b", "", text)
 
     def check(self, text: str) -> list[tuple[str, str | None]]:
-        """Return [(sentence, None or the reason to remove it)], in order."""
+        """Return [(sentence, None or the reason to remove it)], one for each of `split_sentences`, in order."""
         checked: list[tuple[str, str | None]] = []
         about: set[str] = set()
-        for sentence in split_sentences(text):
+        for sentence, written in zip(split_sentences(text), written_sentences(text), strict=True):
             cited = set(re.findall(r"\bP\d+\b", sentence)) & self.references
             follows = bool(PRONOUN.match(sentence))  # "It is the cheapest": still about the previous product
             about = cited or (about if follows else set())
             reason: str | None
-            if follows and checked and checked[-1][1] == "unknown product":
+            if MISLEADING.search(written):
+                reason = "not read as it is checked"
+            elif follows and checked and checked[-1][1] == "unknown product":
                 reason = "unknown product"
             elif any(sentence == other for other, _ in checked):
                 reason = "repeated"  # small models can loop

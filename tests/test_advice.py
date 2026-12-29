@@ -33,8 +33,11 @@ def kettles(open_shop):
 """)
 
 
-def test_an_answer_without_safety_advice_stays_whole(kettles):
-    model = ScriptedModel(SEARCH, "The Steel kettle [P1] holds 1 L.", check="<think>1 L is a size.</think>Other.")
+@pytest.mark.parametrize(
+    "reply", ["<think>1 L is a size.</think>Other.", "OTHER\u200b"], ids=["after thoughts", "with a space of no width"]
+)
+def test_an_answer_without_safety_advice_stays_whole(kettles, reply):
+    model = ScriptedModel(SEARCH, "The Steel kettle [P1] holds 1 L.", check=reply)
     assert Conversation(kettles, model).ask("Which kettle?")["text"] == "The Steel kettle holds 1 L."
 
 

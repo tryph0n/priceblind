@@ -43,6 +43,11 @@ def test_the_two_other_ways_give_the_price_of_the_page_and_of_each_version(shop,
     assert page["other_versions"] == [{"name": "Blue gloves", "availability": "out_of_stock", "price": "22,44\xa0€"}]
 
 
+def test_the_customer_reads_a_sentence_with_its_tag_filled(shop):
+    answer = WAYS["tags"](shop, ScriptedModel(DRILLS, "It costs {price P2}.")).ask("How much?")
+    assert answer["text"] == "It costs 64,83\xa0€."
+
+
 def test_the_safety_check_reads_a_sentence_with_its_tag_filled(shop):
     model = ScriptedModel(DRILLS, "The [P2] costs {price P2}.")
     WAYS["tags"](shop, model).ask("How much?")

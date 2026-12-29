@@ -56,7 +56,7 @@ def invent(beginning, length=40):
             id="a number in the groups of a UUID, with the hyphens of a text editor",
         ),
         pytest.param("０６ １２ ３４ ５６ ７８", "phone", id="a phone number with wide digits"),
-        pytest.param("jean@exam\u200bple.com", "e-mail", id="an e-mail with a sign of no width inside"),
+        pytest.param("jean@exam\u00adple.com", "e-mail", id="an e-mail with a soft hyphen inside"),
         pytest.param("__06 12 34 56 78__", "phone", id="a phone number in Markdown"),
         pytest.param("4111 1111 1111 1111", "number", id="a card"),
         pytest.param('"card":4111111111111111.0,', "number", id="a card written as a decimal number"),

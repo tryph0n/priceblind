@@ -5,6 +5,7 @@ Any other column of the file (purchase price, margin, supplier...) is never load
 """
 
 import csv
+import functools
 import html
 import io
 import itertools
@@ -25,6 +26,7 @@ from typing import Any, NamedTuple
 from xml.sax.saxutils import quoteattr
 
 from priceblind.safety import SAFETY_COLUMN, SafetyText, as_valid_csv, read_safety_texts
+from priceblind.visible import visible
 
 DETAILS = ("brand", "mpn", "color", "size", "material")  # added to the description, so they can be searched
 COLUMNS = (
@@ -85,8 +87,8 @@ log = logging.getLogger(__name__)
 @dataclass
 class Product:
     id: str
-    title: str
-    description: str
+    title: str  # for the screen, as the merchant wrote it. The program and the AI read `name`
+    description: str  # no screen shows it, nor the category: see `to_read`
     category: str
     availability: str  # one of the four above, "" when the file says nothing, "unknown" when it says something else
     stock: str  # the availability, as written in the file
@@ -101,6 +103,11 @@ class Product:
     currencies: set[str]  # as written in the file
     safety_texts: list[SafetyText]  # for the customer only: neither the search nor the AI reads them
     has_empty_safety_text: bool  # a type and no text: the text was lost before this file
+
+    @functools.cached_property  # a total reads the names of the whole shop
+    def name(self) -> str:
+        """The title without the characters that show nothing."""
+        return without_invisible(self.title)
 
     @property
     def sale_is_wrong(self) -> bool:
@@ -366,6 +373,19 @@ def plain(text: str) -> str:
     return " ".join(html.unescape(re.sub(r"<[a-zA-Z/!][^>]*>", " ", text)).split())
 
 
+def without_invisible(text: str) -> str:
+    """Without the characters that show nothing, nor the second space that one of them can leave."""
+    return " ".join(visible(text).split())
+
+
+def to_read(text: str) -> str:
+    """A description or a category, which no screen shows, as the search and the AI read it.
+
+    It is the same text for both: the AI gives back a category that it read, and the search must find its products.
+    """
+    return without_invisible(plain(text))
+
+
 def currencies_in(text: str) -> set[str]:
     """'1 234,56 euros' -> {'EUR'}, '$10 CAD' or 'CA$10' -> {'CAD'}, but '$10' may stand for USD, CAD, AUD..."""
     text = text.upper()
@@ -385,18 +405,18 @@ def to_product(row: dict[str, Any], number: int) -> Product:
     notices = row.get(SAFETY_COLUMN, [])
     row = {name: value.strip() for name, value in row.items() if name in COLUMNS and name != SAFETY_COLUMN}
     where = f"product {number} ({row.get('id') or 'no id'})"
-    if not row.get("id") or not row.get("title"):
+    title = plain(row.get("title", ""))
+    if not row.get("id") or not without_invisible(title):
         raise ValueError(f"{where}: 'id' and 'title' are required")
     if "\n" in row["title"]:
         raise ValueError(f"{where}: line break in the title, a quote may be missing")
-    title = plain(row["title"])
     for name in ("color", "size", "material"):  # three cards called "Work gloves" would not help anyone
         # Compared without the letters of a contraction: the "s" of "Men's" and the "L" of "L'Équipe" are not a size.
         value = plain(row.get(name, ""))
         written = re.escape(CONTRACTION.sub(" ", value))
         if value and not re.search(rf"(?<!\w){written}(?!\w)", CONTRACTION.sub(" ", title), re.IGNORECASE):
             title += f", {value}"
-    details = [f"{name.capitalize()}: {plain(row[name])}." for name in DETAILS if row.get(name)]
+    details = [f"{name.capitalize()}: {to_read(row[name])}." for name in DETAILS if row.get(name)]
     stock = row.get("availability", "")
     availability = stock.lower().replace(" ", "_")
     try:
@@ -406,8 +426,8 @@ def to_product(row: dict[str, Any], number: int) -> Product:
     return Product(
         id=row["id"],
         title=title,
-        description=" ".join([plain(row.get("description", "")), *details]).strip(),
-        category=plain(row.get("product_type") or row.get("google_product_category") or ""),
+        description=" ".join([to_read(row.get("description", "")), *details]).strip(),
+        category=to_read(row.get("product_type") or row.get("google_product_category") or ""),
         availability=availability if availability in ("", *AVAILABILITY) else "unknown",
         stock=stock,
         link=row.get("link", ""),
@@ -706,6 +726,7 @@ def denying_words(text: str) -> list[str]:
 
 def comparable(text: str) -> str:
     """What the stemmer of SQLite, made for English, does not see: "58mm" and "58 mm", or the French plurals in -x."""
+    text = visible(text)
     # The letters come first and what precedes them last: four times faster on the descriptions of a large shop.
     text = re.sub(r"aux\b(?<=\w[^\Wey]aux)", "al", text, flags=re.IGNORECASE)  # animaux -> animal
     text = re.sub(r"x\b(?<=[aeo]ux)", "", text, flags=re.IGNORECASE)  # couteaux, tuyaux, bijoux, jeux

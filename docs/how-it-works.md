@@ -31,6 +31,11 @@ Your prices are public anyway: this is a design choice that keeps the check simp
 any amount that it writes is invented or copied. [What it changes in the
 answers](measurements.md#does-hiding-the-prices-change-anything).
 
+The AI gets no character that shows nothing on the screen, such as a space of no width or a soft hyphen: a text that a
+person cannot see could give it instructions that you would never find in your catalogue. The program removes them from
+your texts, from the names, the descriptions and the categories, from the question and from the earlier answers. The
+search reads the same text. The customer still reads the names and your lines as you wrote them.
+
 It has five tools, all read-only:
 
 | Tool | The AI chooses | The program does |
@@ -110,8 +115,13 @@ and removed if it contains:
 | a discount, something free, even when the AI refuses it | it repeats a sentence of your own text word for word |
 | a rule on delivery, returns or warranty, or a request for a postcode | it repeats a sentence of your own text word for word: the program shows your lines on the subject itself |
 | "see below", when nothing is below | never |
+| a sign that forces the direction of the text, or a Hangul filler (U+115F, U+1160, U+3164, U+FFA0), which some browsers show as a blank: the customer would read something else than the program | never |
 | a price comparison | it is about the product that the program itself found to be the cheapest or the most expensive of those it compared. "The cheapest of the shop" about this product gets through: the card says how many products were compared, and which ones |
 | "within your budget" | the program checked it with the real prices |
+
+The program judges each sentence without the [characters that show nothing](#the-ai-gets-everything-except-the-price):
+one of them inside a word does not hide this word. The customer reads the sentence as the AI wrote it, because some
+emoji are several signs joined by such a character.
 
 If nothing is left, the customer reads "Here is what I found" above the products or the lines of your text. With
 nothing to show, the customer reads "I found no answer in the catalogue". When your text has no line on the subject, the
@@ -246,6 +256,8 @@ calls its tool. This is not perfect:
   Corsica."), and when the question names a product ("And the Steel Mill, to Corsica?").
 - In other languages than English and French, most promises and comparisons get through. An amount next to a
   currency sign is still removed.
+- A letter of another alphabet that looks like one of ours, such as a Cyrillic "а" for an "a", hides its word from the
+  program.
 - Some honest sentences are removed by mistake.
 
 **Not checked**
@@ -310,6 +322,7 @@ box. In reading order:
 | [`safety.py`](../priceblind/safety.py) | reads the safety texts |
 | [`assistant.py`](../priceblind/assistant.py) | the conversation, the tools |
 | [`guard.py`](../priceblind/guard.py) | checks the answers |
+| [`visible.py`](../priceblind/visible.py) | removes the characters that show nothing |
 | [`advice.py`](../priceblind/advice.py) | asks the model if an answer gives safety advice |
 | [`shop.py`](../priceblind/shop.py) | settings, and everything the program writes itself |
 | [`llm.py`](../priceblind/llm.py) | the only file that talks to a model |

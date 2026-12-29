@@ -405,7 +405,7 @@ class Shop:
 
     def amount_in(self, question: str, product: Product) -> Decimal | None:
         """The only amount of the question, in the currency of the shop and with VAT, like the price of this product."""
-        found = only_amount(question, f"{product.title} {product.description}")
+        found = only_amount(question, f"{product.name} {product.description}")
         if not found or WITHOUT_TAX.search(question):
             return None
         number, around = found

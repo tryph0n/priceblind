@@ -352,6 +352,7 @@ def test_a_price_like_a_postcode_is_not_confirmed_when_the_question_is_also_on_d
     [
         ("L’envoi est gratuit dès 60 €.", "L'envoi est gratuit dès 60\u202f€ !", True),
         ("Free delivery from 1\u00a0500\u00a0€.", "Free delivery from 1\u202f500 €.", True),
+        ("Free deli\u00advery, except in Corsica.", "Free delivery, except in Corsica.", True),
         ("Free delivery, except in Corsica.", "Free delivery.", False),
         ("Free delivery, except in Corsica.", "Delivery is free, except in Corsica.", False),
         ("Free delivery\n(not in Corsica).", "Free delivery.", False),
@@ -361,6 +362,7 @@ def test_a_price_like_a_postcode_is_not_confirmed_when_the_question_is_also_on_d
     ids=[
         "other signs",
         "other spaces",
+        "soft hyphen in the line of the shop",
         "limit left out",
         "other words",
         "brackets on the second line",

@@ -39,8 +39,10 @@ from priceblind.guard import (
     shop_lines,
     split_sentences,
     subjects,
+    written_sentences,
 )
 from priceblind.shop import Shop
+from priceblind.visible import remove, visible
 
 Message = dict[str, Any]
 Model = Callable[[Any, list[Message], list[dict[str, Any]]], tuple[Message, tuple[int, int]]]
@@ -138,6 +140,9 @@ DELIVERY_IS_FREE = re.compile(
     r"\b(?:delivery|shipping|returns?)(?: (?:is|are))? free\b(?!\W+(?:of|from)\b)", re.IGNORECASE
 )
 
+THOUGHTS = re.compile(r"^.*</think>|<think>.*", re.DOTALL)
+MARKDOWN = re.compile(r"\*\*|__|^\s*(?:[-*#]+|\d{1,2}[.)]) ", re.MULTILINE)
+REFERENCE = re.compile(r"\s*[(\[]*(?:(?:reference|référence) )?\[?\b(P\d+)\b[)\]]*")
 HIDDEN = rf"(?:{CURRENCY}\s*)*\[price hidden\](?:\s*{CURRENCY})*"
 # With the brackets around it, or the signs before it: "Pan (99 €)", "Pan - 99 €"
 HIDDEN_IN_TITLE = re.compile(rf"\s*[(\[]\s*{HIDDEN}\s*[)\]]|[\s,;:/|–—-]*{HIDDEN}", re.IGNORECASE)
@@ -149,8 +154,8 @@ def title_for_ai(product: Product) -> str:
     Nothing stands in their place: the AI repeats the names, and a sentence with "[price hidden]" is removed. A title
     that is only an amount keeps this mark.
     """
-    title = hide_amounts(product.title, product.regular_price, product.sale_price)
-    if title == product.title:
+    title = hide_amounts(product.name, product.regular_price, product.sale_price)
+    if title == product.name:
         return title
     name = " ".join(HIDDEN_IN_TITLE.sub(" ", title).split()).replace(" ,", ",").replace(" )", ")")
     return name.strip(" ,;:/|–—-") or title
@@ -162,7 +167,7 @@ def singular(text: str) -> set[str]:
 
 def without_thoughts(message: Message) -> str:
     """What a model says, without the reasoning that some write first."""
-    return re.sub(r"^.*</think>|<think>.*", "", message.get("content") or "", flags=re.DOTALL)
+    return remove(THOUGHTS, message.get("content") or "")
 
 
 def is_written(line: str, texts: Sequence[str]) -> bool:
@@ -219,9 +224,17 @@ class Conversation:
         self.safety_check: list[Message] = []
         categories = hide_amounts(", ".join(shop.catalog.categories()[:40])) or "not given"
         rules = RULES.format(name=shop.name, categories=categories, info=shop.info or "nothing")
-        self.messages: list[Message] = [{"role": "system", "content": rules}]
+        self.messages: list[Message] = []  # see `add`
+        self.add({"role": "system", "content": rules})
         self.questions: list[str] = []  # as the customer wrote them, without phone numbers and e-mails
         self.told: set[Decimal] = set()  # the prices that the program wrote in its sentences. Never for the AI
+
+    def add(self, message: Message) -> None:
+        """The only way into the messages for the AI: it reads nothing that a person cannot see.
+
+        An amount or an e-mail is hidden before, in a text that is already visible: here, it would be too late.
+        """
+        self.messages.append(json.loads(visible(json.dumps(message, ensure_ascii=False))))
 
     def ask(self, question: str, product: str = "") -> dict[str, Any]:
         """Answer one question with a dictionary ready to be displayed: a customer may read all that it holds.
@@ -245,8 +258,9 @@ class Conversation:
 
     def _answer(self, question: str, product: str) -> dict[str, Any]:
         started, turn = time.time(), Turn(llm.deadline(self.shop.model))
+        question = visible(question)
         self.questions.append(hide_personal(question))
-        self.messages.append({"role": "user", "content": hide_told(self.questions[-1], self.told)})
+        self.add({"role": "user", "content": hide_told(self.questions[-1], self.told)})
         self.look_up_page(product, turn)
         self.look_up_named_products(question, turn)
         text = ""
@@ -256,14 +270,14 @@ class Conversation:
             if not calls:
                 text = without_thoughts(message)
                 break
-            self.messages.append({"role": "assistant", "content": message.get("content") or "", "tool_calls": calls})
+            self.add({"role": "assistant", "content": message.get("content") or "", "tool_calls": calls})
             for call in calls:
                 llm.time_left(turn.end)  # stops a model that asks for searches without end
                 result = self.run_tool(call["function"], turn)
-                self.messages.append(
+                self.add(
                     {"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result, ensure_ascii=False)}
                 )
-        if not text.strip():
+        if not visible(text).strip():
             log.warning("The model wrote no answer")
         answer = self.finish(text, turn)
         self.write_log(answer, turn, time.time() - started)
@@ -311,10 +325,9 @@ class Conversation:
     def add_look_up(self, call_id: str, name: str, arguments: dict[str, str], result: dict[str, Any]) -> None:
         """What the program finds before the AI asks for it. It looks like a tool call: any model understands."""
         call = {"name": name, "arguments": json.dumps(arguments, ensure_ascii=False)}
-        self.messages += [
-            {"role": "assistant", "content": "", "tool_calls": [{"id": call_id, "type": "function", "function": call}]},
-            {"role": "tool", "tool_call_id": call_id, "content": json.dumps(result, ensure_ascii=False)},
-        ]
+        calls = [{"id": call_id, "type": "function", "function": call}]
+        self.add({"role": "assistant", "content": "", "tool_calls": calls})
+        self.add({"role": "tool", "tool_call_id": call_id, "content": json.dumps(result, ensure_ascii=False)})
 
     # The AI gets these results, and nothing else.
     def run_tool(self, function: dict[str, Any], turn: Turn) -> Any:
@@ -322,7 +335,11 @@ class Conversation:
             given = json.loads(function["arguments"] or "{}")
             if isinstance(given, str):  # small models can encode them twice
                 given = json.loads(given)
-            arguments = {name: value for name, value in given.items() if value is not None}
+            arguments = {
+                name: visible(value) if isinstance(value, str) else value
+                for name, value in given.items()
+                if value is not None
+            }
             tools: dict[str, Callable[..., Any]] = {
                 "search_products": self.search,
                 "get_product": self.details,
@@ -447,7 +464,7 @@ class Conversation:
     def may_be_off_topic(self, asked: Search, first: Product) -> bool:
         """The search finds "espresso" in "too coarse for espresso": a word that is only in the description
         does not say that this product is what the customer wants."""
-        return bool(singular(asked.words) - singular(f"{first.title} {first.category}"))
+        return bool(singular(asked.words) - singular(f"{first.name} {first.category}"))
 
     def rank(self, turn: Turn, asked: Search, products: list[Product], in_stock: bool) -> None:
         """The card of the first product will say how many products were compared, and which ones."""
@@ -479,7 +496,7 @@ class Conversation:
         # A title can hold a comma: "Travel dripper, steel" is one product. The longest titles come first.
         catalog = self.shop.catalog.products
         known = [title_for_ai(catalog[i]) for i in self.references.values() if i in catalog]
-        known += [p.title for p in catalog.values()]
+        known += [p.name for p in catalog.values()]
         titles = sorted({title for title in known if title.lower() in references.lower()}, key=len, reverse=True)
         names = "|".join([re.escape(title) + r"(?=\s*(?:,|$))" for title in titles] + [r"[^\s,][^,]*"])
         products = [self.find(name) for name in re.findall(names, references, re.IGNORECASE) or [references]]
@@ -499,7 +516,7 @@ class Conversation:
         words = re.findall(r"\w+", name)
 
         def is_called(product: Product) -> bool:
-            title = product.title.lower()
+            title = product.name.lower()
             # Hiding the amounts of each title of a large shop is slow (7 s for 43,000 titles that hold the words). The
             # name is a title without its amounts, so that title holds every word, and is not much longer.
             has_words = bool(words) and len(title) < len(name) + 200 and all(word in title for word in words)
@@ -555,11 +572,14 @@ class Conversation:
         ]
 
     def finish(self, text: str, turn: Turn) -> dict[str, Any]:
-        """Check the text of the AI, then add the cards written by the program."""
-        text = re.sub(r"\*\*|__|^\s*(?:[-*#]+|\d{1,2}[.)]) ", "", text, flags=re.MULTILINE)
-        turn.cited = cited = [
-            self.references[reference] for reference in re.findall(r"\bP\d+\b", text) if reference in self.references
-        ]
+        """Check the text of the AI, then add the cards written by the program.
+
+        Every check reads the sentences as a person sees them. The customer gets them as the AI wrote them.
+        """
+        text = remove(MARKDOWN, text)
+        sentences = list(zip(split_sentences(text), written_sentences(text), strict=True))
+        named_by_ai = re.findall(r"\bP\d+\b", visible(text))
+        turn.cited = cited = [self.references[reference] for reference in named_by_ai if reference in self.references]
         page_named = {turn.page.id} & set(cited) if turn.page else set()
         ranked = {
             reference: turn.order[product_id]
@@ -608,7 +628,13 @@ class Conversation:
             (said, why or self.points_to_nothing(said, bool(info or delivery), other_is_shown)) for said, why in checked
         ]
         kept = [said for said, why in checked if not why]
-        text = " ".join(kept).replace("\n ", "\n").strip()
+        # A guard can write in the sentence that it gives back (benchmarks/ways.py): the customer then reads this one.
+        on_screen = [
+            written if said == read else said
+            for (read, written), (said, why) in zip(sentences, checked, strict=True)
+            if not why
+        ]
+        text = " ".join(on_screen).replace("\n ", "\n").strip()
         has_answer = kept or self.asked or self.own_answers(checked, named, True)  # "Can I have it cheaper?"
         page = None if has_answer else self.page_to_read(turn, bool(ids), bool(advice_is_possible))
         if page:
@@ -633,7 +659,7 @@ class Conversation:
         is_stuck = self.is_stuck(turn, kept, shown, something_shown, own_answers, price)
         needs_contact = turn.contact or is_stuck or bool(on_safety)
         # Without the sentence on the price: the AI reads this with the next question.
-        self.messages.append({"role": "assistant", "content": text or "(removed)"})
+        self.add({"role": "assistant", "content": text or "(removed)"})
         return {
             # The price after the AI, which often says "I cannot confirm a price, it is shown below".
             "text": "\n".join(filter(None, [self.without_references(text), price]))
@@ -664,7 +690,7 @@ class Conversation:
         except Exception as error:  # whatever happened, the answer was not checked: the customer keeps the rest of it
             log.warning("The safety check failed, so the words of the AI were removed: %s", type(error).__name__)
             return advice.NOT_CHECKED
-        reply = without_thoughts(message)
+        reply = visible(without_thoughts(message))
         self.safety_check = [*self.safety_check, {"role": "assistant", "content": reply}]
         is_clear = advice.finds_none(reply) and not message.get("is_cut")
         return None if is_clear else advice.POSSIBLE
@@ -771,7 +797,9 @@ class Conversation:
                 return False
             if line_subjects(line):
                 return bool(line_subjects(line) & spoken)
-            return any(words & singular(line) and kind.search(line) for words, kind in removed)  # "Gift wrapping: 2 €"
+            return any(
+                words & singular(line) and kind.search(visible(line)) for words, kind in removed
+            )  # "Gift wrapping: 2 €"
 
         lines = filter(is_wanted, shop_lines(self.shop.info))
         return sorted(lines, key=lambda line: (not line_subjects(line) & asked, len(line_subjects(line) - asked)))
@@ -802,11 +830,7 @@ class Conversation:
 
     def without_references(self, text: str) -> str:
         """'the Steel Mill (reference P1)' -> 'the Steel Mill'"""
-        return re.sub(
-            r"\s*[(\[]*(?:(?:reference|référence) )?\[?\b(P\d+)\b[)\]]*",
-            lambda match: "" if match[1] in self.references else match[0],
-            text,
-        )
+        return remove(REFERENCE, text, lambda match: match[1] in self.references)
 
     def card(self, product: Product, turn: Turn) -> dict[str, Any]:
         return {

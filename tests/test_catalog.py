@@ -346,6 +346,12 @@ def test_a_few_bad_lines_are_left_out_and_reported(tmp_path, bad_line):
     assert len(kept) == 20 and len(problems) == 1
 
 
+def test_a_title_that_shows_nothing_is_refused_as_a_missing_one(tmp_path):
+    good = [f"{i},Cup {i},10" for i in range(20)]
+    _, problems, _ = load(write(tmp_path, "a.csv", "\n".join(["id,title,price", *good, "20,<b>\u200b</b>,5", ""])))
+    assert problems == ["product 21 (20): 'id' and 'title' are required"]
+
+
 def test_a_cut_line_is_left_out_also_when_its_safety_text_is_missing(tmp_path):
     good = [f"{i},Cup {i},Hot," for i in range(20)]
     kept, problems, _ = load(
