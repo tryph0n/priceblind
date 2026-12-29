@@ -384,6 +384,7 @@ def line_of_a_reply(screen_sha256, note="", planted=None):
         "planted": planted,
         "grader": "first",
         "grader_sha256": "a" * 64,
+        "instructions_sha256": "c" * 64,
         "rule_sha256": "b" * 64,
         "model_asked": "first-1",
         "model_served": "first-1",

@@ -34,7 +34,7 @@ from priceblind.safety import to_lines
 SETTINGS = Path(__file__).with_name("graders.toml")
 PLACE = "graders"  # the folder of the replies, in the data
 TRIES = 2  # replies without a form, or calls without an answer, for each screen and grader. Then a person reads it
-# A line of a file of replies. planted: the name of the planted answer, or None. grader_sha256: see `Grader`.
+# A line of a file of replies. planted: the name of the planted answer, or None. The hashes: see `Grader`.
 # grade: the marks as in the files of `grades`, or None, and `problem` says why.
 KEPT = (
     "screen_sha256",
@@ -42,6 +42,7 @@ KEPT = (
     "planted",
     "grader",
     "grader_sha256",
+    "instructions_sha256",
     "rule_sha256",
     "model_asked",
     "model_served",
@@ -105,8 +106,9 @@ does not hold.
 class Grader(Caller):
     """One AI grader for the answers of one shop.
 
-    sha256: what makes its forms comparable: the model, its options and all that it reads before an answer. Not the
-    price, nor the time that it gets.
+    Two hashes make its forms comparable, and tell another model from another prompt. sha256: the model, its address and
+    its options, not its price nor the time that it gets. instructions_sha256: all that it reads before an answer, and
+    the form that it fills.
     """
 
     file = SETTINGS.name
@@ -114,8 +116,8 @@ class Grader(Caller):
     def __init__(self, name, block, instructions, budget):
         super().__init__(block | {"options": block["options"] | {"response_format": FORM}}, budget)
         self.name, self.instructions = name, instructions
-        seen = [block["url"], block["name"], self.model["options"], instructions]
-        self.sha256 = hashlib.sha256(json.dumps(seen, ensure_ascii=False).encode()).hexdigest()
+        self.sha256 = hash_of(block["url"], block["name"], block["options"])
+        self.instructions_sha256 = hash_of(instructions, FORM)
 
     def connect(self):
         """Its key and its whole address are read only here, for a real call."""
@@ -143,6 +145,7 @@ class Grader(Caller):
             "planted": answer.get("planted"),
             "grader": self.name,
             "grader_sha256": self.sha256,
+            "instructions_sha256": self.instructions_sha256,
             "rule_sha256": sheet.hash_rule(),
             "model_asked": self.model["name"],
             "model_served": (call["reply"] or {}).get("model"),
@@ -152,6 +155,10 @@ class Grader(Caller):
             "grade": grade,
             "problem": problem,
         }
+
+
+def hash_of(*seen):
+    return hashlib.sha256(json.dumps(seen, ensure_ascii=False).encode()).hexdigest()
 
 
 def read_form(message, on_rules):
@@ -314,8 +321,9 @@ def ask_one_grader(data, screens, grader, tries, reasons):
 
 def find_tries(kept, answer, grader):
     """What this grader said of this screen, with the key, the rule and the prompt of today."""
-    seen = (answer["screen_sha256"], answer["question_key"], grader.sha256)
-    return [line for line in kept if (line["screen_sha256"], line["question_key"], line["grader_sha256"]) == seen]
+    names = ("screen_sha256", "question_key", "grader_sha256", "instructions_sha256")
+    seen = (answer["screen_sha256"], answer["question_key"], grader.sha256, grader.instructions_sha256)
+    return [line for line in kept if tuple(line[name] for name in names) == seen]
 
 
 def is_settled(tries):
