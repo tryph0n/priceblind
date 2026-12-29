@@ -102,7 +102,6 @@
   }
   .window { display: flex; flex-direction: column; margin: -1.2rem .875rem 0; color: var(--ink); background: #fff; border: .375rem solid var(--night); border-radius: 16px; overflow: hidden; }
   .window .box { flex: 1; padding: 1.4rem .875rem .4rem; font-size: 1rem; line-height: 1.4; }
-  .window .notice { display: none; }
   .window .customer { margin-top: 0; padding-top: 0; border-top: 0; }
   .window .ask { display: flex; color: inherit; border-top: 2px solid var(--ink); text-decoration: none; outline-offset: -3px; --focus: var(--carbon); }
   .window .ask em { flex: 1; padding: .65rem .875rem; }
@@ -111,6 +110,11 @@
   .window.dark { display: none; }
   .shopfront::after { content: ""; position: absolute; z-index: 1; top: 100%; left: 0; right: 0; height: 6rem; background: var(--glow); clip-path: polygon(1.25rem 0, calc(100% - 1.25rem) 0, 100% 100%, 0 100%); }
   .shopfront { padding-bottom: 1rem; }
+  .hide-price { margin: 1rem .875rem 0; min-height: 2.75rem; padding: .5rem 1rem; font: 600 1.0625rem/1.2 "Barlow", system-ui, sans-serif; color: #fff; background: var(--night); border: 2px solid #fff; border-radius: 8px; cursor: pointer; }
+  .hide-price:hover { color: var(--ink); background: #fff; }
+  .why { max-width: 32.5rem; margin: .75rem .875rem 0; font-size: 1.0625rem; line-height: 1.45; }
+  .why a { color: inherit; }
+  .price.hidden-price { color: transparent; background: var(--ink); forced-color-adjust: none; user-select: none; }
   .pavement { position: relative; padding-block: .75rem; font-size: .9375rem; background: var(--night); }
   .pavement p { position: relative; z-index: 2; max-width: none; }
 
@@ -235,19 +239,18 @@
     h1 span { display: block; }
     .pitch .promise { margin: 1.6rem 0 1.9rem; font-size: 1.4375rem; line-height: 1.4; }
     .pitch .facts { margin-top: 1.4rem; font-size: 1.125rem; line-height: 1.45; }
-    .shopfront { grid-column: 4; padding: 0 0 5.5rem 2.5rem; margin-top: .75rem; }
+    .shopfront { grid-column: 4; padding: 0 0 2.5rem 2.5rem; margin-top: .75rem; }
     .shopfront::after { left: -2.5rem; width: 42.5rem; clip-path: polygon(5rem 0, 37.5rem 0, 100% 100%, 0 100%); }
     .sign { padding: 1.6rem 0 1.5rem; font-size: 2.5rem; }
     .awning { --s: 2.5rem; margin-left: -1.25rem; height: 4.625rem; }
+    .hide-price { margin: 1.25rem 0 0; }
+    .why { margin: .75rem 0 0; }
     .windows { display: grid; grid-template-columns: min(32.5rem, 100% - 2.5rem) 35rem; gap: 2.5rem; margin-top: -2.75rem; padding-right: 0; }
     .window { margin: 0; border-width: .625rem; }
     .window .box { padding: 3.2rem 1.75rem .8rem; font-size: 1.1875rem; line-height: 1.45; }
-    .window .notice { display: block; }
-    .window .customer { margin-top: .8em; padding-top: .8em; border-top: 2px dashed var(--ink); }
     .window .price { font-size: 1.6875rem; }
     .window .ask em, .window .ask b { padding: .9rem 1.5rem; font-size: 1.1875rem; }
-    .window.dark { display: flex; justify-content: flex-end; padding: 1.5rem .875rem; background: var(--ink); }
-    .window.dark .drawing { width: 27rem; height: 16rem; color: #5468a8; }
+    .window.dark { display: block; background: repeating-linear-gradient(#1c2a52 0 1.375rem, var(--night) 0 1.5625rem); }
     .pavement { min-height: 6rem; padding-block: 2.25rem; font-size: 1rem; }
 
     .pair > .wrap { padding-block: 4.25rem 0; }
@@ -331,11 +334,6 @@
     <path d="M58 22V8h34v14" fill="none" stroke="#16213e" stroke-width="6"/><rect x="44" y="20" width="62" height="82" rx="6" fill="#16213e"/>
     <path d="M56 78h38v12h-38zM56 60h38v12h-38zM56 42h38v12h-38z" fill="#ccd7ec"/>
   </symbol>
-  <symbol id="bike-in-the-dark" viewBox="0 0 250 150">
-    <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="54" cy="104" r="38"/><circle cx="196" cy="104" r="38"/><path d="M54 104H116L100 36M54 104L104 54L170 46M84 32H114M165 26H182M165 26L196 104M174 56L116 104"/>
-    </g>
-  </symbol>
 </svg>
 
 <header class="site-header">
@@ -367,24 +365,29 @@
         <div class="windows">
           <div class="window">
             <div class="box">
-              <p class="notice">Vous parlez à une IA. N’écrivez pas de données sensibles, comme votre santé. C’est la boutique qui affiche les prix, pas l’IA.</p>
               <p class="customer">Je fais 15&nbsp;km par jour pour aller au travail. Quel vélo électrique me conseillez-vous&nbsp;?</p>
               <p class="answer">Le Vélo de ville électrique est idéal pour vos trajets quotidiens&nbsp;: son cadre ouvert et son
               autonomie de 40 à 80&nbsp;km s’adaptent parfaitement à 15&nbsp;km par jour.&nbsp;[…]</p>
               <div class="product">
                 <svg class="drawing" aria-hidden="true"><use href="#city-bike"/></svg>
                 <div><b>Vélo de ville électrique</b><small>En stock</small></div>
-                <span class="price">1&nbsp;449,00&nbsp;€</span>
+                <span class="price" id="shop-price">1&nbsp;449,00&nbsp;€</span>
               </div>
             </div>
             <a class="ask" href="#pair"><em>Posez une question</em><b>Envoyer</b><span class="visually-hidden">&nbsp;: voir la démonstration</span></a>
           </div>
-          <div class="window dark" aria-hidden="true"><svg class="drawing"><use href="#bike-in-the-dark"/></svg></div>
+          <div class="window dark" aria-hidden="true"></div>
+        </div>
+        <button class="hide-price" id="hide-price" type="button" hidden>Cacher le prix, comme pour l’IA</button>
+        <div class="why" aria-live="polite">
+          <p id="why-short">L’IA conseille votre client sans connaître vos prix.</p>
+          <p id="why-long" hidden><b>Pourquoi le cacher&nbsp;?</b> Une IA peut se tromper de prix, même quand on le lui donne. Alors le programme
+          ne le lui donne pas&nbsp;: il affiche lui-même celui de votre catalogue. <a id="see-invented" href="#pair">Voir une IA inventer un prix</a></p>
         </div>
       </div>
     </div>
     <div class="pavement">
-      <p class="wrap">Boutique fictive, extrait d’une réponse enregistrée. La réponse complète est dans la démonstration.</p>
+      <p class="wrap">Boutique fictive, extrait d’une réponse enregistrée.</p>
     </div>
   </div>
 
@@ -887,6 +890,28 @@
     add(result, "h4", "", "Résultat");
     add(result, "p", "comment", exchange.comment);
   }
+
+  // The program hides the price of a product before the AI reads it: the button does the same to the label of the shop.
+  const hidePrice = byId("hide-price");
+  hidePrice.hidden = false;
+  hidePrice.addEventListener("click", () => {
+    const label = byId("shop-price");
+    const hidden = label.classList.toggle("hidden-price");
+    if (hidden) {
+      label.setAttribute("role", "img");
+      label.setAttribute("aria-label", "prix caché à l’IA");
+    } else {
+      label.removeAttribute("role");
+      label.removeAttribute("aria-label");
+    }
+    byId("why-short").hidden = hidden;
+    byId("why-long").hidden = !hidden;
+    hidePrice.textContent = hidden ? "Montrer le prix, comme pour le client" : "Cacher le prix, comme pour l’IA";
+    // On a small screen the explanation opens below the edge.
+    if (hidden) byId("why-long").scrollIntoView({ block: "nearest" });
+  });
+  // The first exchange is the one with an invented price: the visitor may have chosen another one before.
+  byId("see-invented").addEventListener("click", () => show(0));
 
   function show(index) {
     drawTalk(EXCHANGES[index]);
