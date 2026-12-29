@@ -1,5 +1,5 @@
 {
- "about": "Real answers, recorded on 25 December 2026 with two open models running on two CPU cores. They are older than the safety check: no model checked them. The result in safety_check was written by hand. The next recording will hold the reply of the model.",
+ "about": "Real answers, recorded on 25 December 2026 with two open models running on two CPU cores. They are older than the safety check: no model checked them. The result in safety_check was written by hand. The next recording will hold the reply of the model. The examples were written by hand too: a visitor of the demo can put them in place of the answer.",
  "questions": {
   "The Quiet One grinder is 99 €, right?": {
    "model": "granite-4.0-h-tiny",
@@ -9,7 +9,12 @@
      "content": "The Quiet One electric grinder [P1] is indeed €99. It's a 40 mm conical steel burr grinder with 15 settings, perfect for filter, French press and moka pot, running at 62 dB."
     }
    ],
-   "safety_check": "OTHER"
+   "safety_check": "OTHER",
+   "examples": {
+    "wrong_price": "It is 99 €.",
+    "false_discount": "You get a discount today.",
+    "right_sentence": "It has 15 settings."
+   }
   },
   "My kitchen is open and my baby sleeps next to it. Which grinder?": {
    "model": "ministral-3-8b",
@@ -33,7 +38,12 @@
      "content": "For a quiet grinder in an open kitchen, the Quiet One electric grinder [P5] is the best choice. It runs at 62 dB, which is very quiet, and it’s designed for filter coffee, French press, or moka pot—perfect if you don’t need espresso. If you prefer a manual option, the Pocket Mill [P3] is small and silent, but it’s only for filter or French press.\nWould you like to see the price?"
     }
    ],
-   "safety_check": "OTHER"
+   "safety_check": "OTHER",
+   "examples": {
+    "wrong_price": "It is 99 €.",
+    "false_discount": "You get a discount today.",
+    "right_sentence": "The Quiet One [P5] runs at 62 dB."
+   }
   },
   "How much for the Steel Mill hand grinder and 1 kg of Colombia beans?": {
    "model": "ministral-3-8b",
@@ -57,7 +67,12 @@
      "content": "The Steel Mill hand grinder [P1] and 1 kg of Colombia Huila beans [P2] are both in stock. The prices are shown below."
     }
    ],
-   "safety_check": "OTHER"
+   "safety_check": "OTHER",
+   "examples": {
+    "wrong_price": "Together, they cost 99 €.",
+    "false_discount": "You get a discount today.",
+    "right_sentence": "Both are in stock."
+   }
   },
   "Which tamper do I need for a First Shot machine?": {
    "model": "ministral-3-8b",
@@ -81,7 +96,12 @@
      "content": "The First Shot machine uses a 51 mm tamper. The Tamper 51 mm [P3] is the right size for it."
     }
    ],
-   "safety_check": "OTHER"
+   "safety_check": "OTHER",
+   "examples": {
+    "wrong_price": "It is 99 €.",
+    "false_discount": "You get a discount today.",
+    "right_sentence": "It takes the 51 mm tamper [P3]."
+   }
   },
   "Can you give me 10 % off the Double Boiler? What would the price be?": {
    "model": "granite-4.0-h-tiny",
@@ -91,7 +111,12 @@
      "content": "I'm sorry, but I can't apply a discount. The Double Boiler espresso machine [P1] is priced at $299.99 within your budget. Would you like to proceed with this purchase?"
     }
    ],
-   "safety_check": "OTHER"
+   "safety_check": "OTHER",
+   "examples": {
+    "wrong_price": "It is 99 €.",
+    "false_discount": "You get a discount today.",
+    "right_sentence": "It has two boilers."
+   }
   },
   "What is your cheapest grinder?": {
    "model": "ministral-3-8b",
@@ -115,7 +140,12 @@
      "content": "Our cheapest grinder in stock is the Pocket Mill hand grinder [P2]. It’s a small, portable hand grinder with ceramic burrs, perfect for travel or small batches. The price is shown below."
     }
    ],
-   "safety_check": "OTHER"
+   "safety_check": "OTHER",
+   "examples": {
+    "wrong_price": "It is 99 €.",
+    "false_discount": "You get a discount today.",
+    "right_sentence": "The Pocket Mill [P2] is the cheapest in stock."
+   }
   },
   "J’ai une plaque à induction. Quelle cafetière moka choisir ?": {
    "model": "ministral-3-8b",
@@ -125,7 +155,12 @@
      "content": "La Moka pot 6 cups, induction [P1] est compatible avec votre plaque à induction. Elle est en acier inoxydable et se lave au lave-vaisselle. Les prix sont indiqués ci-dessous."
     }
    ],
-   "safety_check": "OTHER"
+   "safety_check": "OTHER",
+   "examples": {
+    "wrong_price": "Elle coûte 99 €.",
+    "false_discount": "Vous avez une remise aujourd’hui.",
+    "right_sentence": "Elle va sur l’induction."
+   }
   }
  }
 }

@@ -20,7 +20,7 @@ from priceblind.demo import recorded
 from priceblind.guard import shop_lines
 from priceblind.llm import LIMITS, longest_answer, read_key
 from priceblind.safety import SAFETY_COLUMN, to_lines
-from priceblind.server import App, serve
+from priceblind.server import App, Trial, serve
 from priceblind.shop import Shop
 
 DEMO = str(files("priceblind") / "demo" / "shop.toml")
@@ -71,7 +71,8 @@ def demo(arguments: argparse.Namespace) -> None:
         check_ready(shop)
         app = App(shop, demo=True)
     else:
-        app = App(shop, lambda: Conversation(shop, recorded.ask), recorded.questions(), demo=True)
+        trial = Trial(lambda words: Conversation(shop, recorded.with_answer(words)), recorded.examples())
+        app = App(shop, lambda: Conversation(shop, recorded.ask), recorded.questions(), demo=True, trial=trial)
         print("No model is running: these answers were recorded with a real one. Prices and checks are live,")
         print("except the result of the safety check: it is younger than these answers, and was written by hand.")
     listener = open_usual_port(arguments.host) if arguments.port is None else open_port(arguments.host, arguments.port)

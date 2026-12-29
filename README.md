@@ -72,6 +72,9 @@ environment, then `priceblind demo`.
 The answers were recorded with two open models. The search, the prices and the checks on the text are live.
 The result of the safety check was written by hand.
 
+Then take the place of the AI: at the end of the back room, write a wrong price or a false discount yourself, and see
+if the filter lets it through.
+
 ## How it works
 
 ![The customer sees prices. The program writes them. The AI gets everything but the price.](docs/img/who-sees-what.svg)

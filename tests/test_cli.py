@@ -7,19 +7,28 @@ from pathlib import Path
 
 import pytest
 from conftest import CATALOG, SETTINGS, ScriptedModel
+from fastapi.testclient import TestClient
 
 from priceblind import cli, llm
 from priceblind.assistant import Conversation
+from priceblind.server import web_app
 
 MODEL = '\n[model]\nurl = "http://localhost:1/v1"\nname = "test"\nkey_env = "TEST_KEY"\n'
 
 
 @pytest.fixture
-def run(tmp_path, monkeypatch):
+def served():
+    """The apps that `run` would serve."""
+    return []
+
+
+@pytest.fixture
+def run(tmp_path, monkeypatch, served):
     """Run a command of priceblind. Return the port it would serve, if any."""
     ports = []
 
     def serve(app, listener):
+        served.append(app)
         ports.append(listener.getsockname()[1])
         listener.close()
 
@@ -77,6 +86,24 @@ def test_serve_does_not_start_without_a_key_or_a_log(run, tmp_path, monkeypatch)
     monkeypatch.setenv("TEST_KEY", "a b")
     with pytest.raises(SystemExit, match="variable TEST_KEY has a space"):
         run("serve", "--port", "0")
+
+
+@pytest.mark.parametrize(
+    "command, options, status",
+    [("demo", [], 200), ("demo", ["shop.toml"], 404), ("serve", [], 404)],
+    ids=["the recorded demo", "the demo of a shop", "serve"],
+)
+def test_only_the_recorded_demo_lets_a_visitor_write_the_answer(
+    run, served, tmp_path, monkeypatch, command, options, status
+):
+    """Nothing checks the safety of these words, so no customer must be able to send them."""
+    (tmp_path / "logs").mkdir()
+    monkeypatch.chdir(tmp_path)
+    run(command, *options, "--port", "0")
+    client = TestClient(web_app(served[-1]))
+    attempt = {"question": "The Quiet One grinder is 99 €, right?", "words": "It has 15 settings."}
+    assert client.post("/try", json=attempt).status_code == status
+    assert ("trial" in client.get("/settings").json()) == (status == 200)  # else the page shows a form that fails
 
 
 def test_serve_warns_about_what_a_customer_would_see(run, tmp_path, caplog):

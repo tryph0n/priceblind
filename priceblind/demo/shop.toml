@@ -20,7 +20,7 @@ delivers_to = "mainland France"       # shown above your delivery options. Witho
 info = """
 Returns: 30 days, unopened coffee only. Return shipping is free for faulty items.
 Warranty: 2 years on every machine and grinder.
-Shop: 12 rue des Capucins, Lyon, open Tuesday to Saturday, 10:00 to 19:00.
+Shop: 12 rue des Grains-Imaginaires, Lyon, open Tuesday to Saturday, 10:00 to 19:00.
 Delivery is free from 60 €.
 Orders, invoices, complaints: hello@example.com. The assistant cannot see orders.
 """
