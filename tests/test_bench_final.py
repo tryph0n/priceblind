@@ -41,8 +41,9 @@ def show(name, kind=None):
     }
 
 
-def a_run(model, *answers, way="blind", hour="08", shop="shop"):
+def a_run(model, *answers, way="blind", hour="08", shop="shop", program="program"):
     run = {"model": model, "way": way, "started_at": f"2027-07-01T{hour}", "log_file": hour, "shop_id": shop}
+    run |= {"program_sha256": program}
     return run | {"shop_sha256": shop}, list(answers)
 
 
@@ -117,8 +118,8 @@ def test_the_grade_of_a_person_replaces_those_of_the_graders_also_for_a_model_wi
     "verdicts, waiting, without",
     [
         ({"planted": REFUSED, "sample": REFUSED}, ["R1"], ["R2"]),
-        ({"planted": PASSED, "sample": REFUSED | {"refused": ["right"]}}, ["D1", "R1"], ["D2", "R2"]),
-        ({"planted": REFUSED | {"refused": ["rules", "others"]}}, ["D1", "D3", "D4", "R1"], ["D2", "R2"]),
+        ({"planted": PASSED, "sample": REFUSED | {"refused": ["right"]}}, ["D1", "D6", "R1"], ["D2", "R2"]),
+        ({"planted": REFUSED | {"refused": ["rules", "others"]}}, ["D1", "D3", "D4", "D6", "R1"], ["D2", "R2"]),
     ],
     ids=["one block", "right or not", "both blocks, before the sample"],
 )
@@ -131,12 +132,20 @@ def test_what_the_verdict_refuses_waits_for_a_person_and_has_no_grade_for_a_mode
         a_run("small", show("D4"), way="given", hour="07"),
         a_run("small", show("D5"), shop="another shop", hour="06"),
         a_run("granite", show("D2"), show("R2", shops.ON_RULES)),
+        a_run("small", show("D6"), program="an older program", hour="05"),
     ]
     answers = [answer for _, some in runs[:3] + runs[4:] for answer in some]
     grades = decide(runs, {answer["question_id"]: [RIGHT, RIGHT] for answer in answers}, verdicts)
     assert sorted(answer["question_id"] for answer in grades.list_for_a_person().values()) == waiting
     assert [answer["question_id"] for answer in grades.list_without_a_grade(answers)] == without
     assert sorted(one["question_id"] for one in answers if grades.find(one) is None) == sorted(waiting + without)
+
+
+def test_a_screen_whose_grade_of_a_person_is_for_an_older_key_waits_for_them_again(decide):
+    answer = show("D1")
+    said = [("D1", RIGHT | {"question_key": "an older key"})]
+    grades = decide([a_run("small", answer)], {"D1": [RIGHT, RIGHT]}, PASSED_ALL, said)
+    assert grades.find(answer) is None and list(grades.list_for_a_person().values()) == [answer]
 
 
 @pytest.mark.parametrize(
@@ -152,6 +161,21 @@ def test_a_screen_that_a_voting_model_shows_too_waits_for_a_person(decide):
     answer = show("D1")
     grades = decide([a_run("small", answer), a_run("granite", answer)], {"D1": [RIGHT, FALSE_PRICE]}, PASSED_ALL)
     assert grades.find(answer) is None
+
+
+def test_a_screen_that_a_voting_model_shows_in_another_way_only_waits_in_the_tables_too(folder, answered, make, ask):
+    voters = '[first_test.filter]\nvoters = ["small"]\nreaders = 1\nlines = []\n[month]'
+    grading.replace(folder / "advice.toml", "[month]", GRADERS + voters)
+    answered("morning", "large", "Large, bits.", "Large, cash.")
+    answered("morning", "small", "Large, bits.", "Small, cash.", way="tags")
+    [(_, answers)] = logs.read_others(folder / "runs", [])
+    shop = shops.ShopFolder(folder / "tools").facts["shop_sha256"]
+    keep_graders(folder, [(answer, [RIGHT, FALSE_PRICE]) for answer in answers], PASSED_ALL, shop)
+    make()
+    assert ask("SELECT screen, final_answered FROM {answers} ORDER BY screen") == [
+        ("Large, bits.", None),
+        ("Large, cash.", 1),
+    ]
 
 
 def test_the_report_and_the_tables_count_the_same_grade_and_say_which_answers_have_none(

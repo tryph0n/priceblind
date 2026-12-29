@@ -37,8 +37,6 @@ from benchmarks import (
     sheet,
     shops,
     trust,
-    ways,
-    withdrawals,
 )
 from benchmarks.recorder import Caller, describe
 from benchmarks.run import dollars
@@ -326,12 +324,7 @@ def list_without_two_grades(data, screens, graders):
 
 def list_real(data, series, folder, models):
     """All the screens of these models in this shop, for each way to give the prices, by code."""
-    places = ways.list_places(data / "runs")
-    runs = logs.without_copies([found for name in dict.fromkeys(series) for found in logs.find_series(places, name)])
-    counted = withdrawals.leave_out(runs, withdrawals.load_for(places, runs))
-    mine = [found for found in counted if found[0]["shop_id"] == folder.id and found[0]["model"] in models]
-    logs.use_present_keys(mine, {folder.id: {line["question"]: line for line in folder.questions}})
-    return sheet.list_screens(mine)
+    return sheet.list_screens(sample.find_runs(data, series, folder, models))
 
 
 def main():

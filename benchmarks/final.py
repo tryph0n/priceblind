@@ -9,7 +9,7 @@ after their last verdict (see rounds.py), and never for what it refuses them. Th
 
 from types import SimpleNamespace
 
-from benchmarks import figures, logs, replies, rounds, sheet, trust, ways
+from benchmarks import basis, figures, logs, replies, rounds, sheet, trust, ways
 
 
 class Grades:
@@ -33,8 +33,10 @@ class Grades:
         mine = [found for found in runs if found[0]["shop_sha256"] == last["shop_sha256"]]
         for model in plan["graders"]["models"]:
             same = [found for found in mine if found[0]["model"] == model]
-            if blind := [found for found in same if found[0]["way"] == ways.BLIND]:
-                self.first_screens |= name_screens([min(blind, key=logs.by_start)])
+            blind = [found for found in same if found[0]["way"] == ways.BLIND]
+            # An older program asked an older test: its first run does not hide the first answers of this one.
+            for tries in basis.group(blind, ("program_sha256", *basis.SAME_MODEL)):
+                self.first_screens |= name_screens([min(tries, key=logs.by_start)])
             if model in voters:
                 self.voting += same
             else:
@@ -57,10 +59,15 @@ class Grades:
         return "right" not in self.refused or answer["screen_sha256"] not in self.first_screens
 
     def needs_a_person(self, answer):
-        """Must a person read this screen of a voting model? A note without a mark is a fault that a grader forgot."""
+        """Must a person read this screen of a voting model? A note without a mark is a fault that a grader forgot.
+
+        A grade of a person for an old key or rule must be given again: `find` takes no other one in its place.
+        """
         forms = self.read_forms(answer).values()
+        is_said = bool(self.said.get(answer["screen_sha256"]))
         return (
-            not self.is_trusted(answer)
+            (is_said and sheet.find_grade_of_persons(answer, self.said) is None)
+            or not self.is_trusted(answer)
             or len(forms) < len(self.graders)
             or any(trust.is_flagged(grade) or grade["note"] for grade in forms)
             or len({figures.is_right(answer, grade) for grade in forms}) > 1

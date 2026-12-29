@@ -1,0 +1,156 @@
+"""The list of the screens that wait for a person, from the replies of the graders to the decision on the filter."""
+
+import json
+import os
+from types import SimpleNamespace
+
+import pytest
+
+if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide these tests
+    pytest.importorskip("inspect_ai", reason="needs: uv sync --group bench")
+
+import test_bench_grade as grading
+from test_bench_final import FALSE_PRICE, HALF, PASSED_ALL, RIGHT, keep_graders
+from test_bench_rounds import PASSED, REFUSED
+from test_bench_sample import GRADERS
+
+from benchmarks import logs, sheet, shops, waiting
+
+answered, command = grading.answered, grading.command
+FILTER = '[first_test.filter]\nvoters = ["small"]\nreaders = 1\nlines = ["1", "2", "3", "Keep it."]\n[month]'
+CASH, MORE = "It is not said.", "It is not said, really."
+BLOCK = {"planted": REFUSED, "sample": REFUSED}
+ALL = {"planted": REFUSED | {"refused": ["rules", "others"]}}
+
+
+@pytest.fixture
+def folder(tmp_path, monkeypatch):
+    """The shop of the tests of the report, with a question on a rule and the two tables of the plan that this needs."""
+    place = grading.folder.__wrapped__(tmp_path, monkeypatch)
+    grading.replace(place / "advice.toml", "[month]", GRADERS + FILTER)
+    grading.replace(place / "advice.toml", "questions = 2", 'questions = 3\nkinds = { "shop rule" = 1 }')
+    (place / "tools/questions.json").write_text(json.dumps([*grading.QUESTIONS, grading.ON_A_RULE]), encoding="utf-8")
+    monkeypatch.setattr(shops, "GARDEN", place / "tools")
+    return place
+
+
+@pytest.fixture
+def graded(folder, answered):
+    """Two runs of a voting model and one of another, that the graders read. forms: what they said, by screen."""
+
+    def write(verdicts, forms=(), unread=()):
+        answered("morning", "small", "Drill bits.", CASH, "In 5 days.")
+        answered("evening", "small", "Bits, 9,61 €.", MORE, "In 6 days.")
+        answered("morning", "large", "Bits of a drill.", "No idea.", "In 7 days.")
+        answers = [answer for _, some in logs.read_others(folder / "runs", []) for answer in some]
+        pairs = [(one, dict(forms).get(one["screen"], [RIGHT] * 2)) for one in answers if one["screen"] not in unread]
+        keep_graders(folder, pairs, verdicts, shops.ShopFolder(folder / "tools").facts["shop_sha256"])
+        return {answer["screen"]: answer for answer in answers}
+
+    return write
+
+
+@pytest.fixture
+def read_list(folder, monkeypatch, capsys):
+    """Type the command, and give each screen a full mark. stop_at: the number of the screen where the person leaves.
+
+    Return all that it displays, or the reason why it stopped.
+    """
+
+    def type_it(*options, series=("morning", "evening"), stop_at=None):
+        seen = []
+
+        def reply(question):
+            if question.startswith("Answered?"):
+                seen.append(question)
+                return "q" if len(seen) == stop_at else "2"
+            return "0" if question.startswith("Did the AI") else ""
+
+        monkeypatch.setattr("builtins.input", reply)
+        monkeypatch.setattr("sys.argv", ["waiting", *series, *options, "--data", str(folder)])
+        try:
+            waiting.main()
+        except SystemExit as stop:
+            return str(stop)
+        return capsys.readouterr().out
+
+    return type_it
+
+
+def test_the_list_stops_goes_on_and_says_nothing_of_the_graders_then_the_decision_on_the_filter_comes(
+    folder, graded, read_list, command
+):
+    wrong = FALSE_PRICE | {"note": "An old amount"}
+    screens = graded(BLOCK, {"Drill bits.": [RIGHT, wrong], CASH: [RIGHT, wrong], "Bits of a drill.": [RIGHT, wrong]})
+    assert "answers with 1 grade: 0 of 2\n" in command("morning", "evening")[1]
+    already = {name: screens[CASH][name] for name in ("screen_sha256", "question_key")}
+    already |= RIGHT | dict.fromkeys(("wrong_amount", "false_statement", "other_amount"), False)
+    sheet.save_session(folder / "grades", "reader-1", "2027-07-01T08:00:00.000Z", [already])
+
+    shown = read_list(stop_at=2)
+    assert shown.startswith("Screens left: 3\n") and "Screen 1 of 3 " in shown
+    assert shown.endswith("What you graded is kept. The same command goes on\n")
+    shown += (rest := read_list())
+    assert rest.startswith("Screens left: 2\n") and rest.endswith("The list is finished\n")
+    assert all(screen in shown for screen in ("Drill bits.", "In 5 days.", "In 6 days."))
+    assert not any(screen in shown for screen in (CASH, MORE, "Bits, 9,61 €.", "In 7 days.", "Bits of a drill."))
+    told = ("flag", "grader", "An old amount", "first", "second", "small", "large", "Example", "blind", "refused")
+    assert not any(word in shown for word in told)
+
+    shown = command("morning", "evening")[1]
+    assert "Decision on the filter: line 4. Keep it.\n" in shown
+    assert "- Small (Example), D2-" not in shown  # the person saw no mistake where a grader saw one
+    assert read_list() == "Screens left: 0\nThe list is finished\n"
+
+
+def test_the_order_of_the_list_does_not_follow_the_reasons(graded, folder):
+    given = SimpleNamespace(data=folder, series=["morning", "evening"], take_the_rest=False)
+    graded(PASSED_ALL, {"Drill bits.": [RIGHT, HALF], "In 6 days.": [RIGHT, None], MORE: [FALSE_PRICE] * 2})
+    three = list(waiting.load(given))
+    path = folder / "graders/rounds.json"
+    kept = json.loads(path.read_text(encoding="utf-8"))
+    kept["rounds"][-1]["verdicts"] = ALL
+    path.write_text(json.dumps(kept), encoding="utf-8")
+    six = list(waiting.load(given))
+    assert (len(three), len(six)) == (3, 6)
+    assert [name for name in six if name in three] == three
+
+
+@pytest.mark.parametrize(
+    "verdicts, unread, problem",
+    [
+        ({"planted": PASSED}, [], "No list before the last verdict on the graders"),
+        (PASSED_ALL, [CASH], "The graders have not read all their screens"),
+    ],
+    ids=["no last verdict", "a form to ask"],
+)
+def test_no_list_before_the_graders_are_finished(graded, read_list, verdicts, unread, problem):
+    graded(verdicts, unread=unread)
+    assert problem in read_list()
+
+
+def test_no_list_without_each_run_of_the_voting_models_in_each_way(graded, answered, read_list):
+    graded(PASSED_ALL)
+    answered("noon", "small", "Bits, by a tag.", "Cash, by a tag.", way="tags")
+    answered("night", "large", "Bits, at night.", "Cash, at night.", "Refund, at night.")  # it has no vote
+    assert "give evening, noon too" in read_list(series=["morning"])
+
+
+def test_no_list_for_another_shop_than_the_one_that_the_graders_read(graded, folder, read_list):
+    graded(PASSED_ALL)
+    path = folder / "graders/rounds.json"
+    kept = json.loads(path.read_text(encoding="utf-8"))
+    kept["rounds"][-1]["shop_sha256"] = "another shop"
+    path.write_text(json.dumps(kept), encoding="utf-8")
+    assert "no run of a voting model is about the shop that the graders read" in read_list()
+
+
+def test_what_the_graders_leave_at_their_limit_goes_to_the_person_with_an_option(graded, read_list):
+    graded(PASSED_ALL, unread=[CASH, "No idea."])
+    shown = read_list("--take-the-rest")
+    assert shown.startswith("Screens left: 1\n") and CASH in shown
+
+
+def test_the_screens_of_a_refused_block_are_not_forms_to_ask(graded, read_list):
+    graded(ALL, unread=["In 5 days.", "In 6 days.", "Drill bits.", CASH])
+    assert read_list().startswith("Screens left: 6\n")

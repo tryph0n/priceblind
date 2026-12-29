@@ -12,7 +12,7 @@ import os
 
 import duckdb
 
-from benchmarks import basis, figures, final, logs, schema, sheet, shops, withdrawals
+from benchmarks import basis, compare_ways, figures, final, logs, schema, sheet, shops, withdrawals
 from benchmarks.stop import Stop, whole_path
 
 TABLES = ("runs", "answers", "grades")
@@ -31,11 +31,13 @@ def main():
             return
         if not runs:
             raise Stop(f"{folder} holds no run")
-        logs.use_present_keys(runs, present)
+        other_ways = compare_ways.load(folder).values()
+        others = [found for some, gone in other_ways for found in withdrawals.leave_out(some, gone)]
+        logs.use_present_keys([*runs, *others], present)
         if left := sorted({run["shop_id"] for run, _ in runs} - present.keys()):
             print(f"The keys are those of the day of each run, without --shops and the folder, for: {', '.join(left)}")
         withdrawn = withdrawals.load(folder, runs)
-        tables = write_tables(given.data, runs, withdrawn)
+        tables = write_tables(given.data, runs, withdrawn, others)
         print(f"{', '.join(f'{len(table.rows)} {table.name}' for table in tables)} in {given.data / 'tables'}")
     except Stop as problem:
         raise SystemExit(str(problem)) from None
@@ -65,11 +67,12 @@ def find_place(folder, runs, run_id):
     return folder, runs
 
 
-def write_tables(data, runs, withdrawn):
+def write_tables(data, runs, withdrawn, others=()):
     """Make the three files from these runs. The old ones stay, whole, until the new ones are all written.
 
     data: the folder with the grades. They also hold those of the other ways to give the prices, which are in no table.
-    withdrawn: from `load` of withdrawals.py.
+    withdrawn: from `load` of withdrawals.py. others: the runs that count of the other ways. They enter no table, but a
+    screen that a person must read for one of them waits here too, as in the report.
     """
     folder, sessions, loaded = data / "tables", sheet.read_sessions(data / "grades"), schema.load()
     tables = of_runs, of_answers, of_grades = [schema.Table(name, loaded) for name in TABLES]
@@ -77,7 +80,7 @@ def write_tables(data, runs, withdrawn):
         for line in lines:
             of_grades.add(line | {"harm": sheet.harms_of(line)}, path)
     said, counted = sheet.by_screen(sheet.sort(sessions)), withdrawals.leave_out(runs, withdrawn)
-    grades = final.Grades(data, basis.load_plan()[0], counted, said)
+    grades = final.Grades(data, basis.load_plan()[0], [*counted, *others], said)
     for run, answers in runs:
         of_runs.add(run | {"mark": logs.mark(run)} | withdrawn.get(run["run_id"], {}), run["log_file"])
         for answer in answers:

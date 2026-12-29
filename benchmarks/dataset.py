@@ -105,9 +105,10 @@ def fill(folder, files):
     if any(len(logs.without_copies(found)) < len(found) for found in places.values()):
         raise Stop("The dataset would hold the same run twice. Name only series that it does not hold")
     withdrawn = {place: withdrawals.load(place, found) for place, found in places.items()}
-    runs, withdrawn = places[folder / "runs"], withdrawn[folder / "runs"]
+    runs = places.pop(folder / "runs")
     if not runs:
         raise Stop("The dataset holds no run of the program yet. Name a series that has one")
-    history.write_tables(folder, runs, withdrawn)
+    others = [one for place, found in places.items() for one in withdrawals.leave_out(found, withdrawn[place])]
+    history.write_tables(folder, runs, withdrawn[folder / "runs"], others)
     new |= {path: (folder / path).read_bytes() for path in TABLES.values()} | {CARD: CARD_TEXT.encode()}
     return {name: content for name, content in new.items() if content != old[name]}

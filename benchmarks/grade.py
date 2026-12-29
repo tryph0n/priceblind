@@ -7,7 +7,6 @@ uv run --group bench python -m benchmarks.grade --page       # after a new price
 
 import argparse
 import itertools
-import json
 from functools import partial
 
 from benchmarks import (
@@ -66,11 +65,12 @@ def main():
         of_each_way |= {way: withdrawals.leave_out(found, gone) for way, (found, gone) in other_ways.items()}
         # The replies of the AI graders are beside the grades of the persons.
         shown = list(itertools.chain(*of_each_way.values()))
+        logs.use_present_keys(shown, present)  # a run that no figure counts can decide what a person must read
         decided = final.Grades(given.grades.parent, plan, shown, grades)
         look = partial(study, settings=settings, plan=plan, month=month, decided=decided, present=present)
         tests = [
-            [look(same, **find_others(same, runs, left_out)) for same in group(test, basis.SAME_MODEL)]
-            for test in group(runs, basis.SAME_TEST)
+            [look(same, **find_others(same, runs, left_out)) for same in basis.group(test, basis.SAME_MODEL)]
+            for test in basis.group(runs, basis.SAME_TEST)
         ]
         name_withdrawn(every, asked, withdrawn)
         for way, (found, gone) in other_ways.items():
@@ -115,15 +115,6 @@ def read_command():
     if not given.series and not given.page:
         parser.error("give the names of the series")
     return given
-
-
-def group(runs, names):
-    """The runs that have the same values for these names."""
-    found = {}
-    for run, answers in runs:
-        same = json.dumps([run.get(name) for name in names], sort_keys=True)
-        found.setdefault(same, []).append((run, answers))
-    return list(found.values())
 
 
 def find_others(same, given, left_out):

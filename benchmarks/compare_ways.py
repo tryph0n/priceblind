@@ -23,7 +23,8 @@ def load(folder):
 def judge(test, counted, find_grade, plan, present):
     """What the models of this test say of hiding the prices. None: no other way was asked to any of them.
 
-    test: what grade.py knows of each model. counted: the runs that count of each way, {way: [(run, answers), ...]}.
+    test: what grade.py knows of each model. counted: the runs that count of each way, {way: [(run, answers), ...]},
+    with the keys of today.
     Return {"models": [see `judge_model`, or None when no other way was asked to this one], "together": the decision on
     the tags or None, "why_not": [...]}.
     """
@@ -61,7 +62,6 @@ def judge_model(run, counted, find_grade, plan, present):
             first[way] = min(same, key=logs.by_start)
     if first.keys() <= {ways.BLIND}:
         return None
-    logs.use_present_keys(first.values(), present)
     counts = {way: figures.count_prices(answers, find_grade) for way, (_, answers) in first.items()}
     problems = {way: ["no run"] for way in ways.WAYS} | {
         way: [

@@ -99,6 +99,15 @@ def find_tries(run, questions, others):
     return again, apart
 
 
+def group(runs, names):
+    """The runs that have the same values for these names."""
+    found = {}
+    for run, answers in runs:
+        same = json.dumps([run.get(name) for name in names], sort_keys=True)
+        found.setdefault(same, []).append((run, answers))
+    return list(found.values())
+
+
 def name_series(runs):
     return sorted({run["series"] for run, _ in runs})
 

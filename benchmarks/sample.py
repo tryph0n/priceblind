@@ -12,6 +12,7 @@ exist before the end of this sample: see graders.py.
 
 import argparse
 import hashlib
+import itertools
 
 from benchmarks import basis, logs, reading, sheet, shops, ways, withdrawals
 from benchmarks.stop import Stop, whole_path
@@ -87,6 +88,23 @@ def find_first_runs(place, series, plan, present):
             raise Stop(f"No sample from the run of {model} in {run['series']}: {', '.join(doubts)}")
         firsts.append((run, answers))
     return firsts
+
+
+def find_runs(data, series, folder, models):
+    """The runs of these models in this shop that count, for each way to give the prices, with the keys of today.
+
+    series: their names, or None for all of them.
+    """
+    places = ways.list_places(data / "runs")
+    if series is None:
+        asked = logs.read_places(data / "runs").values()
+    else:
+        asked = [logs.find_series(places, name) for name in dict.fromkeys(series)]
+    runs = logs.without_copies(itertools.chain(*asked))
+    counted = withdrawals.leave_out(runs, withdrawals.load_for(places, runs))
+    mine = [found for found in counted if found[0]["shop_id"] == folder.id and found[0]["model"] in models]
+    logs.use_present_keys(mine, {folder.id: {line["question"]: line for line in folder.questions}})
+    return mine
 
 
 def find_changes(run, firsts):
