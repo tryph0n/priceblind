@@ -151,7 +151,7 @@ checks each piece of work.
 
 The maintainer sets the plan and shapes each ticket with an AI agent, which writes it. One agent builds the ticket, a
 separate agent checks the result against it, and a corrector fixes what the check finds. The CI runs the tests and the
-checks before each merge. The maintainer reads each pull request, sometimes after the merge.
+checks. The maintainer reads each ticket, and each pull request before its merge.
 
 </details>
 
