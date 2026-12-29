@@ -52,8 +52,8 @@ def list_runs(judged):
 def judge_model(run, counted, find_grade, plan, present):
     """The first run of each way decides: another one, chosen after its result, would prove nothing.
 
-    Return {"runs": {way: run}, "counts": {way: see `count_prices`}, "problems": {way: why it decides nothing},
-    "tags", "hiding": the words of advice.py, or None}.
+    Return {"runs": {way: run}, "counts": {way: see `count_prices`}, "mistakes": {way: see `list_mistakes`},
+    "problems": {way: why it decides nothing}, "tags", "hiding": the words of advice.py, or None}.
     """
     first = {}
     for way, runs in counted.items():
@@ -79,6 +79,7 @@ def judge_model(run, counted, find_grade, plan, present):
     return {
         "runs": {way: first[way][0] for way in ways.WAYS if way in first},
         "counts": counts,
+        "mistakes": {way: figures.list_mistakes(answers, find_grade) for way, (_, answers) in first.items()},
         "problems": problems,
         "tags": decide(ways.TAGS, advice.decide_tags, "tags"),
         "hiding": decide(ways.GIVEN, advice.decide_hiding, "hiding"),

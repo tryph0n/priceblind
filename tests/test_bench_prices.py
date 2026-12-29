@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 
 import pytest
 
@@ -68,6 +69,8 @@ def test_the_first_run_of_each_way_decides_for_each_model_then_for_both(
     assert "Wrong amount, or right for another question: 2 questions more, 0 less (p = 0.5000)" in shown
     assert "- Large (Example), tags against blind: Hidden. " in shown
     assert "- Large (Example), given against blind: No effect. " in shown
+    # Each false amount of this way, with the words of its note.
+    assert re.search(r"- Small \(Example\), given, D1-\w+, price: 12 € is not a price of this shop\n", shown)
     assert "by the voting models together: Built.\n" in shown
 
     place = ways.locate(folder / "runs", "tags")

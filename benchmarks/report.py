@@ -118,6 +118,11 @@ def print_prices(test, judged, rule):
             rows[f"{name}, {way}"] = [f"{run['series']}, {run['run_id']}", read, str(len(seen["complete"])), *faults]
             if way != ways.BLIND and (mark := logs.mark(run)):
                 lines.append(f"- MARKED, not to be published: {name}, {way}: {mark}")
+            # The lines of the model quote those of the program, but for a run of a series that was not given.
+            already = found["mistakes"] if way == ways.BLIND else {}
+            lines += quote(
+                f"{name}, {way}", {code: one for code, one in model["mistakes"][way].items() if code not in already}
+            )
         for way, decision, texts, faults in (
             (ways.TAGS, model["tags"], rule["tags"], ()),
             (ways.GIVEN, model["hiding"], rule["hiding"], rule["hiding"]["faults"]),
@@ -228,8 +233,12 @@ def print_faults(name, found):
         print(f"- {name}, no answer ({count}): {error}")
     if cut := found["figures"]["cut"]:
         print(f"- {name}, cut before the end ({cut}): the limit of tokens in models.toml is too low")
-    for code, grade in found["mistakes"].items():
-        print(f"- {name}, {code}, {grade['harm']}: {grade['note'] or 'no note'}")
+    for line in quote(name, found["mistakes"]):
+        print(line)
+
+
+def quote(name, mistakes):
+    return [f"- {name}, {code}, {grade['harm']}: {grade['note'] or 'no note'}" for code, grade in mistakes.items()]
 
 
 def euros(amount):

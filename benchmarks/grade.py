@@ -251,11 +251,7 @@ def study(runs, settings, plan, month, grades, present, again, apart, variants):
         "rules": figures.count_rules(answers, find_grade, plan["filter"]["readers"]) if "filter" in plan else None,
         "bills": found and {count: bill(count) for count in month["conversations"]},
         "prices_seen_on": settings["prices_read"] if block else run["price_seen_on"],
-        "mistakes": {
-            sheet.code(answer): grade
-            for answer in answers
-            if answer["screen"] and (grade := find_grade(answer)) and grade["harm"]
-        },
+        "mistakes": figures.list_mistakes(answers, find_grade),
     }
 
 
