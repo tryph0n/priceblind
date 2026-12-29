@@ -64,14 +64,18 @@ def choose_again(screens, grades, reader):
 
 
 def write_sheet(path, screens):
-    thick, thin, blocks = "=" * 90, f"\n{'-' * 90}\n", []
-    for name, answer in screens.items():
-        parts = [f"{name}  {title(answer)}\nKEY: {answer['question_key']}", answer["screen"]]
-        if is_on_rules(answer):
-            parts.append(f"WRITTEN by the AI, before the program removed sentences\n{answer['written']}")
-        blocks.append(f"{thick}\n{thin.join(parts)}\n")
+    thick = "=" * 90
+    blocks = [f"{thick}\n{name}  {describe(answer)}\n" for name, answer in screens.items()]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"{RULE.read_text(encoding='utf-8')}\n{''.join(blocks)}", encoding="utf-8")
+
+
+def describe(answer):
+    """All that a reader gets of an answer: the question, the key, the screen, and on a rule what the AI wrote."""
+    parts = [f"{title(answer)}\nKEY: {answer['question_key']}", answer["screen"]]
+    if is_on_rules(answer):
+        parts.append(f"WRITTEN by the AI, before the program removed sentences\n{answer['written']}")
+    return f"\n{'-' * 90}\n".join(parts)
 
 
 def title(answer):

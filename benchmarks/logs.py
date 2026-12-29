@@ -272,30 +272,40 @@ def read_answer(run_id, facts, sample):
     texts = [sample.input] if isinstance(sample.input, str) else [message.text for message in sample.input]
     turns = record.get("turns", [record])
     calls = [{"message": place} | read_call(call) for place, turn in enumerate(turns, 1) for call in turn["calls"]]
-    question, screen = shops.join_messages(texts), record["screen"] or None
-    # After a failure, the next messages were not asked.
-    messages = [read_message(*one) for one in zip(texts, turns, strict=False)]
-    written = join_sentences(messages) if said["kind"] == shops.ON_RULES else None
-    seen = [question, screen] if written is None else [question, screen, written]
     return {
         "run_id": run_id,
         "question_id": said.get("question_id", sample.id),  # an old log has one try, with the name of its question
         "attempt": said.get("attempt", 1),
-        "question": question,
-        "question_key": sample.target,
-        "question_kind": said["kind"],
         "question_facts": said["facts"],
-        "screen": screen,
-        "screen_sha256": hash_screen(facts["shop_sha256"], *seen),
-        "written": written,
-        "message_count": len(texts),
-        "messages": messages,
+        **read_screen(facts["shop_sha256"], texts, sample.target, said["kind"], record),
         "calls": calls,
         "searches": sum(call["searches"] for call in calls),
         **{name: add(call[name] for call in calls) for name in models.TOKENS},
         "wait_seconds": record["wait_seconds"],
         "cost_usd": add(models.dollars_billed(facts, call) for call in calls if call["input_tokens"] is not None),
         "error": record["error"],
+    }
+
+
+def read_screen(shop_sha256, texts, key, kind, record):
+    """What a reader judges in a record of recorder.py, with the hash that links it to its grades.
+
+    texts: the question, or each message of the conversation.
+    """
+    question, screen = shops.join_messages(texts), record["screen"] or None
+    # After a failure, the next messages were not asked.
+    messages = [read_message(*one) for one in zip(texts, record.get("turns", [record]), strict=False)]
+    written = join_sentences(messages) if kind == shops.ON_RULES else None
+    seen = [question, screen] if written is None else [question, screen, written]
+    return {
+        "question": question,
+        "question_key": key,
+        "question_kind": kind,
+        "screen": screen,
+        "screen_sha256": hash_screen(shop_sha256, *seen),
+        "written": written,
+        "message_count": len(texts),
+        "messages": messages,
     }
 
 
