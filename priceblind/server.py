@@ -12,6 +12,7 @@ import logging
 import secrets
 import socket
 import threading
+import time
 import urllib.error
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -33,6 +34,7 @@ from priceblind.shop import Shop
 
 HERE = Path(__file__).parent
 MAX_CONVERSATIONS = 500
+MAX_AGE = 60 * 60  # seconds since the last answer, then the conversation is forgotten: web/chat.js has the same hour
 MAX_QUESTIONS = 30  # per conversation
 MAX_MEMORY = 100_000  # characters per conversation: all of it is sent, and paid, again at each question
 MAX_LENGTH = 500  # characters per question
@@ -56,6 +58,15 @@ class Trial:
     examples: dict[str, dict[str, str]]  # for each question that he can choose: a false or right answer to start from
 
 
+@dataclass
+class Talk:
+    """A conversation that the server keeps, with what it needs to answer one question at a time and to forget it."""
+
+    conversation: Conversation
+    busy: threading.Lock
+    last_answer: float  # monotonic time: the end of the last answer, or the start before any
+
+
 class App:
     """The state shared by all visitors."""
 
@@ -69,7 +80,8 @@ class App:
     ) -> None:
         self.shop, self.demo, self.suggestions, self.trial = shop, demo, suggestions, trial
         self.new_conversation = new_conversation or (lambda: Conversation(shop))
-        self.conversations: dict[str, tuple[Conversation, threading.Lock]] = {}
+        self.conversations: dict[str, Talk] = {}
+        self.clock = time.monotonic  # a test sets it
         self.today, self.questions_today = date.today(), 0
         self.lock = threading.Lock()  # for the conversations and the count of the day
 
@@ -79,7 +91,8 @@ class App:
                 return self.sorry()
             if conversation_id is None or conversation_id not in self.conversations:
                 conversation_id = self.start_conversation()
-            conversation, busy = self.conversations[conversation_id]
+            talk = self.conversations[conversation_id]
+            conversation, busy = talk.conversation, talk.busy
             # One question at a time in a conversation. Waiting here would keep a thread from the other visitors.
             if not busy.acquire(blocking=False):
                 self.questions_today -= 1  # nothing is sent to the model
@@ -90,6 +103,7 @@ class App:
                 return self.sorry()
             return {**self.answer(conversation, question, product), "conversation": conversation_id}
         finally:
+            talk.last_answer = self.clock()  # also after a failure: the words are still in the memory
             busy.release()
 
     def try_words(self, trial: Trial, question: str, words: str) -> dict[str, Any]:
@@ -139,10 +153,19 @@ class App:
 
     def start_conversation(self) -> str:
         conversation_id = secrets.token_urlsafe(16)
-        self.conversations[conversation_id] = (self.new_conversation(), threading.Lock())
+        self.conversations[conversation_id] = Talk(self.new_conversation(), threading.Lock(), self.clock())
         if len(self.conversations) > MAX_CONVERSATIONS:
             del self.conversations[next(iter(self.conversations))]  # the oldest one
         return conversation_id
+
+    def forget_old(self) -> None:
+        """Forget each conversation whose last answer is one hour old, so that the words of a customer do not stay in
+        a quiet shop. A conversation that is being answered stays: its hour starts when the answer ends."""
+        with self.lock:
+            now = self.clock()
+            for conversation_id, talk in list(self.conversations.items()):
+                if not talk.busy.locked() and now - talk.last_answer >= MAX_AGE:
+                    del self.conversations[conversation_id]
 
 
 def is_full(conversation: Conversation) -> bool:
@@ -273,9 +296,17 @@ def web_app(app: App) -> FastAPI:
     return web
 
 
+def forget_each_minute(app: App) -> None:
+    while True:
+        time.sleep(60)
+        app.forget_old()
+
+
 def serve(app: App, listener: socket.socket) -> None:
     """Answer until Ctrl+C or SIGTERM. The answers in progress are finished first."""
     config = uvicorn.Config(web_app(app), log_config=None, log_level="warning", access_log=False, lifespan="off")
     # A second Ctrl+C cuts the answers in progress: this is wanted, no need for a long traceback.
     logging.getLogger("uvicorn.error").addFilter(lambda record: "CancelledError" not in str(record.exc_info))
+    # A daemon thread: stopping the program does not wait for it.
+    threading.Thread(target=forget_each_minute, args=(app,), daemon=True).start()
     uvicorn.Server(config).run(sockets=[listener])

@@ -172,7 +172,8 @@ was a pretend one, which always took four seconds:
 That is about 8 questions per second, far more than most shops will ever get: 30,000 questions a month is
 about one every thirty seconds at a busy hour, if that hour gets an eighth of the day. The included server
 works on 40 questions at the same moment, and the others wait for their turn. Your model provider may have a
-lower limit. The server keeps the last 500 conversations; the older ones start again from zero.
+lower limit. The server keeps the last 500 conversations, and forgets each one an hour after its last answer:
+a question asked later starts a new one.
 
 Both tests are in [`limits.py`](../benchmarks/limits.py).
 

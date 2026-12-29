@@ -916,10 +916,12 @@ This is not legal advice.
   in the same tab (`sessionStorage`): there is no cookie, and a new tab starts without it. A page opened more than one
   hour after the last answer does not show it any more, and deletes it. "Erase the conversation" deletes it from the
   browser at once, and not from your server.
-- Your server keeps each conversation in its memory, without the numbers and e-mails that are hidden, until the program
-  restarts or until 500 newer conversations have started. In a quiet shop, this can take weeks: to empty it, restart the
-  program. It writes no question and no answer to a disk. Only the [`log`](#4-measure-what-it-brings) is a file, with
-  the words of the searches.
+- Your server keeps each conversation in its memory, without the numbers and e-mails that are hidden. It forgets it one
+  hour after its last answer, or up to a minute later, also in a quiet shop where nobody asks anything. On a page that
+  stayed open, the customer still sees the old conversation, but the assistant starts a new one. The server also forgets
+  the oldest ones when more than 500 conversations are kept, and all of them when the program restarts. It writes no
+  question and no answer to a disk. Only the [`log`](#4-measure-what-it-brings) is a file, with the words of the
+  searches.
 - Mistral may train its models on these questions, with its free plan and with the paid one, until you opt out
   ([by plan](https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models),
   [how to opt out](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training)).

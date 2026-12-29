@@ -11,7 +11,8 @@
   const MAX_KEPT = 50_000;  // characters of the conversation kept in the browser
   const SHORT = 200;  // characters of safety texts that a customer reads without a click: five lines on a phone
   const LONG_ID = 100;  // characters: a longer id names no product, so it is not sent
-  const MAX_AGE = 60 * 60 * 1000;  // milliseconds since the last answer: a price must not come back the next day
+  // Milliseconds since the last answer: a price must not come back the next day. server.py has the same hour.
+  const MAX_AGE = 60 * 60 * 1000;
 
   const style = `
     :host { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 384px; }

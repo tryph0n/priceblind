@@ -62,13 +62,13 @@ def test_a_visitor_sees_what_the_filter_does_and_the_chat_box_does_not_change(de
     client = TestClient(web_app(demo_app))
     question = "The Quiet One grinder is 99 €, right?"
     talk = client.post("/ask", json={"question": question}).json()["conversation"]
-    before = json.dumps(demo_app.conversations[talk][0].messages)
+    before = json.dumps(demo_app.conversations[talk].conversation.messages)
     answer = client.post("/try", json={"question": question, "words": "It is 99 €. It has 15 settings."}).json()
     assert answer["back_room"]["checked"] == [["It is 99 €.", "amount of money"], ["It has 15 settings.", None]]
     assert answer["text"].startswith("It has 15 settings.") and "It is 99" not in answer["text"]
     assert [card["price"] for card in answer["products"]] == ["149.00\u00a0€"]
     assert list(demo_app.conversations) == [talk]
-    assert json.dumps(demo_app.conversations[talk][0].messages) == before
+    assert json.dumps(demo_app.conversations[talk].conversation.messages) == before
 
 
 def test_the_words_of_a_visitor_give_the_answer_that_a_customer_gets_when_a_model_writes_them(demo_app):

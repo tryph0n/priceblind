@@ -1,5 +1,6 @@
 import asyncio
 import json
+import threading
 import urllib.error
 from datetime import date
 from types import SimpleNamespace
@@ -57,7 +58,7 @@ def test_a_failing_model_does_not_erase_the_conversation(shop):
     model = ScriptedModel("Hi.", ("search_products", {"words": "drill"}))  # then nothing more to play: an error
     app = App(shop, lambda: Conversation(shop, model))
     first = app.ask("Hello")
-    messages = app.conversations[first["conversation"]][0].messages
+    messages = app.conversations[first["conversation"]].conversation.messages
     before = list(messages)
     assert app.ask("A drill?", first["conversation"])["conversation"] == first["conversation"]
     assert messages == before
@@ -82,6 +83,54 @@ def test_a_busy_conversation_answers_at_once(shop):
     assert first["text"] == "Hi." and replies[0]["text"].startswith("I am still answering")
     assert replies[0]["conversation"] == first["conversation"] and not replies[0]["contact"]  # the answer is coming
     assert app.ask("Again", first["conversation"])["text"] == "Hi."  # free, and only the second question of the day
+
+
+def test_a_conversation_is_forgotten_one_hour_after_its_last_answer(shop):
+    now = [1000.0]
+    app = App(shop, lambda: Conversation(shop, ScriptedModel("Hi.")))
+    app.clock = lambda: now[0]
+    quiet, active = app.ask("Hello")["conversation"], app.ask("Hello")["conversation"]
+    now[0] += server.MAX_AGE - 1
+    app.ask("Still there?", active)  # the hour of this one starts again, though the answer is a failure for the model
+    app.forget_old()
+    assert set(app.conversations) == {quiet, active}
+    now[0] += 1
+    app.forget_old()
+    assert set(app.conversations) == {active}
+    now[0] += server.MAX_AGE
+    app.forget_old()
+    assert not app.conversations
+
+
+def test_the_server_forgets_a_conversation_with_no_new_question(shop, monkeypatch):
+    app = App(shop, lambda: Conversation(shop, ScriptedModel("Hi.")))
+    app.ask("Hello")
+    app.clock = lambda: float("inf")
+    forget_old, cleaned = app.forget_old, threading.Event()
+    monkeypatch.setattr(app, "forget_old", lambda: (forget_old(), cleaned.set()))
+    monkeypatch.setattr(server.time, "sleep", lambda seconds: None)  # the minute between two clean-ups
+    monkeypatch.setattr(server.uvicorn.Server, "run", lambda self, sockets: cleaned.wait(5))
+    server.serve(app, None)
+    assert not app.conversations
+
+
+def test_a_conversation_being_answered_is_not_forgotten(shop):
+    now = [1000.0]
+    seen = []
+
+    def model(settings, messages, tools):
+        now[0] += 2 * server.MAX_AGE  # the answer takes longer than the hour
+        app.forget_old()
+        seen.append(len(app.conversations))
+        return {"content": "Hi."}, (0, 0)
+
+    app = App(shop, lambda: Conversation(shop, model))
+    app.clock = lambda: now[0]
+    first = app.ask("Hello")
+    assert seen[0] == 1 and list(app.conversations) == [first["conversation"]]
+    now[0] += server.MAX_AGE - 1
+    app.forget_old()
+    assert list(app.conversations) == [first["conversation"]]  # the hour starts at the end of the answer
 
 
 def test_the_daily_limit_protects_the_bill_until_the_next_day(shop, monkeypatch):

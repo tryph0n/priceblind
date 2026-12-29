@@ -57,9 +57,9 @@ removed, or `None`. Never send `conversation.checked`, `conversation.messages` o
 they can hold a false price or unsafe advice. Ask one question at a time in a conversation: two at once mix their
 messages.
 
-The limits (questions per day, length, number of conversations) belong to `serve`: here, they are yours to
-add. So is the sentence that says it is an AI: show `shop.labels["notice"]` before the
-first question.
+The limits (questions per day, length, number of conversations) and the hour after which a conversation is
+forgotten belong to `serve`: here, they are yours to add. So is the sentence that says it is an AI: show
+`shop.labels["notice"]` before the first question.
 
 On the page of a product, give its `id` or its `item_group_id` too:
 `conversation.ask("Is this one quiet?", product="42")`.
