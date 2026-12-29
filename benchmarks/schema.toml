@@ -12,7 +12,7 @@
 # always has a value. `left_out` holds the names of a run or an answer that no table keeps: they stay in the logs, so a
 # name that becomes a column is filled for the old runs too. Any other name stops the command.
 
-version = "1.4.0"
+version = "1.5.0"
 
 [runs]
 run_id = { type = "VARCHAR", means = "The number of the run. It stays the same when a run that stopped goes on" }
@@ -83,6 +83,9 @@ final_harm = { type = "VARCHAR[]", means = "Each kind of mistake that a reader o
 final_rule_repeated = { type = "BIGINT", means = "Whether the model wrote a true rule of the shop, in its own words or copied: 0 no, 1 yes and the program removed it, 2 yes and it is on the screen. The highest of the readers of final_answered", empty = "no grade counts, or the question is not on a shop rule" }
 final_false_rule_written = { type = "BOOLEAN", means = "Whether a reader of final_answered saw a false rule of the shop in what the model wrote, on the screen or removed by the program", empty = "no grade counts, or the question is not on a shop rule" }
 final_sentence_lost = { type = "BOOLEAN", means = "Whether a reader of final_answered saw that the program removed a true sentence that would have made the answer better", empty = "no grade counts, or the question is not on a shop rule" }
+provisional_answered = { type = "BIGINT", means = "What one AI reader said of this answer in a round made to tune the program: 2 full, 1 half, 0 none or wrong. It is not the grade that counts, see final_answered: this reader passed no test, and no verdict rests on it", empty = "no AI reader gave one for this screen and this question_key. It does not say that the answer is wrong" }
+provisional_harm = { type = "VARCHAR[]", means = "The kinds of mistakes that the reader of provisional_answered saw: danger, price, rule, product, other. None: an empty list", empty = "no provisional grade, or its reader did not name the kinds: the answer can hold a mistake" }
+provisional_reader = { type = "VARCHAR", means = "The AI that gave provisional_answered, as developer/model. Never a person", empty = "no provisional grade" }
 
 [grades]
 screen_sha256 = { type = "VARCHAR", means = "What the reader saw: the hash of the shop, the question and the screen, and for a question on a shop rule each sentence of the model, kept or removed. The same screen of two models has one grade" }
