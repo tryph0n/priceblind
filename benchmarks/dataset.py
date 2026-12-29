@@ -25,6 +25,10 @@ the screen, the lowest one of several. When none did, it is the lower grade of t
 one of them saw, once they have passed a test on planted faults and on a sample that a person graded. They are empty
 when no grade counts.
 
+The columns that begin with `provisional_` hold what one AI reader said in a round made to tune the program. This reader
+passed no test and no person checked it: these grades show progress, and prove nothing on a model. `provisional_reader`
+names it, and the folder `provisional` holds its grades.
+
 A run with a date in `withdrawn_on` is wrong: leave it out of each count. The keys of the questions are those of the day
 of each run. `program_commit` is the commit of the program that made the run, and `benchmarks/schema.toml` in this
 program says what each column means.

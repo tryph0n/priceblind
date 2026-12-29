@@ -23,7 +23,7 @@ import test_bench_graders as grading_by_ai
 from huggingface_hub import DatasetCard, HfApi
 from huggingface_hub.errors import GatedRepoError, HfHubHTTPError, RepositoryNotFoundError
 from test_bench_backup import NOTE, SHOP_MAIL, put_replies
-from test_bench_grade import BITS, FULL, NO_IDEA
+from test_bench_grade import BITS, FULL, NO_IDEA, grade_provisionally
 from test_bench_graders import line_of_a_reply
 
 from benchmarks import backup, history, hub, logs, shops
@@ -476,6 +476,25 @@ def test_a_file_of_grades_keeps_the_lines_that_another_copy_sent(run, read_as, s
     assert send("evening")[0] is None
     assert sorted(service.files[name].splitlines(keepends=True)) == sorted(lines)
     assert ask(service.files, "SELECT count(*) FROM {grades}") == [(4,)]
+
+
+def test_the_provisional_grades_of_a_series_go_with_it_and_fill_the_same_columns(
+    run, send, service, folder, monkeypatch
+):
+    run()
+    run("evening", "Another screen", "And one more")
+    said = {"reader": "maker/judge", "graded_at": "2027-06-23T08:00:00Z"}
+    grade_provisionally(folder, "morning", **said, answered=1, harm=["price", "other"])
+    grade_provisionally(folder, "evening", **said, answered=0, harm=None)
+    monkeypatch.setattr("sys.argv", ["history", "--data", str(folder), "--shops", str(folder / "tools")])
+    history.main()
+    here = {f"tables/{name}.parquet": (folder / f"tables/{name}.parquet").read_bytes() for name in history.TABLES}
+    assert send("morning")[0] is None
+    assert "provisional/0.jsonl" in service.files and "provisional/1.jsonl" not in service.files
+    columns = """SELECT question_id, provisional_answered, provisional_harm, provisional_reader, final_answered
+        FROM {answers} JOIN {runs} USING (run_id) WHERE series = 'morning' ORDER BY question_id"""
+    rows = [(question, 1, ["price", "other"], "maker/judge", None) for question in ("D1", "D2")]
+    assert ask(service.files, columns) == ask(here, columns) == rows
 
 
 def test_a_later_copy_brings_what_was_written_since_about_a_run_that_was_sent(

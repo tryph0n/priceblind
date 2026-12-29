@@ -526,7 +526,8 @@ uv run --env-file FILE --group bench python -m benchmarks.backup 2027-01-morning
 ```
 
 It lists the files that can leave, with their sizes: the logs, and what was written about these runs, which is the file
-of a withdrawn run, the lines of the grades and the replies of the AI graders. These go with any series:
+of a withdrawn run, the lines of the grades and of the provisional grades, and the replies of the AI graders. These go
+with any series:
 
 - the replies of the graders on the planted answers;
 - `graders/rounds.json`: what the graders were tested with, and the verdicts;
@@ -581,9 +582,9 @@ the person who graded. The second time, name no series:
 uv run --env-file FILE --group bench python -m benchmarks.backup --send OWNER/NAME
 ```
 
-This sends the grades and the withdrawals that you wrote since about the runs that are there. When none is new, it says
-so and changes nothing, except after an update of DuckDB: the new version can write the same tables in other bytes, and
-they are sent again. A copy of a new series brings them too.
+This sends the grades, provisional or not, and the withdrawals that you wrote since about the runs that are there. When
+none is new, it says so and changes nothing, except after an update of DuckDB: the new version can write the same tables
+in other bytes, and they are sent again. A copy of a new series brings them too.
 
 After the check, one commit adds the files, the tables and the page of the dataset. The tables are made from the files
 of the dataset, not from your local tables, so the command first downloads all that is there. It never deletes a file

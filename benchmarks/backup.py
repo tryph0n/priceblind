@@ -32,6 +32,7 @@ from benchmarks import (
     logs,
     models,
     private,
+    provisional,
     replies,
     repository,
     rounds,
@@ -154,8 +155,9 @@ def prepare(data, name, files):
 def check(data, series):
     """The files that can leave, as they were read: {name: bytes}. A file can change after the check: send these bytes.
 
-    They are the logs of these series, and what was written about them: withdrawals, grades, and the replies of the AI
-    graders. One refusal, and none can leave, or a series would look complete on the server without its bad run.
+    They are the logs of these series, and what was written about them: withdrawals, grades, provisional grades, and the
+    replies of the AI graders. One refusal, and none can leave, or a series would look complete on the server without
+    its bad run.
     """
     kept, checked, found = repository.ask_server() if series else [], Check(data), {}
     for path in list_logs(data / "runs", dict.fromkeys(series)):
@@ -254,7 +256,9 @@ def read_notes(data, runs, checked):
         if path in paths:
             name = path.relative_to(data).as_posix()
             found[name] = checked.attempt(name, read_withdrawal, path, data)
-    for place, parse in (("grades", sheet.parse_session), (replies.PLACE, replies.parse)):
+    # Without the provisional grades, the tables of a copy would have empty columns that are full here.
+    of_lines = {"grades": sheet.parse_session, provisional.PLACE: provisional.parse, replies.PLACE: replies.parse}
+    for place, parse in of_lines.items():
         for path in list_folder(data / place):
             if path.suffix == ".jsonl":
                 name = path.relative_to(data).as_posix()

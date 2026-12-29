@@ -197,12 +197,14 @@ def test_a_withdrawal_or_a_grade_in_another_form_is_refused(run, refusal, folder
     for name, line in (
         (f"runs/withdrawn/{found['run_id']}.json", {"by": "me"}),
         ("grades/old.jsonl", {"screen_sha256": answers[0]["screen_sha256"], "by": "me"}),
+        ("provisional/old.jsonl", {"screen_sha256": answers[0]["screen_sha256"], "by": "me"}),
     ):
         (folder / name).parent.mkdir()
         (folder / name).write_text(json.dumps(line), encoding="utf-8")
     shown = refusal()
     assert f"runs/withdrawn/{found['run_id']}.json: it cannot be read. benchmarks.history says why" in shown
     assert "grades/old.jsonl: it cannot be checked (ValueError)" in shown
+    assert "provisional/old.jsonl: it cannot be read. benchmarks.history says why" in shown
 
 
 @pytest.mark.parametrize("forced", [False, True], ids=["other files", "the files of the repository, says the log"])

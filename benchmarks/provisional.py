@@ -150,16 +150,17 @@ def save(folder, lines):
 
 def load(data):
     """The last grade of each screen for each key: {(screen_sha256, question_key): grade}."""
-    lines = []
+    grades = []
     for path in sorted((data / PLACE).glob("*.jsonl")):
-        for line in read(path, lambda path: parse(path.read_text(encoding="utf-8"))):
-            lines.append((schema.check(Grade, line, path).graded_at, line))
-    ordered = sorted(lines, key=lambda one: one[0])  # not the text: two files can write their hours in other zones
-    return {(line["screen_sha256"], line["question_key"]): line for _, line in ordered}
+        grades += read(path, lambda path: parse(path.read_text(encoding="utf-8"), path))
+    # By the date and not by its text: two files can write their hours in other zones.
+    ordered = sorted(grades, key=lambda grade: grade.graded_at)
+    return {(grade.screen_sha256, grade.question_key): grade.model_dump() for grade in ordered}
 
 
-def parse(text):
-    return [json.loads(line) for line in io.StringIO(text)]  # not splitlines(): see `parse_session` of sheet.py
+def parse(text, source=PLACE):
+    # Not splitlines(): see `parse_session` of sheet.py.
+    return [schema.check(Grade, json.loads(line), source) for line in io.StringIO(text)]
 
 
 def find(answer, grades):
