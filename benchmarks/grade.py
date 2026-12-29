@@ -51,7 +51,7 @@ def main():
         left_out = [found for found in counted if found[0]["run_id"] not in mine]
         if asked and not runs:
             print("Each run of these series is withdrawn: nothing to grade, and no verdict\n")
-        runs.sort(key=lambda found: (found[0]["started_at"], found[0]["log_file"]))
+        runs.sort(key=logs.by_start)
         present = shops.load_questions(given.shops)
         if corrected := logs.use_present_keys(runs, present):
             print(f"Keys corrected since these answers, to be graded with the new ones: {', '.join(corrected)}\n")

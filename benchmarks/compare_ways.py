@@ -58,7 +58,7 @@ def judge_model(run, counted, find_grade, plan, present):
     first = {}
     for way, runs in counted.items():
         if same := [found for found in runs if all(found[0].get(name) == run.get(name) for name in SAME)]:
-            first[way] = min(same, key=lambda found: (found[0]["started_at"], found[0]["log_file"]))
+            first[way] = min(same, key=logs.by_start)
     if first.keys() <= {ways.BLIND}:
         return None
     logs.use_present_keys(first.values(), present)

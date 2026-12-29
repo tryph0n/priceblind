@@ -163,6 +163,12 @@ def read_others(folder, given):
     return [found for path in sorted(folder.glob("*/")) if path not in given for found in read_series(path)]
 
 
+def by_start(found):
+    """The key of a sort that puts the first run of a list of (run, answers) before the others."""
+    run, _ = found
+    return run["started_at"], run["log_file"]
+
+
 def read_places(folder):
     """The runs of each way to give the prices, which are never counted together: {folder of runs: [(run, answers)]}."""
     return {place: read_others(place, []) for place in ways.list_places(folder)}
