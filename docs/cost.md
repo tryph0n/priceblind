@@ -7,9 +7,7 @@ Haiku 5.5 read about 2,490 tokens and wrote 520, Sonnet 5.6 read 2,500 and wrote
 month, and people who ask three questions in a row add about a quarter to what is read. Add the server, and above
 all your time.
 
-[The calculator](https://tryph0n.github.io/priceblind/calculateur.html) (in French) does this with your own
-numbers, for the models that our first test does not reject. None has finished it yet: until then, use the
-calculation below.
+To do this with your own numbers, use the calculation below.
 
 ## The calculation
 
@@ -57,11 +55,11 @@ that thinks first. For the 3,000 questions above, the reading makes $0.12 a mont
 
 ## Model by model
 
-The calculator gives the cost of the models that took [the test](../benchmarks/README.md): the same questions, asked
-three times through the whole program in a shop invented for it, and graded by a person who does not know which model
-answered. It says which ones the test rejects. The others still need a second, longer test before they answer
-customers. Of a model without a result it gives only the published price: nobody can say how many tokens a model
-uses before it is tried.
+The calculator (`calculateur.html` in this folder, in French) gives the cost of the models that took [the
+test](../benchmarks/README.md): the same questions, asked three times through the whole program in a shop
+invented for it, and graded by a person who does not know which model answered. It says which ones the test
+rejects. The others still need a second, longer test before they answer customers. Of a model without a result
+it gives only the published price: nobody can say how many tokens a model uses before it is tried.
 
 No model has a result yet. An older try is the only one so far: Ministral 3 8B, on our machine, 44 questions
 in the conversations above, 2,762 tokens read and 79 written on average. Nobody graded its answers, so it is not in

@@ -148,8 +148,7 @@ what broke](https://github.com/tryph0n/priceblind/issues), with the version that
 prints. Real feeds are messier than demo shops.
 
 If you have a key for a paid model, [try it](benchmarks/README.md). One command asks 60 questions of a garden shop and
-stops at the limit in dollars that you give. Then a person grades the answers, and `--page` writes the result in [the
-calculator](https://tryph0n.github.io/priceblind/calculateur.html) when the test is complete.
+stops at the limit in dollars that you give. Then a person grades the answers.
 
 To work on the code: clone the repository, then `uv run pytest`. It is a small program in plain Python. The
 search, the checks and the prices use the standard library only; FastAPI and uvicorn serve the chat box. We
