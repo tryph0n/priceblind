@@ -141,6 +141,20 @@ open](docs/going-live.md).
 Whatever you choose, ask one question first: *what stops your assistant from writing a wrong price?* Here, the
 answer is [one file](priceblind/guard.py) that you can read.
 
+## How it is built
+
+The maintainer takes every design decision. AI agents write the code, the tests and the docs, and a separate agent
+checks each piece of work.
+
+<details>
+<summary>The workflow</summary>
+
+The maintainer sets the plan and shapes each ticket with an AI agent, which writes it. One agent builds the ticket, a
+separate agent checks the result against it, and a corrector fixes what the check finds. The CI runs the tests and the
+checks before each merge. The maintainer reads each pull request, sometimes after the merge.
+
+</details>
+
 ## Help wanted
 
 The most useful thing you can do is run `uv run priceblind check shop.toml` on a real catalogue and [tell us
