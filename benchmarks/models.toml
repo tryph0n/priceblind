@@ -24,7 +24,7 @@
 # whole url: no variable is read in it.
 # A new price here gives new costs for the runs already made, without a call.
 
-prices_read = 2026-12-26     # the day when the prices and the rules below were read on the pages of the providers
+prices_read = 2026-12-28     # the day when the prices and the rules below were read on the pages of the providers
 dollars_for_a_euro = 1.0704  # European Central Bank, 18 December 2026
 
 # Mistral: https://docs.mistral.ai/inference/pricing and https://docs.mistral.ai/openapi.yaml
@@ -162,3 +162,18 @@ read = 1.25
 cache_read = 0.20
 written = 2.50
 terms = "https://x.ai/legal/terms-of-service-enterprise (2026-10-27)"
+
+# Cloudflare Workers AI: https://developers.cloudflare.com/workers-ai/platform/pricing/
+# The address holds the ID of the account: it is read from CLOUDFLARE_ACCOUNT_ID. 10,000 neurons a day are free, and
+# this model costs 1,542 neurons for a million tokens read and 10,158 for a million written.
+
+[models.granite-4-0-h-micro]
+label = "Granite 4.0 H Micro (IBM, at Cloudflare)"
+model_id = "ibm-granite/granite-4.0-h-micro"
+provider = "Cloudflare"
+url = "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1"
+name = "@cf/ibm-granite/granite-4.0-h-micro"
+key_env = "CLOUDFLARE_API_TOKEN"
+options = { max_tokens = 600 }
+read = 0.017
+written = 0.112

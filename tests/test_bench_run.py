@@ -146,6 +146,7 @@ def settings(tmp_path, provider, monkeypatch):
     for block in tomllib.loads(text)["models"].values():
         monkeypatch.setenv(block["key_env"], "test-key-1234")
     monkeypatch.setenv("EXAMPLE_ACCOUNT", "0123456789abcdef")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "0123456789abcdef")
     return path
 
 
@@ -363,7 +364,7 @@ def test_the_facts_of_a_run_say_what_was_tested_where_and_at_what_price(command,
         "input_usd_per_mtok": 1.0,
         "output_usd_per_mtok": 4.0,
         "cache_read_usd_per_mtok": None,
-        "price_seen_on": "2026-12-26",
+        "price_seen_on": "2026-12-28",
         "shop_id": "tools",
         "shop_source": "private",
     }
