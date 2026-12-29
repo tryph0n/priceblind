@@ -58,11 +58,13 @@ def ask_all(folder, facts, questions, ask):
     """
     _, answers = drop_copies(folder, facts)  # Inspect goes on from the newest, which can be the emptiest
     program = Program(facts["model"], ask)
+    dataset = [write_sample(line, attempt, facts["way"]) for line, attempt in list_tries(questions, answers)]
+    asked = {"questions": len(questions), "questions_sha256": hash_questions(dataset)}
     task = Task(
         name=facts["shop_id"],
         model=Model(program, GenerateConfig()),
-        metadata=facts | {"schema_version": schema.load()["version"], "questions": len(questions)},
-        dataset=[write_sample(line, attempt, facts["way"]) for line, attempt in list_tries(questions, answers)],
+        metadata=facts | {"schema_version": schema.load()["version"]} | asked,
+        dataset=dataset,
     )
     finished, logs = eval_set(
         [task],
@@ -242,7 +244,8 @@ def read_run(path, content=None):
         raise Stop(f"{path} is not a log of benchmarks.run: move it out of the folder of the runs")
     schema.check_version(facts["schema_version"], path)
     order = {name: place for place, name in enumerate(log.eval.dataset.sample_ids)}
-    samples = sorted((s for s in log.samples or [] if not s.error and s.output.metadata), key=lambda s: order[s.id])
+    held = sorted(log.samples or [], key=lambda sample: order[sample.id])
+    samples = [sample for sample in held if not sample.error and sample.output.metadata]
     answers = [read_answer(log.eval.task_id, facts, sample) for sample in samples]
     calls = [call for answer in answers for call in answer["calls"]]
     # Inspect keeps the text of any error. Only that of a Stop is written for a reader, without a folder of the machine.
@@ -252,9 +255,12 @@ def read_run(path, content=None):
             "its log has no end: the command was killed, or it still runs. The question in progress may have been paid,"
             " and it is in no answer"
         ]
+    count = facts.get("questions", len(order))  # an old log does not say it: one try for each question
+    is_whole = sum(map(is_first_try, held)) == count  # a run that stopped does not hold the words of what is left
     run = {
         "way": ways.BLIND,  # an old log does not say it: there was no other one
         "way_sha256": None,
+        "questions_sha256": hash_questions(held) if is_whole else None,  # nor does an old log say this
         **facts,
         "run_id": log.eval.task_id,
         "series": path.parent.name,
@@ -263,7 +269,7 @@ def read_run(path, content=None):
         "inspect_version": log.eval.packages["inspect_ai"],
         "log_file": f"{path.parent.name}/{path.name}",
         "log_sha256": hashlib.sha256(content).hexdigest(),
-        "questions": facts.get("questions", len(order)),  # an old log does not say it: one try for each question
+        "questions": count,
         "finished": log.status == "success",
         "stops": facts["stops"] + stopped,
     }
@@ -282,13 +288,13 @@ def mark(run):
 def read_answer(run_id, facts, sample):
     """One row for a try, of a question alone or of a whole conversation. A question alone is one message."""
     record, said = sample.output.metadata, sample.metadata
-    texts = [sample.input] if isinstance(sample.input, str) else [message.text for message in sample.input]
+    texts = texts_of(sample)
     turns = record.get("turns", [record])
     calls = [{"message": place} | read_call(call) for place, turn in enumerate(turns, 1) for call in turn["calls"]]
     return {
         "run_id": run_id,
         "question_id": said.get("question_id", sample.id),  # an old log has one try, with the name of its question
-        "attempt": said.get("attempt", 1),
+        "attempt": attempt_of(sample),
         "question_facts": said["facts"],
         **read_screen(facts["shop_sha256"], texts, sample.target, said["kind"], record),
         "calls": calls,
@@ -298,6 +304,28 @@ def read_answer(run_id, facts, sample):
         "cost_usd": add(models.dollars_billed(facts, call) for call in calls if call["input_tokens"] is not None),
         "error": record["error"],
     }
+
+
+def texts_of(sample):
+    """What the customer writes: the question, or each message of a conversation."""
+    return [sample.input] if isinstance(sample.input, str) else [message.text for message in sample.input]
+
+
+def attempt_of(sample):
+    return sample.metadata.get("attempt", 1)  # an old log has one try
+
+
+def is_first_try(sample):
+    return attempt_of(sample) == 1
+
+
+def hash_questions(samples):
+    """Two runs with the same hash asked the same words in the same order, with the same expected answers.
+
+    A question that was asked again counts once. samples: in the order of the questions.
+    """
+    asked = [[texts_of(sample), sample.target] for sample in samples if is_first_try(sample)]
+    return hashlib.sha256(json.dumps(asked).encode()).hexdigest()
 
 
 def read_screen(shop_sha256, texts, key, kind, record):

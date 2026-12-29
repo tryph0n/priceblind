@@ -179,11 +179,46 @@ def test_a_log_from_before_the_conversations_gives_the_same_rows(ask_all, tmp_pa
     _, found, answers = ask_all(reply("Yes."), reply("No."))
     path = tmp_path / found["log_file"]
     log = read_eval_log(str(path))
-    del log.eval.metadata["questions"]
+    del log.eval.metadata["questions"], log.eval.metadata["questions_sha256"]
     for sample in log.samples:
         del sample.metadata["question_id"], sample.metadata["attempt"]
     write_eval_log(log, str(path))
     assert logs.read_run(path) == (found | {"log_sha256": hash_file(path)}, answers)
+
+
+def test_an_old_run_that_stopped_does_not_say_which_questions_it_had(ask_all, tmp_path):
+    with pytest.raises(Stop):
+        ask_all(refusal(401), questions=WITH_A_CONVERSATION)
+    ((found, _),) = logs.read_series(tmp_path / "2027-06")
+    path = tmp_path / found["log_file"]
+    log = read_eval_log(str(path))
+    assert found["questions_sha256"] == hash_of(WITH_A_CONVERSATION)
+    del log.eval.metadata["questions_sha256"]
+    write_eval_log(log, str(path))
+    assert logs.read_run(path)[0]["questions_sha256"] is None
+
+
+def hash_of(questions, attempts=(1,)):
+    return logs.hash_questions([logs.write_sample(line, one, "blind") for line in questions for one in attempts])
+
+
+def test_a_question_that_is_asked_again_is_the_same_question():
+    assert hash_of(WITH_A_CONVERSATION, attempts=(1, 2)) == hash_of(WITH_A_CONVERSATION)
+
+
+@pytest.mark.parametrize(
+    "questions",
+    [
+        [QUESTIONS[0] | {"question": "How do I drill a wall ?"}, QUESTIONS[1]],
+        [QUESTIONS[0] | {"key": "The drills, 64,83 €."}, QUESTIONS[1]],
+        WITH_A_CONVERSATION,
+        QUESTIONS[:1],
+        QUESTIONS[::-1],
+    ],
+    ids=["another text", "another expected answer", "a question more", "a question less", "another order"],
+)
+def test_other_questions_have_another_hash(questions):
+    assert hash_of(questions) != hash_of(QUESTIONS)
 
 
 def test_a_failed_try_is_kept_whatever_the_provider_sent(ask_all):
