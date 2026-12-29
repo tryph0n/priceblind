@@ -109,6 +109,6 @@ def fill(folder, files):
     if not runs:
         raise Stop("The dataset holds no run of the program yet. Name a series that has one")
     others = [one for place, found in places.items() for one in withdrawals.leave_out(found, withdrawn[place])]
-    history.write_tables(folder, runs, withdrawn[folder / "runs"], others)
+    history.write_tables(folder, runs, withdrawn[folder / "runs"], others, is_whole=False)
     new |= {path: (folder / path).read_bytes() for path in TABLES.values()} | {CARD: CARD_TEXT.encode()}
     return {name: content for name, content in new.items() if content != old[name]}

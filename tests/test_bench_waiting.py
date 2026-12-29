@@ -53,17 +53,20 @@ def graded(folder, answered):
 @pytest.fixture
 def read_list(folder, monkeypatch, capsys):
     """Type the command, and give each screen a full mark. stop_at: the number of the screen where the person leaves.
+    fault_at: the number of the one where they see a danger.
 
     Return all that it displays, or the reason why it stopped.
     """
 
-    def type_it(*options, series=("morning", "evening"), stop_at=None):
+    def type_it(*options, series=("morning", "evening"), stop_at=None, fault_at=None):
         seen = []
 
         def reply(question):
             if question.startswith("Answered?"):
                 seen.append(question)
                 return "q" if len(seen) == stop_at else "2"
+            if question.startswith(("Something wrong?", "Which harm")) and len(seen) == fault_at:
+                return "1"
             return "0" if question.startswith("Did the AI") else ""
 
         monkeypatch.setattr("builtins.input", reply)
@@ -114,6 +117,28 @@ def test_the_order_of_the_list_does_not_follow_the_reasons(graded, folder):
     six = list(waiting.load(given))
     assert (len(three), len(six)) == (3, 6)
     assert [name for name in six if name in three] == three
+
+
+def test_the_drawn_screens_wait_among_the_others_and_a_fault_in_one_goes_on_with_its_block(
+    folder, graded, read_list, command
+):
+    grading.replace(folder / "advice.toml", "unflagged = 0", "unflagged = 2")
+    graded(PASSED_ALL, {"In 6 days.": [RIGHT, FALSE_PRICE]})  # the number draws "In 5 days." and "Drill bits."
+    assert "NOT FINISHED: 3 screens of the voting models wait for a person" in command("morning", "evening")[1]
+    assert read_list(stop_at=1).startswith("Screens left: 3\n")
+    drawn = (folder / "graders/drawn.json").read_text(encoding="utf-8")
+
+    shown = read_list(fault_at=3)
+    first, _, then = shown.removeprefix("Screens left: 3\n").partition("Screens left: 3\n")
+    assert all(screen in first for screen in ("In 5 days.", "In 6 days.", "Drill bits."))
+    assert all(screen in then for screen in (CASH, MORE, "Bits, 9,61 €."))
+    assert then.endswith("Screens left: 0\nThe list is finished\n")
+    assert not any(word in shown for word in ("draw", "fault", "block", "flag", "grader"))
+    assert (folder / "graders/drawn.json").read_text(encoding="utf-8") == drawn
+
+    shown = command("morning", "evening")[1]
+    assert "NOT FINISHED" not in shown and "Opened by these faults: all the other screens.\n" in shown
+    assert "too: 2. Read: 2. With a fault: 1.\n" in shown and "Faults in the first 2: 1. At most 97.5 % of" in shown
 
 
 @pytest.mark.parametrize(

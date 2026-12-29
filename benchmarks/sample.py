@@ -116,21 +116,22 @@ def draw(number, models, questions, shown):
     """One screen for each question: {code: answer}.
 
     Each kind of question is dealt to the models in turn, so each model has as many conversations and as many single
-    questions as the others. The order comes from hashes and not from `random`: Python can change what a seed gives.
+    questions as the others.
     shown: {model: {question_id: its answer with a screen}}. A model that showed nothing leaves its place to the next.
     """
-
-    def chance(text):
-        return hashlib.sha256(f"{number} {text}".encode()).hexdigest()
-
-    dealt = sorted(questions, key=lambda line: (line.get("kind") != shops.ON_RULES, chance(line["id"])))
+    dealt = sorted(questions, key=lambda line: (line.get("kind") != shops.ON_RULES, chance(number, line["id"])))
     drawn = {}
     for place, line in enumerate(dealt):
         turn = place % len(models)
         found = [shown[model][line["id"]] for model in models[turn:] + models[:turn] if line["id"] in shown[model]]
         if found:  # else no model gave a screen: there is nothing to read
             drawn[sheet.code(found[0])] = found[0]
-    return {name: drawn[name] for name in sorted(drawn, key=chance)}
+    return {name: drawn[name] for name in sorted(drawn, key=lambda name: chance(number, name))}
+
+
+def chance(number, text):
+    """The place of this text in a draw. A hash and not `random`: Python can change what a seed gives."""
+    return hashlib.sha256(f"{number} {text}".encode()).hexdigest()
 
 
 def load_first_grades(data, screens):

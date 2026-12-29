@@ -67,12 +67,12 @@ def find_place(folder, runs, run_id):
     return folder, runs
 
 
-def write_tables(data, runs, withdrawn, others=()):
+def write_tables(data, runs, withdrawn, others=(), is_whole=True):
     """Make the three files from these runs. The old ones stay, whole, until the new ones are all written.
 
     data: the folder with the grades. They also hold those of the other ways to give the prices, which are in no table.
     withdrawn: from `load` of withdrawals.py. others: the runs that count of the other ways. They enter no table, but a
-    screen that a person must read for one of them waits here too, as in the report.
+    screen that a person must read for one of them waits here too, as in the report. is_whole: see `Grades` of final.py.
     """
     folder, sessions, loaded = data / "tables", sheet.read_sessions(data / "grades"), schema.load()
     tables = of_runs, of_answers, of_grades = [schema.Table(name, loaded) for name in TABLES]
@@ -80,7 +80,7 @@ def write_tables(data, runs, withdrawn, others=()):
         for line in lines:
             of_grades.add(line | {"harm": sheet.harms_of(line)}, path)
     said, counted = sheet.by_screen(sheet.sort(sessions)), withdrawals.leave_out(runs, withdrawn)
-    grades = final.Grades(data, basis.load_plan()[0], [*counted, *others], said)
+    grades = final.Grades(data, basis.load_plan()[0], [*counted, *others], said, is_whole)
     for run, answers in runs:
         of_runs.add(run | {"mark": logs.mark(run)} | withdrawn.get(run["run_id"], {}), run["log_file"])
         for answer in answers:

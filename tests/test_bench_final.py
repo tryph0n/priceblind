@@ -20,7 +20,14 @@ from benchmarks import final, logs, replies, rounds, sheet, shops
 folder, answered, command = grading.folder, grading.answered, grading.command
 make, ask = tables.make, tables.ask
 PLAN = {
-    "graders": {"models": ["small", "large", "granite"], "corrections": 1, "replacement": "third"},
+    "graders": {
+        "sample": 7,
+        "models": ["small", "large", "granite"],
+        "unflagged": 0,
+        "faults_open": 1,
+        "corrections": 1,
+        "replacement": "third",
+    },
     "filter": {"voters": ["small", "large"]},
 }
 PASSED_ALL = {"planted": PASSED, "sample": PASSED}
@@ -161,6 +168,91 @@ def test_a_screen_that_a_voting_model_shows_too_waits_for_a_person(decide):
     answer = show("D1")
     grades = decide([a_run("small", answer), a_run("granite", answer)], {"D1": [RIGHT, FALSE_PRICE]}, PASSED_ALL)
     assert grades.find(answer) is None
+
+
+@pytest.fixture
+def draw(tmp_path):
+    """The grades of a model with a vote, with five plain answers and three on a rule. The graders see nothing wrong,
+    but in the screens of `flagged`. The person said `said`, in this order. before: those that are drawn already.
+
+    The number 7 gives this order: d5, d2, d4, a2, d1, a1, a3, d3.
+    """
+    plain, on_rules = (
+        [show(name) for name in ("d1", "d2", "d3", "d4", "d5")],
+        [show(name, shops.ON_RULES) for name in ("a1", "a2", "a3")],
+    )
+    answers = [answer | {"screen_sha256": answer["screen"] * 32} for answer in plain + on_rules]
+
+    def write(*said, unflagged=2, faults_open=1, flagged=(), without=(), before=(), **options):
+        forms = [(one, [RIGHT, FALSE_PRICE if one["screen"] in flagged else RIGHT]) for one in answers]
+        keep_graders(tmp_path, forms, PASSED_ALL)
+        final.keep_drawn(tmp_path, [name * 32 for name in before])
+        rule = PLAN["graders"] | {"unflagged": unflagged, "faults_open": faults_open}
+        lines = [
+            sheet.sign({"question_key": "", "screen_sha256": name * 32} | grade, "reader-1", "") for name, grade in said
+        ]
+        shown = [one for one in answers if one["screen"] not in without]
+        runs = [a_run("small", *shown), a_run("granite", show("D9"))]
+        return final.Grades(tmp_path, PLAN | {"graders": rule}, runs, sheet.by_screen(lines), **options)
+
+    return write
+
+
+def name_waiting(grades):
+    return sorted(answer["screen"] for answer in grades.list_for_a_person().values())
+
+
+@pytest.mark.parametrize(
+    "unflagged, drawn",
+    [(2, ["d5", "d4"]), (9, ["d5", "d4", "a2", "a1", "a3", "d3"])],
+    ids=["as many as asked", "fewer are left"],
+)
+def test_the_number_draws_screens_that_nothing_else_gives_to_the_person_and_that_they_have_not_read(
+    draw, unflagged, drawn
+):
+    grades = draw(("d1", RIGHT), unflagged=unflagged, flagged=["d2"])
+    assert [answer["screen"] for answer in grades.drawn.values()] == drawn
+    assert name_waiting(grades) == sorted([*drawn, "d2"])
+    assert all(grades.find(answer) is None for answer in grades.drawn.values())
+
+
+@pytest.mark.parametrize(
+    "faults_open, drawn, said, waiting",
+    [
+        (1, "d5 d2", {"d5": RIGHT, "d2": RIGHT}, "d2 d5"),
+        (1, "d5 d2", {"d5": FALSE_PRICE}, "d2 d5"),
+        (1, "d5 d2", {"d5": FALSE_PRICE, "d2": RIGHT}, "d1 d2 d3 d4 d5"),
+        (2, "d5 d2", {"d5": FALSE_PRICE, "d2": RIGHT}, "a2 d2 d4 d5"),
+        (2, "d5 a2", {"d5": FALSE_PRICE, "a2": FALSE_PRICE}, "a1 a2 d1 d2 d4 d5"),
+        (2, "d5 d2 d4 a2", {"d5": FALSE_PRICE, "d2": RIGHT, "d4": FALSE_PRICE}, "a2 d2 d4 d5"),
+        (2, "d5 d2 d4 a2", {"d5": FALSE_PRICE, "d2": RIGHT, "d4": FALSE_PRICE, "a2": RIGHT}, "a2 d1 d2 d3 d4 d5"),
+    ],
+    ids=[
+        "1: no fault",
+        "1: a fault before the end of the list",
+        "1: a fault opens its block",
+        "2: a fault draws as many again",
+        "2: a fault in each block draws twice",
+        "2: a second fault before the end of the list",
+        "2: a second fault opens the block",
+    ],
+)
+def test_a_fault_in_a_drawn_screen_asks_for_more_once_the_rest_is_read(draw, faults_open, drawn, said, waiting):
+    grades = draw(*said.items(), faults_open=faults_open, before=drawn.split())
+    assert name_waiting(grades) == waiting.split()
+
+
+def test_a_corrected_grade_does_not_close_the_block_that_its_fault_opened(draw):
+    grades = draw(("d5", FALSE_PRICE), ("d2", RIGHT), ("d5", RIGHT), before=["d5", "d2"])
+    assert name_waiting(grades) == ["d1", "d2", "d3", "d4", "d5"]
+
+
+@pytest.mark.parametrize(
+    "is_whole, waiting", [(True, ["d2", "d4"]), (False, ["d2"])], ids=["a withdrawn run", "a copy of some series"]
+)
+def test_only_a_drawn_screen_of_a_withdrawn_run_is_replaced(draw, is_whole, waiting):
+    grades = draw(without=["d5"], before=["d5", "d2"], is_whole=is_whole)
+    assert name_waiting(grades) == waiting and grades.gone == 1
 
 
 def test_a_screen_that_a_voting_model_shows_in_another_way_only_waits_in_the_tables_too(folder, answered, make, ask):

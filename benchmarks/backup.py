@@ -26,6 +26,7 @@ import zstandard
 
 from benchmarks import (
     dataset,
+    final,
     graders,
     hub,
     logs,
@@ -258,9 +259,10 @@ def read_notes(data, runs, checked):
             if path.suffix == ".jsonl":
                 name = path.relative_to(data).as_posix()
                 found[name] = checked.attempt(name, read_grades, path, data, screens, parse)
-    if (path := data / replies.PLACE / rounds.NAME).exists():
-        name = path.relative_to(data).as_posix()
-        found[name] = checked.attempt(name, read_rounds, path, data)
+    for file, parse in ((rounds.NAME, rounds.parse), (final.DRAWN, final.parse_drawn)):
+        if (path := data / replies.PLACE / file).exists():
+            name = path.relative_to(data).as_posix()
+            found[name] = checked.attempt(name, read_parsed, path, data, parse)
     return {name: content for name, content in found.items() if content}
 
 
@@ -382,9 +384,9 @@ def read_withdrawal(path, data):
     return content
 
 
-def read_rounds(path, data):
+def read_parsed(path, data, parse):
     content = read_file(path, data)
-    rounds.parse(content.decode())
+    parse(content.decode())
     return content
 
 

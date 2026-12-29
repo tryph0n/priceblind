@@ -83,6 +83,8 @@ def main():
         used = {run["run_id"] for prices in judged if prices for run in compare_ways.list_runs(prices)}
         others = [found for found in shown if found[0]["run_id"] in used - mine]
         warn_about_grades([*runs, *others], grades)
+        if decided.graders:
+            report.print_reading(decided)
         for test, prices in zip(tests, judged, strict=True):
             report.print_test(test, plan, month)
             if any(found["rules"] for found in test):

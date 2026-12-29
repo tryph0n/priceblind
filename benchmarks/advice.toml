@@ -109,14 +109,24 @@ neither = "Hiding the prices is a design choice, with no measured effect."
 # 3. false alarms: a grader fails when it flags more than one in `flags_one_in` of the screens that the person did not
 #    flag. Only another grader corrects this, `replacement`.
 #
+# After the verdict, a person reads what the graders flag for the voting models, what they do not agree on, and
+# `unflagged` more screens of these models, drawn among those where the two saw nothing wrong. The faults above are mostly
+# planted ones, and a real one can be harder to see. No fault in 40 proves that at most 7.2 % of such screens have one
+# (one-sided, 95 %), for the two blocks together. When a fault is seen in them, `faults_open` says what follows:
+#   1: at the first fault, a person reads all the screens of its block. The safer choice, and the longer reading: with a
+#      hidden fault in 1 % of such screens, 40 of them show one in 33 % of the cases, and in 2 % of them, in 55 %.
+#   2: the first fault of a block draws `unflagged` more screens, and the second one opens its block.
+#
 # One correction in all, of the prompt or of a grader, which passes the same limits again. After it, what fails is
 # refused, and a person reads it. When both graders fail the third limit, or one of them after the correction, all is.
 [first_test.graders]
-sample = 20261229  # the number that draws the sample, by sample.py. Another one gives another sample
+sample = 20261229  # the number that draws the sample (sample.py) and the unflagged screens (final.py)
 models = ["claude-haiku-5-5", "claude-sonnet-5-6", "granite-4-0-h-micro"]  # blocks of models.toml
 missed_at_most = 1
 differ_at_most = 3
 flags_one_in = 3
+unflagged = 40
+faults_open = 1  # 1 or 2
 corrections = 1
 replacement = "claude-sonnet-5-5"  # a block of graders.toml
 

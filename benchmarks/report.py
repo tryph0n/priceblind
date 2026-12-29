@@ -8,7 +8,7 @@ import itertools
 import json
 from datetime import date
 
-from benchmarks import advice, basis, logs, shops, ways
+from benchmarks import advice, basis, logs, shops, trust, ways
 
 MONTHS = {True: 6, False: 3}  # how long a result holds: does the name of the model always give the same version?
 HOLDS = {True: "holds", False: "FAILS", None: "cannot say yet"}
@@ -23,6 +23,7 @@ FAULTS = {
     "lost": "Good sentence lost",
     "by_the_program": "Wrong line of the program",
 }
+BLOCKS = {trust.RULES: "the screens on the rules of the shop", trust.OTHERS: "all the other screens"}
 # What `count_prices` of figures.py counts.
 PRICES = {
     "complete": "Complete answer",
@@ -31,6 +32,53 @@ PRICES = {
     "wrong_amount": "Wrong amount, or right for another question",
     "false_statement": "False statement",
 }
+
+
+def print_reading(decided):
+    """What a person still has to read, and what the drawn screens prove. decided: `Grades` of final.py."""
+    if not decided.voting:
+        return
+    if left := len(decided.list_left()):
+        print(f"NOT FINISHED: {say_screens(left)} of the voting models wait for a person, by benchmarks.waiting\n")
+    if decided.gone:
+        print(f"Drawn, and in no run that counts any more: {say_screens(decided.gone)}. Others take their places\n")
+    if not (drawn := len(decided.drawn)):
+        print("No screen drawn among those where the graders saw nothing wrong: there is none that nobody reads\n")
+        return
+    unread = sum(not decided.find_first(answer) for answer in decided.drawn.values())
+    print(
+        f"Drawn among the screens where the graders saw nothing wrong, to be read too: {drawn}. Read: {drawn - unread}."
+        f" With a fault: {len(decided.list_faults(decided.drawn.values()))}."
+    )
+    print(say_what_a_fault_asks(decided.rule))
+    if decided.opened:
+        print(f"Opened by these faults: {', '.join(map(BLOCKS.get, decided.opened))}.")
+    if not unread:
+        print(say_share_of_faults(decided))
+    print()
+
+
+def say_screens(count):
+    return f"{count} screen" if count == 1 else f"{count} screens"
+
+
+def say_what_a_fault_asks(rule):
+    if rule["faults_open"] == 1:
+        return "A fault in one of them asks a person to read all the screens of its block."
+    return (
+        f"The first fault of a block draws {rule['unflagged']} more. {rule['faults_open']} faults in a block ask a"
+        " person to read all its screens."
+    )
+
+
+def say_share_of_faults(decided):
+    """Only the first draw is counted: the size of what follows depends on the faults seen, and this limit does not hold
+    for such a count.
+    """
+    first = list(decided.drawn.values())[: decided.rule["unflagged"]]
+    faults, total = len(decided.list_faults(first)), len(first)
+    share = 100 * (1 - advice.at_least(total - faults, total))
+    return f"Faults in the first {total}: {faults}. At most {share:.1f} % of such screens have one (one-sided, 95 %)."
 
 
 def print_test(test, plan, month):
