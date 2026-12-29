@@ -222,7 +222,7 @@ calls its tool. This is not perfect:
   words in a description do reach it.
 - Under each product that has a safety text in your catalogue file, the customer can read it whole, whatever the
   question and the answer. In a CSV file, a comma or a line break without quotes can cut a text before the program
-  reads it: [what is seen and what is not](setup.md#warnings-and-safety-information).
+  reads it: [how to avoid it](setup.md#warnings-and-safety-information).
 - The AI cannot change anything in your shop: it has no tool for that.
 
 **Reliable but not perfect, because it depends on recognising how things are written**
@@ -234,6 +234,8 @@ calls its tool. This is not perfect:
   comes with a gift", "a bigger investment" or "it won't break the bank" get through.
 - The program does not always know what the amount of the customer is for. "Is it 10 € cheaper elsewhere?" and "Can I pay
   with a gift card of 50 €?" get the real price beside that amount too.
+- A false "Yes." gets through when the customer asks "Is the drill still 10?" without a currency, and the AI has just
+  read a product with this number, such as "Box of 10 bits": this 10 can be a size. The cards show the real prices.
 - An amount written in a name or a description without a currency ("Launch offer 149 instead of 199") is seen by the AI.
   The program hides the price of the product itself there only with its two decimals ("1300.55").
 - Rules on delivery, returns and warranty are recognised by their usual words. After "Do you deliver to Corsica?", a

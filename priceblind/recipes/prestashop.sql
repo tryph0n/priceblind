@@ -15,7 +15,7 @@ SET @site     = 'https://www.example.com';  -- address of the shop, without a fi
 SET @language = 'fr';                       -- language of titles and descriptions (ISO code)
 SET @country  = 'FR';                       -- country of the visitor, decides the VAT rate (ISO code)
 SET @shop     = 1;                          -- shop number (1 unless you run several shops)
-SET @now      = NOW();                      -- the shop's local time, if the database server uses another one
+SET @now      = NOW();                      -- must be the shop's local time: docs/setup.md says how to check it
 
 SELECT
   id, title, description, product_type,

@@ -1,9 +1,18 @@
 import os
+import re
+import tomllib
+from functools import partial
+from pathlib import Path
 
 import pytest
-from conftest import CATALOG, SETTINGS
+from conftest import CATALOG, SETTINGS, ScriptedModel
 
-from priceblind.shop import LABELS, Shop
+from priceblind.assistant import Conversation
+from priceblind.shop import KNOWN_SETTINGS, LABELS, Shop
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+GUIDE = REPOSITORY / "docs/setup.md"
+BACK_END = REPOSITORY / "docs/back-end.md"
 
 
 @pytest.mark.parametrize(
@@ -55,6 +64,84 @@ def test_a_setting_that_would_mislead_a_customer_is_refused_at_the_start(tmp_pat
     (tmp_path / "shop.toml").write_text(SETTINGS.replace(right, wrong), encoding="utf-8")
     with pytest.raises(ValueError, match=message):
         Shop(tmp_path / "shop.toml")
+
+
+def test_the_table_of_the_guide_has_each_setting_of_the_program_and_no_other():
+    table = GUIDE.read_text(encoding="utf-8").split("\n## All the settings\n")[1].split("\n## ")[0]
+    in_guide = [re.sub(r"[`\[\]]", "", cell) for cell in re.findall(r"^\| (`[^|]+) \|", table, re.M)]
+    in_program = [
+        f"{section} {name}".strip()
+        for section, names in KNOWN_SETTINGS.items()
+        for name in names
+        if name not in KNOWN_SETTINGS  # a section: the table has its settings
+    ]
+    assert sorted(in_guide) == sorted(in_program)
+
+
+def test_the_model_of_the_starter_file_and_of_the_guide_has_the_options_of_the_benchmarks(tmp_path):
+    """test_bench_run.py checks these options against what the provider accepts."""
+    starter = (REPOSITORY / "priceblind/demo/shop.toml").read_text(encoding="utf-8")
+    block = re.search(r"^# \[model\]\n(?:# .+\n)+", starter, re.M)[0]
+    turned_on = starter.replace(block, re.sub(r"^# ", "", block, flags=re.M))
+    (tmp_path / "shop.toml").write_text(turned_on, encoding="utf-8")
+    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+    in_guide = re.search(r"```toml\n(\[model\].+?)```", GUIDE.read_text(encoding="utf-8"), re.S)[1]
+    benchmarks = tomllib.loads((REPOSITORY / "benchmarks/models.toml").read_text(encoding="utf-8"))["models"]
+    tested = {name: benchmarks["mistral-small-4"][name] for name in ("url", "name", "key_env", "options")}
+    assert Shop(tmp_path / "shop.toml").model == tomllib.loads(in_guide)["model"] == tested
+
+
+@pytest.mark.parametrize(
+    "steps, expected",
+    [
+        (
+            [
+                ("search_products", {"words": "drill", "order": "cheapest_first"}),
+                ("add_up", {"references": "P1, P1"}),
+                ("get_delivery", {}),
+                ("get_contact", {}),
+                "The Corded drill [P1] draws 600 W.",
+            ],
+            [
+                "The Corded drill draws 600 W.",
+                *("Cheapest of 2: drill", "Corded drill", "64,83\u00a0€", "Flammable dust."),
+                "2 × Corded drill = 129,66\u00a0€",
+                *("Delivery (France)", "Post: 4,35\u00a0€, 3 days"),
+                "Delivery is free from 60 €.",
+                "Call 01.",
+            ],
+        ),
+        ([TimeoutError("too late")], [LABELS["en"]["error"], "Call 01."]),
+    ],
+    ids=["answer", "error"],
+)
+def test_the_example_for_a_back_end_shows_all_that_the_customer_must_read(
+    tmp_path, monkeypatch, capsys, steps, expected
+):
+    (tmp_path / "shop.toml").write_text(
+        """
+name = "Test shop"
+catalog = "catalog.csv"
+price_example = "1 234,56 €"
+info = "Delivery is free from 60 €."
+contact = "Call 01."
+delivers_to = "France"
+[[delivery]]
+carrier = "Post"
+cost = 4.35
+days = 3
+""",
+        encoding="utf-8",
+    )
+    catalog = """id,title,description,price,consumer_notice
+A2,Corded drill,600 W,64.83,Flammable dust.
+A3,Hammer drill,800 W,95.20,
+"""
+    (tmp_path / "catalog.csv").write_text(catalog, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("priceblind.assistant.Conversation", partial(Conversation, ask=ScriptedModel(*steps)))
+    exec(re.search(r"```python\n(.+?)```", BACK_END.read_text(encoding="utf-8"), re.S)[1], {})
+    assert capsys.readouterr().out.splitlines() == expected
 
 
 @pytest.mark.parametrize(

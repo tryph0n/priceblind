@@ -597,7 +597,8 @@ has an OpenAI-style address with tools.
 | A model on your own machine | No `key_env`, prices at `0`. Nothing leaves your machine. Say in `serving` what runs it: the same model can answer in another way on another machine |
 
 These settings were checked against the documentation and against a false provider that refuses what the real ones refuse
-([`test_bench_run.py`](../tests/test_bench_run.py)), not with a real account.
+([`test_bench_run.py`](../tests/test_bench_run.py)). Only the two Claude blocks were also tried with a real account, for
+a few questions in the demo shop on 26 December 2026. The other blocks have received no real answer yet.
 
 The other files of this folder made the figures of [docs/measurements.md](../docs/measurements.md) and
 [docs/cost.md](../docs/cost.md). The first lines of each one say how to run it.

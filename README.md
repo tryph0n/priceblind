@@ -6,11 +6,12 @@ avec un [calculateur de coût](https://tryph0n.github.io/priceblind/calculateur.
 **An AI shop assistant that is never told a price.** It understands what the customer needs and explains the
 right product. Your shop writes the prices.
 
-![Left: the customer asks if the grinder is 99 €, and reads that its price is 149 €, more than the 99 € of the question, with the safety text of the grinder under its card. Right: the AI, which was given no price, wrote that it is indeed €99, and the program removed the sentence.](docs/img/demo.png)
+![Left: the customer asks if the grinder is 99 €, and reads that its price is 149 €, more than the 99 € of the question, with the safety text of the grinder under its card. Right: the AI, which was given no price, wrote that it is indeed €99, and the program removed the sentence; a check for safety advice follows, with a result written by hand.](docs/img/demo.png)
 
 A real exchange, replayed by the demo. The customer gives a wrong price and the AI agrees. On the left, what
 the customer reads: the program gives the real price, beside the one in the question. On the right, what the AI was
-given, and the sentence that the program removed.
+given, and the sentence that the program removed. The check for safety advice came after this recording: its result was
+written by hand for the demo.
 
 **Status:** version 0.1.0, tested on real shop software with demo products. No real shop uses it yet.
 
@@ -122,7 +123,7 @@ PrestaShop and WooCommerce.
 2. **Model:** Mistral, OpenAI, or one on your own machine. Your developer can connect
    [others](docs/setup.md#2-give-it-a-model). The figures of this page come from two small open models: no paid
    model was graded.
-3. **Page:** two lines of HTML.
+3. **Page:** two lines of HTML, or [a call from your own Python back end](docs/back-end.md).
 
 [Step by step](docs/setup.md). You need someone who can run a small program on a server. Most of the work is
 comparing prices with your site. Before you open the assistant to customers, read [when a model can

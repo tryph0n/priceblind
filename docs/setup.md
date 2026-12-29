@@ -3,7 +3,7 @@
 This guide is for the person who looks after your site, with a terminal and a small server. The merchant's part is
 to write the texts of `info` and `contact`, and to compare a dozen prices.
 
-Three steps: give it your catalogue, give it a model, put it on your page. You need Git and
+Three steps, then a way to measure: give it your catalogue, give it a model, put it on your page. You need Git and
 [uv](https://docs.astral.sh/uv/getting-started/installation/), which downloads the rest: Python, and the
 libraries of the small web server.
 
@@ -21,6 +21,8 @@ This copy holds the settings of the demo shop. Go through all of it before you s
 - `[[delivery]]`: customers see these costs as they are. Replace the three blocks of the demo, or delete them.
 - `max_age_hours`: off in the demo. [Turn it on](#keep-it-fresh).
 
+The others can wait: [all the settings](#all-the-settings) are in one table at the end of this guide.
+
 Put your catalogue next to `shop.toml`, under the name written after `catalog` (part 1 says how to get one).
 Then:
 
@@ -31,12 +33,32 @@ uv run priceblind check shop.toml
 Without uv, you need Python 3.11 or later: type `pip install .` in a virtual environment, then the same
 commands without `uv run`.
 
-In `info`, write one rule per line, with the usual words of your customers ("Delivery is free from 60 €"). On
-delivery, returns, warranty and discounts, the AI does not state your rules: the program shows your line, word for
-word, under the answer, and removes a sentence that gives the rule in other words. It knows the usual wordings only:
-"Students get a reduction." gets through. On any other subject, such as opening hours or payment, the AI answers from
-your text and your line is usually not shown: a false sentence without a figure ("We open on Sunday.") gets through.
-An amount that the AI writes itself is removed on every subject.
+In `info`, write your rules, with the usual words of your customers. On delivery, returns, warranty and discounts, the
+AI does not state them: the program shows your line, word for word, under the answer. So each line must make sense
+alone:
+
+```toml
+info = """
+Delivery is free from 60 €.
+Returns: 30 days, unopened products only.
+Warranty: 2 years on every machine.
+"""
+```
+
+- **One rule on one line.** In "Returns: 30 days. Delivery is free from 60 €.", the program sees a line on returns, and
+  does not show it for a question on delivery.
+- **The whole rule on this line, with the name of its subject.** With "Returns:" alone and the rule on the next line,
+  the customer reads only "Returns:". With "Unopened products only, within 30 days.", without the word "returns", the
+  customer reads that there is no information from the shop.
+- **A capital letter, a figure or a dash at the start.** The program joins a line that starts with a small letter or a
+  parenthesis to the line above it.
+
+`check` prints each rule after the word `info:`, as your customers will read it.
+
+The program removes a sentence of the AI that gives a rule in other words. It knows the usual wordings only: "Students
+get a reduction." gets through. On any other subject, such as opening hours or payment, the AI answers from your text
+and your line is usually not shown: a false sentence without a figure ("We open on Sunday.") gets through. An amount
+that the AI writes itself is removed on every subject.
 
 In `contact`, write in one line how to reach you: a phone, an address, your hours, a link.
 
@@ -101,16 +123,39 @@ found](https://support.google.com/merchants/answer/12159029).
 
 ### PrestaShop or WooCommerce without a feed
 
-Your hosting company or IT person runs one read-only SQL file with the ordinary MySQL client:
+Your hosting company or IT person runs one read-only SQL file with the ordinary MySQL client. The password of the
+database does not go in the command, where [other accounts of the machine can read
+it](https://dev.mysql.com/doc/refman/8.4/en/password-security-user.html). Write it in the file `.my.cnf` of your home
+folder:
+
+```ini
+[client]
+host = localhost
+user = your_user
+password = "your_password"
+```
+
+Then, in the folder of `shop.toml`:
 
 ```bash
-mysql --batch --default-character-set=utf8mb4 YOUR_DATABASE < priceblind/recipes/prestashop.sql > catalog.tsv.new \
+chmod 600 ~/.my.cnf                             # only your account can read it
+cp priceblind/recipes/prestashop.sql .
+```
+
+- For WooCommerce, take `woocommerce.sql`, in the same folder, here and in the rest of this guide.
+- If your tables do not start with `ps_` (or `wp_` for WooCommerce), make your copy with your own prefix, in place of
+  the line `cp`: `sed 's/ps_/abc_/g' priceblind/recipes/prestashop.sql > prestashop.sql` (`s/wp_/abc_/g` for
+  WooCommerce).
+- Then edit the few settings at the top of your copy (site address, country, language).
+- In `shop.toml`, write `catalog = "catalog.tsv"`.
+
+Run the export. To run it again, type only this command:
+
+```bash
+mysql --batch --default-character-set=utf8mb4 YOUR_DATABASE < prestashop.sql > catalog.tsv.new \
   && mv catalog.tsv.new catalog.tsv
 ```
 
-- Edit the few settings at the top of the file first (site address, country, language).
-- If your tables do not start with `ps_` (or `wp_` for WooCommerce), change the prefix: `sed 's/ps_/abc_/g'
-  prestashop.sql | mysql ...`
 - The file reads products, prices, taxes and stock status. No customer, no order, no purchase price.
 - It exports no safety text. The program reads them in a column that you add: [Warnings and safety
   information](#warnings-and-safety-information).
@@ -121,6 +166,31 @@ Both files give the same prices as the shop's own engine on the test shops: [how
 checked](../tests/real_shops/README.md). Modules that change prices are not covered. A product whose sizes or
 colours have different prices is shown once, as "From 12.00 €". To show the price of each size, use a feed
 with one line per variant.
+
+Three cases are [not covered by these tests](../tests/real_shops/README.md#not-covered). Compare them with your site:
+
+- **PrestaShop, the start and the end of a sale.** The export reads the clock of the database. If it is not on the time
+  of your shop, the price is wrong when a sale starts and when it ends, for the difference between the two clocks: one
+  or two hours for a shop in France on a server in UTC. The check is below.
+- **PrestaShop, a pack** with a part that is sold out: look at its stock status.
+- **WooCommerce, a visitor of another country than your shop:** a price can differ by one cent.
+
+To check the clock, run this line on the database:
+
+```bash
+mysql --execute "SELECT NOW();"
+```
+
+It must give the time of your shop. PrestaShop shows its time zone under International, Localization. For a shop in the
+United Kingdom, Ireland or Portugal, do it in summer: in winter, many servers have the right time by chance. If the time
+is another one, add this line above `SET @now` in your copy, with your time zone:
+
+```sql
+SET time_zone = 'Europe/Paris';
+```
+
+It changes the clock of this export only. If the database answers `Unknown or incorrect time zone`, ask your hosting
+company to [load the time zones](https://dev.mysql.com/doc/refman/8.4/en/time-zone-support.html#time-zone-installation).
 
 ### Anything else
 
@@ -156,6 +226,19 @@ these, there is no error. So write `89.00` or `89 EUR` rather than `89`, and fil
 that ends with a table of prices or of numbers with decimals, with no space after the separators, can be refused too:
 add a line break at the end of this text.
 
+**The usual traps of a home-made export.** [`check`](#then-compare-with-your-site) finds some of them only:
+
+| Trap | Does `check` find it? | What to do |
+| --- | --- | --- |
+| Prices without tax | no: you see it when you compare the prices that it prints | export the price that the customer pays |
+| The price of an old sale | no, when it is below the normal price. `check` prints up to three products on sale: compare them | empty `sale_price` after the sale, or give its dates |
+| Prices in cents, `8900` for `89.00` | no: it prints 8,900.00 | divide by 100 in the export |
+| HTML in a text | there is nothing to find: the program removes the tags. But a comma in them, in a text without quotes, leaves the product out, and `check` names it | put the text between quotes |
+| One line for each size | yes, when the sizes have the same `id`: only the first one is kept, and the whole file is refused when this is more than one line in ten. No, when `item_group_id` is missing: the sizes are read as different products | a different `id` on each line, and the same `item_group_id` |
+| Two columns with the same name | yes: the file is refused when the program reads this column | keep the right one. Only `consumer_notice` can be there several times |
+| A text that is not in UTF-8 | in part: the usual Windows files are read well, and some others are refused. It does not see letters that were damaged before, such as "ThÃ©iÃ¨re" | look at the names in the list of prices, and export in UTF-8 |
+| A file that is cut | yes, in the middle of a line. No, just after the end of a line | compare the number of products, at the top of what `check` prints. `serve` [writes in its log](#what-the-log-says) when a new file has fewer products |
+
 ### Warnings and safety information
 
 Write in `consumer_notice` what your product page or the label says about a danger. The customer reads it word for
@@ -187,23 +270,9 @@ The program reads the [forms of Google](https://support.google.com/merchants/ans
   </g:consumer_notice>
   ```
 
-- **A comma or a line break in the text:** a spreadsheet writes the quotes that a CSV file needs. By hand, write
-  `"safety_warning":"Flammable, toxic."` on one line, or `"Flammable, toxic."` for a text alone, with each quote inside
-  the text written twice. A type with a text of several lines needs the form of a spreadsheet, one cell between quotes:
-
-  ```text
-  12,Contact glue,"safety_warning:""Flammable.
-  Keep away from heat."""
-  ```
-
-  - **No closing quote on the line:** the whole file is refused, with the number of the line. The website keeps the
-    previous catalogue.
-  - **No quotes at all:** a comma gives a column too many, and the product is left out. A line break in the last column
-    cuts the text in two: if the second half is a faulty line, `check` names it and the product before it, and both are
-    left out. So a right product just before a faulty line can be left out too.
-  - **What nothing shows:** a second half with all the columns of a product, or a comma in a line where a column is
-    missing. The customer then reads half of the text. Do not put `consumer_notice` in the first column: there, a line
-    break without quotes always leaves the second half with its product, and `check` names only the first half.
+- **A comma or a line break in the text:** make the CSV file with a spreadsheet, or with the CSV library of your
+  developer, and not by hand: they write the quotes that the file needs. Without them, the customer can read half of a
+  warning, and `check` does not always see it. After the first export, read one of these texts in the assistant.
 - **HTML:** bold, italics and other tags of style are removed, a line break stays, and a link becomes its words and
   its address, which nobody can click. Any other tag is shown as you wrote it.
 - **Length:** the program never shortens a text. Google takes 1,000 characters. Up to 200 characters for one product,
@@ -239,12 +308,27 @@ the reason.
 
 ### Keep it fresh
 
-Run the export or the download every hour with `cron`, from the account that owns the folder (`crontab -e`).
-The program notices the new file by itself. For a feed, 17 minutes past each hour:
+Once the program is [on its server](#keep-it-running), `cron` runs the export or the download there every hour, in the
+account of the assistant. Type `sudo crontab -u priceblind -e` and add one line. The program notices the new file by
+itself.
+
+For a feed, 17 minutes past each hour:
 
 ```cron
 17 * * * *  cd /home/priceblind/app && curl -fsSR -o feed.xml.new "https://www.your-shop.com/feed.xml" && mv feed.xml.new feed.xml
 ```
+
+For an SQL file:
+
+```cron
+17 * * * *  cd /home/priceblind/app && mysql --batch --default-character-set=utf8mb4 YOUR_DATABASE < prestashop.sql > catalog.tsv.new && mv catalog.tsv.new catalog.tsv
+```
+
+This server needs the MySQL client (`sudo apt install default-mysql-client`) and an access to the database. If your host
+refuses this access, run the export where it is allowed, and send `catalog.tsv` to this server.
+
+For a file made by hand, there is nothing to run: after each change, copy it to the server again. Below, give
+`max_age_hours` more hours than the time between two copies.
 
 Set `max_age_hours` in the settings: if the export stops working, the assistant stops showing prices and sends
 people to the product page instead. With `-R`, the file keeps the date that your site gives to the feed. If
@@ -257,16 +341,28 @@ Any model with an OpenAI-style address that can call tools. In `shop.toml`, turn
 ```toml
 [model]
 url = "https://api.mistral.ai/v1"
-name = "mistral-small-latest"
+name = "mistral-small-2603"
 key_env = "MISTRAL_API_KEY"      # the name of the environment variable, not the key itself
+options = { max_tokens = 600, reasoning_effort = "none" }
 ```
 
-| Provider | `url` | Notes |
-| --- | --- | --- |
-| Mistral | `https://api.mistral.ai/v1` | with Mistral Small, add `options = { max_tokens = 600, reasoning_effort = "none" }` |
-| OpenAI | `https://api.openai.com/v1` | use `gpt-6-luna` with `options = { max_completion_tokens = 600, reasoning_effort = "none" }`. At this address, [it calls tools only that way](https://developers.openai.com/api/docs/models/gpt-6-luna) |
-| Claude | `https://api.anthropic.com/v1` | Anthropic calls this address [a way to test, not for production](https://platform.claude.com/docs/en/api/openai-sdk) |
-| Your own machine | `http://localhost:11434/v1` (Ollama) or your llama.cpp or vLLM address | no `key_env`, nothing leaves your server |
+This is Mistral Small 4, under [its exact name](https://docs.mistral.ai/models/model-cards/mistral-small-4-0-26-03).
+Mistral also calls it `mistral-small-latest`, but that name can move to another model, which may refuse these options.
+Its [reasoning](https://docs.mistral.ai/inference/conversations/reasoning) is `"none"` or `"high"`.
+
+| Provider | `url` | Tried with priceblind | Notes |
+| --- | --- | --- | --- |
+| Mistral | `https://api.mistral.ai/v1` | no | the block above, for Mistral Small 4 |
+| OpenAI | `https://api.openai.com/v1` | no | use `gpt-6-luna` with `options = { max_completion_tokens = 600, reasoning_effort = "none" }`. At this address, [it calls tools only that way](https://developers.openai.com/api/docs/models/gpt-6-luna) |
+| Claude | `https://api.anthropic.com/v1` | yes, a few questions to `claude-haiku-5-5` and `claude-sonnet-5-6` | tried with `options = { max_tokens = 2000 }`: they think first, and these hidden words count in the limit. Anthropic calls this address [a way to test, not for production](https://platform.claude.com/docs/en/api/openai-sdk) |
+| Cloudflare Workers AI | `https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai/v1` | yes, one question to `@cf/mistralai/mistral-small-3.1-24b-instruct` | tried with `options = { max_tokens = 1000 }`. [A part is free each day](https://developers.cloudflare.com/workers-ai/platform/pricing/) |
+| Your own machine | `http://localhost:11434/v1` (Ollama) or your llama.cpp or vLLM address | yes, [30 questions to each of two small models](measurements.md) | no `key_env`, nothing leaves your server |
+
+"Yes" says that answers came back, not that they are good: only those of the two small models were graded. "No" says
+that the address and the options come from the documentation of the provider, and that no answer was received yet.
+
+**With Cloudflare, keep `shop.toml` private.** The address holds the number of your account, and the program reads it
+only from this file. Do not put the file in a public repository, nor in a message where you ask for help.
 
 **Turn the reasoning off.** Many recent models think before they answer, and you pay for these hidden words.
 This work does not need them. [What it costs, model by model](cost.md), and [how to try a model
@@ -287,9 +383,8 @@ can change this.
 **Set a monthly spending limit on your provider's site.** It is the only real cap: `max_questions_per_day`
 counts questions, not money.
 
-Only two open models running on a small machine were tested for this project ([results](measurements.md)). The
-table gives the documented addresses of the other providers. To try yours, give the key to the terminal (Linux
-and Mac: paste it, then Enter; it is not displayed), and start a conversation:
+To try your model, give the key to the terminal (Linux and Mac: paste it, then Enter; it is not displayed), and start a
+conversation:
 
 ```bash
 read -rs MISTRAL_API_KEY && export MISTRAL_API_KEY
@@ -320,6 +415,10 @@ site = "https://www.your-shop.com"
 Then `serve` needs a server that is always on, something that starts it again if it stops, HTTPS, and a limit
 on requests per visitor. Here is one way, for Debian and Ubuntu.
 
+**Nobody has followed these steps on a real server yet.** The service file passes `systemd-analyze verify`, and the
+nginx file passes `nginx -t`. nginx was put in front of the program in a container, with these proxy settings. No test
+is on record for the rest: the service started by systemd, the limit on requests, and the certificate.
+
 ### Keep it running
 
 Give the assistant its own account, and open a terminal in it:
@@ -339,11 +438,21 @@ cd app
 exit
 ```
 
-Back in your own account, copy your settings and your catalogue, then write the key in a file that only the
-administrator can read, on one line: `MISTRAL_API_KEY=` followed by the key.
+Back in your own account, go to the folder of your `shop.toml`. If you tried the program on another computer, send its
+files to this server first. Copy your settings and your catalogue with one of these lines:
 
 ```bash
-sudo install -o priceblind -m 644 shop.toml catalog.csv /home/priceblind/app/
+sudo install -o priceblind -m 644 shop.toml feed.xml /home/priceblind/app/                     # a feed
+sudo install -o priceblind -m 644 shop.toml catalog.tsv prestashop.sql /home/priceblind/app/   # an SQL file
+sudo install -o priceblind -m 644 shop.toml catalog.csv /home/priceblind/app/                  # a file made by hand
+```
+
+With an SQL file, copy the access to the database too: `sudo install -o priceblind -m 600 ~/.my.cnf /home/priceblind/`.
+If the database is on another machine, write its address after `host` in this copy: `sudo nano /home/priceblind/.my.cnf`.
+
+Then write the key in a file that only the administrator can read, on one line: `MISTRAL_API_KEY=` followed by the key.
+
+```bash
 sudo install -m 600 /dev/null /etc/priceblind.env
 sudo nano /etc/priceblind.env
 ```
@@ -373,7 +482,11 @@ sudo systemctl enable --now priceblind     # start it, now and each time the ser
 journalctl -u priceblind                   # what it says, errors included
 ```
 
-After a change in `shop.toml`, type `sudo systemctl restart priceblind`. Run only one: the conversations and
+[What each message means](#what-the-log-says) is near the end of this guide. Now set [the export or the download of each
+hour](#keep-it-fresh).
+
+The service reads only the copy in `/home/priceblind/app/`. Change that one, `sudo nano /home/priceblind/app/shop.toml`,
+then type `sudo systemctl restart priceblind`. Run only one: the conversations and
 the number of questions of the day are in its memory, and start again from zero when it does.
 
 ### HTTPS and a limit
@@ -433,8 +546,8 @@ With Apache or Caddy, copy the same settings. They need an extra module for the 
 ```
 
 Keep `async`: without it, your page waits for the assistant's server, also when that server is down. The box
-fills the width of its container and is at least 384 pixels high. It takes the font of your page. The other
-styles of your theme do not leak into it, nor its styles into your page.
+fills the width of its container and takes the font of your page. The other styles of your theme do not leak into
+it, nor its styles into your page: [what you can change](#colours-font-and-height).
 
 On the page of a product, add the id of this product, so that "Is this one quiet?" gets an answer:
 
@@ -453,6 +566,26 @@ On the page of a product, add the id of this product, so that "Is this one quiet
   address of your site there, and not the one of the page.
 
 [What the assistant does with it](how-it-works.md#the-page-of-a-product).
+
+### Colours, font and height
+
+Write these lines in the style sheet of your theme, with your own values, and leave out the ones that you do not need:
+
+```css
+#priceblind {
+  --priceblind-ink: #5b1a1a;            /* the text, the lines and the buttons */
+  --priceblind-paper: #fff8ec;          /* the background */
+  --priceblind-font: Georgia, serif;    /* without it: the font of your page */
+  min-height: 500px;
+}
+```
+
+- **Colours:** take two solid colours that are easy to read together, because each one is also written on the other. The
+  usual rule is [a contrast of at least 4.5 to 1](https://www.w3.org/TR/WCAG22/#contrast-minimum). The price stays
+  black on yellow, in a narrow font.
+- **Height:** the box starts at 384 pixels and grows with the conversation, up to 640 pixels, or 80 % of the height of the
+  window when that is less. Then the conversation scrolls inside. With `min-height: 500px`, it starts at 500 pixels and
+  grows in the same way. With `height: 500px`, it always has this height, and never less than 384 pixels.
 
 ### PrestaShop or WordPress
 
@@ -533,51 +666,38 @@ add_action( 'wp_footer', function () {
   WordPress 7.2.0 with WooCommerce 11.4.1 (themes Ipsum and Storefront). Not tried: several shops or
   several languages in one installation, and page builders.
 
+### If your site has a content security policy
+
+Some sites send a `Content-Security-Policy` header: the list of the addresses that a page may use. To know if yours
+does, put the two lines on a page, open it, press F12 and ask the box about a product. The console names each address
+that the policy refuses. No such message: skip this part.
+
+Add these addresses to your policy:
+
+| Directive | Address to add | What fails without it |
+| --- | --- | --- |
+| `script-src` | `https://assistant.your-shop.com` | The box does not appear |
+| `connect-src` | `https://assistant.your-shop.com` | The box does not appear: it cannot ask your server anything |
+| `img-src` | the address of your product pictures | The box works, but the products have no picture |
+| `style-src` | nothing, except for Safari before 16.4 | In these old versions, the box has no colours and no layout |
+
+- The pictures do not come from the assistant. They come from the address in your catalogue, so from your shop or
+  its image server. Your policy often has this address already, because your own pages show the same pictures.
+- Add each address to the directive that you already have. If you write the same directive twice, the browser
+  [ignores the second one](https://www.w3.org/TR/CSP3/#parse-serialized-policy). If a directive is not in your
+  policy, the browser uses `default-src` in its place: copy the values of `default-src` in the new directive (not
+  `'none'`), then add the address.
+- If your `script-src` has `'strict-dynamic'`, the browser [ignores this
+  address](https://www.w3.org/TR/CSP3/#strict-dynamic-usage): put the `nonce` of your page on the script tag.
+- For Safari before 16.4 (March 2023), `'unsafe-inline'` in `style-src` gives the box its look. It weakens your
+  policy for all browsers: we advise against it.
+
+Tried on 28 December 2026 in Chromium 161 and Firefox 162, with a policy that refuses all the rest. Safari itself
+was not tried: its old versions were imitated in these two browsers.
+
 ### From your own back end
 
-For a site with its own Python back end, skip the server and call the assistant directly:
-
-```python
-from priceblind.assistant import Conversation
-from priceblind.shop import Shop
-
-shop = Shop("shop.toml")
-conversation = Conversation(shop)          # one per visitor
-answer = conversation.ask("Which grinder for espresso?")
-answer["text"]                             # advice, checked, sometimes with the real price at the end
-answer["products"]                         # id, title, price, availability, versions_in_stock, link, image, note,
-                                           # safety_texts
-answer["delivery"]                         # carrier, cost, days: when the customer asks about delivery
-answer["total"]                            # of the products that the customer wants together, or ""
-answer["info"]                             # the lines of `info` that the question is about
-answer["contact"]                          # the line `contact`, to show last when the customer needs it, or ""
-```
-
-Your page can receive the whole answer: it holds only what a customer may read. The sentences that the program
-removed are not in it, because they can hold a false price. For your own logs, read them in
-`conversation.checked` after `ask`: each sentence of the AI for the last question, with the reason when it was
-removed, or `None`. Never send `conversation.checked`, `conversation.messages` or `conversation.safety_check` to a page:
-they can hold a false price or unsafe advice. Ask one question at a time in a conversation: two at once mix their
-messages.
-
-When the model does not answer, `ask` raises an error, a `TimeoutError` after the `timeout` of `[model]`. Show a
-sentence of yours, for example `shop.labels["error"]`, then `shop.contact`. The failed question is forgotten, and
-the next one works.
-
-The limits (questions per day, length, number of conversations) belong to `serve`: here, they are yours to
-add. So is the sentence that says it is an AI: show `shop.labels["notice"]` before the
-first question.
-
-On the page of a product, give its `id` or its `item_group_id` too:
-`conversation.ask("Is this one quiet?", product="42")`.
-
-The `id` of a product in the answer is the one of your catalogue. If you already have a product card in your templates,
-use the `id` and draw your own card: the price then comes straight from your shop, with no delay at all.
-`answer["text"]` can also hold the price of the product, from the catalogue file: when this file is late, the two differ.
-
-Draw the `safety_texts` of each product too, whole and next to it: `kind` is the heading, or "", and `text` the
-words of your file. Write them as text, not as HTML. `versions_in_stock` is a ready sentence for a product that is sold
-out, or "".
+A site with its own Python back end can skip the server and [call the assistant directly](back-end.md).
 
 ## 4. Measure what it brings
 
@@ -595,8 +715,9 @@ max_questions_per_day = 1000               # protects your bill: 1000 also when 
   parameters of the link stay as they are. A name in another case (`UTM_SOURCE`) is another parameter, and stays.
 - `uv run priceblind report shop.toml` lists what people looked for, and the searches whose words are never
   together in one of your products, each with the nearest product. Either you do not sell it, or your
-  description uses other words. It counts only the questions that got an answer: each failure of the model is in
-  `journalctl -u priceblind`, as `No answer from the model`.
+  description uses other words. It counts only the questions that got an answer: the failures of the model are in
+  [what the program says](#what-the-log-says), as `No answer from the model`. On the server, type `sudo -iu priceblind`,
+  `cd app`, then `.venv/bin/priceblind report shop.toml`.
 - The log keeps the search words chosen by the AI and the products shown. These words can repeat what the
   customer wrote, a name or an illness for example: treat this file as personal data.
 
@@ -604,15 +725,175 @@ max_questions_per_day = 1000               # protects your bill: 1000 also when 
 your margin, and compare with what the assistant costs you. It is only an estimate: some of these people would
 have bought anyway, and others come back later without using the link.
 
-**A real proof needs a lot of visitors.** The usual way is to show the assistant to one visitor in two and
-compare all the visitors of each half. But most visitors ask nothing, so the effect is diluted. Suppose that 2
-% of your visitors buy, that 5 % ask a question, and that it goes [as in the
-study](measurements.md#the-business-figures-quoted-in-the-readme): the whole shop goes from 2 % to 2.07 %. You
-would need about 700,000 visitors in each half to see it. With fewer, the test will probably say nothing, and
-that will not mean that the assistant is useless.
+**A real proof needs a lot of visitors:** show the assistant to one visitor in two and compare the two halves. It takes
+[about 700,000 visitors in each half, in an ordinary case](measurements.md#a-proof-by-visitors).
 
 **One comparison to avoid:** people who used the assistant against people who did not. Those who ask questions
 were already more interested, so the assistant would look good even if it did nothing.
+
+## Look after it
+
+### What the log says
+
+Read it with `journalctl -u priceblind`. A question that goes well writes nothing there. After you
+correct the key or `shop.toml`, type `sudo systemctl restart priceblind`.
+
+**The program does not start.** systemd tries again every 5 seconds, so the same message comes back until you correct
+the cause. For a mistake in the settings or in the catalogue, the message names it, and `check` gives the same one.
+`check` does not find these:
+
+| The log says | What to do |
+| --- | --- |
+| `There is no [model] in the settings file` | [turn on the `[model]` section](#2-give-it-a-model) |
+| `The environment variable ... is empty`, or `has a space, a line break or a special character inside` | write the key again in `/etc/priceblind.env`, on one line |
+| `Port 25463 is not available` | the program runs already: stop the other one. If another program needs this port, add `--port` and a number to `ExecStart`, and write the same number in the nginx file |
+| `The log cannot be written: create its folder` | the account `priceblind` must be able to write the file named after `log` |
+
+**When it starts,** it writes the warnings of [`check`](#then-compare-with-your-site): each one says what to correct.
+One more, `site is not set`, means that the chat box stays invisible on your shop: [write its
+address](#3-put-it-on-your-page).
+
+**Your catalogue**
+
+| The log says | What it means, and what to do |
+| --- | --- |
+| `New catalogue ignored, the previous one stays` | The new file is missing, cut or wrong: the reason follows. Customers see the previous products, then no price after `max_age_hours`. Correct the export and run it again |
+| `... line(s) left out` | These products are not shown. `check` names them |
+| `... products, the previous file had ...` | The new file has fewer products and is used. If you removed none, the export is cut: run it again |
+| `... product(s) with a safety text, the previous file had ...` | Fewer products have their safety text. If you removed none, look at the column `consumer_notice` of the export at once |
+
+**The model**
+
+| The log says | What it means, and what to do |
+| --- | --- |
+| `The provider refused: 401` or `403` | The key is wrong or was stopped: write it again, or make another one |
+| `The provider refused: 402` or `429` | No credit left, or too many questions at once: look at your account on the site of the provider |
+| `The provider refused: 400`, `404` or `422` | It does not accept the `name`, the `url` or one of the `options`. If you changed none of them, look at your account |
+| `The provider refused: 500` or more | A failure on its side: nothing to do, unless it lasts. The program has usually tried twice |
+| `The provider sent no answer` | Often no credit left. The code of the provider follows |
+| `No answer from the model` | The customer read that the assistant is not available, and your `contact`. The line above it, or the error below it, gives the reason. `TimeoutError`: too slow, see [`timeout`](#2-give-it-a-model) |
+| `The answer of the model was cut at max_tokens` | The limit in `options` is too low, or the model thinks before it answers: turn its reasoning off, or raise the limit |
+| `The model wrote no answer` | The customer read only what the program writes. Same causes as the line above |
+| `The safety check failed` | The customer read the products and your lines, without the words of the AI. Rare: nothing to do. Often: the model is too slow or refuses, see the lines around |
+| `A tool failed` | The AI used a tool in a wrong way, and was told so. Rare: nothing to do. At each question: try another model, or [report the line](https://github.com/tryph0n/priceblind/issues) |
+
+**The limits**
+
+| The log says | What it means, and what to do |
+| --- | --- |
+| `No more answers today` | `max_questions_per_day` is reached: nobody gets an answer until midnight, on the clock of the server. With many real customers, raise it. Otherwise a script used them: check the [limit of nginx](#https-and-a-limit) |
+| `Refused a request from` | A page of another address asked for the assistant. If it is your shop, write this address after `site`. If not, there is nothing to do |
+| `The log cannot be written`, with an error below | The disk is full, or the file belongs to another account. Customers still get their answers, but `report` does not count them |
+
+### Update the program
+
+```bash
+sudo -iu priceblind
+cd app
+git switch main
+git merge --ff-only origin/main
+~/.local/bin/uv sync --locked --no-dev
+.venv/bin/priceblind check shop.toml
+exit
+sudo systemctl restart priceblind
+```
+
+- `git merge` takes the version that you listed in step 1, not one published since: it does not fetch again.
+- The assistant goes on with the old version until the last line. Read what `check` says before you type it: a new
+  version can refuse a setting that the old one accepted.
+- Your settings, your catalogue and your log stay as they are. Do not edit the files of the program: Git can then refuse
+  the next update.
+- If you use one of our SQL files, see if it changed, before `exit`:
+  `diff prestashop.sql priceblind/recipes/prestashop.sql` shows your own settings, and what is new.
+  With your own prefix (`wp_` in place of `ps_` for WooCommerce):
+  `sed 's/ps_/abc_/g' priceblind/recipes/prestashop.sql | diff prestashop.sql -`
+  If something is new, make your copy again [as in part 1](#prestashop-or-woocommerce-without-a-feed): copy, your
+  settings, then the export.
+- After a way back (below), if `git pull` says `Already up to date`, there is no new version yet: do not restart, and go
+  back again.
+
+**If the new version does not work,** go back to the one before:
+
+```bash
+sudo -iu priceblind
+cd app
+git switch --detach 'main@{1}'
+~/.local/bin/uv sync --locked --no-dev
+exit
+sudo systemctl restart priceblind
+```
+
+If this version does not work either, do the same with `'main@{2}'`: each number is one update further back.
+
+### Remove it
+
+**1. Your site first,** so that no page looks for the assistant:
+
+- the two lines of your page. With PrestaShop, uninstall `priceblind` in the Module Manager, then delete the folder
+  `modules/priceblind`. With WordPress, deactivate `priceblind` in the list of your plugins, then delete it;
+- the lines `#priceblind` of your style sheet, and the addresses that you added to your content security policy;
+- the pages kept in a cache: empty it once.
+
+**2. The server.** This deletes your settings, your catalogue and your log: copy what you want to keep before.
+
+```bash
+sudo systemctl disable --now priceblind
+sudo rm /etc/systemd/system/priceblind.service /etc/priceblind.env
+sudo systemctl daemon-reload
+sudo crontab -u priceblind -r                   # the export or the download of each hour
+sudo userdel --remove priceblind                # the account and its folder: the program, uv, your files
+sudo rm /etc/nginx/conf.d/priceblind.conf
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot delete --cert-name assistant.your-shop.com
+```
+
+nginx and certbot stay installed. The messages of the program stay in the log of the
+server, and the visits in the one of nginx, until the server deletes its old logs.
+
+**3. The rest:**
+
+- the key, on the site of the provider: delete it there, a file that is deleted does not stop it;
+- the name `assistant.your-shop.com`, where you manage your domain;
+- the folder `priceblind` where you tried the program, in your own account, and the access to the database in your
+  `.my.cnf`, with its user in the database if you made one;
+- the export, if another account or another server runs it, and the file of `log`, if you put it in another folder;
+- the assistant and its provider, in your privacy policy.
+
+Tried on 28 December 2026 in a test folder: the update, the way back, and that the program writes nothing outside the
+folder of its account. Not run: the restart, and the commands of the removal.
+
+## All the settings
+
+They are all in `shop.toml`. A name that is not in this table stops the program at the start, with a message that gives
+the right names. Write the settings without a section first, above `[model]` and `[[delivery]]`.
+
+| Setting | Without it | What it does |
+| --- | --- | --- |
+| `name` | the program stops | The name of your shop, for the AI and above your own lines in the chat box |
+| `catalog` | the program stops | Your product file: `.csv`, `.tsv`, `.txt` or `.xml`. The path starts at the folder of `shop.toml` |
+| `price_example` | the program stops | The price 1234.56 as your site writes it, VAT included: `"1 234,56 €"` |
+| `language` | `"en"` | The language of the words that the program writes itself: `"en"` or `"fr"` |
+| `info` | no rules | Your rules, one on each line. The AI reads them, and your customers read them word for word |
+| `contact` | no line | How to reach you, in one line. Your customers read it, the AI does not |
+| `delivers_to` | "abroad: ask the shop first" | Where you deliver: the heading of your delivery options |
+| `site` | no other site can show the box | The address of your shop, as in the address bar: `"https://www.your-shop.com"` |
+| `max_age_hours` | prices of any age are shown | Above this age of the product file, no price is shown |
+| `max_questions_per_day` | `1000` | After this number, the assistant is not available until the next day |
+| `log` | no file | The file that gets one line for each question, for `priceblind report` |
+| `link_tags` | links stay as they are | What is added to the product links, for your analytics: `"utm_source=assistant"` |
+| `notice` | "It never sees prices: the shop writes them." | The words after "You are talking to an AI." at the top of the box |
+| `[model]` `url` | the program stops | The address of the provider of the model |
+| `[model]` `name` | the program stops | The name that the provider gives to the model |
+| `[model]` `key_env` | no key is used | The name of the environment variable that holds your key. Never the key itself |
+| `[model]` `timeout` | `90` | The seconds that a customer waits at most for one answer |
+| `[model]` `options` | `{ max_tokens = 600 }` | What is sent to the model with each question. Yours replace the default ones |
+| `[[delivery]]` `carrier` | the program stops | The name of a delivery option. Write one `[[delivery]]` block for each |
+| `[[delivery]]` `cost` | the program stops | Its price, as a number: `5.90`, or `0` when it is free |
+| `[[delivery]]` `days` | the program stops | Its delay: `2`, or a range between quotes, `"3-5"` |
+| `[[delivery]]` `postcodes` | no area is shown | The start of the postcodes that it serves, shown beside its name: `["690"]` |
+
+You can leave out a whole `[model]` or `[[delivery]]` block: "the program stops" is for a block that lacks this line.
+Without `[model]`, `check` works, but the assistant does not start.
 
 ## Legal reminders for the European Union
 
@@ -631,6 +912,14 @@ This is not legal advice.
 - With `data-product`, your server also learns on which product page each question is asked. The model provider gets the
   name, the category, the description and the stock of this product with the question, the name and the stock of its
   other versions, and not its id. Your `log` holds the products shown, and not the page.
+- The browser of the customer keeps the conversation, so that it is still there on the next page of your shop. It stays
+  in the same tab (`sessionStorage`): there is no cookie, and a new tab starts without it. A page opened more than one
+  hour after the last answer does not show it any more, and deletes it. "Erase the conversation" deletes it from the
+  browser at once, and not from your server.
+- Your server keeps each conversation in its memory, without the numbers and e-mails that are hidden, until the program
+  restarts or until 500 newer conversations have started. In a quiet shop, this can take weeks: to empty it, restart the
+  program. It writes no question and no answer to a disk. Only the [`log`](#4-measure-what-it-brings) is a file, with
+  the words of the searches.
 - Mistral may train its models on these questions, with its free plan and with the paid one, until you opt out
   ([by plan](https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models),
   [how to opt out](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training)).
