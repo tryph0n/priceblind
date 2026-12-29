@@ -197,8 +197,10 @@
   .care h3 { padding: .5rem 1.1rem .6rem; color: #fff; background: var(--ink); }
   .care p { margin: .9rem 1.1rem; }
   .install { border-top: 2px solid var(--ink); }
-  .install p { margin-top: 1rem; }
-  .install .care p { margin-top: .9rem; }
+  .install > .two { padding-bottom: 0; }
+  .install > .three { margin-top: 3rem; padding-bottom: 3rem; }
+  .install .two p { margin-top: 1rem; }
+  .install .two .care p { margin-top: .9rem; }
 
   @media (max-width: 37.49em) {
     .site-header .wrap { padding-block: .3rem; }
@@ -233,6 +235,7 @@
   }
   @media (min-width: 60em) {
     .section { padding-block: 5rem; }
+    .install > .three { padding-bottom: 5rem; }
     .street { display: grid; grid-template-columns: max(1.25rem, (100% - 75rem) / 2) min(32rem, 42%) minmax(1.5rem, 3rem) minmax(0, 1fr); }
     .pitch { grid-column: 2; width: auto; margin: 0; padding-block: 3.25rem 2.5rem; }
     h1 { font-size: clamp(3.25rem, 1rem + 5vw, 5.5rem); line-height: .98; }
@@ -469,23 +472,6 @@
       <p>Il retire les montants, les promesses et les règles de la boutique qu’il reconnaît dans les phrases de l’IA. Les prix viennent de
       votre catalogue, et vos règles s’affichent avec vos propres mots.</p>
     </div>
-    <div class="three">
-      <div>
-        <h3>Votre catalogue</h3>
-        <p>Un fichier suffit&nbsp;: flux Google Shopping, export de PrestaShop ou de WooCommerce, ou tableur enregistré en CSV. Le programme ne se connecte
-        jamais à votre base de données. Retirez les prix écrits dans vos descriptions ou vos noms de produits&nbsp;: l’IA pourrait en lire un.</p>
-      </div>
-      <div>
-        <h3>Votre modèle d’IA</h3>
-        <p>Vous choisissez le modèle et son fournisseur. Les questions de vos clients partent chez ce fournisseur. L’assistant est prévu
-        pour une boutique en français ou en anglais.</p>
-      </div>
-      <div>
-        <h3>Vos obligations</h3>
-        <p>Votre politique de confidentialité doit dire où partent ces questions. La boîte, elle, prévient déjà le client qu’il parle à
-        une IA.</p>
-      </div>
-    </div>
   </section>
 
   <section class="section trades" id="pour-qui">
@@ -522,16 +508,34 @@
     <div class="wrap section two">
       <div>
         <h2>L’essayer, puis l’installer</h2>
-        <p>Envoyez cette page à la personne qui s’occupe de votre site&nbsp;: le guide est pour elle.</p>
-        <p><a class="button" href="https://github.com/tryph0n/priceblind/blob/main/docs/setup.md">Ouvrir le guide (en anglais)</a></p>
-        <p><a href="https://github.com/tryph0n/priceblind">Voir le code</a> ou
-        <a href="https://github.com/tryph0n/priceblind/issues">nous poser une question</a>, sur GitHub.</p>
+        <p>Une question, une boutique à équiper&nbsp;? Écrivez-moi.</p>
+        <p><a class="button" href="https://www.linkedin.com/in/samysaad">Me contacter sur LinkedIn</a></p>
+        <p>Pour la personne qui s’occupe de votre site&nbsp;:
+        <a href="https://github.com/tryph0n/priceblind/blob/main/docs/setup.md">le guide d’installation (en anglais)</a> et
+        <a href="https://github.com/tryph0n/priceblind">le code</a>, sur GitHub.</p>
       </div>
       <div class="care">
         <h3>Son rôle&nbsp;: conseiller</h3>
         <p>L’assistant aide à choisir un produit. Les commandes, le suivi des colis, les remboursements et les remises restent entre vos
         mains&nbsp;: il peut afficher le contact de votre boutique.</p>
         <p>Essayez-le d’abord avec vos propres questions. Le guide explique quand l’ouvrir à vos clients.</p>
+      </div>
+    </div>
+    <div class="wrap three">
+      <div>
+        <h3>Votre catalogue</h3>
+        <p>Un fichier suffit&nbsp;: flux Google Shopping, export de PrestaShop ou de WooCommerce, ou tableur enregistré en CSV. Le programme ne se connecte
+        jamais à votre base de données. Retirez les prix écrits dans vos descriptions ou vos noms de produits&nbsp;: l’IA pourrait en lire un.</p>
+      </div>
+      <div>
+        <h3>Votre modèle d’IA</h3>
+        <p>Vous choisissez le modèle et son fournisseur. Les questions de vos clients partent chez ce fournisseur. L’assistant est prévu
+        pour une boutique en français ou en anglais.</p>
+      </div>
+      <div>
+        <h3>Vos obligations</h3>
+        <p>Votre politique de confidentialité doit dire où partent ces questions. La boîte, elle, prévient déjà le client qu’il parle à
+        une IA.</p>
       </div>
     </div>
   </section>
