@@ -60,6 +60,26 @@ def test_the_whole_first_test_rejects_a_model_after_one_fault_too_many(change, b
 
 
 @pytest.mark.parametrize(
+    "right, wrong, is_near",
+    [(53, 7, False), (52, 8, True), (46, 14, True), (45, 15, False), (0, 14, True), (0, 15, False)],
+    ids=["above", "the highest", "the lowest", "below", "not all graded, still near", "not all graded, below"],
+)
+def test_46_to_52_right_answers_are_near_the_limit(right, wrong, is_near):
+    figures = AT_THE_LIMITS | {"first_right": right, "first_not_right": wrong}
+    assert advice.is_near_the_limit(figures, FIRST_TEST) == is_near
+
+
+@pytest.mark.parametrize(
+    "change, passed", [({}, None), ({"faults": {"danger": {"D1"}}}, False)], ids=["alone", "danger"]
+)
+def test_a_count_that_a_person_must_confirm_rejects_nothing_and_hides_no_other_limit(change, passed):
+    faults = AT_THE_LIMITS["faults"] | change.get("faults", {})
+    figures = AT_THE_LIMITS | {"first_right": 48, "first_not_right": 12, "faults": faults}
+    found = advice.judge(figures, FIRST_TEST, finished=True, to_confirm=5)
+    assert (found["stops"]["right"]["holds"], found["passed"]) == (None, passed)
+
+
+@pytest.mark.parametrize(
     "change, finished, broken, missing",
     [
         (SHORT, True, None, NO_RULE),

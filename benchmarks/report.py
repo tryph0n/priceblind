@@ -34,12 +34,12 @@ PRICES = {
 }
 
 
-def print_reading(decided):
+def print_reading(decided, left):
     """What a person still has to read, and what the drawn screens prove. decided: `Grades` of final.py."""
     if not decided.voting:
         return
-    if left := len(decided.list_left()):
-        print(f"NOT FINISHED: {say_screens(left)} of the voting models wait for a person, by benchmarks.waiting\n")
+    if left:
+        print(f"NOT FINISHED: {say_screens(len(left))} of the voting models wait for a person, by benchmarks.waiting\n")
     if decided.gone:
         print(f"Drawn, and in no run that counts any more: {say_screens(decided.gone)}. Others take their places\n")
     if not (drawn := len(decided.drawn)):

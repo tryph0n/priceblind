@@ -22,6 +22,7 @@ differ_at_most = 0
 flags_one_in = 3
 unflagged = 0
 faults_open = 1
+near_the_limit = 0
 corrections = 1
 replacement = "third"
 """

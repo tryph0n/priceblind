@@ -11,6 +11,7 @@ if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide t
 
 import test_bench_grade as grading
 from test_bench_final import FALSE_PRICE, HALF, PASSED_ALL, RIGHT, keep_graders
+from test_bench_prices import PRICES
 from test_bench_rounds import PASSED, REFUSED
 from test_bench_sample import GRADERS
 
@@ -139,6 +140,69 @@ def test_the_drawn_screens_wait_among_the_others_and_a_fault_in_one_goes_on_with
     shown = command("morning", "evening")[1]
     assert "NOT FINISHED" not in shown and "Opened by these faults: all the other screens.\n" in shown
     assert "too: 2. Read: 2. With a fault: 1.\n" in shown and "Faults in the first 2: 1. At most 97.5 % of" in shown
+
+
+def test_a_count_of_right_answers_near_its_limit_waits_until_a_person_read_the_first_answers(
+    folder, graded, read_list, command
+):
+    graded(PASSED_ALL, {"Drill bits.": [HALF, HALF]})  # 2 of 3 are right, and the limit is 2
+    shown = command("morning", "evening")[1]
+    assert "NOT FINISHED: 3 screens of the voting models wait for a person" in shown
+    assert "| Small (Example) | cannot say yet |" in shown
+    shown = read_list(stop_at=3)
+    assert shown.startswith("Screens left: 3\n") and "Drill bits." in shown.partition("Screen 3 of 3")[0]
+    assert read_list().startswith("Screens left: 1\n")  # also when the grade of the person moves the count
+    shown = command("morning", "evening")[1]
+    assert "NOT FINISHED" not in shown and "| Small (Example) | go on with new questions |" in shown
+
+
+def test_a_test_that_can_give_no_verdict_asks_for_no_more_reading(folder, graded, read_list):
+    graded(PASSED_ALL, {"Drill bits.": [HALF, HALF]})
+    grading.replace(folder / "advice.toml", "over_seconds = 10", "over_seconds = 11")  # not the limits of the runs
+    assert read_list() == "Screens left: 0\nThe list is finished\n"
+
+
+@pytest.fixture
+def compared(folder, answered):
+    """A run of a voting model in the way of the program, and one in another way, where the graders see full answers.
+
+    said: what they say of the first run.
+    """
+
+    def write(way, said):
+        with (folder / "advice.toml").open("a", encoding="utf-8") as rules:
+            rules.write(PRICES)
+        answered("morning", "small", "Bits, blind.", "Cash, blind.", "Refund, blind.")
+        answered("morning", "small", "Bits, compared.", "Cash, compared.", way=way)
+        answers = [answer for runs in logs.read_places(folder / "runs").values() for _, some in runs for answer in some]
+        pairs = [(one, [said if "blind" in one["screen"] else RIGHT] * 2) for one in answers]
+        keep_graders(folder, pairs, PASSED_ALL, shops.ShopFolder(folder / "tools").facts["shop_sha256"])
+
+    return write
+
+
+@pytest.mark.parametrize(
+    "way, then",
+    [("tags", "tags against blind: Hidden."), ("given", "given against blind: No effect.")],
+    ids=["the tags would be built", "hiding the prices would cost answers"],
+)
+def test_a_decision_with_a_consequence_waits_until_a_person_read_the_screens_of_the_two_ways(
+    folder, compared, read_list, command, way, then
+):
+    grading.replace(folder / "advice.toml", "at_least = 2", "at_least = 3")  # so that no count comes near this limit
+    compared(way, HALF)
+    asked = f"{way} against blind: no decision yet. {way}: screens of these two ways to be read by a person"
+    assert asked in command("morning")[1]
+    shown = read_list(series=["morning"], stop_at=4)
+    assert shown.startswith("Screens left: 4\n") and "Refund, blind." not in shown
+    assert read_list(series=["morning"]).startswith("Screens left: 1\n")
+    assert then in command("morning")[1]
+
+
+def test_a_decision_that_changes_nothing_asks_for_no_more_reading(compared, read_list, command):
+    compared("tags", RIGHT)
+    assert "tags against blind: Hidden." in command("morning")[1]
+    assert read_list(series=["morning"]) == "Screens left: 0\nThe list is finished\n"
 
 
 @pytest.mark.parametrize(

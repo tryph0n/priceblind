@@ -104,6 +104,19 @@ class Grades:
         is_settled = answer["screen_sha256"] in self.others or not self.needs_a_person(answer)
         return sheet.settle(forms.values()) if is_settled else None
 
+    def find_before(self, answer):
+        """The grade that counted before a person read more than the list.
+
+        A close result asks for this reading, and goes on to ask for it when the first grades move the result.
+        """
+        if answer["screen_sha256"] in self.shown and not self.needs_a_person(answer):
+            return sheet.settle(self.read_forms(answer).values())
+        return self.find(answer)
+
+    def is_unread(self, answer):
+        """Is it a screen of a voting model, in the shop of the graders, that the person has not read?"""
+        return answer["screen_sha256"] in self.shown and not self.find_first(answer)
+
     def is_trusted(self, answer):
         """Can the grades of the two graders count for this screen? A failure on "right" is about the first answers."""
         if not self.graders or trust.block_of(answer) in self.refused:
@@ -133,7 +146,7 @@ class Grades:
         return {name: answer for name, answer in screens.items() if self.needs_a_person(answer)}
 
     def list_left(self):
-        """Those that the person has not read yet, by code. The list, the report and the second look ask here."""
+        """Those that the person has not read yet, by code. confirm.py adds what a close result asks for."""
         return {name: answer for name, answer in self.list_for_a_person().items() if not self.find_first(answer)}
 
     def has_forms_to_ask(self):

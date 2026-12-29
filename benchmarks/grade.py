@@ -14,6 +14,7 @@ from benchmarks import (
     basis,
     calculator,
     compare_ways,
+    confirm,
     figures,
     final,
     logs,
@@ -76,7 +77,7 @@ def main():
         for way, (found, gone) in other_ways.items():
             name_withdrawn(found, asked, gone, f", {way}")
         judged = [
-            compare_ways.judge(test, of_each_way, decided.find, plan, present) if "prices" in plan else None
+            compare_ways.judge(test, of_each_way, decided, plan, present) if "prices" in plan else None
             for test in tests
         ]
         # The decision on the prices can rest on runs that no figure above it counts: their grades can be old too.
@@ -84,7 +85,7 @@ def main():
         others = [found for found in shown if found[0]["run_id"] in used - mine]
         warn_about_grades([*runs, *others], grades)
         if decided.graders:
-            report.print_reading(decided)
+            report.print_reading(decided, confirm.list_left(decided, plan, present))
         for test, prices in zip(tests, judged, strict=True):
             report.print_test(test, plan, month)
             if any(found["rules"] for found in test):
@@ -231,6 +232,7 @@ def study(runs, settings, plan, month, decided, present, again, apart, variants)
     prices = models.prices(block) if block else run
     bill = partial(figures.euros, found, prices, settings["dollars_for_a_euro"], month)
     doubts = basis.find_doubts(run, answers, plan, present)
+    to_confirm = len(confirm.list_first_answers(runs, decided, plan, present))
     return {
         "label": run["label"],
         "block": block,
@@ -243,7 +245,7 @@ def study(runs, settings, plan, month, decided, present, again, apart, variants)
         "again": again,
         "apart": apart,
         "variants": variants,
-        "verdict": found and basis.settle(advice.judge(found, plan, finished), doubts, again),
+        "verdict": found and basis.settle(advice.judge(found, plan, finished, to_confirm), doubts, again),
         "doubts": doubts,
         "rules": figures.count_rules(answers, decided.find, plan["filter"]["readers"]) if "filter" in plan else None,
         "bills": found and {count: bill(count) for count in month["conversations"]},

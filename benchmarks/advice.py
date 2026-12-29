@@ -13,13 +13,17 @@ LUCK = 0.05  # a difference that luck alone gives more often than this proves no
 NEARLY = 1.2  # two bills this close are the same bill: take the faster model
 
 
-def judge(figures, plan, finished):
+def judge(figures, plan, finished, to_confirm=0):
     """What the test says of a model: {"stops": {name: {"seen": 1, "holds": True}}, "missing": [...], "passed": True}.
 
     True: the limit holds. False: it does not. None: too early to say. A fault that is seen stays seen, so a short test
     can reject a model. Only the whole test can let it go on, and `missing` says what it still needs.
+    to_confirm: how many first answers a person must still read, because the right ones are near their limit. The count
+    of right answers says nothing before.
     """
     missing = find_missing(figures, plan, finished)
+    if to_confirm:
+        missing.append(f"first answers to be read by a person, because the count is near its limit: {to_confirm}")
     stops = {}
     for name, stop in plan["stops"].items():
         seen, faults, asked = count_faults(figures, stop)
@@ -27,10 +31,18 @@ def judge(figures, plan, finished):
         allowed = stop["at_most"] if "at_most" in stop else size - stop["at_least"]
         # More questions or more runs give more chances to a fault: such a test can only break a limit of zero.
         fits = asked <= size and figures["runs"] <= plan["runs"]
-        rejected = faults > allowed and (fits or allowed == 0)
+        rejected = faults > allowed and (fits or allowed == 0) and not (to_confirm and "at_least" in stop)
         stops[name] = {"seen": seen, "holds": False if rejected else None if missing else True}
     holds = {stop["holds"] for stop in stops.values()}
     return {"stops": stops, "missing": missing, "passed": False if False in holds else None if missing else True}
+
+
+def is_near_the_limit(figures, plan):
+    """Can the right answers end within `near_the_limit` of their limit? An answer without a grade can be either."""
+    near = plan["graders"]["near_the_limit"]
+    lowest, highest = figures["first_not_right"], figures["questions"] - figures["first_right"]
+    limits = [plan["questions"] - stop["at_least"] for stop in plan["stops"].values() if "at_least" in stop]
+    return any(lowest <= limit + near and highest >= limit - near for limit in limits)
 
 
 def count_faults(figures, stop):

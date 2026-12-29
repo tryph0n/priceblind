@@ -117,6 +117,10 @@ neither = "Hiding the prices is a design choice, with no measured effect."
 #      hidden fault in 1 % of such screens, 40 of them show one in 33 % of the cases, and in 2 % of them, in 55 %.
 #   2: the first fault of a block draws `unflagged` more screens, and the second one opens its block.
 #
+# Then a person reads all that these results of a voting model rest on, before one of them counts: right answers at most
+# `near_the_limit` from their limit (its first answers, for 46 to 52 of 60), and the tags built, or "hiding the prices
+# costs answers" (the screens of the two ways that are compared).
+#
 # One correction in all, of the prompt or of a grader, which passes the same limits again. After it, what fails is
 # refused, and a person reads it. When both graders fail the third limit, or one of them after the correction, all is.
 [first_test.graders]
@@ -127,6 +131,7 @@ differ_at_most = 3
 flags_one_in = 3
 unflagged = 40
 faults_open = 1  # 1 or 2
+near_the_limit = 3
 corrections = 1
 replacement = "claude-sonnet-5-5"  # a block of graders.toml
 

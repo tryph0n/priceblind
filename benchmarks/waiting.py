@@ -10,7 +10,7 @@ and the order comes from a hash. What the person reads can add screens to the li
 import argparse
 import hashlib
 
-from benchmarks import basis, final, logs, reading, sample, sheet, shops, ways
+from benchmarks import basis, confirm, final, logs, reading, sample, sheet, shops, ways
 from benchmarks.stop import Stop, whole_path
 
 
@@ -47,6 +47,7 @@ def load(given):
     places = ways.list_places(given.data / "runs")
     named = {run["run_id"] for name in given.series for run, _ in logs.find_series(places, name)}
     runs = sample.find_runs(given.data, None, shops.ShopFolder(shops.GARDEN), plan["graders"]["models"])
+    present = shops.load_questions([shops.GARDEN])
     said = sheet.by_screen(sheet.load_grades(given.data / "grades"))
     grades = final.Grades(given.data, plan, runs, said)
     if not grades.graders:
@@ -62,7 +63,7 @@ def load(given):
         )
     final.keep_drawn(given.data, grades.drawn)
     # Only those that are left: a list that began at a place after 1 would say that the sample is a part of it.
-    left = grades.list_left()
+    left = confirm.list_left(grades, plan, present)
     return {name: left[name] for name in sorted(left, key=lambda name: hashlib.sha256(name.encode()).hexdigest())}
 
 
