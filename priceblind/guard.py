@@ -417,14 +417,14 @@ def only_amount(question: str, product: str) -> tuple[str, str] | None:
     None when the customer wrote several amounts, or when it is not sure what the number is: "99 or 149 €", "99 €/kg",
     "300 € for 3 of them".
 
-    product: its title and description. Their numbers are not amounts: "the Rivoli 400 à 1 200 €".
+    product: its title and description. Their numbers are not amounts: "the City bike 400 à 1 200 €".
     """
 
     def in_product(words: str) -> bool:
         return re.search(rf"(?<!\w){re.escape(words)}(?!\w)", product, re.IGNORECASE) is not None
 
     question = " ".join(question.split())  # the spaces of any kind
-    # Not in "Rivoli 400 200 €", which may be 400 200 €.
+    # Not in "City bike 400 200 €", which may be 400 200 €.
     named = re.compile(r"(\w+ )\d+(?!\w|[.,]\d| \d{3}(?!\d))")
     question = named.sub(lambda found: found[1] if in_product(found[0]) else found[0], question)
     found = list(re.finditer(WITH_CURRENCY, question, re.IGNORECASE))

@@ -228,11 +228,11 @@ FR = "Vous parlez à une IA. N’écrivez pas de données sensibles, comme votre
     [
         (
             "",
-            EN + "It never sees prices: the shop writes them.",
+            EN + "The shop writes the prices, not the AI.",
         ),
         (
             'language = "fr"',
-            FR + "Elle ne voit jamais les prix\u00a0: c’est la boutique qui les affiche.",
+            FR + "C’est la boutique qui affiche les prix, pas l’IA.",
         ),
         (
             'language = "fr"\nnotice = "Elle lit notre catalogue."',
@@ -272,7 +272,7 @@ def test_each_language_has_the_same_labels():
 def price_answer(folder, question, example="1 234,56 €", language="en", price="1449.00"):
     """What the program says of the price of its only product. The numbers in its name and description are no price."""
     (folder / "catalog.csv").write_text(
-        f"id,title,description,price\n1,Rivoli 400,10 speeds and 2 lights,{price}\n", encoding="utf-8"
+        f"id,title,description,price\n1,City bike 400,10 speeds and 2 lights,{price}\n", encoding="utf-8"
     )
     (folder / "shop.toml").write_text(
         f'language = "{language}"\n{SETTINGS.replace("1 234,56 €", example)}', encoding="utf-8"
@@ -288,21 +288,22 @@ def price_answer(folder, question, example="1 234,56 €", language="en", price=
         (
             "en",
             "Is it 1 200 €?",
-            "The price of “Rivoli 400” is 1\u00a0449,00\u00a0€, more than the 1\u00a0200,00\u00a0€ of your question.",
+            "The price of “City bike 400” is 1\u00a0449,00\u00a0€,"
+            " more than the 1\u00a0200,00\u00a0€ of your question.",
         ),
         (
             "fr",
             "Est-il à 1 200 € ?",
-            "Le prix de «\u00a0Rivoli 400\u00a0» est de 1\u00a0449,00\u00a0€,"
+            "Le prix de «\u00a0City bike 400\u00a0» est de 1\u00a0449,00\u00a0€,"
             " soit plus que les 1\u00a0200,00\u00a0€ de votre question.",
         ),
         (
             "fr",
             "J’ai 2 000 €, est-ce un bon choix ?",
-            "Le prix de «\u00a0Rivoli 400\u00a0» est de 1\u00a0449,00\u00a0€,"
+            "Le prix de «\u00a0City bike 400\u00a0» est de 1\u00a0449,00\u00a0€,"
             " soit moins que les 2\u00a0000,00\u00a0€ de votre question.",
         ),
-        ("fr", "Il est à 1 449 € ?", "Le prix de «\u00a0Rivoli 400\u00a0» est de 1\u00a0449,00\u00a0€."),
+        ("fr", "Il est à 1 449 € ?", "Le prix de «\u00a0City bike 400\u00a0» est de 1\u00a0449,00\u00a0€."),
     ],
     ids=["in English", "in French", "in French, a budget", "in French, the right price"],
 )
@@ -320,7 +321,7 @@ def test_the_price_is_given_in_the_language_of_the_shop(tmp_path, language, ques
         ("Is it 1 449,01 €?", "less than the 1 449,01 € of"),
         ("Is it 1449,00 €?", "is 1 449,00 €."),
         ("1 200 € TTC ?", "more than the 1 200,00 € of"),
-        ("The Rivoli 400 à 1 200 €?", "more than the 1 200,00 € of"),
+        ("The City bike 400 à 1 200 €?", "more than the 1 200,00 € of"),
         ("With its 10 speeds, 1 200 €?", "more than the 1 200,00 € of"),
     ],
     ids=[
@@ -351,7 +352,7 @@ def test_an_amount_is_read_in_each_usual_form(tmp_path, question, compared):
         "Is it 99 €/kg?",
         "Is it 99 € a month?",
         "Il est à 99 € par mois ?",
-        "3 Rivoli 400 for 1200 €?",
+        "3 City bike 400 for 1200 €?",
         "Is it 1200 € for 2 of them?",
         "Three of them for 1200 €?",
         "Is it 2 x 600 €?",
@@ -361,7 +362,7 @@ def test_an_amount_is_read_in_each_usual_form(tmp_path, question, compared):
         "Is it 1200 € before tax?",
         "Il est à 1200 € sans TVA ?",
         "Is it $1200?",
-        "The Rivoli 400 200 €?",
+        "The City bike 400 200 €?",
     ],
     ids=[
         "no currency",

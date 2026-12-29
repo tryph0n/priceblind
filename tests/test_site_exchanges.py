@@ -10,7 +10,7 @@ import pytest
 from conftest import ScriptedModel
 
 from priceblind.assistant import Conversation
-from priceblind.shop import Shop
+from priceblind.shop import LABELS, Shop
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 RECORDED = json.loads((REPOSITORY / "benchmarks/results/bike_shop_exchanges.json").read_text(encoding="utf-8"))
@@ -40,7 +40,7 @@ class StaticCopy(HTMLParser):
             self.part = "customer"
         elif attrs.get("class") == "slip ai":
             self.part = "ai"
-        elif attrs.get("class") in ("more-questions", "slip program", "comment"):
+        elif attrs.get("class") in ("more-questions", "back", "slip program", "comment"):
             self.part = ""
         if tag == "p" and self.part == "ai":
             self.paragraph = []
@@ -87,8 +87,11 @@ def test_page_shows_what_the_program_gives_for_the_recorded_ai_texts(recorded):
     shown = next(e for e in EXCHANGES if plain(e["question"]) == plain(recorded["question"]))
     assert plain(shown["answer"]) == plain(reply["text"])
     assert [plain(line) for line in shown.get("info", [])] == [plain(line) for line in reply["info"]]
-    assert [(plain(p["name"]), plain(p["price"])) for p in shown["products"]] == [
-        (plain(p["title"]), plain(p["price"])) for p in reply["products"]
+    assert [
+        (plain(p.get("note", "")), plain(p["name"]), plain(p.get("compared_with", "")), plain(p["price"]))
+        for p in shown["products"]
+    ] == [
+        (plain(p["note"]), plain(p["title"]), plain(p["compared_with"]), plain(p["price"])) for p in reply["products"]
     ]
     assert plain(shown.get("total", "")) == plain(reply["total"])
     assert [(plain(s[0]), *s[1:]) for s in shown["sentences"]] == [
@@ -101,10 +104,17 @@ def test_static_copy_shows_what_the_program_gives_for_its_exchange():
     [recorded] = [e for e in RECORDED if plain(e["question"]) == copy.customer[0]]  # fails if not found
     reply, checked = replay(recorded)
     products = (piece for p in reply["products"] for piece in (p["note"], p["title"], p["availability"], p["price"]))
-    shop = ["Cycles Aubrac", *reply["info"]] if reply["info"] else []
+    shop = ["Boutique de vélos", *reply["info"]] if reply["info"] else []
     customer = [recorded["question"], reply["text"], *products, reply["total"], *shop]
     assert copy.customer == [plain(piece) for piece in customer if piece]
     assert copy.written == [
         ["Phrase retirée :", f"<s>{plain(s)}</s>", plain(f"Phrase retirée : {REASONS[r]}.")] if r else [plain(s)]
         for s, r in checked
     ]
+
+
+def test_each_box_of_the_page_starts_with_the_notice_of_the_program():
+    labels = LABELS["fr"]
+    notice = plain(" ".join([labels["ai"], labels["sensitive"], labels["notice"]]))
+    shown = [plain(text) for text in re.findall(r'<p class="notice">(.*?)</p>', PAGE, re.S)]
+    assert shown and set(shown) == {notice}
