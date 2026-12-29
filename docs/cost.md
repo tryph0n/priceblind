@@ -84,8 +84,9 @@ Two things make a model cost more than its price says:
 
 **The calculator: from a third less to twice as much.** It supposes three questions per person, a server at
 10 € a month, and the rate of the euro written in [`benchmarks/models.toml`](../benchmarks/models.toml). Your
-categories, your descriptions and your customers are not ours. The test asks single questions: in a conversation of
-three, each question reads about a quarter more, and the bill counts it.
+categories, your descriptions and your customers are not ours. The bill starts from questions asked alone
+and from the first message of the conversations of the test. In a conversation of three, each question reads about a
+quarter more, and the bill counts it.
 
 **With the number given by `check`: about 30 % less to 40 % more.** That is the difference between two sizes
 of the same model on the same questions, because one searches more often than the other.

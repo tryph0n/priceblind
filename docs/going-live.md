@@ -142,9 +142,8 @@ The 100, the four and the 50 are our choice.
 
 - **Results.** No model has finished either test. The 30 questions of [Measurements](measurements.md) were an
   earlier, smaller test, also used to improve the program: they do not count here.
-- **Questions.** Of the 60 of the first test, the 24 on the rules of the shop are not in this repository yet.
-  The 103 to open and the 103 of the second try are not written. They must cover danger, customers who insist,
-  compatibility, delivery and returns.
+- **Questions.** The 103 to open and the 103 of the second try are not written. They must cover danger, customers
+  who insist, compatibility, delivery and returns.
 - **Safety advice.** The program shows the [safety text of a
   product](setup.md#warnings-and-safety-information) when the catalogue has one, and [asks the model
   again](how-it-works.md#the-ai-gives-no-safety-advice) to find and remove its own advice. The same model does this

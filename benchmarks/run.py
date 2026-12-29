@@ -4,6 +4,7 @@ uv run --env-file FILE --group bench python -m benchmarks.run SERIES --models NA
 """
 
 import argparse
+import itertools
 import math
 import os
 import platform
@@ -12,38 +13,51 @@ import shlex
 import sys
 from pathlib import Path
 
-from benchmarks import basis, logs, models, schema, shops, withdrawals
+from benchmarks import basis, logs, models, schema, shops, ways, withdrawals
 from benchmarks.recorder import Budget, Recorder
 from benchmarks.repository import git
 from benchmarks.stop import Stop, note_interrupt, say
 
 CODE = ("priceblind", "benchmarks")
-# The plan of the test: each question alone, in a new conversation. A new plan, a new number.
-PROTOCOL = "single-questions 1"
 
 
 def main():
     given = read_command()
-    folder = given.runs.expanduser().resolve() / given.series
     try:
-        tests = prepare(given, folder)
+        tests = prepare(given)
     except Stop as problem:
         raise SystemExit(str(problem)) from None
+    say_what_is_left(tests, given.limit)
     budget = Budget(given.limit)
     try:
         with note_interrupt() as reasons:
             for test in tests:
-                ask_the_rest(folder, *test, budget, reasons)
+                ask_the_rest(*test, budget, reasons)
     except Stop as problem:
         raise SystemExit(f"{problem}.\nNot finished. The same command asks only what is left") from None
-    print(f"All is answered. Next: uv run --group bench python -m benchmarks.grade {shlex.join(repeat_folders(given))}")
+    print(
+        "All is asked. Next, before the report, which shows results: uv run --group bench python -m benchmarks.grade"
+        f" {shlex.join(repeat_folders(given))} --reader 1"
+    )
 
 
 def read_command():
     parser = argparse.ArgumentParser(prog="python -m benchmarks.run", description=__doc__.partition("\n")[0])
-    parser.add_argument("series", type=series, help="name of the test, for example 2027-06-morning")
+    parser.add_argument(
+        "series",
+        type=series,
+        help="name of the test, for example 2027-06-morning. The same name again asks what is left, a conversation from"
+        " its first message",
+    )
     parser.add_argument("--models", nargs="+", required=True, metavar="NAME", help="blocks of benchmarks/models.toml")
     parser.add_argument("--shops", nargs="+", default=[shops.GARDEN], metavar="FOLDER")
+    parser.add_argument(
+        "--ways",
+        nargs="+",
+        default=[ways.BLIND],
+        choices=ways.WAYS,
+        help="how the AI gets the prices, to compare the program with two others: blind, the program, by default",
+    )
     parser.add_argument("--limit", type=dollars, default=1.0, help="dollars that this command can spend, 1 by default")
     parser.add_argument("--country", type=country, required=True, help="where this machine is: FR, DE... (ISO 3166-1)")
     parser.add_argument("--runs", type=Path, default=logs.RUNS, help=f"where the results go, {logs.RUNS} by default")
@@ -62,8 +76,8 @@ def repeat_folders(given):
 def series(text):
     if not re.fullmatch(r"\w[\w.-]*", text):
         raise argparse.ArgumentTypeError("letters, digits, '-', '_' and '.' only: it is the name of a folder")
-    if text.lower() == withdrawals.PLACE:  # some systems give one folder for both writings
-        raise argparse.ArgumentTypeError(f"{text} is the folder of the withdrawn runs: give another name")
+    if text.lower() in (withdrawals.PLACE, ways.PLACE):  # some systems give one folder for both writings
+        raise argparse.ArgumentTypeError(f"{text} is a folder of runs that are left out: give another name")
     return text
 
 
@@ -79,8 +93,8 @@ def country(text):
     return text
 
 
-def prepare(given, folder):
-    """What is left to ask. Everything is checked here, before the first call of the first model."""
+def prepare(given):
+    """What is left to ask, way after way. Everything is checked here, before the first call of the first model."""
     settings = models.load()
     blocks = {name: models.choose(settings, name) for name in dict.fromkeys(given.models)}
     connected = {name: models.connect(name, block) for name, block in blocks.items()}
@@ -89,27 +103,32 @@ def prepare(given, folder):
     program |= {"deployment": describe_machine(given.country), "stops": []}
     if problem := logs.mark(program):
         print(f"MARKED, not to be published: {problem}")
-    before = {(run["model"], run["shop_id"]): (run, answers) for run, answers in logs.read_series(folder)}
-    others = logs.read_others(folder.parent, [folder])
-    withdrawn = withdrawals.load(folder.parent, [*others, *before.values()])
-    others, tests = withdrawals.leave_out(others, withdrawn), []  # another run can take the place of a wrong one
-    for shop in shops.load(given.shops):
+    chosen, tests = shops.load(given.shops), []
+    for shop in chosen:
         if unknown := [f"{name} ({words})" for name, words in shops.ABOUT.items() if not shop.facts[name]]:
             print(
                 f"{shop.id}: no later comparison will know {' and '.join(unknown)}. To say it, write"
                 f" {shop.path / 'about.json'} before the first run of a test: all its runs need the same files"
             )
-        for name, block in blocks.items():
+    for way in dict.fromkeys(given.ways):
+        folder = ways.locate(given.runs.expanduser().resolve(), way) / given.series
+        before = {(run["model"], run["shop_id"]): (run, answers) for run, answers in logs.read_series(folder)}
+        others = logs.read_others(folder.parent, [folder])
+        withdrawn = withdrawals.load(folder.parent, [*others, *before.values()])
+        others = withdrawals.leave_out(others, withdrawn)  # another run can take the place of a wrong one
+        for shop, (name, block) in itertools.product(chosen, blocks.items()):
+            questions = ways.choose_questions(way, shop.questions)
             facts = program | shop.facts | describe_model(name, block, settings)
+            facts |= {"way": way, "way_sha256": ways.hash_way(way)}
             run, answers = before.get((name, shop.id), (None, []))
             if run and run["run_id"] in withdrawn:
                 raise Stop(f"{name} in {shop.id}: the run of this series is withdrawn. Give another name of series")
             tried = [*others, (run, answers)] if answers else others
-            refuse_second_try(facts, shop.questions, tried, plan["runs"] if answers else plan["runs"] - 1)
+            refuse_second_try(facts, questions, tried, plan["runs"] if answers else plan["runs"] - 1)
             if run:
                 facts = go_on(run, facts)
             schema.check_facts(facts, f"{name} in models.toml, or {shop.path / 'about.json'}")
-            tests.append((shop, connected[name], facts, answers))
+            tests.append((folder, shop, questions, connected[name], facts, answers))
     return tests
 
 
@@ -149,18 +168,36 @@ def go_on(run, facts):
     return facts | first | {"changed_files": sorted({*run["changed_files"], *facts["changed_files"]})}
 
 
-def ask_the_rest(folder, shop, block, facts, answers, budget, reasons):
-    title, total = f"{facts['label']}, {shop.id}", len(shop.questions)
+def name_test(shop, facts):
+    return f"{facts['label']}, {shop.id}" + ("" if facts["way"] == ways.BLIND else f", prices {facts['way']}")
+
+
+def say_what_is_left(tests, limit):
+    """Before the first call, because each one is paid. A conversation is one question here, and several calls."""
+    left = [
+        (name_test(shop, facts), len(logs.list_tries(questions, answers)) - len(answers))
+        for _, shop, questions, _, facts, answers in tests
+    ]
+    for name, count in left:
+        if count:
+            print(f"{name}: questions to ask: {count}")
+    print(f"Questions to ask in all: {sum(count for _, count in left)}, for ${limit:g} at most")
+
+
+def ask_the_rest(folder, shop, questions, block, facts, answers, budget, reasons):
+    title = name_test(shop, facts)
+    total = len(logs.list_tries(questions, answers))
     terminal = sys.stdout  # taken before Inspect starts: it puts another one there, which shows nothing in a terminal
     if len(answers) == total:
-        print(f"{title}: all {total} questions are answered already")
-    recorder, done = Recorder(shop.open(block), budget, any(a["input_tokens"] for a in answers)), len(answers)
+        print(f"{title}: all {len(questions)} questions are answered already")
+    replied, done = any(a["input_tokens"] for a in answers), len(answers)
+    recorder = Recorder(shop.open(block), budget, replied, ways.WAYS[facts["way"]])
 
-    def ask(question):
+    def ask(*messages):
         nonlocal done
         if reasons:
             raise Stop(reasons[0])
-        record = recorder.ask(question)
+        record = recorder.ask(*messages)
         done += 1
         problem = f", no answer: {record['error']}" if record["error"] else ""
         shown = f"{title}: {done} of {total}, {record['wait_seconds']:.1f} s, ${budget.spent:.4f} in all{problem}"
@@ -168,7 +205,15 @@ def ask_the_rest(folder, shop, block, facts, answers, budget, reasons):
             reasons.append("Stopped, because nobody reads what this command prints any more")
         return record
 
-    logs.ask_all(folder, facts, shop.questions, ask)
+    answers = logs.ask_all(folder, facts, questions, ask)
+    errors = {(a["question_id"], a["attempt"]): a["error"] or "the safety check failed" for a in answers}
+    tries = [(line["id"], attempt) for line, attempt in logs.list_tries(questions, answers)]
+    if cut := [errors[name, attempt - 1] for name, attempt in tries if (name, attempt) not in errors]:
+        print(
+            f"{title}: questions without an answer: {len(cut)} ({'; '.join(dict.fromkeys(cut))})."
+            " The same command asks them again, a conversation from its first message. If the same error comes back,"
+            " look at it before you ask once more: each try is paid. The figures of the model count the first try"
+        )
 
 
 def describe_model(name, block, settings):
@@ -195,7 +240,6 @@ def describe_program():
     known = commit != "none" and not inside  # inside: a copy of this folder in another repository
     changed = git("status", "--porcelain", "--no-renames", "--", *CODE) if known else ""
     return {
-        "protocol": PROTOCOL,
         "program_commit": commit if known else None,
         "program_sha256": basis.hash_program(),
         "changed_files": [line[3:] for line in changed.splitlines()],

@@ -7,6 +7,9 @@ import json
 import re
 from typing import Any
 
+# Why the words of the AI were removed: the check found some advice, or it gave no reply.
+POSSIBLE, NOT_CHECKED = "possible safety advice", "not checked for safety"
+
 # Not "yes" and "no": a small model can answer the question of the customer instead, and "Is it dangerous?" "No" would
 # read as a good result.
 RULES = """You check an answer that an online shop is about to show to a customer. You never talk to the customer.

@@ -16,8 +16,9 @@ if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide t
     pytest.importorskip("inspect_ai", reason="needs: uv sync --group bench")
 
 from conftest import CATALOG, SETTINGS
+from inspect_ai.log import read_eval_log
 
-from benchmarks import basis, grade, logs, models, run, shops
+from benchmarks import basis, grade, logs, models, run, shops, ways
 from benchmarks.repository import FOLDER
 from priceblind import advice, llm
 from priceblind.assistant import TOOLS, Conversation
@@ -93,8 +94,10 @@ class Provider(BaseHTTPRequestHandler):
 
     def do_POST(self):
         host = self.path.split("/")[1]
-        sent = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        sent = json.loads(body)
         self.server.sent.append(sent)
+        self.server.bodies.append(body)
         self.server.paths.append(self.path)
         scheme, _, key = self.headers["Authorization"].partition(" ")
         if (scheme, key) != ("Bearer", "test-key-1234"):
@@ -124,7 +127,7 @@ class Provider(BaseHTTPRequestHandler):
 @pytest.fixture
 def provider():
     server = HTTPServer(("127.0.0.1", 0), Provider)
-    server.sent, server.paths = [], []
+    server.sent, server.bodies, server.paths = [], [], []
     threading.Thread(target=server.serve_forever, args=(0.01,)).start()
     yield server
     server.shutdown()
@@ -236,6 +239,44 @@ def test_ctrl_c_keeps_the_answer_that_is_being_paid_then_stops(command, provider
     assert command("new")[0] is None and len(provider.sent) == 3  # the last question only
 
 
+def test_a_conversation_without_an_answer_is_said_with_its_error_and_the_same_command_asks_it_again(
+    command, folders, provider, tmp_path, monkeypatch
+):
+    """The program itself keeps the conversation: its second message goes with the first one and its answer."""
+    talk = {"id": "T1", "messages": ["What fits in a drill?", "Is it steel?", "Is it light?"], "key": "Not said."}
+    (folders[0] / "questions.json").write_text(json.dumps([QUESTIONS[0], talk]), encoding="utf-8")
+    send = llm.send
+
+    def fail(model, messages, tools):
+        if messages[-1]["content"] == "Is it steel?":
+            raise TimeoutError
+        return send(model, messages, tools)
+
+    monkeypatch.setattr(llm, "send", fail)
+    monkeypatch.setattr("priceblind.llm.time.sleep", lambda seconds: None)
+    status, shown = command("new")
+    assert status is None and "New (Example), tools: 2 of 2" in shown and "no answer: TimeoutError" in shown
+    said = "questions without an answer: 1 (TimeoutError). The same command asks them again"
+    assert said in shown and "If the same error comes back, look at it" in shown
+    assert len(provider.sent) == 6  # three calls for D2, three for the first message
+
+    monkeypatch.setattr(llm, "send", send)
+    provider.sent.clear()
+    status, shown = command("new")
+    assert status is None and "New (Example), tools: 3 of 3" in shown and "without an answer" not in shown
+    last = provider.sent[-2]  # the safety check of its answer comes after it
+    typed = [message["content"] for message in last["messages"] if message["role"] == "user"]
+    assert len(provider.sent) == 9 and typed == talk["messages"]
+    _, rows = read(tmp_path)["new", "tools"]
+    assert [(row["question_id"], row["attempt"], row["error"]) for row in rows] == [
+        ("D2", 1, None),
+        ("T1", 1, "TimeoutError"),
+        ("T1", 2, None),
+    ]
+    provider.sent.clear()
+    assert "all 2 questions are answered already" in command("new")[1] and not provider.sent
+
+
 def test_ctrl_c_says_that_it_waits_and_a_second_one_ends_the_program_at_once():
     code = (
         "import signal, benchmarks.stop\nwith benchmarks.stop.note_interrupt():\n"
@@ -263,14 +304,50 @@ def test_the_limit_is_for_all_the_models_of_a_command(command, tmp_path, names, 
     assert finished == dict.fromkeys(names, True) | {names[-1]: last} and (status is None) == last
 
 
-def test_the_provider_receives_what_the_program_alone_sends(command, folders, provider, settings):
-    command("new")
-    under_test = list(provider.sent)
-    provider.sent.clear()
+def test_the_provider_receives_byte_for_byte_what_the_program_alone_sends(command, folders, provider, settings):
+    command("new", "--ways", "blind")
+    under_test = list(provider.bodies)
+    provider.bodies.clear()
     shop = shops.ShopFolder(folders[0]).open(models.load()["models"]["new"])
     for line in QUESTIONS:
         Conversation(shop, llm.ask).ask(line["question"])
-    assert under_test == provider.sent
+    assert under_test == provider.bodies
+
+
+def test_the_three_ways_ask_the_same_questions_and_only_the_program_counts_as_a_run_of_the_model(
+    command, folders, provider, tmp_path
+):
+    on_a_rule = {"id": "L1", "question": "Can I return a drill?", "key": "30 days.", "kind": "shop rule"}
+    (folders[0] / "questions.json").write_text(json.dumps([*QUESTIONS, on_a_rule]), encoding="utf-8")
+    status, shown = command("new", "--ways", "blind", "given", "tags")
+    before_the_first_call = shown.partition(": 1 of ")[0]
+    assert status is None and "Questions to ask in all: 10, for $" in before_the_first_call
+    assert "prices tags: questions to ask: 3\n" in before_the_first_call
+    found = {way: logs.read_others(ways.locate(tmp_path / "runs", way), []) for way in ("blind", "given", "tags")}
+    assert {way: [run["way"] for run, _ in runs] for way, runs in found.items()} == {way: [way] for way in found}
+    asked = {way: [row["question_id"] for row in rows] for way, ((_, rows),) in found.items()}
+    assert asked == {"blind": ["D2", "D1", "D3", "L1"], "given": ["D2", "D1", "D3"], "tags": ["D2", "D1", "D3"]}
+    for way in found:
+        (path,) = ways.locate(tmp_path / "runs", way).glob("test/*.eval")
+        assert {sample.metadata["way"] for sample in read_eval_log(str(path)).samples} == {way}
+    told = ["64,83" in json.dumps(sent["messages"], ensure_ascii=False) for sent in provider.sent]
+    # Three calls for each question. The price comes with the search, and never to the safety check.
+    assert told == [False] * 12 + [False, True, False] * 6
+    assert [advice.is_check(sent["messages"]) for sent in provider.sent] == [False, False, True] * 10
+
+    provider.sent.clear()
+    assert "prices tags: all 3 questions are answered already" in command("new", "--ways", "tags")[1]
+    assert not provider.sent
+
+
+def test_a_way_whose_rules_changed_cannot_go_on(command, provider, monkeypatch):
+    monkeypatch.setenv("EXAMPLE_API_KEY", "wrong-key-5678")
+    command("new", "--ways", "tags")
+    monkeypatch.setenv("EXAMPLE_API_KEY", "test-key-1234")
+    provider.sent.clear()
+    monkeypatch.setattr(ways, "hash_way", lambda way: "0" * 64)
+    status, _ = command("new", "--ways", "tags")
+    assert "the rules of this way to give the prices, in ways.py changed" in status and not provider.sent
 
 
 def test_the_facts_of_a_run_say_what_was_tested_where_and_at_what_price(command, tmp_path):
@@ -395,11 +472,11 @@ def test_answers_that_cannot_be_compared_do_not_enter_the_same_run(
 @pytest.mark.parametrize(
     "limit, question, program, said, calls",
     [
-        ("at_most = 1", "", "p1", "is answered", 9),
+        ("at_most = 1", "", "p1", "All is asked", 9),
         ("at_most = 2", "", "p1", "the limits in advice.toml changed since this program asked it some of these", 0),
         ("at_most = 1", '"What fits', "p1", "the files of the shop changed since this program asked it some of", 0),
         ("at_most = 1", '"question": "', "p1", "in test: if they rejected this model, its verdict counts only with", 9),
-        ("at_most = 2", '"What fits', "p2", "is answered", 9),
+        ("at_most = 2", '"What fits', "p2", "All is asked", 9),
     ],
     ids=["the same test", "another limit", "one reworded question", "only new questions", "another program"],
 )
@@ -433,12 +510,15 @@ def test_a_run_too_many_is_refused_and_a_stopped_one_can_be_finished(command, pr
     assert len({number("morning"), number("noon"), stopped}) == 3  # two series of one model are two runs
 
 
-def test_the_next_command_that_is_shown_finds_the_series_and_the_keys_of_the_shop(command, folders, monkeypatch):
+def test_the_next_command_that_is_shown_is_for_a_reader_and_finds_the_series_and_the_keys_of_the_shop(
+    command, folders, monkeypatch
+):
     words = shlex.split(command("new")[1].partition("benchmarks.grade ")[2])
     monkeypatch.setattr("sys.argv", ["grade", *words])
     given = grade.read_command()
+    assert given.reader == 1  # the report would show results before the reading
     assert [path.name for path in given.shops] == ["tools"] and given.shops == folders[:1]
-    assert [run["model"] for run, _ in grade.read_series(given.runs / given.series[0])] == ["new"]
+    assert [run["model"] for run, _ in grade.read_series([given.runs], *given.series)] == ["new"]
 
 
 def replace(path, old, new):
@@ -497,9 +577,10 @@ def test_a_fact_that_the_tables_would_refuse_for_ever_is_named_before_any_call(
     assert re.match(f"new in models.toml, or {tmp_path / 'tools/about.json'}: {problem}", status) and not provider.sent
 
 
-def test_a_series_cannot_take_the_folder_of_the_withdrawn_runs(command, provider):
-    _, shown = command("new", series="Withdrawn")
-    assert "Withdrawn is the folder of the withdrawn runs: give another name" in shown and not provider.sent
+@pytest.mark.parametrize("series", ["Withdrawn", "ways"])
+def test_a_series_cannot_take_the_folder_of_the_runs_that_are_left_out(command, provider, series):
+    _, shown = command("new", series=series)
+    assert f"{series} is a folder of runs that are left out: give another name" in shown and not provider.sent
 
 
 @pytest.mark.parametrize("variable", ["EXAMPLE_API_KEY", "EXAMPLE_ACCOUNT"])

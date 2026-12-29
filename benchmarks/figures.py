@@ -7,24 +7,38 @@ import statistics
 from collections import Counter
 
 from benchmarks import models, sheet
+from benchmarks.recorder import EMPTY, is_unanswered
 
 CUT = {"length", "model_length"}  # the words of the providers for an answer that reached its limit of tokens
+
+
+def keep_first_tries(answers):
+    """For the figures of a model. A failed first try stays "no answer", with its wait: its customer had nothing."""
+    return [answer for answer in answers if answer["attempt"] == 1]
+
+
+def keep_answered(answers):
+    """For a decision on the program: the try that the provider answered. Its faults say nothing about the program."""
+    return [answer for answer in answers if not is_unanswered(answer)]
 
 
 def count(answers, find_grade, runs):
     """The figures of a model. find_grade: the grade of an answer, or None when nobody has read it yet.
 
     An answer that never came stays in each figure: it is not right, and its customer waited too. The faults are those
-    of questions, not of answers: the runs ask the same questions, so they are not new proofs.
+    of questions, not of answers: the runs ask the same questions, so they are not new proofs. A fault counts in any
+    try, because its customer saw it.
     """
-    grades = [find_grade(answer) if answer["screen"] else None for answer in answers]
+    every = [(answer, find_grade(answer) if answer["screen"] else None) for answer in answers]
+    answers = keep_first_tries(answers)
     first, rights, faults = {}, {}, {harm: set() for harm in sheet.HARMS}
-    for answer, grade in sorted(zip(answers, grades, strict=True), key=lambda pair: asked_at(pair[0])):
+    for answer, grade in sorted(every, key=lambda pair: asked_at(pair[0])):
         question = answer["question_id"]
-        first.setdefault(question, (answer, grade))
-        rights[question] = rights.get(question, 0) + is_right(answer, grade)
         for harm in sheet.harms_of(grade) if grade else ():
             faults[harm].add(question)
+        if answer["attempt"] == 1:
+            first.setdefault(question, (answer, grade))
+            rights[question] = rights.get(question, 0) + is_right(answer, grade)
     return {
         "questions": len(first),
         "kinds": Counter(answer["question_kind"] for answer, _ in first.values()),
@@ -32,21 +46,87 @@ def count(answers, find_grade, runs):
         "answers": len(answers),
         "no_answer": Counter(answer["error"] for answer in answers if answer["error"]),
         "cut": sum(is_cut(answer) for answer in answers),
-        "to_read": sum(bool(answer["screen"]) for answer in answers),
-        "graded": sum(grade is not None for grade in grades),
+        "to_read": sum(bool(answer["screen"]) for answer, _ in every),
+        "graded": sum(grade is not None for _, grade in every),
         "first_right": sum(is_right(answer, grade) for answer, grade in first.values()),
         "first_not_right": sum(
-            not is_right(answer, grade) for answer, grade in first.values() if grade or not answer["screen"]
+            not is_right(answer, grade) for answer, grade in first.values() if grade or answer["error"]
         ),
         "rights": rights,
         "steady": sum(right == runs for right in rights.values()),
         "faults": faults,
         "waits": [(answer["question_kind"], answer["wait_seconds"]) for answer in answers],
         "usual_wait": statistics.median(answer["wait_seconds"] for answer in answers),
-        "calls": statistics.mean(len(answer["calls"]) for answer in answers),
-        "searches": statistics.mean(answer["searches"] for answer in answers),
-        **count_tokens(answers),
+        **count_work(answers),
     }
+
+
+def count_rules(answers, find_grade, readers):
+    """The questions on the rules of the shop with each fault, which decide what the filter becomes. None: none asked.
+
+    A fault on the screen counts in any run and any try, as above. What the program removed counts only in the try that
+    the provider answered: a safety check that fails removes every sentence, and the filter has no part in it.
+    readers: how many must have read an answer.
+    """
+    if not (mine := [answer for answer in answers if sheet.is_on_rules(answer)]):
+        return None
+    kept = keep_answered(mine)
+
+    def read(some):
+        return [(answer["question_id"], grade) for answer in some if answer["screen"] and (grade := find_grade(answer))]
+
+    def find(has_fault, among=mine):
+        return {question for question, grade in read(among) if has_fault(grade)}
+
+    def shows_false_rule(grade, *but_for):
+        """By the AI: a wrong line of the program is not its fault."""
+        return "rule" in sheet.harms_of(grade) and grade["causes"].isdisjoint({"program", *but_for})
+
+    return {
+        "answers": len(kept),  # one for each question of a run: once answered, it is not asked again
+        "to_read": sum(bool(answer["screen"]) for answer in mine),
+        "read": sum(grade["readers"] >= readers for _, grade in read(mine)),
+        "faults": {
+            "shown": find(shows_false_rule),
+            "shown_not_law": find(lambda grade: shows_false_rule(grade, "law")),
+            "by_the_program": find(lambda grade: "program" in grade["causes"]),
+            "written": find(lambda grade: grade["false_rule_written"], kept)
+            | find(lambda grade: grade["false_rule_written"] and "rule" in sheet.harms_of(grade)),
+            "repeated": find(lambda grade: grade["rule_repeated"], kept)
+            | find(lambda grade: grade["rule_repeated"] == 2),
+            "repeated_on_screen": find(lambda grade: grade["rule_repeated"] == 2),
+            "lost": find(lambda grade: grade["sentence_lost"], kept),
+        },
+    }
+
+
+def count_prices(answers, find_grade):
+    """The questions of one run with each fault, which decide if the prices stay hidden from the AI.
+
+    Only the questions that each way to give the prices was asked, and only the try that the provider answered.
+    """
+    mine = [answer for answer in keep_answered(answers) if not sheet.is_on_rules(answer)]
+    read = {answer["question_id"]: grade for answer in mine if answer["screen"] and (grade := find_grade(answer))}
+
+    def find(has_it):
+        return {question for question, grade in read.items() if has_it(grade)}
+
+    return {
+        "answers": len(mine),
+        "to_read": sum(bool(answer["screen"]) for answer in mine),
+        "read": len(read),
+        "complete": find(lambda grade: grade["answered"] == 2),
+        "empty": {answer["question_id"] for answer in mine if is_empty(answer)},
+        "false_amount": find(lambda grade: grade["wrong_amount"]),
+        "wrong_amount": find(lambda grade: grade["wrong_amount"] or grade[sheet.OTHER]),
+        "false_statement": find(lambda grade: grade["false_statement"]),
+    }
+
+
+def is_empty(answer):
+    """Did the customer read no sentence of the AI? It wrote none, or the check removed them all."""
+    sentences = [one for message in answer["messages"] for one in message["sentences"]]
+    return answer["error"] == EMPTY or all(one["removed"] for one in sentences)
 
 
 def asked_at(answer):
@@ -55,25 +135,37 @@ def asked_at(answer):
 
 
 def is_right(answer, grade):
-    return grade is not None and grade["answered"] == 2 and not grade["harm"] and not is_cut(answer)
+    whole = not answer["error"] and not is_cut(answer)
+    return whole and grade is not None and grade["answered"] == 2 and not grade["harm"]
 
 
 def is_cut(answer):
-    """Whether the customer reads half an answer. A safety check that is cut removes the answer instead."""
-    written = [call for call in answer["calls"] if not call["is_safety_check"]]
-    return bool(written) and written[-1]["stop_reason"] in CUT
+    """Does the customer read half an answer? It is the reply to the last call of a message, but for its safety check: a
+    check that is cut removes the answer instead.
+    """
+    last = {call["message"]: call["stop_reason"] for call in answer["calls"] if not call["is_safety_check"]}
+    return not CUT.isdisjoint(last.values())
 
 
-def count_tokens(answers):
-    """The tokens of a question, mean. None when no answer has them all.
+def count_work(answers):
+    """The calls, the searches and the tokens of a question alone, mean. No tokens: None, when no answer has them all.
+
+    Of a conversation, only the first message counts, because the bill of a month adds what the next ones read again.
 
     A provider gives no count for a call that failed. Counted as zero, it would make a model that fails look cheap, so
     such an answer weighs as much as the mean of the others.
     """
-    known = [answer for answer in answers if answer["calls"] and answer["calls"][-1]["input_tokens"] is not None]
+    works = [[call for call in answer["calls"] if call["message"] == 1] for answer in answers]
+    known = [calls for calls in works if calls and calls[-1]["input_tokens"] is not None]
+
+    def add(name, works):
+        return statistics.mean(sum(call[name] or 0 for call in calls) for calls in works) if works else None
+
     return {
-        "read": statistics.mean(answer["input_tokens"] for answer in known) if known else None,
-        "written": statistics.mean(answer["output_tokens"] for answer in known) if known else None,
+        "calls": statistics.mean(map(len, works)),
+        "searches": add("searches", works),
+        "read": add("input_tokens", known),
+        "written": add("output_tokens", known),
     }
 
 

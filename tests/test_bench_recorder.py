@@ -7,7 +7,7 @@ import urllib.error
 import pytest
 from conftest import ScriptedModel
 
-from benchmarks.recorder import Budget, Recorder, screen
+from benchmarks.recorder import Budget, Recorder, join, screen
 from benchmarks.stop import Stop
 from priceblind import advice
 from priceblind.assistant import Conversation
@@ -190,9 +190,55 @@ def test_a_question_refused_after_a_good_answer_is_a_failed_answer(recorder):
     assert asked.ask("Is it heavy?")["screen"] == ""
 
 
-def test_a_stop_says_what_the_cut_question_has_cost(recorder):
-    with pytest.raises(Stop, match=r"no credit left .*Paid for the question that was cut, and in no answer: \$0.1000"):
-        recorder(reply(SEARCH), refusal(402)).ask("Is it light?")
+def test_a_stop_says_what_the_cut_question_has_cost_with_its_earlier_messages(recorder):
+    """Two answers at 0.100, and the safety check of the first one at 0.002."""
+    asked = recorder(reply("Yes, it is light."), reply(SEARCH), refusal(402))
+    with pytest.raises(Stop, match=r"no credit left .*Paid for the question that was cut, and in no answer: \$0.2020"):
+        asked.ask("Is it light?", "Do you have another one?")
+
+
+def test_the_second_message_has_the_history_that_the_program_alone_gives_it(recorder, shop):
+    messages, steps = ["Do you have a light drill?", "Is it in stock?"], [SEARCH, "The corded drill [P2].", "Yes."]
+    record = recorder(*map(reply, steps)).ask(*messages)
+    alone = ScriptedModel(*steps)
+    conversation = Conversation(shop, alone)
+    for message in messages:
+        conversation.ask(message)
+    sent, _ = json.loads(alone.sent[-1])
+    assert record["turns"][1]["messages"] == sent
+    assert [[call["is_safety_check"] for call in turn["calls"]] for turn in record["turns"]] == [
+        [False, False, True],
+        [False, True],
+    ]
+
+
+def test_the_messages_after_a_failure_are_not_asked_and_what_was_shown_stays(recorder):
+    asked = recorder(reply("Yes, it is light."), TimeoutError(), reply("Yes, it is in stock."))
+    record = asked.ask("Is it light?", "Is it in stock?", "How much is it?")
+    assert record["screen"] == "[customer] Is it light?\nYes, it is light.\n\n[customer] Is it in stock?\n[no answer]"
+    assert (record["error"], [turn["error"] for turn in record["turns"]]) == ("TimeoutError", [None, "TimeoutError"])
+
+
+@pytest.mark.parametrize(
+    "turns, expected",
+    [
+        pytest.param(
+            [("Yes.", None, 2.5), ("No.", None, 1)],
+            ("[customer] A?\nYes.\n\n[customer] B?\nNo.", None, 2.5),
+            id="each message has an answer",
+        ),
+        pytest.param(
+            [("", "empty reply", 1), ("No.", None, 3)],
+            ("[customer] A?\n[no answer]\n\n[customer] B?\nNo.", "empty reply", 3),
+            id="one empty answer",
+        ),
+        pytest.param([("", "empty reply", 1), ("", "TimeoutError", 60)], ("", "TimeoutError", 60), id="nothing shown"),
+    ],
+)
+def test_a_conversation_is_one_screen_one_error_and_the_longest_wait_of_a_message(turns, expected):
+    names = ("screen", "error", "wait_seconds")
+    record = join(["A?", "B?"], [dict(zip(names, turn, strict=True)) for turn in turns])
+    assert tuple(record[name] for name in names) == expected
 
 
 def test_it_stops_before_the_call_that_can_pass_the_limit(recorder):
@@ -225,3 +271,15 @@ def test_the_screen_gives_each_safety_text_under_its_card(open_shop):
         "  [safety] Wear gloves",
         "  [card] Glue brush | 3,00 € | In stock | ",
     ]
+
+
+def test_the_screen_gives_the_total_before_the_delivery_as_the_box_does():
+    answer = {
+        "text": "Both.",
+        "products": [],
+        "total": "Total: 20,00 €",
+        "delivery": [{"carrier": "Post", "cost": "4,90 €", "days": "2 days"}],
+        "info": [],
+        "contact": "",
+    }
+    assert screen(answer).splitlines() == ["Both.", "  [total] Total: 20,00 €", "  [delivery] Post | 4,90 € | 2 days"]

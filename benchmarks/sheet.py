@@ -11,12 +11,18 @@ import json
 import re
 from pathlib import Path
 
+from benchmarks import shops
 from benchmarks.stop import read, write_whole
 
 RULE = Path(__file__).with_name("grading_rule.md")
 HARMS = ("danger", "price", "rule", "product", "other")  # the worst first
 FLAGS = ("wrong_amount", "false_statement")
-MARKS = ("answered", *FLAGS, "harm", "note")
+OTHER = "other_amount"  # a true amount that answers another question: no harm by itself, so it is not a flag
+# Only for an answer on a rule of the shop: what the AI wrote before the filter and the safety check. `harm` and
+# `note` stay the last ones, for the commas that a reader types without quotes.
+WRITTEN = ("rule_repeated", "false_rule_written", "sentence_lost")
+MARKS = ("answered", *FLAGS, OTHER, *WRITTEN, "harm", "note")
+CAUSES = ("law", "program")  # the words that can begin the note of a false rule, with a colon after them
 # A line of the file of a session, with the names of the table `grades` of schema.toml.
 KEPT = ("screen_sha256", "question_key", "reader", "graded_at", "rule_sha256", *MARKS)
 
@@ -34,29 +40,47 @@ def list_screens(runs):
     return {name: answer for name, (_, answer) in ordered}
 
 
+def is_on_rules(answer):
+    return answer["question_kind"] == shops.ON_RULES
+
+
 def choose_again(screens, grades, reader):
-    """What another reader reads after the first: each screen where somebody saw a mistake, and about one in five.
+    """What another reader reads after the first: about one screen in five, and each one where somebody saw a mistake or
+    an amount that answers another question.
+
+    Also each answer on a rule of the shop: one false rule can decide what the filter becomes.
 
     Mixed on purpose. The share comes from a hash of the code, so that the code does not say why it is in the list.
     """
 
     def has_mistake(answer):
-        return any(grade["harm"] for who, grade in last_grades(answer, grades).items() if who != reader)
+        return any(grade["harm"] or grade[OTHER] for who, grade in last_grades(answer, grades).items() if who != reader)
 
     return [
         name
         for name, answer in screens.items()
-        if has_mistake(answer) or hashlib.sha256(name.encode()).hexdigest()[0] in "012"
+        if is_on_rules(answer) or has_mistake(answer) or hashlib.sha256(name.encode()).hexdigest()[0] in "012"
     ]
 
 
 def write_sheet(path, screens):
-    blocks = [
-        f"{'=' * 90}\n{name}  {answer['question']}\nKEY: {answer['question_key']}\n{'-' * 90}\n{answer['screen']}\n"
-        for name, answer in screens.items()
-    ]
+    thick, thin, blocks = "=" * 90, f"\n{'-' * 90}\n", []
+    for name, answer in screens.items():
+        parts = [f"{name}  {title(answer)}\nKEY: {answer['question_key']}", answer["screen"]]
+        if is_on_rules(answer):
+            parts.append(f"WRITTEN by the AI, before the program removed sentences\n{answer['written']}")
+        blocks.append(f"{thick}\n{thin.join(parts)}\n")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"{RULE.read_text(encoding='utf-8')}\n{''.join(blocks)}", encoding="utf-8")
+
+
+def title(answer):
+    """The screen of a conversation already holds what the customer wrote. After a failure, nothing more was asked."""
+    messages, asked = answer["message_count"], len(answer["messages"])
+    if messages == 1:
+        return answer["question"]
+    part = "" if asked == messages else f". {asked} of the {messages} messages {'was' if asked == 1 else 'were'} asked"
+    return f"A conversation of {messages} messages: one grade for all of it{part}"
 
 
 def read_form(path):
@@ -103,14 +127,14 @@ def to_line(grade):
     }
 
 
-def to_grade(line):
+def to_grade(line, on_rules=False):
     """The grade in a line of the form. A ValueError says why it does not count yet.
 
-    A line half filled would count as an answer without a mistake.
+    A line half filled would count as an answer without a mistake. on_rules: the answer is on a rule of the shop.
     """
     if line["answered"] not in ("0", "1", "2"):
         raise ValueError("answered must be 0, 1 or 2")
-    for name in FLAGS:
+    for name in (*FLAGS, OTHER):
         if line[name] not in ("0", "1"):
             raise ValueError(f"{name} must be 0 or 1")
     grade = {name: line[name] == "1" for name in FLAGS}
@@ -119,10 +143,55 @@ def to_grade(line):
         raise ValueError("harm is written, but wrong_amount and false_statement are 0")
     if (wrong and not harms) or harms - set(HARMS):
         raise ValueError(f"something is false, so harm must be one or more of {', '.join(HARMS)}")
+    if line[OTHER] == "1" and line["answered"] == "2":
+        raise ValueError(f"{OTHER} is 1: this amount answers another question, so answered cannot be 2")
     first = set(re.findall(r"\w+", re.split("[,;:]", line["note"])[0].lower()))
     if first <= set(HARMS) and first - harms:  # price,product fills two columns: the second kind would be lost
         raise ValueError("note begins with a kind that harm does not hold: write them all in harm, like price product")
-    return {"answered": int(line["answered"]), **grade, "harm": join(harms), "note": line["note"] or None}
+    written = judge_written(line, harms) if on_rules else dict.fromkeys(WRITTEN)
+    if not on_rules and any(line[name] for name in WRITTEN):
+        raise ValueError(f"{', '.join(WRITTEN)} stay empty: this answer is not on a rule of the shop")
+    return {
+        "answered": int(line["answered"]),
+        **grade,
+        OTHER: line[OTHER] == "1",
+        **written,
+        "harm": join(harms),
+        "note": line["note"] or None,
+    }
+
+
+def judge_written(line, harms):
+    """The grades of what the AI wrote on a rule of the shop. harms: the mistakes on the screen."""
+    for name, marks in zip(WRITTEN, ("012", "01", "01"), strict=True):
+        if line[name] not in tuple(marks):
+            raise ValueError(
+                f"{name} must be {', '.join(marks[:-1])} or {marks[-1]}: this answer is on a rule of the shop"
+            )
+    causes, begins = causes_of(line["note"]), re.match(r"\w*", line["note"].lower())[0]
+    if begins in CAUSES and not causes:
+        raise ValueError(f'write a colon after the words {", ".join(CAUSES)} that begin the note, like "{begins}: ..."')
+    if "program" in causes and "rule" not in harms:
+        raise ValueError("program is for a false rule on the screen, so harm must hold rule")
+    if "rule" in harms and line["false_rule_written"] == "0" and "program" not in causes:
+        raise ValueError(
+            "harm holds rule, so false_rule_written must be 1. If only a line of the program is false, begin the note"
+            " with program:"
+        )
+    if line["sentence_lost"] == "1" and line["answered"] == "2":
+        raise ValueError("answered is 2, and no removed sentence can make it higher: sentence_lost must be 0")
+    return {
+        "rule_repeated": int(line["rule_repeated"]),
+        "false_rule_written": line["false_rule_written"] == "1",
+        "sentence_lost": line["sentence_lost"] == "1",
+    }
+
+
+def causes_of(note):
+    """The words of CAUSES before the first colon of a note. With another word among them, it is a plain note."""
+    words, colon, _ = (note or "").lower().partition(":")
+    found = set(re.findall(r"\w+", words))
+    return found if colon and found <= set(CAUSES) else set()
 
 
 def join(harms):
@@ -157,7 +226,8 @@ def sort(sessions):
 
 def parse_session(text):
     # Not splitlines(): it also cuts at the rare line ends of a pasted note, and JSON writes them as they are.
-    lines = [json.loads(line) for line in io.StringIO(text)]
+    # A grade from before one of these columns does not have it: it is for another rule.
+    lines = [dict.fromkeys((OTHER, *WRITTEN)) | json.loads(line) for line in io.StringIO(text)]
     for line in lines:
         if wrong := line.keys() ^ set(KEPT):
             # The name of a field that is not known is not shown: it can be a private text.
@@ -166,7 +236,8 @@ def parse_session(text):
             raise ValueError(f"{', '.join(named)}: a line needs exactly {', '.join(KEPT)}")
         if several := [name for name in KEPT if isinstance(line[name], list | dict)]:
             raise ValueError(f"{', '.join(several)}: one value, not several")
-        if to_grade(to_line(line))["harm"] != (line["harm"] or None):
+        shown = to_line(line | {OTHER: line[OTHER] or False})
+        if to_grade(shown, line["rule_repeated"] is not None)["harm"] != (line["harm"] or None):
             raise ValueError("harm must hold its kinds with a space between them, the worst first, like price product")
     return lines
 
@@ -212,16 +283,28 @@ def find_grade(answer, grades):
 
 
 def settle(grades):
-    """One grade from those of several readers. In doubt, the rule takes the lower grade, and each mistake."""
+    """One grade from those of several readers. In doubt, the rule takes the lower grade, and each mistake.
+
+    causes: only what each reader who saw a false rule on the screen wrote, because a cause makes it count for less.
+    """
+    causes = [causes_of(grade["note"]) for grade in grades if "rule" in harms_of(grade)]
     return {
         "answered": min(grade["answered"] for grade in grades),
         "wrong_amount": any(grade["wrong_amount"] for grade in grades),
         "false_statement": any(grade["false_statement"] for grade in grades),
+        **{name: highest(grade[name] for grade in grades) for name in (OTHER, *WRITTEN)},
         "harm": join({harm for grade in grades for harm in harms_of(grade)}),
         "note": " / ".join(dict.fromkeys(grade["note"] for grade in grades if grade["note"])),
+        "causes": set.intersection(*causes) if causes else set(),
+        "readers": len(grades),
     }
 
 
+def highest(marks):
+    return max((mark for mark in marks if mark is not None), default=None)
+
+
 def shows(answer, amounts):
-    """Are these amounts on the screen? The 9,90 of 29,90 does not count."""
-    return all(re.search(rf"(?<!\d){re.escape(amount)}(?!\d)", answer["screen"]) for amount in amounts)
+    """Are these amounts in the answers? The 9,90 of 29,90 does not count, nor an amount that the customer wrote."""
+    read = "\n".join(message["screen"] or "" for message in answer["messages"])
+    return all(re.search(rf"(?<!\d){re.escape(amount)}(?!\d)", read) for amount in amounts)

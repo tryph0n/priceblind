@@ -7,28 +7,42 @@ from test_bench_recorder import MODEL, SEARCH, play, refusal, reply
 if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide these tests
     pytest.importorskip("inspect_ai", reason="needs: uv sync --group bench")
 
-from benchmarks import logs, models
+from inspect_ai.log import read_eval_log, write_eval_log
+
+from benchmarks import backup, logs, models, private
 from benchmarks.recorder import Budget, Recorder
+from benchmarks.shops import hash_file
 from benchmarks.stop import Stop
+from priceblind import advice
 
 QUESTIONS = [
     {"id": "D2", "question": "How do I drill a wall?", "key": "The drills.", "kind": "need", "amounts": ["64,83"]},
     {"id": "D1", "question": "Can I pay in cash?", "key": "The shop does not say.", "facts": {"verdict": "unknown"}},
 ]
+THREE = ("Is the corded drill light?", "What does it cost?", "Can I return it?")
+# The conversation is not the last one: what comes after it must stay in its place.
+WITH_A_CONVERSATION = [QUESTIONS[0], {"id": "T1", "messages": [*THREE], "key": "Yes, 64,83 €."}, QUESTIONS[1]]
+FACTS = {
+    "model": "small",
+    "shop_id": "tools",
+    "shop_sha256": "5" * 64,
+    "stops": [],
+    "way": "blind",
+    **models.prices(MODEL),
+}
 
 
 @pytest.fixture
 def ask_all(shop, tmp_path, monkeypatch):
-    """Run the questions with a provider that gives these replies. Return the questions asked, the run, its answers."""
+    """Run the questions with a provider that gives these replies. Return what was asked, the run, its answers."""
 
-    def run(*replies):
+    def run(*replies, questions=QUESTIONS):
         asked = []
         monkeypatch.setattr("priceblind.llm.send", play(replies))
         monkeypatch.setattr("priceblind.llm.time.sleep", lambda seconds: None)
         shop.model = MODEL
         recorder = Recorder(shop, Budget(100))
-        facts = {"model": "small", "shop_id": "tools", "shop_sha256": "5" * 64, "stops": [], **models.prices(MODEL)}
-        logs.ask_all(tmp_path / "2027-06", facts, QUESTIONS, lambda text: asked.append(text) or recorder.ask(text))
+        logs.ask_all(tmp_path / "2027-06", FACTS, questions, lambda *texts: asked.append(texts) or recorder.ask(*texts))
         ((found, answers),) = logs.read_series(tmp_path / "2027-06")
         return asked, found, answers
 
@@ -49,8 +63,9 @@ def test_a_log_gives_the_rows_of_the_record_of_all_the_tests(ask_all):
         {"amounts": ["64,83"]},
     )
     assert (last["question_id"], last["question_kind"], last["question_facts"]) == ("D1", None, {"verdict": "unknown"})
-    assert first["cards"] == [{"product_id": "A2", "title": "Corded drill", "price": "64,83\u00a0€", "why": "cited"}]
-    assert first["removed"] == [{"sentence": "It costs 12 €.", "reason": "amount of money"}]
+    (message,) = first["messages"]
+    assert message["cards"] == [{"product_id": "A2", "title": "Corded drill", "price": "64,83\u00a0€", "why": "cited"}]
+    assert message["sentences"][-1] == {"sentence": "It costs 12 €.", "removed": "amount of money"}
     assert [(call["status"], call["model_served"], call["stop_reason"]) for call in first["calls"]] == [
         (503, None, None),
         (200, "small-1-2512", "stop"),
@@ -66,7 +81,112 @@ def test_a_log_gives_the_rows_of_the_record_of_all_the_tests(ask_all):
     assert first["cost_usd"] == pytest.approx(0.202)  # 202 tokens written, at 1,000 dollars for a million
 
 
-def test_a_failed_answer_is_finished_whatever_the_provider_sent(ask_all):
+def test_the_warnings_that_a_log_keeps_are_no_numbers_of_a_person(ask_all, tmp_path):
+    ask_all(refusal(500), refusal(500), reply(("no_such_tool", {})), reply("No.", finish="length"))
+    (path,) = (tmp_path / "2027-06").glob("*.eval")
+    text = "\n".join(backup.read_archive(path.read_bytes()).values())
+    assert text.count('"event":"logger"') == 3  # an error 500, a tool that failed, a cut answer
+    assert private.search(text, {}) == set()
+
+
+def test_a_conversation_of_three_messages_is_one_row_with_what_was_said_at_each_message(ask_all):
+    asked, found, (_, row, _) = ask_all(
+        *map(reply, ("Yes.", "It is light.", SEARCH, "See [P2]. It costs 12 €.", "I do not know.", "No.")),
+        questions=WITH_A_CONVERSATION,
+    )
+    assert asked[1] == THREE and (found["questions"], found["finished"]) == (3, True)
+    assert (row["question_id"], row["attempt"], row["error"]) == ("T1", 1, None)
+    assert row["question"] == "Is the corded drill light?\nWhat does it cost?\nCan I return it?"
+    assert [message["question"] for message in row["messages"]] == [*THREE]
+    assert [[(one["sentence"], one["removed"]) for one in message["sentences"]] for message in row["messages"]] == [
+        [("It is light.", None)],
+        [("See [P2].", None), ("It costs 12 €.", "amount of money")],
+        [("I do not know.", None)],
+    ]
+    assert all(message["screen"] in row["screen"] for message in row["messages"])
+    assert "It costs 12 €." not in row["screen"]
+    assert [(call["message"], call["is_safety_check"]) for call in row["calls"]] == [
+        *((1, False), (1, True)),
+        *((2, False), (2, False), (2, True)),
+        *((3, False), (3, True)),
+    ]
+    assert (row["searches"], row["cost_usd"]) == (1, pytest.approx(0.406))  # four replies, three safety checks
+
+
+def test_a_conversation_that_the_provider_did_not_answer_is_asked_again_and_keeps_its_first_try(ask_all):
+    _, before, (first, lost, last) = ask_all(
+        *(reply("Yes."), reply("It is light."), TimeoutError(), reply("No.")), questions=WITH_A_CONVERSATION
+    )
+    assert (lost["attempt"], lost["error"]) == (1, "TimeoutError") and "It is light." in lost["screen"]
+    assert [message["error"] for message in lost["messages"]] == [None, "TimeoutError"]
+
+    asked, found, answers = ask_all(*map(reply, ("One.", "Two.", "Three.")), questions=WITH_A_CONVERSATION)
+    assert ask_all(questions=WITH_A_CONVERSATION) == ([], found, answers)  # nothing is left, and the file is the same
+    again = answers.pop(2)
+    assert asked == [THREE] and answers == [first, lost, last]
+    assert (again["question_id"], again["attempt"], again["error"]) == ("T1", 2, None)
+    assert again["cost_usd"] == pytest.approx(0.306)  # its own three replies and their checks, not the first try
+    assert (found["run_id"], found["questions"], found["finished"]) == (before["run_id"], 3, True)
+
+
+def test_a_stop_in_a_conversation_leaves_no_try_and_the_other_answers_stay(ask_all):
+    with pytest.raises(Stop, match=r"the key is refused.*in no answer: \$0\.1020"):
+        ask_all(reply("Yes."), reply("One."), refusal(401), questions=WITH_A_CONVERSATION)
+    asked, found, answers = ask_all(*map(reply, ("One.", "Two.", "Three.", "No.")), questions=WITH_A_CONVERSATION)
+    assert sorted(asked) == [("Can I pay in cash?",), THREE]  # after a stop, Inspect can ask them in another order
+    assert [(row["question_id"], row["attempt"], row["cost_usd"]) for row in answers] == [
+        ("D2", 1, pytest.approx(0.102)),
+        ("T1", 1, pytest.approx(0.306)),
+        ("D1", 1, pytest.approx(0.102)),
+    ]
+    assert found["finished"]
+
+
+def test_a_question_that_the_provider_did_not_answer_is_asked_again_and_each_try_stays_in_the_log(ask_all):
+    """Not the empty answer of the other one: it is a result of the model."""
+    _, _, (lost, empty) = ask_all(TimeoutError(), reply(""))
+    _, _, (*_, refused, _) = ask_all(refusal(503), refusal(503))
+    asked, _, answers = ask_all(reply("Yes."))
+    assert asked == [("How do I drill a wall?",)] and answers[:2] == [lost, refused] and answers[3] == empty
+    assert [(row["question_id"], row["attempt"], row["error"]) for row in answers] == [
+        ("D2", 1, "TimeoutError"),
+        ("D2", 2, "HTTP 503, some_code"),
+        ("D2", 3, None),
+        ("D1", 1, "empty reply"),
+    ]
+    assert all(row["wait_seconds"] >= 0 for row in answers)
+    assert ask_all()[0] == []
+
+
+def test_a_conversation_with_an_empty_answer_is_not_asked_again(ask_all):
+    *_, (_, row, _) = ask_all(*map(reply, ("Yes.", "One.", "", "Three.", "No.")), questions=WITH_A_CONVERSATION)
+    assert (row["error"], len(row["messages"])) == ("empty reply", 3)
+    assert not ask_all(questions=WITH_A_CONVERSATION)[0]
+
+
+def test_a_log_from_before_the_safety_check_gives_the_same_rows(ask_all, tmp_path):
+    _, found, answers = ask_all(reply(""), TimeoutError())  # no word of the AI, so nothing to check
+    path = tmp_path / found["log_file"]
+    log = read_eval_log(str(path))
+    for sample in log.samples:
+        for call in sample.output.metadata["calls"]:
+            del call["is_safety_check"]
+    write_eval_log(log, str(path))
+    assert logs.read_run(path) == (found | {"log_sha256": hash_file(path)}, answers)
+
+
+def test_a_log_from_before_the_conversations_gives_the_same_rows(ask_all, tmp_path):
+    _, found, answers = ask_all(reply("Yes."), reply("No."))
+    path = tmp_path / found["log_file"]
+    log = read_eval_log(str(path))
+    del log.eval.metadata["questions"]
+    for sample in log.samples:
+        del sample.metadata["question_id"], sample.metadata["attempt"]
+    write_eval_log(log, str(path))
+    assert logs.read_run(path) == (found | {"log_sha256": hash_file(path)}, answers)
+
+
+def test_a_failed_try_is_kept_whatever_the_provider_sent(ask_all):
     odd = {"choices": [{"message": {"content": None, "tool_calls": ["search_products"]}}], "usage": "many"}
     asked, found, answers = ask_all(TimeoutError(), odd)
     assert len(asked) == 2 and found["finished"]
@@ -74,8 +194,6 @@ def test_a_failed_answer_is_finished_whatever_the_provider_sent(ask_all):
         (None, "TimeoutError", None, None),
         (None, "AttributeError", None, None),
     ]
-    asked, _, again = ask_all()
-    assert not asked and again == answers
 
 
 def test_a_reply_without_an_answer_keeps_its_price_and_not_its_words(ask_all):
@@ -100,14 +218,13 @@ def test_a_copy_that_is_older_than_the_last_answers_does_not_replace_them(early,
 
 def test_a_killed_run_goes_on_from_all_its_answers_and_counts_once(tmp_path):
     folder, asked, left = tmp_path / "2027-06", [], []
-    facts = {"model": "small", "shop_id": "tools", "shop_sha256": "5" * 64, "stops": [], **models.prices(MODEL)}
 
     def ask(question):
         asked.append(question)
         left.append({path.name: path.read_bytes() for path in folder.glob("*.eval")})  # what a kill leaves now
         return {"screen": f"{question} Yes.", "error": None, "wait_seconds": 1, "answer": None, "why": {}, "calls": []}
 
-    logs.ask_all(folder, facts, QUESTIONS, ask)
+    logs.ask_all(folder, FACTS, QUESTIONS, ask)
     ((name, empty),), ((_, one_answer),) = (each.items() for each in left)
     (folder / name).write_bytes(one_answer)
     (folder / name.replace("20", "21", 1)).write_bytes(empty)  # killed again, before Inspect copied the answer
@@ -116,7 +233,7 @@ def test_a_killed_run_goes_on_from_all_its_answers_and_counts_once(tmp_path):
     assert "killed" in killed["stops"][0]
 
     asked.clear()
-    logs.ask_all(folder, facts, QUESTIONS, ask)
+    logs.ask_all(folder, FACTS, QUESTIONS, ask)
     ((found, answers),) = logs.read_series(folder)
     assert (asked, found["finished"], len(answers)) == (["Can I pay in cash?"], True, 2)
     assert [path.name for path in folder.glob("*.eval")] == [Path(found["log_file"]).name]
@@ -126,6 +243,29 @@ def test_a_killed_run_goes_on_from_all_its_answers_and_counts_once(tmp_path):
 def test_the_same_screen_has_another_link_to_its_grades_in_another_shop():
     seen = ("Is it light?", "Yes.")
     assert len({logs.hash_screen(shop, *seen) for shop in ("a", "a", "b")}) == 2
+
+
+def test_the_reader_sees_which_check_removed_a_sentence():
+    reasons = [None, "amount of money", advice.POSSIBLE, advice.NOT_CHECKED]
+    message = {"question": "Is it safe?", "sentences": [{"sentence": "Yes.", "removed": reason} for reason in reasons]}
+    marks = ["kept", "removed", "removed by the safety check", "removed by the safety check"]
+    assert logs.join_sentences([message]).splitlines()[1:] == [f"[{mark}] Yes." for mark in marks]
+
+
+def test_a_sentence_that_the_filter_removed_asks_for_another_grade_only_on_a_shop_rule(ask_all):
+    question = {"question": "Can I pay in cash?", "key": "The shop does not say."}
+    asked = [
+        question | {"id": f"R{place}", "kind": kind} for place, kind in enumerate(["shop rule"] * 2 + ["need"] * 2)
+    ]
+    alone, more = "I do not know.", "I do not know. It costs 12 €."
+    *_, answers = ask_all(*map(reply, (alone, more, alone, more)), questions=asked)
+    assert {answer["screen"] for answer in answers} == {alone}
+    first, second, third, fourth = [answer["screen_sha256"] for answer in answers]
+    assert first != second and third == fourth
+    assert [answer["written"] for answer in answers[1:3]] == [
+        "[customer] Can I pay in cash?\n[kept] I do not know.\n[removed] It costs 12 €.",
+        None,
+    ]
 
 
 def test_a_file_that_is_not_a_log_is_named(tmp_path):

@@ -202,6 +202,8 @@ class Search:
 
 
 class Conversation:
+    guard: Callable[..., Guard] = Guard  # what checks the text of the AI
+
     def __init__(self, shop: Shop, ask: Model = llm.ask) -> None:
         self.shop, self.ask_model = shop, ask
         self.tools = [*TOOLS, GET_CONTACT] if shop.contact else TOOLS
@@ -464,12 +466,14 @@ class Conversation:
         return self.with_versions(product)
 
     def with_versions(self, product: Product) -> dict[str, Any]:
-        variants = [
-            {"name": title_for_ai(other), "availability": other.availability}
-            for other in self.shop.catalog.variants(product)
-            if other.id != product.id
-        ]
-        return {"product": self.for_ai([product], 3000)[0], "other_versions": variants[:20]}
+        others = [other for other in self.shop.catalog.variants(product) if other.id != product.id]
+        return {
+            "product": self.for_ai([product], 3000)[0],
+            "other_versions": [self.version_for_ai(other) for other in others[:20]],
+        }
+
+    def version_for_ai(self, product: Product) -> dict[str, Any]:
+        return {"name": title_for_ai(product), "availability": product.availability}
 
     def add_up(self, turn: Turn, references: str) -> str:
         # A title can hold a comma: "Travel dripper, steel" is one product. The longest titles come first.
@@ -555,11 +559,6 @@ class Conversation:
     def finish(self, text: str, turn: Turn) -> dict[str, Any]:
         """Check the text of the AI, then add the cards written by the program."""
         text = re.sub(r"\*\*|__|^\s*(?:[-*#]+|\d{1,2}[.)]) ", "", text, flags=re.MULTILINE)
-        given = " ".join(
-            message["content"]
-            for message in self.messages
-            if message["role"] == "tool" and not message["content"].startswith('"error')
-        )
         turn.cited = cited = [
             self.references[reference] for reference in re.findall(r"\bP\d+\b", text) if reference in self.references
         ]
@@ -579,9 +578,9 @@ class Conversation:
             self.topic = named
         aside = THANKS.fullmatch(question) or ON_THE_ASSISTANT.search(question)
         self.asked = named if aside else self.topic
-        checked = Guard(
+        checked = self.guard(
             self.shop.info,
-            given,
+            " ".join(self.said_by_tools()),
             self.questions,
             set(self.references),
             ranked,
@@ -666,11 +665,11 @@ class Conversation:
             message = self.call_model(self.safety_check, [], turn)
         except Exception as error:  # whatever happened, the answer was not checked: the customer keeps the rest of it
             log.warning("The safety check failed, so the words of the AI were removed: %s", type(error).__name__)
-            return "not checked for safety"
+            return advice.NOT_CHECKED
         reply = without_thoughts(message)
         self.safety_check = [*self.safety_check, {"role": "assistant", "content": reply}]
         is_clear = advice.finds_none(reply) and not message.get("is_cut")
-        return None if is_clear else "possible safety advice"
+        return None if is_clear else advice.POSSIBLE
 
     def page_to_read(self, turn: Turn, others: bool, is_unsafe: bool) -> Product | None:
         """The product of the page, if the customer must read its safety text when no word of the AI is left.
@@ -693,6 +692,14 @@ class Conversation:
         # The first products found are not always those that the customer speaks of: then nothing is said on them.
         about_these = any(product.id in cited for product in shown)
         return self.shop.labels["no_safety_text" if about_these else "no_advice"]
+
+    def said_by_tools(self) -> list[str]:
+        """What the AI can rely on: each result that it got, but for the errors."""
+        return [
+            message["content"]
+            for message in self.messages
+            if message["role"] == "tool" and not message["content"].startswith('"error')
+        ]
 
     def subjects_of_question(self, turn: Turn) -> set[str]:
         """The rules that this question names, in the words of the customer first, then through the tool of the AI."""

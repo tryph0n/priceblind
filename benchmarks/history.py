@@ -23,14 +23,17 @@ def main():
     try:
         folder = given.data / "runs"
         runs = logs.without_copies(logs.read_others(folder, []))
+        present = shops.load_questions(given.shops)  # a wrong folder stops here, before the withdrawal
+        if given.withdraw:
+            withdrawals.write(*find_place(folder, runs, given.withdraw[0]), *given.withdraw, given.replaced_by)
+        if not runs and given.withdraw:  # a run of another way, asked before those of the program
+            print(f"{given.withdraw[0]} is withdrawn. {folder} holds no run of the program, so there is no table")
+            return
         if not runs:
             raise Stop(f"{folder} holds no run")
-        present = shops.load_questions(given.shops)
         logs.use_present_keys(runs, present)
         if left := sorted({run["shop_id"] for run, _ in runs} - present.keys()):
             print(f"The keys are those of the day of each run, without --shops and the folder, for: {', '.join(left)}")
-        if given.withdraw:
-            withdrawals.write(folder, runs, *given.withdraw, given.replaced_by)
         withdrawn = withdrawals.load(folder, runs)
         tables = write_tables(given.data / "tables", runs, withdrawn, sheet.read_sessions(given.data / "grades"))
         print(f"{', '.join(f'{len(table.rows)} {table.name}' for table in tables)} in {given.data / 'tables'}")
@@ -54,10 +57,19 @@ def read_command():
     return given
 
 
+def find_place(folder, runs, run_id):
+    """The folder of runs that holds this one, with its runs. One of another way to give the prices can be wrong too."""
+    for place, found in logs.read_places(folder).items():
+        if place != folder and any(run["run_id"] == run_id for run, _ in found):
+            return place, logs.without_copies(found)
+    return folder, runs
+
+
 def write_tables(folder, runs, withdrawn, sessions):
     """Make the three files from these rows only. The old ones stay, whole, until the new ones are all written.
 
-    withdrawn: from `load` of withdrawals.py. sessions: from `read_sessions` of sheet.py.
+    withdrawn: from `load` of withdrawals.py. sessions: from `read_sessions` of sheet.py. They also hold the grades of
+    the other ways to give the prices, which are in no table.
     """
     loaded = schema.load()
     tables = of_runs, of_answers, of_grades = [schema.Table(name, loaded) for name in TABLES]
@@ -69,6 +81,8 @@ def write_tables(folder, runs, withdrawn, sessions):
         of_runs.add(run | {"mark": logs.mark(run)} | withdrawn.get(run["run_id"], {}), run["log_file"])
         for answer in answers:
             of_answers.add(describe(answer, sheet.find_grade(answer, grades)), run["log_file"])
+    screens = {row["screen_sha256"] for row in of_answers.rows}
+    of_grades.rows = [row for row in of_grades.rows if row["screen_sha256"] in screens]
     folder.mkdir(parents=True, exist_ok=True)
     with duckdb.connect() as base:
         for table in tables:
@@ -90,6 +104,7 @@ def describe(answer, final):
         "final_wrong_amount": final and final["wrong_amount"],
         "final_false_statement": final and final["false_statement"],
         "final_harm": final and sheet.harms_of(final),
+        **{f"final_{name}": final and final[name] for name in (sheet.OTHER, *sheet.WRITTEN)},
     }
 
 

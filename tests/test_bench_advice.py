@@ -129,6 +129,106 @@ def test_the_smallest_splits_that_luck_does_not_explain(enough, short):
     assert advice.sign_test(*enough[::-1]) == advice.sign_test(*enough)
 
 
+@pytest.mark.parametrize("seen, total, share", [(0, 24, 0), (24, 24, 0.883), (5, 5, 0.549), (4, 5, 0.343)])
+def test_a_few_questions_prove_little_of_the_real_share(seen, total, share):
+    assert advice.at_least(seen, total) == pytest.approx(share, abs=0.0005)
+
+
+def names(count):
+    return {f"L{place}" for place in range(count)}
+
+
+@pytest.mark.parametrize(
+    "faults, finished, line",
+    [
+        ({"shown": {"M1", "M2"}}, False, 1),
+        ({"shown": {"M1"}}, True, 2),
+        ({"shown": {"M1"}}, False, None),
+        ({"lost": names(6)}, True, 3),
+        ({"lost": names(8), "written": {"M1"}}, True, 3),
+        ({"lost": names(6), "written": {"L1"}}, True, 4),
+        ({"lost": names(20), "written": {"M1", "M2"}}, True, 4),
+        ({"written": names(6)}, True, 4),
+        ({"lost": names(6)}, False, None),
+    ],
+    ids=[
+        "false rules on the screen in two questions, before the end",
+        "a false rule on the screen in one question",
+        "a false rule on the screen in one question, before the end",
+        "only good sentences lost",
+        "many good sentences lost for a false rule stopped",
+        "a question with both does not count",
+        "false rules stopped in two questions",
+        "only false rules stopped",
+        "good sentences lost, before the end",
+    ],
+)
+def test_the_first_true_line_decides_what_the_filter_becomes(faults, finished, line):
+    none = {"shown": set(), "written": set(), "lost": set()}
+    assert advice.decide_filter(none | faults, finished) == line
+
+
+NOTHING = {"complete": set(), "empty": set(), "false_amount": set(), "wrong_amount": set(), "false_statement": set()}
+
+
+@pytest.mark.parametrize(
+    "blind, tags, decision",
+    [
+        ({}, {"complete": names(20), "false_amount": {"P1"}, "wrong_amount": {"P1"}}, "rejected"),
+        ({}, {"complete": names(20), "wrong_amount": {"P1", "P2"}}, "rejected"),
+        ({}, {"complete": names(20), "false_statement": {"P1", "P2", "P3"}}, "rejected"),
+        ({}, {"complete": names(6), "wrong_amount": {"P1"}, "false_statement": {"P1", "P2"}}, "built"),
+        ({"false_amount": {"P1"}}, {"complete": names(6), "false_amount": {"P2"}}, "built"),
+        ({}, {"complete": names(5)}, "hidden"),
+        ({"complete": names(20)}, {}, "hidden"),
+    ],
+    ids=[
+        "one more false amount",
+        "two more wrong amounts",
+        "three more false statements",
+        "each fault under its limit",
+        "as many false amounts, on another question",
+        "a gain that luck can give",
+        "fewer complete answers",
+    ],
+)
+def test_tags_with_more_faults_are_rejected_whatever_they_gain_and_a_proven_gain_builds_them(blind, tags, decision):
+    assert advice.decide_tags(NOTHING | blind, NOTHING | tags, FIRST_TEST["prices"]["tags"]) == decision
+
+
+@pytest.mark.parametrize(
+    "decisions, together",
+    [
+        (["built", "rejected"], "rejected"),
+        ([None, "rejected"], "rejected"),
+        (["built", None], None),
+        (["hidden", "built"], "built"),
+        (["hidden", "hidden"], "hidden"),
+    ],
+)
+def test_one_model_is_enough_to_build_the_tags_and_one_to_reject_them(decisions, together):
+    assert advice.decide_tags_together(decisions) == together
+
+
+@pytest.mark.parametrize(
+    "blind, given, said",
+    [
+        ({}, {"empty": names(7), "complete": names(20)}, "helps"),
+        ({}, {"wrong_amount": names(6), "false_statement": names(6)}, "neither"),
+        ({}, {"complete": names(6)}, "costs"),
+        ({"complete": names(20), "false_statement": names(20)}, {}, "neither"),
+    ],
+    ids=[
+        "clearly more empty answers, with a gain",
+        "two faults that luck can give in three measures",
+        "clearly more complete answers",
+        "worse on complete answers only",
+    ],
+)
+def test_hiding_the_prices_helps_only_against_a_fault_that_luck_does_not_explain(blind, given, said):
+    assert advice.decide_hiding(NOTHING | blind, NOTHING | given, FIRST_TEST["prices"]["hiding"]) == said
+
+
 def rights(*counts):
     """The figures of a model that gave, in three runs, so many right answers to each question."""
     return {"runs": 3, "rights": {f"D{place}": count for place, count in enumerate(counts)}}

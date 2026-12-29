@@ -11,35 +11,19 @@ import os
 import sys
 import time
 
+from benchmarks import ways
 from priceblind import assistant
 from priceblind.cli import DEMO
 from priceblind.shop import Shop
 
-BLIND = assistant.RULES[assistant.RULES.index("- You are not told") : assistant.RULES.index('- The "facts"')]
-TOLD_RULES = assistant.RULES.replace(
-    BLIND,
-    """- The results give the exact prices, totals and delivery costs. Copy them exactly and never invent an amount.
-- You cannot grant a discount, offer a gift or match another shop. Say so if the customer asks.
-""",
-)
 
-
-class ToldConversation(assistant.Conversation):
+class ToldConversation(ways.Priced):
     """The same assistant with prices in the results and no check of the answer."""
 
-    def __init__(self, shop):
-        super().__init__(shop)
-        self.messages[0]["content"] = TOLD_RULES.format(
-            name=shop.name, categories=", ".join(shop.catalog.categories()[:40]), info=shop.info
-        )
-
-    def for_ai(self, products, length):
-        seen = super().for_ai(products, length)
-        for line, product in zip(seen, products, strict=True):
-            line["price"] = self.shop.price_label(product)
-            if product.price != product.regular_price:
-                line["price_before_sale"] = self.shop.write_price(product.regular_price)
-        return seen
+    on_prices = """- The results give the exact prices, totals and delivery costs. Copy them exactly and never invent an
+  amount.
+- You cannot grant a discount, offer a gift or match another shop. Say so if the customer asks.
+"""
 
     def delivery(self, turn):
         options = super().delivery(turn)

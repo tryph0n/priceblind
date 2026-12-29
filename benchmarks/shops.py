@@ -10,8 +10,14 @@ from priceblind.shop import Shop
 
 HERE = Path(__file__).parent
 GARDEN = HERE / "garden_shop"  # the reference shop: the one of the public figures
-QUESTION = {"id": str, "question": str, "key": str, "kind": str, "amounts": list, "facts": dict}
-NEEDED = {"id", "question", "key"}
+QUESTION = {"id": str, "question": str, "messages": list, "key": str, "kind": str, "amounts": list, "facts": dict}
+NEEDED, ONE_OF = {"id", "key"}, {"question", "messages"}
+# The plan of a test: each question alone in a new conversation, or also conversations of several messages. A new plan,
+# a new number.
+ALONE, IN_CONVERSATIONS = "single-questions 1", "conversations 1"
+# The `kind` of a question on a rule of the shop. Its answers are read with what the filter removed, and have more
+# grades: the last part of grading_rule.md.
+ON_RULES = "shop rule"
 ABOUT = {"shop_type": "what it sells", "catalog_source": "where its catalogue comes from"}
 NOT_ON_THE_SCREEN = {"catalog", "model", "log", "max_questions_per_day"}
 
@@ -33,6 +39,7 @@ class ShopFolder:
             "shop_source": "code" if self.path.is_relative_to(HERE) else "private",
             "shop_language": shop.settings.get("language", "en"),
             "shop_products": len(shop.catalog.products),
+            "protocol": IN_CONVERSATIONS if any("messages" in line for line in self.questions) else ALONE,
             **dict.fromkeys(ABOUT),  # only a person knows these: the same .tsv comes from more than one program
             **(read(about, parse_about) if about.exists() else {}),
         }
@@ -57,18 +64,37 @@ def load_questions(folders):
 
 
 def parse_questions(path):
+    """The lines of questions.json. The one of a conversation has `messages`, and here also its words in `question`."""
     questions = json.loads(path.read_bytes())
     for line in questions:
         shown = json.dumps(line, ensure_ascii=False)
-        if not isinstance(line, dict) or not NEEDED <= line.keys() <= QUESTION.keys():
-            raise ValueError(f"a question has id, question, key, and if needed kind, amounts, facts, not {shown}")
+        if not isinstance(line, dict) or not NEEDED <= line.keys() <= QUESTION.keys() or len(ONE_OF & line.keys()) != 1:
+            raise ValueError(
+                "a question has id, question, key, and if needed kind, amounts, facts. A conversation has messages in"
+                f" place of question. Not {shown}"
+            )
         if not all(isinstance(value, QUESTION[name]) for name, value in line.items()):
             raise ValueError(f"a value is not of the right kind in {shown}")
         if not all(isinstance(amount, str) for amount in line.get("amounts", [])):
             raise ValueError(f'an amount is written between quotes, as on the screen, like "24,90", not {shown}')
+        if "messages" in line and not (line["messages"] and all(map(is_one_line, line["messages"]))):
+            raise ValueError(f"messages holds what the customer types, each message a text on one line, not {shown}")
     if not questions or len({line["id"] for line in questions}) < len(questions):
         raise ValueError("it needs at least one question, and each one its own id")
-    return questions
+    return [line | {"question": words_of(line)} for line in questions]
+
+
+def is_one_line(message):
+    return isinstance(message, str) and message.strip() != "" and message.splitlines() == [message]
+
+
+def words_of(line):
+    """What names this line in all the results: its question, or its messages, one on each line."""
+    return join_messages(line["messages"]) if "messages" in line else line["question"]
+
+
+def join_messages(messages):
+    return "\n".join(messages)
 
 
 def parse_about(path):

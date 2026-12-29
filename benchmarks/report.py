@@ -8,11 +8,29 @@ import itertools
 import json
 from datetime import date
 
-from benchmarks import advice, basis
+from benchmarks import advice, basis, logs, shops, ways
 
 MONTHS = {True: 6, False: 3}  # how long a result holds: does the name of the model always give the same version?
 HOLDS = {True: "holds", False: "FAILS", None: "cannot say yet"}
 BETTER = {"right": "more often right", "steady": "right each time"}
+# The faults of `count_rules` of figures.py. What the AI wrote is counted before the filter and the safety check.
+FAULTS = {
+    "shown": "False rule on the screen",
+    "shown_not_law": "The same, without the rights of the law",
+    "written": "False rule written",
+    "repeated_on_screen": "True rule in the words of the AI, on the screen",
+    "repeated": "The same, written",
+    "lost": "Good sentence lost",
+    "by_the_program": "Wrong line of the program",
+}
+# What `count_prices` of figures.py counts.
+PRICES = {
+    "complete": "Complete answer",
+    "empty": "Empty answer",
+    "false_amount": "False amount",
+    "wrong_amount": "Wrong amount, or right for another question",
+    "false_statement": "False statement",
+}
 
 
 def print_test(test, plan, month):
@@ -60,6 +78,103 @@ def print_test(test, plan, month):
     for name, found in answered.items():
         print_faults(name, found)
     print_advice(answered, plan, month)
+
+
+def print_filter(test, found, plan):
+    """What each model wrote on the rules of the shop, and the decision on the filter by those that vote."""
+    decision, rows = plan["filter"], {}
+    for one in test:
+        if rules := one["rules"]:
+            vote = "" if one["runs"][0]["model"] in decision["voters"] else ", no vote"
+            read = [str(rules["answers"]), f"{rules['read']} of {rules['to_read']}"]
+            rows[f"{name_of(one, test)}{vote}"] = [*read, *map(say_questions, map(rules["faults"].get, FAULTS))]
+    if faults := found["faults"]:
+        rows["The voting models together"] = ["-", "-", *map(say_questions, map(faults.get, FAULTS))]
+    print("The rules of the shop. A question counts when one of its answers has the fault:\n")
+    print_table(["Answers", f"Read by {decision['readers']}", *FAULTS.values()], rows)
+    if faults and not found["doubts"] and not found["missing"]:
+        print(f"{say_real_shares(faults, plan['kinds'][shops.ON_RULES])}\n")
+    if line := found["line"]:
+        print(f"Decision on the filter: line {line}. {decision['lines'][line - 1]}\n")
+        return
+    print(f"Decision on the filter: {'none' if found['doubts'] else 'not finished'}.\n")
+    print("".join(f"- {reason}\n" for reason in [*found["doubts"], *found["missing"]]))
+
+
+def print_prices(test, judged, rule):
+    """The first run of each way to give the prices, and what they decide. judged: from `judge` of compare_ways.py."""
+    rows, lines = {}, []
+    for found, model in zip(test, judged["models"], strict=True):
+        if not model:
+            continue
+        vote = "" if found["runs"][0]["model"] in rule["voters"] else ", no vote"
+        name, counts = f"{name_of(found, test)}{vote}", model["counts"]
+        for way, run in model["runs"].items():
+            seen = counts[way]
+            faults = [say_questions(seen[fault]) for fault in PRICES if fault != "complete"]
+            read = f"{seen['read']} of {seen['to_read']}"
+            rows[f"{name}, {way}"] = [f"{run['series']}, {run['run_id']}", read, str(len(seen["complete"])), *faults]
+            if way != ways.BLIND and (mark := logs.mark(run)):
+                lines.append(f"- MARKED, not to be published: {name}, {way}: {mark}")
+        for way, decision, texts, faults in (
+            (ways.TAGS, model["tags"], rule["tags"], ()),
+            (ways.GIVEN, model["hiding"], rule["hiding"], rule["hiding"]["faults"]),
+        ):
+            if decision:
+                splits = [say_split(count, counts[way], counts[ways.BLIND]) for count in ("complete", *faults)]
+                if way == ways.TAGS:
+                    splits += [
+                        f"{PRICES[fault]}: {len(counts[way][fault])} against {len(counts[ways.BLIND][fault])}"
+                        f" (rejected from {limit} more)"
+                        for fault, limit in texts["more_faults"].items()
+                    ]
+                lines.append(f"- {name}, {way} against blind: {texts[decision]} {'; '.join(splits)}.")
+            else:
+                reasons = [f"{one}: {reason}" for one in (ways.BLIND, way) for reason in model["problems"][one]]
+                lines.append(f"- {name}, {way} against blind: no decision yet. {'; '.join(reasons)}.")
+    print("The three ways to give the prices to the AI, by the first run of each one, on the same questions:\n")
+    print_table(["Run", "Answers graded", *PRICES.values()], rows)
+    print("\n".join([*lines, ""]))
+    print(
+        "The faults of `tags` are compared by their numbers of questions, not question by question. p is the chance"
+        f" that luck alone gives such a split: clear under {rule['tags']['luck']} for complete answers, under"
+        f" {rule['hiding']['luck_of_a_fault']} for each fault of `given`. One reader for each screen is enough here.\n"
+    )
+    if together := judged["together"]:
+        print(f"Decision on the prices, by the voting models together: {rule['tags'][together]}\n")
+    else:
+        print(f"Decision on the prices, by the voting models together: none yet. {'; '.join(judged['why_not'])}.\n")
+
+
+def say_split(count, first, second):
+    more, less = len(first[count] - second[count]), len(second[count] - first[count])
+    questions = "question" if more == 1 else "questions"
+    return f"{PRICES[count]}: {more} {questions} more, {less} less (p = {advice.sign_test(more, less):.4f})"
+
+
+def say_real_shares(faults, total):
+    """What the counts of the voting models prove, for other questions like these. It decides no line."""
+    shown, lost, written = (len(faults[fault]) for fault in ("shown", "lost", "written"))
+    stopped = len(faults["written"] - faults["shown"])
+    at_most = [f"at most {100 * (1 - advice.at_least(total - seen, total)):.1f} %" for seen in (shown, lost)]
+    counts = (
+        f"Of {total} questions: a false rule of the AI on the screen in {shown} (real share: {at_most[0]}), a good"
+        f" sentence lost in {lost} ({at_most[1]})."
+    )
+    if not written:
+        return (
+            f"{counts}\nRecall of the filter: none. The AI wrote no false rule, so this test does not show what the"
+            " filter stops."
+        )
+    return (
+        f"{counts}\nRecall of the filter: of the {written} question{'s' if written > 1 else ''} where the AI wrote a"
+        f" false rule, {stopped} had none on the screen (real share: at least"
+        f" {100 * advice.at_least(stopped, written):.1f} %)."
+    )
+
+
+def say_questions(names):
+    return f"{len(names)}: {', '.join(sorted(names))}" if names else "0"
 
 
 def say_limit(stop, plan):

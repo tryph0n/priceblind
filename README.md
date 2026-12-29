@@ -147,7 +147,7 @@ The most useful thing you can do is run `uv run priceblind check shop.toml` on a
 what broke](https://github.com/tryph0n/priceblind/issues), with the version that `uv run priceblind --version`
 prints. Real feeds are messier than demo shops.
 
-If you have a key for a paid model, [try it](benchmarks/README.md). One command asks 36 questions of a garden shop and
+If you have a key for a paid model, [try it](benchmarks/README.md). One command asks 60 questions of a garden shop and
 stops at the limit in dollars that you give. Then a person grades the answers, and `--page` writes the result in [the
 calculator](https://tryph0n.github.io/priceblind/calculateur.html) when the test is complete.
 

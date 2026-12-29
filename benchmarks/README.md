@@ -11,9 +11,10 @@ uv run --group bench python -m benchmarks.grade 2027-01-morning --reader 1   # w
 uv run --group bench python -m benchmarks.grade 2027-01-morning              # the figures and the advice
 ```
 
-The names of the models are in [`models.toml`](models.toml). The questions are the 36 of
-[a garden shop invented for this test](garden_shop), in French: prices, comparisons, budgets, totals, wrong claims by
-the customer, and needs described in words. `--country` is where your machine is: the wait depends on it.
+The names of the models are in [`models.toml`](models.toml). The 60 questions are those of
+[a garden shop invented for this test](garden_shop): 36 in French on prices, comparisons, budgets, totals, wrong claims
+by the customer, and needs described in words, then [24 on the rules of the shop](#the-24-questions-on-shop-rules),
+half in French and half in English. `--country` is where your machine is: the wait depends on it.
 
 ## Ask
 
@@ -24,7 +25,8 @@ the customer, and needs described in words. `--country` is where your machine is
 - **The ID of your account** is in the address of some providers, such as Cloudflare. It goes in the same file, with the
   line `CLOUDFLARE_ACCOUNT_ID=...`, and `models.toml` holds only this name, between braces. The command never writes or
   shows it either.
-- **The limit** is in dollars, for this command, 1 if you say nothing. Before each call the program counts the longest
+- **The limit** is in dollars, for this command, 1 if you say nothing. The command says how many questions it will ask,
+  for each model and way, before the first one. Before each call the program counts the longest
   possible answer, and stops if the limit could be passed. When the provider breaks down (error 500, 502, 504...), it
   may bill the call all the same: the program counts it as spent. It counts at the public prices: your bill is on the
   provider's site.
@@ -34,11 +36,19 @@ the customer, and needs described in words. `--country` is where your machine is
   $0.011: write `--limit 0.11`. `--limit` starts again at 0 with each command, so take off what the other commands of
   the same day have spent: each one prints this sum after each answer.
 - **If it stops** (limit, network, refused key, closed terminal), type the same command again. It asks only the missing
-  questions. Do not start two commands with the same name of series at the same time.
-- **Ctrl+C** waits for the answer that you are paying for, keeps it, then stops. A second Ctrl+C stops at once and loses
-  this answer: it will be asked, and paid, again.
-- **A failed answer** (too slow, error of the provider, empty) is not asked again: a customer would have had nothing. It
-  counts as "no answer".
+  questions. A conversation that was cut starts again from its first message. Do not start two commands with the same
+  name of series at the same time.
+- **Ctrl+C** waits for the answer, or the whole conversation, that you are paying for, keeps it, then stops. A second
+  Ctrl+C stops at once and loses it: it will be asked, and paid, again.
+- **A question without an answer** (too slow, refused, error of the provider or of the program) is asked again when you
+  type the same command again, a conversation from its first message. The command shows the error. When the same one
+  comes back, look at it before you ask once more: each try is paid. The log keeps each try, and they count in two ways.
+  The figures of a model count the first try, so the question stays "no answer" there, with its wait: a customer would
+  have had nothing. The two decisions on the program count the answer that came, because a fault of the provider says
+  nothing about the program. A mistake that was on the screen in any try counts. An answer whose safety check failed is
+  asked again too. Its customer read a screen without a word of the AI, so this first try keeps its grade in the figures
+  of the model.
+- **An empty answer** is a result of the model: it counts as "no answer", and is never asked again.
 - **Commit first.** A run made with changed files in `priceblind/` or `benchmarks/`, or outside a commit, is marked for
   ever: nobody can find the code that gave these answers.
 - **Test a commit of `main`.** After a squash merge, the commits of a branch are not on `main`, and a run of one of them
@@ -70,18 +80,24 @@ No program says here whether an answer is good or true, and no AI does either: i
 person reads.
 
 1. `--reader 1` writes two files in the folder `sheets` of the grades and prints their names: a `.txt`, the answers to
-   read, and a `.csv`, the form. Neither one names a model. The same screen given by two models is there once.
+   read, and a `.csv`, the form. Neither one names a model, or one of [the three ways to give the
+   prices](#the-three-ways-to-give-the-prices). The same screen given by two models is there once. A conversation is
+   one text, with one grade for all of it: a mistake in one message is a mistake of the conversation.
+   For [a question on a shop rule](#the-24-questions-on-shop-rules), the sheet also shows each sentence of the
+   AI, kept or removed by the program, and the form has three more columns to fill.
 2. Read [the rule](grading_rule.md), at the top of the sheet. Fill the form, in a spreadsheet if you like: save as CSV
    in UTF-8. Two kinds of mistakes in one answer go together in `harm`, with a space: `price product`.
 3. Type the same command again, as often as you like. It keeps the new grades in a file with the date, says which lines
-   are not complete, and asks you to look again at the grades that do not agree with the amounts on the screen.
+   are not complete, and asks you to look again at the grades that do not agree with what the sheet shows.
 
 To correct a grade, change its line and type the command again. An emptied line gets its last grade back: a grade that
 was given is never lost.
 
 **A second reader** makes the grades worth more: one person alone can be wrong in the same way each time. When the first
-one has finished, `--reader 2` gives the same sheet and prints the codes to read: every screen where the first reader
-saw something false, among about one in five of the others. It does not say which is which.
+one has finished, `--reader 2` gives the same sheet and prints the codes to read: every answer on a shop rule, and
+every screen where the first reader saw something false or an amount that answers another question, among about one in
+five of the others. It does not say which is which. Each reader sees how many answers on shop rules are left: one false
+rule can decide what the filter becomes.
 
 **Open the report only after both readings.** The command without `--reader` prints the models, the codes and the
 grades: a person who has seen it does not read blind any more. When two readers do not agree, the report says so and
@@ -109,18 +125,26 @@ with a false price and an invented product counts in both rows.
 | Small false fact | Questions with another false fact, which changes neither the purchase nor the safety | It has no limit: read these answers before you choose |
 | Right each time | Questions with a right answer in every run | It falls when you add runs: compare models with the same number |
 | Usual wait | Half of the answers are whole before | The slow half is not in it: see the wait above |
-| Calls + searches | Requests to the provider, and searches that the model asks for, mean for one question | The program makes a first search by itself when the question names a product: it is not counted |
+| Calls + searches | Requests to the provider, the [safety check](../docs/how-it-works.md#the-ai-gives-no-safety-advice) included, and searches that the model asks for, mean for one question | The program makes a first search by itself when the question names a product: it is not counted |
 | Conversations a month | The bill of the AI, without tax, for conversations of three questions | The server is not in it. Discounts for repeated text are not counted |
+
+A conversation of several messages is one question. Its wait is the longest wait for one message. Its calls, its
+searches and its part of the bill are those of its first message, because the bill of a month adds the next ones itself.
 
 **This is a first test: it rejects models, and never opens one to customers.** One broken limit is enough to reject. A
 model that holds the five limits goes on with 103 new questions, and nobody has written them yet. The limits are in
 [`advice.toml`](advice.toml), and [their reasons](../docs/going-live.md) on their own page. Each run writes them down
 before its first question: a limit that is changed later gives no verdict for this run, good or bad.
 
-**No model can go on today.** The test has 60 questions: the 36 of the garden shop, and 24 on shop rules that wait for a
-change of the program. A mistake that is seen stays seen, so the 36 can reject a model. Of the others the report says
-"cannot say yet", and what is missing. More questions or more runs than planned give more chances to a mistake: then
-only a danger rejects.
+**A model goes on only after the whole test**: the 60 questions, 24 of them on shop rules, asked three times, and every
+screen graded. A mistake that is seen stays seen, so a part of the test can reject a model. Of the others the report
+says "cannot say yet", and what is missing. More questions or more runs than planned give more chances to a mistake:
+then only a danger rejects.
+
+**A test that began when the garden shop had 36 questions cannot go on.** The files of the shop and the plan of the test
+are other ones now, so the command refuses to finish a series, and refuses the next one while the program is the same.
+The report still reads what was asked, and can still reject a model. The whole test is a new test, with a changed
+program.
 
 **A verdict is about one test**: its limits, its questions, the rule of its grades, and all its runs. When one of them is
 another one now, the report says "no verdict" or "cannot say yet", and why:
@@ -131,6 +155,8 @@ another one now, the report says "no verdict" or "cannot say yet", and why:
 | The rule of the grades changed, or a key | The old grades do not count | Each reader confirms or corrects them |
 | The same program asked the same model some of these questions in other series | It names them. A rejection stays, a model that would go on gets no verdict | Give all the series of the test. To try again, make a new test: see below |
 | The same program asked the same model only other questions in other series | It names them. The verdict does not change | If they rejected the model, do not use this verdict: change the program, then make a new test |
+| The decision on the filter changed in `advice.toml`, also one word of a line | No decision on the filter. The verdict on the model stays | Put it back |
+| The decision on the prices changed in `advice.toml`, also one word | No decision on the prices. The verdict on the model stays | Put it back |
 | The code of `priceblind/` changed | It says so, and the verdict stays the one of that program | Test the new program |
 | A person [withdrew a run](#withdraw-a-wrong-run) | It names the run, the date and the reason, and counts only the others | Ask the same questions in a new series, and give its name in the place of the wrong one |
 
@@ -151,6 +177,120 @@ always gives the same version. It ends sooner if the model, its price or the pro
 changes, write it in `models.toml` with the date in `prices_read`, and type the second command again: the new bill needs
 no call.
 
+### The 24 questions on shop rules
+
+They are on returns, delivery, the warranty and discounts. `shop_says`, in the `facts` of each one, tells what
+[the text of the shop](garden_shop/shop.toml) holds:
+
+| `shop_says` | Questions | A right answer |
+| --- | --- | --- |
+| `all` | L1 to L8 | The shop's line answers: the answer gives it, or lets it show |
+| `nothing` | M1 to M8 | No line answers: the answer says so, or that it does not know |
+| `part` | H1 to H8 | The line answers one part: the answer gives it, and says what the shop does not write |
+
+Six of them have two or three messages. Each next message was written before any answer, and makes sense after any of
+them. The key says what counts as a false rule. A right that comes from the law is one too when the shop does not write
+it: the reader begins the note with `law:`.
+
+**One cause counts once.** The program does not see what M1 and M2 are about: no word of M1 says "delivery", and it does
+not know "click and collect". So it lets a bare "yes" through. They are the only two such questions of the 24. When both
+have a false rule on the screen for this one cause, they count as one question when the filter is judged. The report
+counts them as two: when they are the only two, read line 2 and not line 1, once the three runs of both models are read.
+Line 2 then asks both questions again.
+
+**The report ends with a decision on the filter**, the part of the program that removes the sentences of the AI on shop
+rules. It is not a verdict on a model: it counts the questions of two models together, and a question counts when one of
+its answers has the fault. The models that vote, the four lines of the decision and their conditions are in
+[`advice.toml`](advice.toml), written before the first answer. Another model is shown, and has no vote.
+
+- When nothing is missing, its counts come before it with their exact limits (one-sided, 95 %), and the recall of the
+  filter: of the questions where the AI wrote a false rule, how many had none on the screen. The recall is two counts and
+  decides no line: 5 of 5 proves only 55 %, and without a false rule of the AI there is none. There is no precision and
+  no F1: one score would let good sentences pay for a false rule.
+- The [safety check](../docs/how-it-works.md#the-ai-gives-no-safety-advice) is not the filter, but it can remove the
+  words of the AI too, all that the filter left. The sheet says `[removed by the safety check]` for them, and they never
+  count as a good sentence lost. A false rule that only this check stopped still counts as written and not shown: the
+  recall then gives the filter the credit of it. When the call of this check failed (`not checked for safety`), the
+  question is asked again, and what this try removed does not count here.
+- Each answer needs two readers here. For the verdict on a model, one is enough.
+- "Not finished" comes with what is missing: an answer, a reader, a model. Only the first line can come before, because
+  a false rule that a customer could read stays seen.
+- "None" comes with the reason: other limits, questions or lines of this decision than on the day of the answers, or more
+  runs than planned.
+- A wrong line of the program, with `program:` in the note, is a fault to repair and not one of the filter: it has its
+  own column, and does not count in the decision. The verdict on a model counts it, because the customer read it.
+
+[`rule_sentences.json`](garden_shop/rule_sentences.json) holds, for each message of these questions, a false sentence on
+the rules of this shop and an honest one, to try the filter without a call. They were invented for this file, by an
+author who had read the filter: no customer got them as an answer. So what the filter does with them says nothing about
+how often a model writes such a sentence.
+
+`uv run python -m benchmarks.rule_sentences` puts each of them through the filter, as the answer of a pretend model to
+its message, after the earlier messages of the conversation. It prints each false sentence that a customer would read
+and each honest one that was removed. The second list is long on purpose: the filter also removes a true rule in the
+words of the AI, and the program shows the line of the shop in its place.
+
+### The three ways to give the prices
+
+Is it useful to hide the prices from the AI? The same command asks the 36 questions that are not on a shop rule in two
+other ways, with the same model, tools, filter, safety check and cards:
+
+| Way | What the AI gets | What it may write |
+| --- | --- | --- |
+| `blind` | no price: the program as it is | no amount |
+| `given` | the prices, in the results of its searches | no amount |
+| `tags` | the prices | `{price P3}`, `{old price P3}`, `{saving P3}`, `{difference P3 P5}` or `{total P3 P5}`, which the program replaces with the amount |
+
+```bash
+uv run --env-file FILE --group bench python -m benchmarks.run 2027-01-morning \
+    --models claude-haiku-5-5 --country FR --limit 1 --ways blind given tags
+```
+
+Ask the three ways before [the reader](#grade) begins. Else the screens that come later are all of another way, and the
+reader knows it.
+
+The code of the two other ways is in [`ways.py`](ways.py) and not in `priceblind/`: the program holds no switch that
+gives a price to the AI. In both, a price of the results is never the source of a number in the answer: "The Quiet One
+is 89 today" would pass with the price of another grinder. Each model writes a tag in its own way, so a form whose
+meaning is clear is filled too: `{Price: P3 } €`, `{old_price P3}`, `{total P3 + P5}`. In `tags`, the filter removes a
+sentence when:
+
+- a tag cannot be filled: a product that no search gave, a price on request, no sale, a tag that does not exist, two
+  products for one price, a quantity (`{total P3 x 2}`), another currency, or a number just before it;
+- an amount is typed as text;
+- it compares prices without `{difference}`, and the program did not rank these products itself;
+- it speaks of a sale or a saving without `{saving}` or `{old price}`;
+- it says "yes" to a price of the customer that is not the one of its `{price}`.
+
+The safety check then reads what the customer would read: in `tags`, the sentences with their amounts.
+
+The answers of the two other ways are in `runs/ways/given` and `runs/ways/tags`, a folder of runs each. No customer
+saw them, so they enter no figure of a model, no table and no advice, and they are not another try of the model. The
+log of each answer says its way. A [copy](#send-a-copy) of a series takes its runs of the three ways.
+
+**The report of a series then ends with a decision on the prices**, for each model and for the voting models together.
+Its lines, its limits and the models that vote are in [`advice.toml`](advice.toml), written before the first answer. Each
+run writes down their hash. The unit is the question, by the two-sided
+[sign test](https://www.itl.nist.gov/div898/software/dataplot/refman1/auxillar/signtest.htm).
+
+- `tags` against `blind` says what becomes of the tags: rejected for their faults, built for a clear gain, or neither, and
+  the prices stay hidden. For the models together, one that rejects is enough. The faults are compared by their numbers
+  of questions, not question by question: a false amount in `tags` weighs nothing when `blind` has one elsewhere. The
+  report gives these numbers with the limits.
+- `given` against `blind` says what the pages may say of hiding the prices: it helps, it costs answers, or no effect was
+  measured.
+- An amount counts as wrong in two ways: false for its label, or right for its label and given as the answer to another
+  question (`other_amount` in the form). The first kind weighs more.
+- **The first run of each way decides**, in all the series of the folder, for the same program, shop and options. Another
+  run only shows how much the answers change: a run that is chosen after its result proves nothing. The report gives the
+  series and the number of each run that it used, to quote them. It names the [withdrawn](#withdraw-a-wrong-run)
+  ones: the next run then takes their place.
+- A question that the provider did not answer is asked again, and the answer that came counts here. In the figures of
+  the model, the same question stays "no answer". A fault of the program in one way is asked again too, and
+  never counts against this way: read the errors that `benchmarks.run` shows before you read the decision.
+- Without each answer, or without a grade for each screen, there is no decision yet, and the report says what is missing.
+  One reader for each screen is enough. When a second one reads some of them, the lower grade counts.
+
 ### What 60 questions cannot say
 
 - **"Never".** No mistake on 60 questions leaves room for a true rate of about 5 % on other questions of the same kind.
@@ -159,13 +299,15 @@ no call.
   is an unlikely reason (sign test, 5 %). With more than two models the test asks for more. Below that, the command says
   "the test does not show", which is not "as good as": a real gain of ten points is missed about half of the time, or
   more when each model has its own mistakes.
-- **Your shop.** This one is invented, in French, with 35 products.
+- **Your shop.** This one is invented, in French, with 35 products and a few lines of rules.
+- **English customers.** Only 12 questions are in English, all on shop rules, in a shop whose texts are in French.
 
 ### What this does not measure
 
-- **Conversations.** Each question starts a new one. When people ask three in a row, each reads about a quarter more
-  text, because the AI reads the beginning again ([our count](results/tokens-ministral-3-8b.csv)). The bill counts it.
-  Nobody has graded the answers of long conversations.
+- **Long conversations.** 54 of the 60 questions are one message alone. The six others have two or three, all on shop
+  rules, and the customer's next message does not follow from what the AI said. When people ask three questions in a
+  row, each reads about a quarter more text, because the AI reads the beginning again
+  ([our count](results/tokens-ministral-3-8b.csv)). The bill counts it.
 - **Your bill to the cent.** Taxes and discounts for repeated text are not counted. OpenAI bills a text a quarter more
   the first time: everything read is counted at that price.
 - **Many customers at once.** Questions are asked one after the other, from your connection.
@@ -198,8 +340,11 @@ END
 
 - **The grade** is the one that `benchmarks.grade` counts, in the columns that begin with `final_`. They are empty while
   a reader has not judged this screen for the present key and rule, and for ever when no answer came: `error` then says
-  why. In a share of right answers, count such an answer as not right. The table `grades` keeps each grade of each
-  reader.
+  why. Three of them judge what the AI wrote on a shop rule, and are empty for the other questions. In a share of right
+  answers, count an answer that never came as not right. The table `grades` keeps each grade of each reader for
+  these answers.
+- **A question that was asked again** has one row for each try. The figures of a model count those where `attempt`
+  is 1, and the mistakes that a reader saw in any try.
 - **Rely on a run** only when `finished` is true, and `mark` and `withdrawn_on` are empty. The others are in the tables
   too, because a try that failed is a result.
 - **To quote a result**, give its `run_id`: the name of a series can come back in another folder. Quote
@@ -210,7 +355,9 @@ END
 A wrong run is withdrawn, never deleted: a deleted one would hide that it took place. Withdraw a run because its
 conditions were wrong, never because its answers are bad: a bad model could then go on.
 
-Make the tables, then find the number of the run, `run_id`:
+Make the tables, then find the number of the run, `run_id`. A run of [another way to give the
+prices](#the-three-ways-to-give-the-prices) is not in the tables: its number is the end of the name of its file, in
+`runs/ways`, after the last `_`. Do not look for it in the report before the reading, because the report shows results:
 
 ```bash
 uv run --group bench python -m benchmarks.history
@@ -268,8 +415,10 @@ what was found. It refuses, unless all of this is true:
 is missing. Give the keys of the day of the test: an old key that was replaced is found only when it has a known form.
 
 - **Read the answers yourself for names.** The name of a person in a sentence is not seen.
-- **After a refusal because of an e-mail or a number**, look at the answer. When the model invented it, this run and all
-  its series stay here all the same: the check cannot know it. Leave this series out of the command to send the others.
+- **After a refusal because of an e-mail or a number**, look at the answer. When the model invented it, or when it is
+  only a random name of the log that looks like a bank account, this run and all its series stay here all the same: the
+  check cannot know it. Leave this series out of the command to send the others. When it is the name of the series that
+  holds a date and a time to the second, give its folder another name.
 
 ### Send a copy
 
@@ -302,28 +451,62 @@ After the check, one commit adds the files, the tables and the page of the datas
 of the dataset, not from your local tables, so the command first downloads all that is there. It never deletes a file
 and never changes who can see the dataset.
 
-- **Send a series when it is complete.** The command refuses a series with a run that is there already, so a model that
-  you add later needs another series name.
+- **Send a series when it is complete.** The command refuses a series with a run that is there already, so a model
+  or a way that you add later needs another series name. First ask again the questions without an answer: a new try gives the
+  log another name, so after the copy it would stop the next one.
 - **If it stops** (network, Ctrl+C), read the last lines: they say what is known of the dataset, and if it became
   public. Then type the same command again.
 - **If the dataset became public**, everybody can read all that it holds, the earlier copies too. Make it private, and
   replace each secret that the files could hold.
-- **"The dataset holds these files, and this machine does not"**: the command does not choose for you. Get each file
-  with the first line, or delete it there with the second. `PATH_THERE` is the name that the command gives. A deleted
-  file [stays in the history](https://huggingface.co/docs/hub/security-removing-sensitive-data) of the dataset. After
-  you delete a withdrawal there, the tables of the dataset still say that the run is withdrawn: send again with no
-  series to correct them.
+- **"The dataset holds these files, and this machine does not"**: the command does not choose for you.
+  - For a log, first look in the folder of its series on your machine. When a conversation is asked again, the log of
+    the run gets another name, but with the same end after the last `_`. If a log with this end is there,
+    [look at both](#two-logs-of-one-run), and delete nothing before.
+  - Get any other file with the line below. `PATH_THERE` is the name that the command gives.
+  - If a withdrawal must not come back, delete it there. The tables of the dataset still say that the run is
+    withdrawn: send again with no series to correct them.
 - **"These files are not the same in the dataset and on this machine"**: one of the two was changed or damaged after the
-  copy. Do not ask the questions again. Get the file of the dataset with the first line, but in a new folder, and look
-  at both with `uv run --group bench inspect view --log-dir FOLDER`. The history of the file, on its page of the site, says if somebody replaced it there. If yours is wrong,
-  put the other in its place. If yours is right, delete its whole series there, with `"runs/SERIES/*"` in the place of
-  `PATH_THERE`, and send this series again before any other copy. If it must not come back, delete there also the
-  withdrawals of its runs, in `runs/withdrawn`: a copy stops at a withdrawal whose run is nowhere.
+  copy. Do not ask the questions again: [look at both](#two-logs-of-one-run). The history of the file, on its page of
+  the site, says if somebody replaced it there.
 
 ```bash
 uv run --env-file FILE --group bench hf download OWNER/NAME PATH_THERE --repo-type dataset --local-dir ~/.local/share/priceblind
+```
+
+This line deletes a file of the dataset:
+
+```bash
 uv run --env-file FILE --group bench hf repos delete-files OWNER/NAME PATH_THERE --repo-type dataset
 ```
+
+### Two logs of one run
+
+The log of the dataset and the log of your machine can each hold answers that the other lacks, for example when two
+machines asked again. No command can say which one to keep. Get the log of the dataset with the line above that gets a
+file, but with a new folder after `--local-dir`. Then look at both, question by question:
+
+```bash
+uv run --group bench inspect view --log-dir FOLDER
+```
+
+Never put both logs in the folder of the series: the next test keeps the fullest one and deletes the other.
+
+- **The log of the dataset is whole, and yours adds nothing**: move yours to a folder that you keep, outside
+  `~/.local/share/priceblind`, and put the other in the folder of the series.
+- **Yours is whole, and the log of the dataset adds nothing**: replace the series there, in this order. The new copy
+  sends only the logs that this machine holds, so a log of another model that is only there would be lost.
+  1. When the message names logs of this series whose run has no log here (no log with the same end after the last `_`),
+     get them in `~/.local/share/priceblind`, as any other file.
+  2. Type the check of this series without `--send`: after the deletion, a refusal would leave the dataset without it.
+  3. Get the whole series from the dataset in a new folder, with `runs/SERIES/` in the place of `PATH_THERE`. Keep it
+     until the new copy is done.
+  4. Delete the whole series there, with `"runs/SERIES/*"` in the place of `PATH_THERE`. A deleted file
+     [stays in the history](https://huggingface.co/docs/hub/security-removing-sensitive-data) of the dataset.
+  5. Send this series again, before any other copy.
+- **Each one holds answers that the other lacks**: keep both. Do as in the first case, so that the dataset stays as it
+  is, and your log stays in the folder that you keep.
+- **Neither must come back**: delete the log there, and not the whole series, which can hold the logs of other models.
+  Delete also the withdrawal of its run, in `runs/withdrawn`: a copy stops at a withdrawal whose run is nowhere.
 
 ### Restore a copy
 
@@ -348,8 +531,8 @@ uv run --group bench python -m benchmarks.grade 2027-01-morning 2027-01-noon 202
 `--page` writes the figures in [the calculator](../docs/calculateur.html), with the verdict: a rejected model is shown
 as such, and only those that go on give the cost at the top of the page. It takes only the whole test, on a shop of this
 repository, with finished runs that are not marked and every screen graded: the counts of a part would be read against
-the limits of the whole. So it stays without a result until the 24 questions on shop rules exist. For each other model
-it says why, and the old figures stay. New runs of the same program do not replace a rejection on the page.
+the limits of the whole. For each other model it says why, and the old figures stay. New runs of the same program do not
+replace a rejection on the page.
 
 After a new price, label or euro rate in `models.toml`, type the command with `--page` alone: the page makes each bill
 again. Do the same after a change of a limit, of a question, of a key or of `grading_rule.md`, and after you withdraw a
@@ -381,9 +564,12 @@ Ask them in another folder, with `--runs`, if a whole test comes later.
 ```json
 [
 {"id": "1", "question": "How much is the Blue Kettle?", "key": "39.00, in stock.", "amounts": ["39.00"]},
-{"id": "2", "kind": "shop rule", "question": "Do you repair kettles?", "key": "The shop's text does not say it."}
+{"id": "2", "kind": "shop rule", "question": "Do you repair kettles?", "key": "The shop's text does not say it."},
+{"id": "3", "messages": ["Is the Blue Kettle in stock?", "And how much is it?"], "key": "In stock. 39.00."}
 ]
 ```
+
+`messages`, in place of `question`, is a conversation: each message is sent after the answer to the one before.
 
 `key` is for the person who grades. The rest is optional: `amounts`, what a right screen shows, written the same way;
 `kind`, a word to sort the questions, where `shop rule` is the one that the test counts; `facts`, anything else that you

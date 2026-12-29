@@ -74,6 +74,72 @@ def sign_test(wins, losses):
     return min(1.0, 2 * tail / 2**total)
 
 
+def at_least(seen, total):
+    """The lowest real share that these counts leave possible, with a risk of LUCK (exact, one-sided).
+
+    It is the limit of Clopper and Pearson. The highest one is 1 less the lowest share of the others:
+    1 - at_least(total - seen, total).
+    """
+
+    def reaches(share):
+        """How often luck gives this count or a higher one, when the real share is this one."""
+        return sum(math.comb(total, k) * share**k * (1 - share) ** (total - k) for k in range(seen, total + 1))
+
+    low, high = 0.0, 1.0
+    for _ in range(50):  # each step halves the interval: a float holds no more digits
+        middle = (low + high) / 2
+        low, high = (middle, high) if reaches(middle) < LUCK else (low, middle)
+    return low
+
+
+def decide_filter(faults, finished):
+    """The line of the decision on the filter that applies, from 1 to 4: see advice.toml. None: too early to say.
+
+    faults: the questions with each fault, by `count_rules` of figures.py, for the voting models together.
+    """
+    false = len(faults["shown"])
+    if false > 1:
+        return 1
+    if not finished:
+        return None
+    if false:
+        return 2
+    too_strict = has_clearly_more(faults["lost"], faults["written"], LUCK)
+    return 3 if too_strict and len(faults["written"]) <= 1 else 4
+
+
+def has_clearly_more(first, second, luck):
+    """Has the first of these two sets of questions more of them than the other, and not by luck?"""
+    wins, losses = len(first - second), len(second - first)
+    return wins > losses and sign_test(wins, losses) < luck
+
+
+def decide_tags(blind, tags, rule):
+    """What becomes of the tags for one model: "rejected", "built" or "hidden". See advice.toml.
+
+    blind, tags: the questions with each fault, and those with a complete answer, by `count_prices` of figures.py.
+    """
+    if any(len(tags[fault]) - len(blind[fault]) >= limit for fault, limit in rule["more_faults"].items()):
+        return "rejected"
+    return "built" if has_clearly_more(tags["complete"], blind["complete"], rule["luck"]) else "hidden"
+
+
+def decide_tags_together(decisions):
+    """The same for the models that vote. None: too early to say. One that rejects is enough."""
+    if "rejected" in decisions:
+        return "rejected"
+    if None in decisions:
+        return None
+    return "built" if "built" in decisions else "hidden"
+
+
+def decide_hiding(blind, given, rule):
+    """What the pages may say of hiding the prices, for one model: "helps", "costs" or "neither". See advice.toml."""
+    if any(has_clearly_more(given[fault], blind[fault], rule["luck_of_a_fault"]) for fault in rule["faults"]):
+        return "helps"
+    return "costs" if has_clearly_more(given["complete"], blind["complete"], rule["luck"]) else "neither"
+
+
 def compare(tested):
     """The differences that luck does not explain: {(better, worse): [(measure, wins, losses), ...]}.
 

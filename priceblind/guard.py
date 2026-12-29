@@ -628,7 +628,7 @@ class Guard:
         return None
 
     def wrong_claim(self, sentence: str, about: set[str]) -> str | None:
-        if PROMISE.search(sentence):
+        if self.promises(sentence):
             return "promise with no source"
         # "What is your budget?" states nothing, "Do you want the Steel Mill, which is within your budget?" does.
         # "What is your postcode?" goes too: the customer need not give it, and sees the area of each carrier.
@@ -636,17 +636,30 @@ class Guard:
         stated = sentence if whole else re.sub(r"[^,;:–—]*\?$", "", sentence)
         if any(self.is_a_rule(clause) for clause in NEXT_CLAUSE.split(stated)):
             return "rule of the shop"
-        claims = "; ".join(clause for clause in NEXT_CLAUSE.split(sentence) if not IGNORANCE.search(clause))
-        about_price = PRICE.search(claims) and not SHOWN.search(claims)
-        if (about_price or COMPARISON.search(claims)) and not self.is_ranked(sentence, about):
+        if self.compares_prices(sentence, about):
             return "price comparison"
-        if self.price_to_confirm and (AGREEMENT.match(sentence) or (PRICE.search(sentence) and SAME.search(sentence))):
+        if self.agrees_with_price(sentence):
             return "agrees with a price"
         # "Don't worry, it fits your budget": a negation counts only up to the comma.
         in_budget = any(is_within_budget(part) for part in re.split("[,;:–—]", stated))
         if in_budget and (SUM.search(sentence) or not (about <= self.affordable if about else self.all_affordable)):
             return "budget not checked"
         return None
+
+    def promises(self, sentence: str) -> bool:
+        """A discount, a gift or something free."""
+        return bool(PROMISE.search(sentence))
+
+    def compares_prices(self, sentence: str, about: set[str]) -> bool:
+        """Or speaks of a price without sending the customer to the one that the shop displays."""
+        claims = "; ".join(clause for clause in NEXT_CLAUSE.split(sentence) if not IGNORANCE.search(clause))
+        about_price = PRICE.search(claims) and not SHOWN.search(claims)
+        return bool(about_price or COMPARISON.search(claims)) and not self.is_ranked(sentence, about)
+
+    def agrees_with_price(self, sentence: str) -> bool:
+        """With the amount that the customer wrote."""
+        agrees = AGREEMENT.match(sentence) or (PRICE.search(sentence) and SAME.search(sentence))
+        return bool(self.price_to_confirm and agrees)
 
     def is_a_rule(self, clause: str) -> bool:
         """On delivery, returns or warranty. No list of words can tell a full rule from a cut one: none is accepted."""

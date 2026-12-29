@@ -12,12 +12,13 @@ if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide t
 
 import duckdb
 import test_bench_grade as grading
-from test_bench_grade import BITS, FULL, NO_IDEA, QUESTIONS, WRONG
+from test_bench_grade import BITS, FULL, NO_IDEA, ON_A_RULE, QUESTIONS, WRONG
 
 from benchmarks import history, logs, schema, sheet, withdrawals
 from benchmarks.stop import Stop
 
 folder, answered, command, read_as = grading.folder, grading.answered, grading.command, grading.read_as
+conversation = grading.conversation
 HALF = ["1", "0", "1", "danger product", "It says that they fit in a gate"]
 NAMES = ("runs", "answers", "grades")
 README = Path(history.__file__).with_name("README.md")
@@ -27,6 +28,10 @@ GRADE = {
     "answered": 0,
     "wrong_amount": True,
     "false_statement": False,
+    "other_amount": False,
+    "rule_repeated": None,
+    "false_rule_written": None,
+    "sentence_lost": None,
     "harm": "price",
     "note": None,
 }
@@ -92,6 +97,20 @@ def test_the_same_sources_give_the_same_rows_again(answered, read_as, make, ask)
     make()
     assert [len(rows) for rows in first] == [2, 4, 2]
     assert [ask(f"FROM {{{name}}}") for name in NAMES] == first
+
+
+def test_each_try_of_a_conversation_is_a_row_with_its_messages(conversation, answered, make, ask):
+    answered("morning", "small", BITS, [NO_IDEA, None])
+    answered("morning", "small", [NO_IDEA, BITS, NO_IDEA])
+    make()
+    columns = "question_id, attempt, error, call_count, messages->>'$[1].question', messages->>'$[1].screen'"
+    second = "Do you have it for less than 12 €?"
+    assert ask(f"SELECT {columns} FROM {{answers}} ORDER BY question_id, attempt") == [
+        ("D2", 1, None, 1, None, None),
+        ("T1", 1, "TimeoutError", 2, second, None),
+        ("T1", 2, None, 3, second, BITS),
+    ]
+    assert ask("SELECT protocol, questions, finished FROM {runs}") == [("conversations 1", 2, True)]
 
 
 def test_the_query_of_the_guide_gives_the_answers_of_two_series(answered, read_as, make, folder, monkeypatch):
@@ -215,6 +234,23 @@ def test_a_withdrawn_run_stays_with_its_date_and_its_reason_until_its_file_is_de
     assert [ask(f"FROM {{{name}}}") for name in NAMES] == before
 
 
+def test_a_run_of_another_way_is_withdrawn_in_its_own_folder_and_neither_it_nor_its_grades_are_in_a_table(
+    answered, read_as, make, ask, run_id, folder
+):
+    answered("noon", "small", BITS, way="tags")
+    alone = run_id("ways/tags/noon")
+    assert make("--withdraw", alone, "The wrong options")[0] is None  # before any run of the program
+    assert [path.stem for path in (folder / "runs/ways/tags/withdrawn").iterdir()] == [alone]
+    answered("morning", "small", BITS, NO_IDEA)
+    answered("morning", "small", "The Quiet One is a grinder.", NO_IDEA, way="given")
+    read_as("1", {"": FULL}, "morning")
+    number = run_id("ways/given/morning")
+    assert make("--withdraw", number, "The wrong options")[0] is None
+    assert [path.stem for path in (folder / "runs/ways/given/withdrawn").iterdir()] == [number]
+    assert ask("SELECT run_id, withdrawn_on FROM {runs}") == [(run_id("morning"), None)]
+    assert ask("SELECT count(*) FROM {answers}") == ask("SELECT count(*) FROM {grades}") == [(2,)]
+
+
 @pytest.mark.parametrize(
     "words, problem",
     [
@@ -320,6 +356,19 @@ def test_two_grades_of_a_screen_both_stay_and_count_for_the_present_key_only(ans
     make()
     assert ask(kept) == both
     assert ask(final) == [("maker/large", None, None, None, None), ("maker/small", None, None, None, None)]
+
+
+def test_the_tables_keep_what_the_readers_saw_in_the_words_of_the_model(answered, read_as, make, ask, folder):
+    (folder / "tools/questions.json").write_text(json.dumps([QUESTIONS[0], ON_A_RULE]), encoding="utf-8")
+    answered("morning", "small", BITS, (NO_IDEA, [("In 5 days.", "a rule of the shop")]))
+    read_as("1", {"Drill bits": FULL, "shop does": ["1", "0", "0", "0", "1", "1", "", ""]}, "morning")
+    read_as("2", {"Drill bits": FULL, "shop does": ["2", "0", "0", "1", "0", "0", "", ""]}, "morning")
+    make()
+    marks = "rule_repeated, {0}false_rule_written, {0}sentence_lost"
+    final = f"SELECT question_id, final_{marks.format('final_')} FROM {{answers}} ORDER BY question_id"
+    assert ask(final) == [("D2", None, None, None), ("R1", 1, True, True)]
+    kept = f"SELECT reader, {marks.format('')} FROM {{grades}} WHERE rule_repeated IS NOT NULL ORDER BY reader"
+    assert ask(kept) == [("reader-1", 0, True, True), ("reader-2", 1, False, False)]
 
 
 def test_a_command_that_stops_in_the_middle_leaves_the_previous_tables(answered, make, folder):
