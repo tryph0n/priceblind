@@ -47,6 +47,8 @@ def ask(
 ) -> tuple[dict[str, Any], tuple[int, int]]:
     """Send the conversation, return the model's message and the number of tokens (read, written).
 
+    `is_cut` in the message: the model reached its limit of tokens and did not finish.
+
     The `timeout` of the model covers it all: both tries, and the pause between them.
     benchmarks/ gives its own `one_try`, around `send`: it records each request, also one that fails and is sent again.
     """
@@ -60,9 +62,11 @@ def ask(
     if not body.get("choices"):  # "no credit" can come with a status of 200
         log.warning("The provider sent no answer: %s", error_codes(json.dumps(body)))
         raise ValueError("the provider sent no answer")
-    if body["choices"][0].get("finish_reason") == "length":
+    is_cut = body["choices"][0].get("finish_reason") == "length"
+    if is_cut:
         log.warning("The answer of the model was cut at max_tokens, see the options of [model]")
-    return read_answer(body)
+    message, tokens = read_answer(body)
+    return {**message, "is_cut": is_cut}, tokens
 
 
 def read_body(error: urllib.error.HTTPError) -> str:
@@ -145,7 +149,9 @@ def read_key(model: dict[str, Any]) -> str:
 def send(model: dict[str, Any], messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> dict[str, Any]:
     """Send the conversation, return the whole answer of the provider. A TimeoutError after `timeout` seconds."""
     end = deadline(model)
-    content = {"model": model["name"], "messages": messages, "tools": tools, **model.get("options", OPTIONS)}
+    content = {"model": model["name"], "messages": messages, **model.get("options", OPTIONS)}
+    if tools:  # some providers refuse an empty list
+        content["tools"] = tools
     request = urllib.request.Request(
         model["url"].rstrip("/") + "/chat/completions",
         data=json.dumps(content).encode(),

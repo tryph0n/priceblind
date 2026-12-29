@@ -154,13 +154,47 @@ ON_THE_ASSISTANT = any_of(r"(?:ro)?bot|an ai|une ia|humans?|humains?|conseiller"
 THANKS = re.compile(r"[^?\d]*\b(?:thanks?|merci|(?:good)?bye|au revoir)\b[^?\d]*", re.IGNORECASE)
 # "Ask the shop", "contact our sales team", "vous pouvez nous appeler". The shop is at most three words after the verb:
 # "our customers ask for this one" and "ask three people in a store" send nobody there. Nor does "ask your staff".
+THE_SHOP = (
+    r"(?:us|shop|store|seller|team|staff|customer (?:service|support)"
+    r"|nous|boutique|magasin|vendeurs?|équipes?|service clients?)"
+)
 SENDS_TO_THE_SHOP = any_of(
     r"(?:(?:contact|call|ask|reach)(?:ing)?|(?:write|speak|talk|touch|check(?:ing)?) (?:to|with)"
     r"|(?:contact|appel|demand|adress|téléphon)e[rz]|écri(?:re|vez)|joindre|auprès)"
-    r"[ -](?:(?!your|votre|vos\b)\w+[ '’-]){0,3}"
-    r"(?:us|shop|store|seller|team|staff|customer (?:service|support)"
-    r"|nous|boutique|magasin|vendeurs?|équipes?|service clients?)",
+    rf"[ -](?:(?!your|votre|vos\b)\w+[ '’-]){{0,3}}{THE_SHOP}",
     "nous (?:contacter|appeler|demander|téléphoner|écrire|joindre)",
+)
+# The same, when the whole text says nothing else. So no free word before the shop: "Demandez le remboursement au
+# magasin.", "Adressez-le au magasin." and "Auprès du magasin." state a rule, like "It is included if you ask the shop."
+ONLY_SENDS = re.compile(
+    r"(?:please |you (?:can|may|should) )?"
+    r"(?:contact|call|ask|reach|(?:write|speak|talk) to|check with|get in touch with) "
+    rf"(?:(?:the|our) )?(?:sales )?{THE_SHOP}[ .!…]*"
+    r"|(?:vous pouvez |veuillez |merci de )?(?:nous (?:contacter|appeler|demander|téléphoner|écrire|joindre)"
+    r"|(?:contacte[rz]|appele[rz]|demande[rz]|téléphone[rz]|écri(?:re|vez)|joindre|vous adresser|adressez-vous)[ -]"
+    rf"(?:à |au )?(?:la |le |l['’]|notre )?{THE_SHOP})[ .!…]*",
+    re.IGNORECASE,
+)
+# "I can't help with that.", "La description ne le précise pas.": with IGNORANCE, what tells that the customer has no
+# answer, to show the contact line. No check of a sentence reads it: there, a new wording would let a claim through.
+# A device can fail to say or to help too ("the display does not indicate...", "la balance n'indique pas..."). So each
+# line needs the person who speaks, a text of the shop, or words that are only said of a text.
+CANNOT = r"(?:cannot|can['’]t|(?:not able|unable) to)"
+NE_PEUX_PAS = r"(?:ne (?:peux|pouvons) (?:\w+ )?pas|ne (?:suis|sommes) pas en mesure de)"
+NO_ANSWER = any_of(
+    rf"(?:i|we)(?: am|['’]m| are|['’]re)? (?:\w+ )?{CANNOT} (?:answer|help (?:you )?with|help you(?=\W*$))",
+    rf"{NE_PEUX_PAS} (?:vous )?(?:répondre|aider(?= (?:sur|avec|pour|à ce)\b|\W*$))",
+    rf"{NE_PEUX_PAS} (?:(?:vous|le|la|les) ){{1,2}}(?:dire|préciser|confirmer)",
+    r"(?:description|page|catalog(?:ue)?) (?:does not|doesn['’]t) (?:\w+ )?(?:specify|state|indicate|give)",
+    r"(?:description|fiche|catalogue) (?:ne |n['’])(?:vous )?(?:(?:le|la|les|en) |l['’])?"
+    r"(?:précise|mentionne|dit|indique|donne|parle) (?:pas|rien)",
+    r"(?:not|\w+n['’]t) (?:specified|mentioned|stated)",
+    r"(?:n['’](?:y )?est|ne sont) pas (?:précisé|mentionné"
+    r"|indiqué(?=\w* (?:dans|sur) la (?:description|fiche|page)|\w*\W*$))e?s?",
+    # "I give no safety advice.", which our rules ask of the AI. Not "do not ignore the safety advice of the maker".
+    rf"(?:no|(?:not|don['’]t|{CANNOT}) (?:give|offer|provide)(?: you)?(?: any)?) (?:safety advice|advice on safety)",
+    rf"(?:ne donne (?:pas|aucun)|{NE_PEUX_PAS} (?:vous )?donner) (?:de |d['’]|aucun )?conseils? (?:\w+ ){{1,3}}"
+    r"sécurité",
 )
 PLACE_OR_PERSON = any_of(
     r"we|us|our|(?:to|at) your?|you (?:can|will|may|get|have|are)|nous|notre|nos|vous|votre|vos"
@@ -615,12 +649,13 @@ class Guard:
         """On delivery, returns or warranty. No list of words can tell a full rule from a cut one: none is accepted."""
         clause, rules = clause.strip(), rules_in(clause, self.asked)
         ignores = IGNORANCE.search(clause)
+        only_sends = ONLY_SENDS.fullmatch(clause)  # "Please ask the shop." states nothing
         # After "can I return it?", "Yes, of course." and "Within 30 days." state the rule too.
         # After "and to Corsica?", any other words can: "We cover Corsica as well."
         answers = (
             TIME.search(clause)
             or re.match(ANSWER, clause, re.IGNORECASE)
-            or (self.goes_on and clause and not ignores and not BELOW.search(clause))
+            or (self.goes_on and clause and not (ignores or only_sends or BELOW.search(clause)))
         )
         if not rules and answers and not re.search(r"\[P\d+\]", clause):
             rules = self.asked

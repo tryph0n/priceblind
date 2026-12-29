@@ -8,8 +8,8 @@ from decimal import Decimal
 from typing import Any
 from urllib.parse import unquote_plus
 
-from priceblind.catalog import CURRENCY, Catalog, Product, currencies_in, to_price
-from priceblind.guard import AMOUNT, MONEY, PROMISE, only_amount
+from priceblind.catalog import CURRENCY, Catalog, Product, currencies_in, side_by_side, to_price
+from priceblind.guard import AMOUNT, only_amount
 from priceblind.safety import TYPES
 
 LABELS = {
@@ -44,6 +44,12 @@ LABELS = {
         "nothing": "I found no answer in the catalogue.",
         "no_rule": "I have no information from the shop on this point.",
         "discount": "This assistant cannot give a discount or a promo code.",
+        "safety_is_below": "This assistant gives no safety advice."
+        " The safety text of the shop is below, under its product.",
+        "no_safety_text": "This assistant gives no safety advice,"
+        " and the shop gives no safety text for the products below.",
+        "no_advice": "This assistant gives no safety advice."
+        " Name a product to read the safety text of the shop, if it gives one.",
         "busy": "I am still answering your last question. Ask again in a moment.",
         "error": "The assistant is not available right now.",
         "ai": "You are talking to an AI.",  # not a setting: the customer must always read it
@@ -86,6 +92,12 @@ LABELS = {
         "nothing": "Je n’ai pas trouvé la réponse dans le catalogue.",
         "no_rule": "Je n’ai pas d’information de la boutique sur ce point.",
         "discount": "Cet assistant ne peut accorder ni remise ni code promo.",
+        "safety_is_below": "Cet assistant ne donne pas de conseil de sécurité. Le texte de sécurité de la boutique est"
+        " ci-dessous, sous le produit concerné.",
+        "no_safety_text": "Cet assistant ne donne pas de conseil de sécurité, et la boutique ne donne aucun texte de"
+        " sécurité pour les produits ci-dessous.",
+        "no_advice": "Cet assistant ne donne pas de conseil de sécurité. Nommez un produit pour lire le texte de"
+        " sécurité de la boutique, si elle en donne un.",
         "busy": "Je réponds encore à votre dernière question. Réessayez dans un instant.",
         "error": "L’assistant est indisponible pour le moment.",
         "ai": "Vous parlez à une IA.",
@@ -341,14 +353,22 @@ class Shop:
     def ranking_label(
         self, order: str, products: list[Product], words: str, max_price: float | None, in_stock: bool
     ) -> str:
-        """'Cheapest of 3: Grinders, espresso, in stock' says exactly what was compared."""
-        words = AMOUNT.sub("", words).strip()
-        if MONEY.search(words) or PROMISE.search(words):  # the AI chose these words: they are checked too
-            words = ""
+        """'Cheapest of 3: Grinders, espresso, in stock' says exactly what was compared.
+
+        words: the search of the AI. It chose them, and no safety check reads this label. So they stay only when the
+        merchant wrote the same in the name or the category of the first product: "nut-free bar" is no label for a nut
+        bar. No list of words could tell which searches promise something.
+        """
+        shown = AMOUNT.sub("", words).strip()  # "drill 600 €" is not the "Drill 600" of the merchant
+        if not any(side_by_side(shown, name) for name in (products[0].title, products[0].category)):
+            shown = ""
         categories = {product.category for product in products}
+        category = categories.pop() if len(categories) == 1 else ""
+        if not category and not shown and (words or not (max_price or in_stock)):
+            return ""  # "Cheapest of 2: In stock" does not say of which products
         search = [
-            categories.pop() if len(categories) == 1 else "",
-            words,
+            category,
+            shown,
             self.labels["budget"].format(price=self.write_price(max_price)) if max_price else "",
             self.labels["in_stock"] if in_stock else "",
         ]

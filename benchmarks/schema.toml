@@ -12,7 +12,7 @@
 # always has a value. `left_out` holds the names of a run or an answer that no table keeps: they stay in the logs, so a
 # name that becomes a column is filled for the old runs too. Any other name stops the command.
 
-version = "1.0.0"
+version = "1.0.1"
 
 [runs]
 run_id = { type = "VARCHAR", means = "The number of the run. It stays the same when a run that stopped goes on" }
@@ -62,9 +62,9 @@ screen = { type = "VARCHAR", means = "All that the customer reads, cards include
 screen_sha256 = { type = "VARCHAR", means = "The hash of the shop, the question and the screen. With question_key, it finds the grades" }
 asked_at = { type = "TIMESTAMPTZ", means = "When the first call to the provider began", empty = "no call was made" }
 model_served = { type = "VARCHAR", means = "The name of the model in the reply of the last call", empty = "the last call gave no reply, or it does not say" }
-call_count = { type = "BIGINT", means = "How many calls to the provider, those that failed included" }
+call_count = { type = "BIGINT", means = "How many calls to the provider, those that failed and the safety check included" }
 searches = { type = "BIGINT", means = "How many searches the model asked for" }
-cut = { type = "BOOLEAN", means = "Whether the reply of the last call reached its limit of tokens" }
+cut = { type = "BOOLEAN", means = "Whether the answer reached its limit of tokens: the reply of the last call that is not the safety check" }
 input_tokens = { type = "BIGINT", means = "Tokens read, those of the cache included, in the calls that gave a count", empty = "no call gave one" }
 output_tokens = { type = "BIGINT", means = "Tokens written, hidden reasoning included, in the calls that gave a count", empty = "no call gave one" }
 cache_read_tokens = { type = "BIGINT", means = "Those of input_tokens that the provider kept from an earlier call", empty = "no call says it" }

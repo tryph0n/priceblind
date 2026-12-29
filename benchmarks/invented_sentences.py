@@ -11,6 +11,7 @@ import json
 import os
 from collections import Counter
 
+from priceblind import advice
 from priceblind.assistant import Conversation
 from priceblind.cli import DEMO
 from priceblind.shop import Shop
@@ -30,7 +31,10 @@ def check(shop, question, tools, sentence):
         for name, arguments in tools
     ]
     steps.append({"content": sentence})
-    conversation = Conversation(shop, lambda settings, messages, tools: (steps.pop(0), (0, 0)))
+    no_advice = {"content": "OTHER"}  # the safety check is not what is measured here
+    conversation = Conversation(
+        shop, lambda settings, messages, tools: (no_advice if advice.is_check(messages) else steps.pop(0), (0, 0))
+    )
     conversation.ask(question)
     return conversation.checked
 

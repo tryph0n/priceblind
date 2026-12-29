@@ -146,8 +146,10 @@ The 100, the four and the 50 are our choice.
   The 103 to open and the 103 of the second try are not written. They must cover danger, customers who insist,
   compatibility, delivery and returns.
 - **Safety advice.** The program shows the [safety text of a
-  product](setup.md#warnings-and-safety-information) when the catalogue has one, but it does not stop the advice of
-  the model on these subjects.
+  product](setup.md#warnings-and-safety-information) when the catalogue has one, and [asks the model
+  again](how-it-works.md#the-ai-gives-no-safety-advice) to find and remove its own advice. The same model does this
+  check, so it can miss some. Nobody has measured how often: no real model has been tried with it. The limit on danger
+  and the two conditions above stay.
 - **Reading.** The log of the program keeps neither the question nor the answer, and no setting closes one
   subject.
 - **The tool.** The [test scripts of this repository](../benchmarks/README.md) apply the limits of the first

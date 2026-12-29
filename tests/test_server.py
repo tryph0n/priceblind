@@ -9,7 +9,7 @@ from conftest import ScriptedModel
 from fastapi import HTTPException, Request
 from fastapi.testclient import TestClient
 
-from priceblind import server
+from priceblind import advice, server
 from priceblind.assistant import Conversation
 from priceblind.server import App, web_app
 from priceblind.shop import Shop
@@ -66,13 +66,16 @@ def test_a_failing_model_does_not_erase_the_conversation(shop):
 
 
 def test_a_busy_conversation_answers_at_once(shop):
+    """The visitor asks again at the last moment: when the answer is written, and not yet checked."""
     shop.settings["max_questions_per_day"], shop.contact = 2, "Call us."
     replies = []
 
     def model(settings, messages, tools):
-        if not replies:  # the visitor asks again before the first answer
+        if not advice.is_check(messages):
+            return {"content": "Hi."}, (0, 0)
+        if not replies:
             replies.append(app.ask("Hurry up!", *app.conversations))
-        return {"content": "Hi."}, (0, 0)
+        return {"content": "OTHER"}, (0, 0)
 
     app = App(shop, lambda: Conversation(shop, model))
     first = app.ask("Hello")

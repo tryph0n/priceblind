@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 
 from benchmarks import models
 from benchmarks.stop import Stop
-from priceblind import llm
+from priceblind import advice, llm
 from priceblind.assistant import Conversation
 from priceblind.safety import to_lines
 
@@ -62,14 +62,16 @@ class Recorder:
 
     def __init__(self, shop, budget, replied=False):
         self.shop, self.model, self.budget, self.replied = shop, shop.model, budget, replied
-        self.prices, self.tries, self.messages = models.prices(shop.model), [], []
+        self.prices, self.tries, self.messages, self.stopped = models.prices(shop.model), [], [], None
 
     def ask(self, question):
         """The record of one question. A failed answer is a result too: only a Stop leaves the question unanswered."""
-        self.tries, self.messages = [], []
+        self.tries, self.messages, self.stopped = [], [], None
         conversation, answer, error, started = Watched(self.shop, self.ask_model), None, None, time.monotonic()
         try:
             answer = conversation.ask(question)
+            if self.stopped:  # during the safety check: the program goes on without it, a test must not
+                raise self.stopped
         except Stop as stop:
             raise Stop(f"{stop}{self.say_paid()}") from None
         except Exception as problem:  # as in server.py: whatever happened, the customer reads "not available"
@@ -96,7 +98,15 @@ class Recorder:
 
     def ask_model(self, model, messages, tools):
         """What the program calls in place of `llm.ask`, around it."""
-        self.messages = copy.deepcopy(messages)
+        if not advice.is_check(messages):  # it is no part of the conversation, and its call is in the tries
+            self.messages = copy.deepcopy(messages)
+        try:
+            return self.ask_provider(model, messages, tools)
+        except Stop as stop:
+            self.stopped = stop
+            raise
+
+    def ask_provider(self, model, messages, tools):
         try:
             answer = llm.ask(model, messages, tools, self.one_try)
         except Stop:
@@ -115,6 +125,7 @@ class Recorder:
         worst = models.dollars(self.prices, sent, llm.longest_answer(model))
         self.budget.set_aside(worst)
         this = {"started_at": now(), "seconds": 0, "status": None, "error": None, "sent": len(messages), "reply": None}
+        this["is_safety_check"] = advice.is_check(messages)
         self.tries.append(this)
         started = time.monotonic()
         try:

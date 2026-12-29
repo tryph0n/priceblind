@@ -265,6 +265,7 @@ def read_call(call):
     tokens = (call["reply"] and models.count_tokens(call["reply"])) or {}
     return {
         **{name: call[name] for name in ("started_at", "seconds", "status", "error")},
+        "is_safety_check": call.get("is_safety_check", False),  # a run can be older than this check
         "stop_reason": dig(call["reply"], "choices", 0, "finish_reason"),
         "model_served": served if isinstance(served := dig(call["reply"], "model"), str) else None,
         "input_tokens": tokens.get("input_tokens"),

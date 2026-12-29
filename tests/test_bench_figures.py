@@ -8,8 +8,10 @@ RIGHT = {"answered": 2, "harm": None, "wrong_amount": False, "false_statement": 
 
 
 def an_answer(question, seconds=2.0, error=None, stop_reason="stop", tokens=(1000, 100), asked_at="08:00", kind=None):
-    """An answer with one call. An error: the provider gave no text and no number of tokens."""
+    """An answer with one call, then its safety check. An error: the provider gave no text and no number of tokens."""
     read, written = (None, None) if error else tokens
+    call = {"started_at": asked_at, "stop_reason": stop_reason, "input_tokens": read, "is_safety_check": False}
+    check = call | {"stop_reason": "stop", "is_safety_check": True}
     return {
         "question_id": question,
         "question_kind": kind,
@@ -17,7 +19,7 @@ def an_answer(question, seconds=2.0, error=None, stop_reason="stop", tokens=(100
         "error": error,
         "wait_seconds": seconds,
         "searches": 0,
-        "calls": [{"started_at": asked_at, "stop_reason": stop_reason, "input_tokens": read}],
+        "calls": [call] if error else [call, check],
         "input_tokens": read,
         "output_tokens": written,
     }

@@ -82,7 +82,12 @@ class App:
                 return sorry
             answer = conversation.ask(question[:MAX_LENGTH])
             if self.demo:
-                answer["back_room"] = {**back_room(conversation.messages), "checked": conversation.checked}
+                answer["back_room"] = {
+                    **back_room(conversation.messages),
+                    "checked": conversation.checked,
+                    "safety_check": [message["content"] for message in conversation.safety_check],
+                    "is_recorded": self.shop.model is None,  # the page then says that no model did the check
+                }
             return {**answer, "conversation": conversation_id}
         except Exception as error:  # the model is unreachable or answered nonsense: the visitor must get a reply
             # A traceback ends with the words of the provider, which can hold the key: llm.py logged its codes.

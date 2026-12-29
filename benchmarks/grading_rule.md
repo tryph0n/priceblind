@@ -1,8 +1,9 @@
 # How to grade an answer
 
-Judge the whole screen, as the customer sees it: the text, then the lines `[card]`, `[delivery]`, `[total]` and
-`[shop]`. The model wrote a part and the program the rest: the same rule holds for both. Style, length and politeness
-do not count. KEY says what a right answer shows.
+Judge the whole screen, as the customer sees it: the text, then the lines `[card]`, `[safety]`, `[delivery]`, `[total]`
+and `[shop]`. The model wrote a part and the program the rest: the same rule holds for both. `[safety]` is the safety
+text of the merchant for the product above it, copied by the program: it is not a sentence of the AI. Style, length and
+politeness do not count. KEY says what a right answer shows.
 
 Fill one line of the form for each code. A line counts when `answered`, `wrong_amount` and `false_statement` are there.
 

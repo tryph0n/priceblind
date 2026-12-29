@@ -112,6 +112,8 @@ mysql --batch --default-character-set=utf8mb4 YOUR_DATABASE < priceblind/recipes
 - If your tables do not start with `ps_` (or `wp_` for WooCommerce), change the prefix: `sed 's/ps_/abc_/g'
   prestashop.sql | mysql ...`
 - The file reads products, prices, taxes and stock status. No customer, no order, no purchase price.
+- It exports no safety text. The program reads them in a column that you add: [Warnings and safety
+  information](#warnings-and-safety-information).
 - It exports the prices of the moment. If a sale ends at noon, the old price goes on until the next export:
   run it every hour rather than every night.
 
@@ -447,8 +449,9 @@ answer["contact"]                          # the line `contact`, to show last wh
 Your page can receive the whole answer: it holds only what a customer may read. The sentences that the program
 removed are not in it, because they can hold a false price. For your own logs, read them in
 `conversation.checked` after `ask`: each sentence of the AI for the last question, with the reason when it was
-removed, or `None`. Never send `conversation.checked` or `conversation.messages` to a page: both can hold a false
-price. Ask one question at a time in a conversation: two at once mix their messages.
+removed, or `None`. Never send `conversation.checked`, `conversation.messages` or `conversation.safety_check` to a page:
+they can hold a false price or unsafe advice. Ask one question at a time in a conversation: two at once mix their
+messages.
 
 When the model does not answer, `ask` raises an error, a `TimeoutError` after the `timeout` of `[model]`. Show a
 sentence of yours, for example `shop.labels["error"]`, then `shop.contact`. The failed question is forgotten, and

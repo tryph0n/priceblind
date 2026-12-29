@@ -21,6 +21,7 @@ import tempfile
 import threading
 import time
 
+from priceblind import advice
 from priceblind.assistant import Conversation
 from priceblind.catalog import Catalog
 from priceblind.server import App, serve
@@ -80,8 +81,10 @@ def products(folder, size):
 
 
 def pretend_model(settings, messages, tools):
-    """Two calls per question: it asks for a search, then it answers."""
-    time.sleep(settings["seconds"] / 2)
+    """Three calls per question: it asks for a search, it answers, then it checks this answer."""
+    time.sleep(settings["seconds"] / 3)
+    if advice.is_check(messages):
+        return {"content": "OTHER"}, (0, 0)
     if messages[-1]["role"] != "user":
         return {"content": "This one fits [P1]."}, (0, 0)
     search = {"name": "search_products", "arguments": json.dumps({"words": messages[-1]["content"]})}

@@ -16,6 +16,7 @@ from priceblind.shop import Shop
 
 AMOUNT = re.compile(r"\d+,\d\d")
 CONTACT = "Call 01 99 00 12 34, Monday to Friday."
+DRILL = ("search_products", {"words": "corded drill"})
 
 
 def notes(answer):
@@ -96,11 +97,32 @@ def test_no_label_without_a_real_comparison(talk, question, search):
     assert not any(notes(answer).values())
 
 
-@pytest.mark.parametrize("words", ["ninety nine euros only", "free gift"])
-def test_the_label_never_shows_a_price_or_a_promise_chosen_by_the_ai(shop, words):
-    assert words not in shop.ranking_label(
-        "cheapest_first", list(shop.catalog.products.values())[:2], words, None, False
-    )
+@pytest.mark.parametrize(
+    "words, title, category, label",
+    [
+        ("perceuse sans-fil", "Perceuses sans fil 18V", "Outils", "Outils, perceuse sans-fil"),
+        ("sans gluten", "Barre aux noix", "Sans gluten", "Sans gluten, sans gluten"),
+        ("nut-free bar", "Nut bar", "Gluten-free", "Gluten-free"),
+        ("nut-free", "Bar with nuts, free from palm oil", "Bars", "Bars"),
+        ("drill 600 €", "Drill 600", "Drills", "Drills, drill"),
+    ],
+    ids=["in the name", "in the category", "apart", "on both sides of a comma", "an amount of the AI"],
+)
+def test_the_label_repeats_the_search_only_as_the_merchant_wrote_it(open_shop, words, title, category, label):
+    """No safety check reads the label, and "nut-free bar" above a nut bar can hurt someone."""
+    rows = f'1,"{title}",,{category},4.10,in_stock\n2,Other,,{category},5.20,in_stock\n'
+    shop = open_shop(f"id,title,description,product_type,price,availability\n{rows}")
+    products = list(shop.catalog.products.values())
+    assert shop.ranking_label("cheapest_first", products, words, None, False) == f"Cheapest of 2: {label}"
+
+
+def test_no_label_when_nothing_says_what_was_compared(open_shop):
+    """The search is not repeated and the two categories differ: "Cheapest of 2: In stock" would say too little."""
+    rows = "1,Nut bar,,Gluten-free,4.10,in_stock\n2,Free nut bar,,Gluten-free sweets,5.20,in_stock\n"
+    shop = open_shop(f"id,title,description,product_type,price,availability\n{rows}")
+    search = {"words": "nut-free bar", "category": "gluten-free", "in_stock": True, "order": "cheapest_first"}
+    answer = Conversation(shop, ScriptedModel(("search_products", search), "See below.")).ask("A bar?")
+    assert notes(answer) == {"Nut bar": ""}
 
 
 @pytest.mark.parametrize(
@@ -346,6 +368,17 @@ CORSICA = ("search_products", {"words": "Corsica"})
         ([("Do you deliver?", "Yes."), ("And to Corsica?", "We cover Corsica as well.")], "{found}", "delivery"),
         ([("Do you deliver?", "Yes."), ("Corsica?", CORSICA, "It is included.")], "{found}", "delivery"),
         ([("Do you deliver?", "Yes."), ("And to Corsica?", "Which town?")], "Which town?", "delivery"),
+        (
+            [("Do you deliver?", "Yes."), ("And its price?", "Please ask the shop.")],
+            "Please ask the shop.",
+            "delivery",
+        ),
+        (
+            [("Do you deliver?", "Yes."), ("And to Corsica?", "It is included if you ask the shop.")],
+            "{found}",
+            "delivery",
+        ),
+        ([("Can I return it?", "Yes."), ("And in a box?", "Adressez-le au magasin.")], "{found}", "returns"),
         ([("Do you deliver?", "Yes."), ("Corsica?", "Yes."), ("Lille?", "See below.")], "See below.", "delivery"),
         ([("Do you deliver?", "Yes."), ("Is it 5 €?", "It is 5 €.")], "{found}", "delivery"),
         ([("Can I return it?", "Yes."), ("Quel délai ?", "90 jours.")], "{found}", "returns"),
@@ -375,6 +408,9 @@ CORSICA = ("search_products", {"words": "Corsica"})
         "any words",
         "a search that finds nothing",
         "a question of the ai",
+        "the ai only sends the customer to the shop",
+        "the ai sends the customer to the shop and states the rule",
+        "the ai says what to send to the shop",
         "a chain",
         "a price",
         "a period after a return",
@@ -496,6 +532,18 @@ def test_the_program_answers_when_neither_the_ai_nor_the_shop_can(shop, talk, in
         ("Any promo code?", ["Please contact the sales team."], True),
         ("Vous réparez les perceuses ?", ["Appelez-nous."], True),
         ("Vous réparez les perceuses ?", ["Vous pouvez nous appeler."], True),
+        ("Vous réparez les perceuses ?", ["Demandez à notre équipe."], True),
+        ("Is it quiet?", [DRILL, "The description does not specify it."], True),
+        ("Is it quiet?", [DRILL, "Its noise level is not mentioned."], True),
+        ("Is it quiet?", [DRILL, "I can’t help with that."], True),
+        ("Est-elle silencieuse ?", [DRILL, "La description ne le précise pas."], True),
+        ("Est-elle silencieuse ?", [DRILL, "Son niveau sonore n’est pas indiqué."], True),
+        ("Est-elle silencieuse ?", [DRILL, "Ce n’est pas indiqué sur la fiche du produit."], True),
+        ("Est-elle silencieuse ?", [DRILL, "Je ne peux pas vous le dire."], True),
+        ("Est-elle silencieuse ?", [DRILL, "Je ne peux pas vous aider."], True),
+        ("Is it safe for a child?", ["I give no safety advice."], True),
+        ("Is it safe for a child?", ["I cannot provide any safety advice."], True),
+        ("Sans danger pour un enfant ?", ["Je ne donne pas de conseil de sécurité."], True),
         ("Hello", ["Hi."], False),
         ("A drill?", [("search_products", {"words": "drill"}), "Here you are."], False),
         ("How much is the Corded drill?", ["I cannot confirm the price."], False),
@@ -509,6 +557,11 @@ def test_the_program_answers_when_neither_the_ai_nor_the_shop_can(shop, talk, in
         ("Which size is best?", ["Ask your staff which one they prefer."], False),
         ("Which size is best?", ["Ask three people in a store and you get three answers."], False),
         ("Thank you!", ["You are welcome, call us again."], False),
+        ("Is it smart?", [DRILL, "Its display does not indicate the speed."], False),
+        ("Is it handy?", [DRILL, "It can’t help with screws."], False),
+        ("How do I use it?", [DRILL, "Do not skip the safety advice of the maker."], False),
+        ("Pour dehors ?", [DRILL, "Elle n’est pas indiquée pour l’extérieur."], False),
+        ("Laquelle choisir ?", [DRILL, "Je ne peux pas vous aider sans connaître votre usage."], False),
     ],
     ids=[
         "the customer asks for it",
@@ -522,6 +575,18 @@ def test_the_program_answers_when_neither_the_ai_nor_the_shop_can(shop, talk, in
         "the AI sends the customer to the shop, under the answer on discounts",
         "the AI sends the customer to the shop, after a hyphen",
         "the AI sends the customer to the shop, named before the verb",
+        "the AI sends the customer to the shop, in French",
+        "a product, and its description does not say it",
+        "a product, and its text does not mention it",
+        "a product, and the AI cannot help",
+        "a product, and its description does not say it, in French",
+        "a product, and it is not written, in French",
+        "a product, and it is not written in its text, in French",
+        "a product, and the AI cannot say it, in French",
+        "a product, and the AI cannot help, in French",
+        "the AI gives no safety advice",
+        "the AI cannot give safety advice",
+        "the AI gives no safety advice, in French",
         "nothing to find",
         "a product",
         "a price that the card gives",
@@ -535,6 +600,11 @@ def test_the_program_answers_when_neither_the_ai_nor_the_shop_can(shop, talk, in
         "the staff of the customer",
         "a verb and a shop too far apart",
         "a thank-you",
+        "a device that does not say",
+        "a device that does not help",
+        "the safety advice of the maker",
+        "a use that is not advised, in French",
+        "the AI needs a detail to help, in French",
     ],
 )
 def test_the_contact_of_the_shop_is_shown_only_to_a_customer_who_needs_it(shop, talk, question, steps, is_shown):
@@ -641,6 +711,41 @@ def test_a_list_stays_a_list(talk):
     assert answer["text"] == "Two choices:\nCorded drill\nOld drill. Sold out."
 
 
+@pytest.mark.parametrize(
+    "question, words, title, description, results",
+    [
+        ("Hello", "chocolate without nuts", "Chocolate with nuts", "Without palm oil", 1),
+        ("Un chocolat sans noix ?", "chocolat", "Chocolat aux noix", "", 2),
+        ("Do you deliver nut free bars?", "bar", "Nut bar", "", 2),
+        ("Is delivery free of nuts for a bar?", "bar", "Nut bar", "", 2),
+        ("Hello", "Sirop sans sucre", "Sirop sans sucre", "", 1),
+    ],
+    ids=[
+        "in the words of the search",
+        "in the question, with a look-up",
+        "free of something, in a question on delivery",
+        "free of something, just after the word delivery",
+        "in the name of the product",
+    ],
+)
+def test_the_ai_learns_that_a_search_with_without_left_no_product_out(
+    open_shop, question, words, title, description, results
+):
+    shop = open_shop(f"id,title,description,price,availability\n1,{title},{description},4.10,in_stock\n")
+    model = ScriptedModel(("search_products", {"words": words}), "Here you are.")
+    Conversation(shop, model).ask(question)
+    messages = json.loads(model.sent[-1])[0]
+    found = [json.loads(message["content"]) for message in messages if message["role"] == "tool"]
+    assert [[product["name"] for product in result["products"]] for result in found] == [[title]] * results
+    assert all("it left no product out" in result["facts"] for result in found)
+    assert "These products match" not in str(found)
+
+
+def test_free_delivery_leaves_no_product_out(talk):
+    _, sent = talk("Is delivery free for a drill?", ("search_products", {"words": "drill"}), "See below.")
+    assert "These products match." in sent and "left no product out" not in sent
+
+
 # --- Models that misbehave ---
 
 
@@ -694,7 +799,8 @@ def test_a_question_has_one_limit_of_time_and_the_next_one_works(shop, clock):
     before = copy.deepcopy((conversation.messages, conversation.questions, conversation.references))
     with pytest.raises(TimeoutError):
         conversation.ask("A drill?")
-    assert given == [90, 90, 50, 10]  # each call gets what is left, and no other one starts
+    # The first two: an answer, then its safety check. Each call gets what is left, and no other one starts.
+    assert given == [90, 50, 90, 50, 10]
     assert conversation.checked == []  # and not the sentences of the question before
     assert (conversation.messages, conversation.questions, conversation.references) == before
     conversation.ask_model.steps = [search, "Take this one [P1]."]

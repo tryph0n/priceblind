@@ -13,6 +13,7 @@ from importlib.metadata import version
 from importlib.resources import files
 from typing import Any
 
+from priceblind import advice
 from priceblind.assistant import RESULTS, Conversation
 from priceblind.catalog import AVAILABILITY, COLUMNS, Product, count_with_safety_text
 from priceblind.demo import recorded
@@ -71,7 +72,8 @@ def demo(arguments: argparse.Namespace) -> None:
         app = App(shop, demo=True)
     else:
         app = App(shop, lambda: Conversation(shop, recorded.ask), recorded.questions(), demo=True)
-        print("No model is running: these answers were recorded with a real one. Prices and checks are live.")
+        print("No model is running: these answers were recorded with a real one. Prices and checks are live,")
+        print("except the result of the safety check: it is younger than these answers, and was written by hand.")
     listener = open_usual_port(arguments.host) if arguments.port is None else open_port(arguments.host, arguments.port)
     address = address_of(listener)
     print(f"Open {address} (Ctrl+C to stop)", flush=True)
@@ -246,7 +248,9 @@ def tokens_per_question(shop: Shop, products: list[Product]) -> float:
     every_call = len(conversation.messages[0]["content"]) + len(json.dumps(conversation.tools))
     sample = products[:: max(1, len(products) // 60)]
     results = len(json.dumps(conversation.for_ai(sample, 300), ensure_ascii=False)) / len(sample) * RESULTS
-    return round((1.7 * every_call + 1.4 * results) / 3.8, -2)  # 3.8 characters per token
+    # The safety check: its rules, and the question and the answer, 500 characters at most in most cases.
+    safety_check = len(json.dumps(advice.to_messages("", ""))) + 500
+    return round((1.7 * every_call + 1.4 * results + safety_check) / 3.8, -2)  # 3.8 characters per token
 
 
 def chat(arguments: argparse.Namespace) -> None:
@@ -317,7 +321,7 @@ def report(arguments: argparse.Namespace) -> None:
         f"Per question: {read:.0f} tokens read, {written:.0f} written,"
         f" {sum(line['seconds'] for line in lines) / len(lines):.1f} s"
     )
-    print(f"Sentences removed by the guard: {sum(line['removed'] for line in lines)}")
+    print(f"Sentences removed by the program: {sum(line['removed'] for line in lines)}")
     table("Searched for", Counter(search["words"].lower() for search in searches))
     table(
         "Searched for, and no product has all these words. You may sell it under another name: see the nearest product",

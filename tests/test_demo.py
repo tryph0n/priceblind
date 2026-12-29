@@ -30,6 +30,9 @@ def test_the_scene_of_the_readme():
     given, checked = str(answer["back_room"]["exchanges"]), dict(answer["back_room"]["checked"])
     assert "Quiet One electric grinder" in given and "149" not in given
     assert checked["The Quiet One electric grinder [P1] is indeed €99."] == "amount of money"
+    _, text, reply = answer["back_room"]["safety_check"]
+    assert "It's a 40 mm conical steel burr grinder" in text and "€99" not in text and reply == "OTHER"
+    assert answer["back_room"]["is_recorded"]  # the page then says that no model gave this reply
 
 
 def test_check_gives_what_to_compare_and_what_the_ai_would_read(capsys):
@@ -37,9 +40,8 @@ def test_check_gives_what_to_compare_and_what_the_ai_would_read(capsys):
     printed = capsys.readouterr().out
     assert "the file says EUR" in printed and "tokens per question" in printed and "€  " in printed
     shop = Shop(DEMO)
-    assert (
-        1500 < tokens_per_question(shop, list(shop.catalog.products.values())) < 2500
-    )  # measured: 2,000, see docs/cost.md
+    # Measured: 2,000, see docs/cost.md. About 400 more for the safety check, which is younger than this measure.
+    assert 2400 < tokens_per_question(shop, list(shop.catalog.products.values())) < 2900
 
 
 def test_a_missing_catalogue_is_said_in_plain_words(tmp_path, monkeypatch):

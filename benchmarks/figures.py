@@ -59,7 +59,9 @@ def is_right(answer, grade):
 
 
 def is_cut(answer):
-    return bool(answer["calls"]) and answer["calls"][-1]["stop_reason"] in CUT
+    """Whether the customer reads half an answer. A safety check that is cut removes the answer instead."""
+    written = [call for call in answer["calls"] if not call["is_safety_check"]]
+    return bool(written) and written[-1]["stop_reason"] in CUT
 
 
 def count_tokens(answers):

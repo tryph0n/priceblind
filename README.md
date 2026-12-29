@@ -6,11 +6,11 @@ avec un [calculateur de coût](https://tryph0n.github.io/priceblind/calculateur.
 **An AI shop assistant that is never told a price.** It understands what the customer needs and explains the
 right product. Your shop writes the prices.
 
-![Left: the customer asks if the grinder is 99 €, and reads that its price is 149 €, more than the 99 € of his question, with the safety text of the grinder under its card. Right: the AI, which was given no price, wrote that it is indeed €99, and the program removed the sentence.](docs/img/demo.png)
+![Left: the customer asks if the grinder is 99 €, and reads that its price is 149 €, more than the 99 € of the question, with the safety text of the grinder under its card. Right: the AI, which was given no price, wrote that it is indeed €99, and the program removed the sentence.](docs/img/demo.png)
 
 A real exchange, replayed by the demo. The customer gives a wrong price and the AI agrees. On the left, what
-the customer reads: the program gives the real price, beside his own. On the right, what the AI was given, and
-the sentence that the program removed.
+the customer reads: the program gives the real price, beside the one in the question. On the right, what the AI was
+given, and the sentence that the program removed.
 
 **Status:** version 0.1.0, tested on real shop software with demo products. No real shop uses it yet.
 
@@ -33,7 +33,8 @@ own shop: links can carry a tag, and your analytics then [shows the sales that s
 assistant](docs/setup.md#4-measure-what-it-brings).*
 
 **What does it cost?** For 1,000 people a month who ask three questions each, about one to three dollars of AI
-with a small model, and 20 to 70 or more with a large one ([how this was estimated](docs/cost.md)). At a 30 %
+with a small model, and 20 to 70 or more with a large one ([how this was estimated](docs/cost.md)). The safety
+check, newer than this estimate, adds about a tenth, or more if the model thinks before it replies. At a 30 %
 margin, the $274 above leave about $80: with a small model, the server and above all your time weigh more than
 the AI. *So the model is a setting, and the same checks apply to all of them: start with a cheap one.*
 
@@ -43,7 +44,9 @@ the AI. *So the model is a setting, and the same checks apply to all of them: st
   is one or two orders: answer them yourself, you will learn more.
 - The products are chosen by eye: fashion, jewellery, art, decoration. The AI does not see the photos.
 - The price depends on the customer or the minute: B2B price lists, travel, tickets, auctions.
-- Wrong advice can hurt someone: medicines, child car seats, climbing gear. Advice is not checked.
+- Wrong advice can hurt someone: medicines, child car seats, climbing gear. The program asks the AI to look
+  for [safety advice](docs/how-it-works.md#the-ai-gives-no-safety-advice) in its own answer, on five subjects
+  only, and it can miss some.
 - The descriptions are empty. Write them first: it will help everything else too.
 - The shop is on Shopify: try its own [Inbox
   agent](https://help.shopify.com/en/manual/inbox/assigning-your-ai-staff-member) first. You turn it on in the
@@ -66,7 +69,8 @@ uvx --from git+https://github.com/tryph0n/priceblind priceblind demo
 Without uv, you need Python 3.11 or later: clone the repository, type `pip install .` in a virtual
 environment, then `priceblind demo`.
 
-The answers were recorded with two open models. The search, the checks and the prices are live.
+The answers were recorded with two open models. The search, the prices and the checks on the text are live.
+The result of the safety check was written by hand.
 
 ## How it works
 
@@ -78,10 +82,11 @@ The answers were recorded with two open models. The search, the checks and the p
 
 - **Take an order,** fill a cart, follow a parcel, give a discount or hand the conversation over to a person.
   If people mostly ask *"where is my order?"*, you need a support tool.
-- **Check the advice.** It checks figures, promises, price comparisons, and your rules on delivery, returns and
-  warranty. The AI can still recommend the wrong grinder, or give wrong opening hours. The program shows the [safety
-  texts of your catalogue](docs/setup.md#warnings-and-safety-information) word for word, but the AI can say something
-  false above them.
+- **Check that the advice is right.** It checks figures, promises, price comparisons, and your rules on
+  delivery, returns and warranty. The AI can still recommend the wrong grinder, or give wrong opening hours.
+  The program shows the [safety texts of your catalogue](docs/setup.md#warnings-and-safety-information) word
+  for word, and removes the words of the AI when its safety check finds safety advice in them. When this check
+  misses some, the AI can still say something false above your text.
 - **Reason about prices.** The AI cannot put together a set within a budget, or say whether a product is worth
   its price. It knows which one is the cheapest, and not by how much.
 - **Correct your data.** A wrong price in your file, or in your own text, is shown as it is.

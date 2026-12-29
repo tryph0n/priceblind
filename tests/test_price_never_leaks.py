@@ -69,6 +69,21 @@ def test_a_price_told_by_the_program_never_goes_to_the_ai_even_when_the_customer
     assert [secret for secret in SECRETS if secret in sent or secret.replace(".", ",") in sent] == []
 
 
+def test_the_safety_check_gets_no_price_and_no_phone_number(shop):
+    """The program adds its price sentence and the contact line to the first answer. The customer repeats this price."""
+    shop.contact = "Call 01 99 00 12 34."
+    model = ScriptedModel("I do not know.", "It has two batteries.")
+    conversation = Conversation(shop, model)
+    answer = conversation.ask("The Cordless drill 18V is 99 €, right? Call me on 06 12 34 56 78.")
+    assert "189,37" in answer["text"] and answer["contact"]
+    conversation.ask("Why 189.37?")
+    first, second = model.checks
+    assert "Cordless drill 18V" in first and "Why [price hidden]?" in second
+    sent = first + second
+    assert [secret for secret in SECRETS if secret in sent or secret.replace(".", ",") in sent] == []
+    assert "99 00 12" not in sent and "12 34 56" not in sent
+
+
 @pytest.mark.parametrize(
     "price, question, sent",
     [

@@ -49,14 +49,14 @@ return or a warranty, it shows no carrier, so that no delivery time reads as the
 
 A question that names no subject ("And to Corsica?") goes on with the one before it: delivery, returns, warranty or
 discounts. The program shows the carriers or your lines again, and removes what the AI says, unless it copies you, says
-that it does not know, asks a question, names a product with its reference, or sends the customer to what is below. "I
-do not know." stays, but "I do not know if we deliver there." does not when your shop has a line or a carrier on it. This ends when the customer names a product or
-when the AI finds one. A thank-you without a question or a figure, or "Are you a robot?", is answered as usual. When the AI calls its
-delivery tool and finds no product, the program takes any question for one on delivery, also a first question or a
-thank-you. The price is high: after a question on delivery, most right answers on another subject
-are lost, and nearly all of them when the AI calls its delivery tool. "Can I pay by card?" shows the carriers,
-and so does "Is it heavy?" if the AI does not look the product up again. The program does not know these subjects, and
-a lost answer is better than a false "yes" on delivery.
+that it does not know, asks a question, names a product with its reference, or only sends the customer to you or to what
+is below. "Please ask the shop." and "I do not know." stay, but "I do not know if we deliver there." does not when your
+shop has a line or a carrier on it. This ends when the customer names a product or when the AI finds one. A thank-you
+without a question or a figure, or "Are you a robot?", is answered as usual. When the AI calls its delivery tool and
+finds no product, the program takes any question for one on delivery, also a first question or a thank-you. The price is
+high: after a question on delivery, most right answers on another subject are lost, and nearly all of them when the AI
+calls its delivery tool. "Can I pay by card?" shows the carriers, and so does "Is it heavy?" if the AI does not look the
+product up again. The program does not know these subjects, and a lost answer is better than a false "yes" on delivery.
 
 When a price matters to the answer, the program gives its conclusion and not the figures: *"Cheapest in Coffee
 beans: Old Port blend, beans 250 g"*, *"Each one, bought alone, is within the customer's budget"*.
@@ -95,6 +95,48 @@ even with the next question. The program writes nothing when it is not sure of t
 - a question on delivery, returns, warranty or a discount ("10 € off");
 - a total, or a price that is "from", on request, or hidden because the file is too old.
 
+### The AI gives no safety advice
+
+On heat, electricity, chemicals, children and allergies, wrong advice can hurt. The AI is told to give none, but it can
+forget. So the program sends it the words that are left, with the question, and asks if they give such advice. It must
+reply with one word: `OTHER` (no advice) or `SAFETY`.
+
+**The customer reads the sentences of the AI only after `OTHER`.** With `SAFETY`, any other reply, a reply that was cut,
+an error or no time left, the program removes them all: a doubt counts as advice. The product cards, the prices, the
+safety texts and your own lines stay, with one of these sentences:
+
+| The answer shows | The customer reads |
+| --- | --- |
+| a product with a safety text | This assistant gives no safety advice. The safety text of the shop is below, under its product. |
+| products without one, and the AI named at least one of them | This assistant gives no safety advice, and the shop gives no safety text for the products below. |
+| anything else | This assistant gives no safety advice. Name a product to read the safety text of the shop, if it gives one. |
+
+The line `contact` of your settings follows. The AI does not read its removed words again with the next question. The
+check gets the question as the AI got it, without the phone numbers that the program recognises, and none of the
+sentences that the program adds: so no price of your catalogue comes with it.
+
+The AI also chooses the words of a search, and the label of the first product can repeat them: "Cheapest of 4: Grinders,
+grinder". The check does not read this label, so the program repeats the search only when you wrote the same words, side
+by side, in the name or the category of this product. "Cordless drill" stays above your "Cordless drill 18V". Above a
+"Nut bar" in "Gluten-free", "nut-free bar" goes and the rest stays: "Cheapest of 2: Gluten-free". There is no label when
+nothing is left to say what was compared. A name can still be read in the wrong place: "Granola with nuts free from
+gluten", with no comma, holds "nut free".
+
+**What it costs.** One more call for each answer that still holds words of the AI: about 400 tokens read and one word
+written, or more by a model that thinks first. The customer waits for it. It uses the same model, and the time that the
+rest of the answer left.
+
+**What can still pass.** The check is a model too, often a small one, and it can be wrong. No result of a real model has
+been measured yet.
+
+- It can reply `OTHER` to real advice. The customer then reads it.
+- It reads only the last question. After "Is it safe for my son?", a "Yes." to "And for his sister?" can pass.
+- It is asked about these five subjects only, not about medicine or climbing, for example.
+
+It also removes good answers. One remark on a child removes the whole answer, with its advice on the size or the use: a
+shop for children will lose many. A model that never replies with the one word loses all its words: to see it, try your
+shop with `priceblind demo shop.toml`, where the back room shows each check.
+
 ### When the assistant has no answer
 
 A customer without an answer must find a person. The program then writes the line `contact` of your settings, word for
@@ -102,20 +144,22 @@ word, at the end of the answer. It does so when:
 
 - the AI calls `get_contact`: the customer asks how to reach you or asks for a person, or the AI sends the customer to
   you. The AI does not read the line: it only learns that the customer sees it;
-- the customer reads that the assistant does not know, or has no information from the shop;
+- the customer reads that the assistant does not know, cannot help, or has no information from the shop: "I can't help
+  with that.", "The description does not specify it.", "I give no safety advice.";
+- the [safety check](#the-ai-gives-no-safety-advice) removed the words of the AI;
 - a search, or a look at your delivery options, leaves nothing to show;
 - no product, rule or carrier is shown, and a sentence of the AI tells the customer to contact, ask or call you: "Ask
   the shop.", "Contactez-nous." Not after a thank-you: "You are welcome, call us again.";
 - the assistant is not available.
 
-An answer that shows a product or a rule has no such line, unless it also says "I do not know" or the AI calls its
-tool. This is not perfect:
+An answer that shows a product or a rule has no such line, unless it also says something like "I do not know" or the AI
+calls its tool. This is not perfect:
 
-- "I do not know" and "Ask the shop." are recognised in their usual words, in English and French. For the second, the
-  program looks for a verb (contact, ask, call, write to, "demander"...), then for you, at most three words later: "the
-  shop", "our team", "the seller", "us", "la boutique", "nous"... "Give us a call.", "Please ask them.",
-  "Contact our support.", the name of your shop and "I can't help with that." are not recognised: without a call to
-  its tool, the customer gets no line.
+- "I do not know", "I can't help with that." and "Ask the shop." are recognised in their usual words, in English and
+  French. For the last one, the program looks for a verb (contact, ask, call, write to, "demander"...), then for you, at
+  most three words later: "the shop", "our team", "the seller", "us", "la boutique", "nous"... "Give us a call.",
+  "Please ask them.", "Contact our support.", the name of your shop and "I have no idea." are not recognised: without a
+  call to its tool, the customer gets no line.
 - Under a product or a rule, "Contact us for a quote." gives the line only if the AI calls its tool.
 - The line can come under a good answer: when the AI calls its tool for nothing, or writes "No need to call the shop."
   or "Customers often ask us that." and nothing else is shown. "Our customers often choose this one." does not give it.
@@ -158,7 +202,8 @@ tool. This is not perfect:
 
 - A wrong statement without a figure ("this one is quieter"). The AI is told to rely on the description, and
   it usually does.
-- What the AI says about a danger. It can be false, above a right safety text.
+- Whether a safety remark is true. The [safety check](#the-ai-gives-no-safety-advice) looks for such remarks and removes
+  them. One that it misses can be false, above a right safety text.
 
 ## Searching without a vector database
 
@@ -167,7 +212,7 @@ prices) and 480 real queries, it does as well as a small embedding model, in abo
 another service to run. Combining both would do a little better:
 [figures](measurements.md#is-plain-search-good-enough).
 
-Three problems mattered more than the engine:
+Four problems mattered more than the engine:
 
 - **"The cheapest grinder" is not a pack of grinder cleaning tablets.** When sorting by price, the program
   first keeps the category of the best match, and the label says what was compared: "Cheapest of 4: Grinders,
@@ -176,6 +221,12 @@ Three problems mattered more than the engine:
   kind](measurements.md#mistakes-that-reached-the-customer-in-the-blind-version) was recorded before this rule.
 - **A small model picks a wrong category or searches in the wrong language.** If a filter leaves nothing, the
   program widens the search instead of answering "we do not have that".
+- **No search can leave a product out.** "Chocolate without nuts" also finds a chocolate with nuts. When the question
+  or the search of the AI holds "without", "free", "zero", "no", "not", "sans", "zéro" or "non", the program does not
+  tell the AI that the products match: it says that this word left none out, and to rely on the name and the description
+  of each one. "I have no idea which one to take" gets this note too, which is true there as well. "Is delivery free?"
+  does not, but "Do you deliver nut free bars?" does. "Syrup without sugar" is still found by its name. The program
+  knows these words only: after "I can’t eat nuts, a chocolate?", it still says that the products match.
 - **When the customer names a product, the program looks it up itself** and gives it to the AI with the
   question. The answer is faster, and a small model cannot forget to search.
 
@@ -190,6 +241,7 @@ Three problems mattered more than the engine:
 | A new file has fewer products with a safety text | the products, without the texts that are gone; the log gives both counts |
 | A sale price is above the normal price, or has no normal price | the normal price, or "price on request" when there is none |
 | The model does not answer, or not in time | "The assistant is not available right now", then your line `contact` |
+| The model answers, but its [safety check](#the-ai-gives-no-safety-advice) fails or comes too late | the products and the lines of the shop, without the words of the AI; the log gives the kind of error |
 | priceblind stops while a customer has the page open | the same message and the same line: the chat box got them with the page |
 | priceblind is down when the page loads | your page without the chat box |
 | Someone asks thousands of questions | the same message, after `max_questions_per_day`, for everybody until the next day |
@@ -207,6 +259,7 @@ box. In reading order:
 | [`safety.py`](../priceblind/safety.py) | reads the safety texts |
 | [`assistant.py`](../priceblind/assistant.py) | the conversation, the tools |
 | [`guard.py`](../priceblind/guard.py) | checks the answers |
+| [`advice.py`](../priceblind/advice.py) | asks the model if an answer gives safety advice |
 | [`shop.py`](../priceblind/shop.py) | settings, and everything the program writes itself |
 | [`llm.py`](../priceblind/llm.py) | the only file that talks to a model |
 | [`server.py`](../priceblind/server.py), [`web/`](../priceblind/web) | the chat box and the demo page |

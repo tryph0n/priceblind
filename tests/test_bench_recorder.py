@@ -9,6 +9,7 @@ from conftest import ScriptedModel
 
 from benchmarks.recorder import Budget, Recorder, screen
 from benchmarks.stop import Stop
+from priceblind import advice
 from priceblind.assistant import Conversation
 
 # Only what is written costs something, 600 tokens at most: 0.60 dollars set aside for a call, whatever the text sent.
@@ -34,6 +35,19 @@ def reply(step, usage=USAGE, finish="stop"):
     return {"model": "small-1-2512", "choices": [{"message": message, "finish_reason": finish}], "usage": usage}
 
 
+def play(replies, check=None):
+    """A provider that gives these replies in order, and this one to each safety check. An error is raised."""
+    left, no_advice = list(replies), reply("OTHER", {"prompt_tokens": 300, "completion_tokens": 2})
+
+    def send(model, messages, tools):
+        answer = (check or no_advice) if advice.is_check(messages) else left.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return copy.deepcopy(answer)
+
+    return send
+
+
 def refusal(code, said="Incorrect API key provided: tes***1234"):
     body = json.dumps({"error": {"message": said, "code": "some_code"}}).encode()
     return urllib.error.HTTPError("https://example.com", code, said, {}, io.BytesIO(body))
@@ -41,18 +55,10 @@ def refusal(code, said="Incorrect API key provided: tes***1234"):
 
 @pytest.fixture
 def recorder(shop, monkeypatch):
-    """A recorder whose provider gives these replies in order. An error is raised."""
+    """A recorder whose provider plays these replies."""
 
-    def make(*replies, limit=100, replied=False):
-        left = list(replies)
-
-        def send(model, messages, tools):
-            answer = left.pop(0)
-            if isinstance(answer, Exception):
-                raise answer
-            return copy.deepcopy(answer)
-
-        monkeypatch.setattr("priceblind.llm.send", send)
+    def make(*replies, check=None, limit=100, replied=False):
+        monkeypatch.setattr("priceblind.llm.send", play(replies, check))
         monkeypatch.setattr("priceblind.llm.time.sleep", lambda seconds: None)
         shop.model = MODEL
         return Recorder(shop, Budget(limit), replied)
@@ -69,11 +75,12 @@ def test_the_record_holds_what_the_customer_saw_and_each_reply_as_it_came(record
         ("The corded drill [P2] is light.", None),
         ("It costs 12 €.", "amount of money"),
     ]
-    assert [(call["status"], call["error"], call["sent"]) for call in record["calls"]] == [
-        (200, None, 2),
-        (200, None, 4),
+    assert [(call["status"], call["error"], call["sent"], call["is_safety_check"]) for call in record["calls"]] == [
+        (200, None, 2, False),
+        (200, None, 4, False),
+        (200, None, 2, True),
     ]
-    assert [call["reply"] for call in record["calls"]] == [reply(SEARCH), reply(text)]
+    assert [call["reply"] for call in record["calls"][:2]] == [reply(SEARCH), reply(text)]
     assert [message["role"] for message in record["messages"]] == ["system", "user", "assistant", "tool"]
 
 
@@ -135,7 +142,26 @@ def test_a_failed_answer_is_kept_with_its_tries_and_the_next_question_is_asked(
 def test_a_try_that_failed_before_a_good_one_is_kept(recorder):
     record = recorder(refusal(503), reply("Yes, it is light.")).ask("Is it light?")
     assert record["error"] is None
-    assert [(call["status"], call["error"]) for call in record["calls"]] == [(503, "HTTP 503, some_code"), (200, None)]
+    assert [(call["status"], call["error"]) for call in record["calls"]] == [
+        (503, "HTTP 503, some_code"),
+        (200, None),
+        (200, None),
+    ]
+
+
+def test_a_safety_check_that_fails_is_an_answer_without_the_words_of_the_model(recorder):
+    record = recorder(reply("Yes, it is light."), check=refusal(500)).ask("Is it light?")
+    assert record["screen"].startswith("This assistant gives no safety advice.") and record["error"] is None
+    assert [(call["status"], call["is_safety_check"]) for call in record["calls"]] == [
+        (200, False),
+        (500, True),
+        (500, True),
+    ]
+
+
+def test_a_problem_that_a_person_can_put_right_stops_the_run_also_during_the_safety_check(recorder):
+    with pytest.raises(Stop, match=r"no credit left .*in no answer: \$0.1000"):
+        recorder(reply("Yes, it is light."), check=refusal(402)).ask("Is it light?")
 
 
 @pytest.mark.parametrize(
@@ -170,10 +196,11 @@ def test_a_stop_says_what_the_cut_question_has_cost(recorder):
 
 
 def test_it_stops_before_the_call_that_can_pass_the_limit(recorder):
-    asked = recorder(*[reply("Yes, it is light.")] * 3, limit=0.75)
+    """An answer costs 0.100, and its safety check 0.002. 0.600 is set aside for each call."""
+    asked = recorder(*[reply("Yes, it is light.")] * 3, limit=0.803)
     asked.ask("Is it light?")
     asked.ask("Is it light?")
-    with pytest.raises(Stop, match=r"\$0.2000 of \$0.75 .* could cost \$0.6000"):  # 0.20 + 0.60
+    with pytest.raises(Stop, match=r"\$0.2040 of \$0.803 .* could cost \$0.6000"):
         asked.ask("Is it light?")
 
 

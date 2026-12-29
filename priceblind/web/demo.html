@@ -111,6 +111,14 @@
       add(written, reason ? "s" : "span", sentence);
       add(written, "span", reason ? ` (removed: ${reason}) ` : " ");
     }
+    const [, words, reply] = room.safety_check;  // empty when no word of the AI was left to check
+    if (words) {
+      add(slip("The program asks the AI if these words give safety advice", "program"), "code", words);
+      const result = slip(room.is_recorded ? "The result of this check" : "The AI replies", "ai");
+      if (reply === undefined) add(result, "p", "Nothing. The program then removes all the words of the AI.");
+      else add(result, "code", reply);
+      if (room.is_recorded) add(result, "p", "Written by hand: these answers were recorded before this check existed, and no model has checked them.");
+    }
     add(slip("The program adds", "program"), "p", "What the chat box shows from the catalogue: the product cards, prices, safety texts and delivery costs, and the real price when the customer writes an amount.");
   });
 

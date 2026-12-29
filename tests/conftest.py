@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from priceblind import advice
 from priceblind.assistant import Conversation
 from priceblind.shop import Shop
 
@@ -33,14 +34,18 @@ A7,Made-to-measure gate,"Steel",Gates,,,,,777.77
 
 
 class ScriptedModel:
-    """Plays a list of steps: a text, (tool, arguments), or an error to raise. Keeps everything it was sent."""
+    """Plays a list of steps: a text, (tool, arguments), or an error to raise. Keeps everything it was sent.
 
-    def __init__(self, *steps):
-        self.steps, self.sent = list(steps), []
+    check: its reply to each safety check, which is not a step, or an error to raise.
+    """
+
+    def __init__(self, *steps, check="OTHER"):
+        self.steps, self.check, self.sent, self.checks = list(steps), check, [], []
 
     def __call__(self, model, messages, tools):
-        self.sent.append(json.dumps([messages, tools], ensure_ascii=False))
-        step = self.steps.pop(0)
+        is_check = advice.is_check(messages)
+        (self.checks if is_check else self.sent).append(json.dumps([messages, tools], ensure_ascii=False))
+        step = self.check if is_check else self.steps.pop(0)
         if isinstance(step, Exception):
             raise step
         if isinstance(step, str):
@@ -73,6 +78,6 @@ def talk(shop):
 
     def run(question, *steps, shop=shop):
         model = ScriptedModel(*steps)
-        return Conversation(shop, model).ask(question), "\n".join(model.sent)
+        return Conversation(shop, model).ask(question), "\n".join(model.sent + model.checks)
 
     return run

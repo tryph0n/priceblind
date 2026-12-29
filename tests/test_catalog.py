@@ -220,7 +220,7 @@ def test_a_product_with_several_prices(tmp_path, shop):
     assert shop.price_label(product) == "From 12,50\u00a0€"
     shop.catalog.products[product.id] = product
     conversation = Conversation(shop, None)
-    assert "no single public price" in conversation.add_up(Turn(), conversation.reference(product))
+    assert "no single public price" in conversation.add_up(Turn(end=0), conversation.reference(product))
 
 
 @pytest.mark.parametrize(

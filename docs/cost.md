@@ -49,6 +49,11 @@ not used to find the factors.
 The answer itself is short: 80 tokens written. The AI is called 1.7 times per question, because it often asks
 for a search first.
 
+**All these numbers are older than the [safety check](how-it-works.md#the-ai-gives-no-safety-advice),** the dollars at
+the top of this page too. It adds one call per question: about 400 tokens read, and one word written, or more by a model
+that thinks first. For the 3,000 questions above, the reading makes $0.12 a month with Haiku 5.5 and $2.40 with Sonnet
+5.6, about a tenth more. `priceblind check` counts it, so it now gives more than in this table.
+
 ## Model by model
 
 The calculator gives the cost of the models that took [the test](../benchmarks/README.md): the same questions, asked

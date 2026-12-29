@@ -72,6 +72,10 @@ SMALL_WORDS = set(
     "au aux avec dans de des du en et la le les ou par pour sans sur un une".split()
 )
 
+# No search can leave out a product, and the AI must know it. The search ignores "sans", a small word, and looks for the
+# others in the text of the products.
+NEGATIONS = {"sans", "zéro", "non", "without", "zero", "free", "no", "not"}
+
 # l'aspirateur, men's, I'm, L'Équipe: the letter next to the apostrophe is neither a word to search for nor a size
 CONTRACTION = re.compile(r"\b(?:(?:l|d|j|qu|n|s|c|m)['’]|['’](?:s|m|d|t|ll|re|ve)\b)", re.IGNORECASE)
 
@@ -613,6 +617,24 @@ def make_index(products: Iterable[Product]) -> sqlite3.Connection:
 def important_words(text: str) -> list[str]:
     text = CONTRACTION.sub(" ", comparable(text).lower())
     return list(dict.fromkeys(word for word in re.findall(r"\w+", text) if word not in SMALL_WORDS))
+
+
+def denying_words(text: str) -> list[str]:
+    """The words that ask to leave a product out, which no search can do."""
+    return [word for word in dict.fromkeys(re.findall(r"\w+", text.lower())) if word in NEGATIONS]
+
+
+def side_by_side(words: str, name: str) -> bool:
+    """Whether the name holds all these words together, in this order. Capitals, hyphens and plurals do not count.
+
+    "Nut bar, gluten-free" has both words of "nut-free", and does not say it. Nor does "Bar with nuts, free from palm
+    oil": a sign with a space beside it ends what the words before it say.
+    """
+    said, *parts = (
+        " ".join(word.rstrip("s") for word in re.findall(r"\w+", comparable(part).lower()))
+        for part in (words, *re.split(r"(?<=\s)[^\w\s]|[^\w\s](?=\s)", name))
+    )
+    return any(f" {said} " in f" {part} " for part in parts)
 
 
 def comparable(text: str) -> str:

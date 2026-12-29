@@ -4,6 +4,7 @@ import json
 from importlib.resources import files
 from typing import Any
 
+from priceblind import advice
 from priceblind.assistant import LOOK_UP, Message
 
 RECORDS = json.loads((files("priceblind.demo") / "recorded.json").read_text(encoding="utf-8"))
@@ -14,6 +15,9 @@ def questions() -> list[str]:
 
 
 def ask(model: Any, messages: list[Message], tools: Any) -> tuple[Message, tuple[int, int]]:
+    if advice.is_check(messages):
+        asked = json.loads(messages[-1]["content"])["question"]
+        return {"role": "assistant", "content": RECORDS["questions"][asked]["safety_check"]}, (0, 0)
     last_question = max(i for i, message in enumerate(messages) if message["role"] == "user")
     calls = [call["id"] for message in messages[last_question:] for call in message.get("tool_calls") or []]
     step = sum(message["role"] == "assistant" for message in messages[last_question:]) - (LOOK_UP in calls)

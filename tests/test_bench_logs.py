@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 import pytest
-from test_bench_recorder import MODEL, SEARCH, refusal, reply
+from test_bench_recorder import MODEL, SEARCH, play, refusal, reply
 
 if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide these tests
     pytest.importorskip("inspect_ai", reason="needs: uv sync --group bench")
@@ -22,15 +22,8 @@ def ask_all(shop, tmp_path, monkeypatch):
     """Run the questions with a provider that gives these replies. Return the questions asked, the run, its answers."""
 
     def run(*replies):
-        left, asked = list(replies), []
-
-        def send(model, messages, tools):
-            answer = left.pop(0)
-            if isinstance(answer, Exception):
-                raise answer
-            return answer
-
-        monkeypatch.setattr("priceblind.llm.send", send)
+        asked = []
+        monkeypatch.setattr("priceblind.llm.send", play(replies))
         monkeypatch.setattr("priceblind.llm.time.sleep", lambda seconds: None)
         shop.model = MODEL
         recorder = Recorder(shop, Budget(100))
@@ -62,11 +55,15 @@ def test_a_log_gives_the_rows_of_the_record_of_all_the_tests(ask_all):
         (503, None, None),
         (200, "small-1-2512", "stop"),
         (200, "small-1-2512", "stop"),
+        (200, "small-1-2512", "stop"),
     ]
-    assert last["calls"][-1]["stop_reason"] == "length"
-    assert (first["searches"], first["input_tokens"], first["output_tokens"]) == (1, 2000, 200)
+    assert [(call["is_safety_check"], call["stop_reason"]) for call in last["calls"]] == [
+        (False, "length"),
+        (True, "stop"),
+    ]
+    assert (first["searches"], first["input_tokens"], first["output_tokens"]) == (1, 2300, 202)
     assert (first["cache_read_tokens"], first["cache_write_tokens"]) == (600, None)
-    assert first["cost_usd"] == pytest.approx(0.2)  # 200 tokens written, at 1,000 dollars for a million
+    assert first["cost_usd"] == pytest.approx(0.202)  # 202 tokens written, at 1,000 dollars for a million
 
 
 def test_a_failed_answer_is_finished_whatever_the_provider_sent(ask_all):

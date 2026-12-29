@@ -19,7 +19,7 @@ from conftest import CATALOG, SETTINGS
 
 from benchmarks import basis, grade, logs, models, run, shops
 from benchmarks.repository import FOLDER
-from priceblind import llm
+from priceblind import advice, llm
 from priceblind.assistant import TOOLS, Conversation
 
 BLOCKS = tomllib.loads(models.SETTINGS.read_text(encoding="utf-8"))["models"]
@@ -61,7 +61,7 @@ def refused(host, sent):
 
     Read on 2026-12-26.
     """
-    if not sent.get("tools"):
+    if not sent.get("tools", advice.is_check(sent["messages"])):  # the safety check has none, not an empty list
         yield "no tools"
     if not sent.keys() & {"max_tokens", "max_completion_tokens"}:
         yield "no limit of tokens"
@@ -86,7 +86,10 @@ def refused(host, sent):
 
 
 class Provider(BaseHTTPRequestHandler):
-    """Plays every provider. The model searches once, then says one true sentence and one invented price."""
+    """Plays every provider. The model searches once, then says one true sentence and one invented price.
+
+    Then its safety check: three calls for each question.
+    """
 
     def do_POST(self):
         host = self.path.split("/")[1]
@@ -104,6 +107,8 @@ class Provider(BaseHTTPRequestHandler):
             message = {"content": None, "tool_calls": [{"id": "call00001", "type": "function", "function": call}]}
             if sent["messages"][-1]["role"] == "tool":
                 message = {"content": "It is on the card. It costs 12 €."}
+            if advice.is_check(sent["messages"]):
+                message = {"content": "OTHER"}
             usage = {"prompt_tokens": 1000, "completion_tokens": 50}
             self.reply(200, {"choices": [{"message": message, "finish_reason": "stop"}], "usage": usage})
 
@@ -181,13 +186,13 @@ def test_two_models_on_two_shops_stop_go_on_and_ask_nothing_twice(command, folde
     monkeypatch.setenv("EXAMPLE_API_KEY", "wrong-key-5678")
     status, _ = command(*words, shops=folders)
     assert "127.0.0.1: the key is refused, check EXAMPLE_API_KEY" in status and "5678" not in status
-    assert len(provider.sent) == 3 * 2 + 1
+    assert len(provider.sent) == 3 * 3 + 1
     first = read(tmp_path)["gpt-6-luna", "tools"]
 
     monkeypatch.setenv("EXAMPLE_API_KEY", "test-key-1234")
     provider.sent.clear()
     assert command(*words, shops=folders)[0] is None
-    assert len(provider.sent) == 3 * 3 * 2  # the three tests that were left, three questions each, two calls each
+    assert len(provider.sent) == 3 * 3 * 3  # the three tests that were left, three questions each, three calls each
     done = read(tmp_path)
     assert done.keys() == {(model, shop) for model in words for shop in ("tools", "more-tools")}
     assert all(
@@ -208,7 +213,7 @@ def test_a_terminal_shows_each_answer_before_the_next_question(command, monkeypa
     send, shown = llm.send, []
     monkeypatch.setattr(llm, "send", lambda *sent: shown.append(capsys.readouterr().out) or send(*sent))
     command("new")
-    second_question = shown[2]  # two calls for each question
+    second_question = shown[3]  # three calls for each question
     assert "New (Example), tools: 1 of 3" in second_question
 
 
@@ -225,10 +230,10 @@ def test_ctrl_c_keeps_the_answer_that_is_being_paid_then_stops(command, provider
     status, _ = command("new")
     assert status == "Stopped from the keyboard.\nNot finished. The same command asks only what is left"
     found, rows = read(tmp_path)["new", "tools"]
-    assert [(row["question_id"], len(row["calls"])) for row in rows] == [("D2", 2), ("D1", 2)]
-    assert len(provider.sent) == 4 and "Stopped from the keyboard" in found["stops"][0]
+    assert [(row["question_id"], len(row["calls"])) for row in rows] == [("D2", 3), ("D1", 3)]
+    assert len(provider.sent) == 6 and "Stopped from the keyboard" in found["stops"][0]
     provider.sent.clear()
-    assert command("new")[0] is None and len(provider.sent) == 2  # the last question only
+    assert command("new")[0] is None and len(provider.sent) == 3  # the last question only
 
 
 def test_ctrl_c_says_that_it_waits_and_a_second_one_ends_the_program_at_once():
@@ -248,7 +253,7 @@ def test_a_paid_answer_is_kept_when_nobody_reads_the_screen_any_more(command, pr
     with os.fdopen(writer, "w") as closed:
         monkeypatch.setattr("sys.stdout", closed)
         assert "nobody reads what this command prints" in command("new")[0]
-    assert len(read(tmp_path)["new", "tools"][1]) == 1 and len(provider.sent) == 2
+    assert len(read(tmp_path)["new", "tools"][1]) == 1 and len(provider.sent) == 3
 
 
 @pytest.mark.parametrize("names, last", [(["grok-4-3"], True), (["new"], True), (["grok-4-3", "new"], False)])
@@ -329,8 +334,8 @@ def test_no_key_and_no_account_is_shown_or_kept_and_another_account_goes_on(comm
     assert (finished := command("new"))[0] is None
     written += read_files(tmp_path / "runs/test")
 
-    called = ["/api.example.com/accounts/0123456789abcdef/v1/chat/completions"] * 3
-    assert provider.paths == called + ["/api.example.com/accounts/fedcba9876543210/v1/chat/completions"] * 4
+    called = ["/api.example.com/accounts/0123456789abcdef/v1/chat/completions"] * 4
+    assert provider.paths == called + ["/api.example.com/accounts/fedcba9876543210/v1/chat/completions"] * 6
     assert "How do I make a hole in a wall?" in written
     keys = ("key-1234", "key-5678", "***1234", "***5678")  # not the digits alone: a clock can hold them
     for secret in (*keys, "accounts/", "0123456789abcdef", "fedcba9876543210"):
@@ -390,11 +395,11 @@ def test_answers_that_cannot_be_compared_do_not_enter_the_same_run(
 @pytest.mark.parametrize(
     "limit, question, program, said, calls",
     [
-        ("at_most = 1", "", "p1", "is answered", 6),
+        ("at_most = 1", "", "p1", "is answered", 9),
         ("at_most = 2", "", "p1", "the limits in advice.toml changed since this program asked it some of these", 0),
         ("at_most = 1", '"What fits', "p1", "the files of the shop changed since this program asked it some of", 0),
-        ("at_most = 1", '"question": "', "p1", "in test: if they rejected this model, its verdict counts only with", 6),
-        ("at_most = 2", '"What fits', "p2", "is answered", 6),
+        ("at_most = 1", '"question": "', "p1", "in test: if they rejected this model, its verdict counts only with", 9),
+        ("at_most = 2", '"What fits', "p2", "is answered", 9),
     ],
     ids=["the same test", "another limit", "one reworded question", "only new questions", "another program"],
 )
@@ -423,7 +428,7 @@ def test_a_run_too_many_is_refused_and_a_stopped_one_can_be_finished(command, pr
     provider.sent.clear()
     status, _ = command("new", series="night")
     assert "began all the runs of the test already, in evening, morning, noon" in status and not provider.sent
-    assert command("new", series="evening")[0] is None and 0 < len(provider.sent) < 6
+    assert command("new", series="evening")[0] is None and 0 < len(provider.sent) < 9
     assert number("evening") == stopped  # the same run after the stop on --limit
     assert len({number("morning"), number("noon"), stopped}) == 3  # two series of one model are two runs
 
