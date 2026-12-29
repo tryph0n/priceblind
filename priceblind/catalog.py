@@ -123,8 +123,6 @@ class Product:
         return self.sale_price
 
 
-# --- Reading the file ---
-
 # One product, see `to_row`, and True when a safety text ends its line: a line break without quotes can have cut it.
 Row = tuple[dict[str, Any], bool]
 
@@ -492,9 +490,6 @@ def load(path: str) -> Feed:
     if currencies and not set.intersection(*map(currencies_in, currencies)):
         raise ValueError(f"{path}: prices in several currencies ({', '.join(sorted(currencies))})")
     return Feed(products, problems, columns)
-
-
-# --- Searching ---
 
 
 class Catalog:

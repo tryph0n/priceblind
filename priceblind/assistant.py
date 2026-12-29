@@ -315,8 +315,7 @@ class Conversation:
             {"role": "tool", "tool_call_id": call_id, "content": json.dumps(result, ensure_ascii=False)},
         ]
 
-    # --- Tools: the AI gets these results, and nothing else ---
-
+    # The AI gets these results, and nothing else.
     def run_tool(self, function: dict[str, Any], turn: Turn) -> Any:
         try:
             given = json.loads(function["arguments"] or "{}")
@@ -553,8 +552,6 @@ class Conversation:
             }
             for p in products
         ]
-
-    # --- After the AI ---
 
     def finish(self, text: str, turn: Turn) -> dict[str, Any]:
         """Check the text of the AI, then add the cards written by the program."""

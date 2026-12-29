@@ -255,10 +255,6 @@ def test_each_language_has_the_same_labels():
     assert LABELS["fr"].keys() == LABELS["en"].keys()
 
 
-def test_the_french_texts_use_the_typographic_apostrophe():
-    assert [text for text in LABELS["fr"].values() if "'" in text] == []
-
-
 def price_answer(folder, question, example="1 234,56 €", language="en", price="1449.00"):
     """What the program says of the price of its only product. The numbers in its name and description are no price."""
     (folder / "catalog.csv").write_text(

@@ -23,9 +23,6 @@ def notes(answer):
     return {product["title"]: product["note"] for product in answer["products"]}
 
 
-# --- Cheapest and most expensive ---
-
-
 def test_the_program_names_the_cheapest_even_if_the_ai_is_wrong(talk):
     answer, _ = talk(
         "Cheapest drill in stock?",
@@ -194,9 +191,6 @@ def test_sorting_does_not_hide_a_product_within_the_budget(shop, talk):
         "See below.",
     )
     assert [p["title"] for p in answer["products"]] == ["Drill bits"] and "none within" not in sent
-
-
-# --- What the customer sees ---
 
 
 def test_a_named_product_is_shown_even_if_the_ai_does_not_search(talk):
@@ -775,9 +769,6 @@ def test_free_delivery_leaves_no_product_out(talk):
     assert "These products match." in sent and "left no product out" not in sent
 
 
-# --- Models that misbehave ---
-
-
 def test_wrong_tool_calls_do_not_stop_the_conversation(talk):
     answer, sent = talk(
         "?",
@@ -991,9 +982,6 @@ def test_a_failed_question_leaves_no_trace(shop):
         conversation.ask("A drill?")
     conversation.ask_model.steps.append("Take this one [P1].")
     assert conversation.ask("So?")["products"] == []
-
-
-# --- Settings ---
 
 
 def test_the_log_holds_no_word_of_the_customer(shop, talk, tmp_path):

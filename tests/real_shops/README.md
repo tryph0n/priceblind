@@ -5,8 +5,11 @@ databases only: the case scripts change products and settings. Tested on Ubuntu 
 Below, `R` is the repository and `W` an empty working directory.
 Create `ps`, `wc`, `oc` (utf8mb4) and a user `demo` with password `local-demo-only` that has all rights on them.
 `H=127.0.0.1:3306; J=$R/tests/real_shops; SQL=$R/priceblind/recipes; MY="mysql -h127.0.0.1 -uroot"`
+The results below are for the versions that their table names, not for the newest code. `pin URL DIR COMMIT` gets one commit:
+`pin() { git init -q "$2" && git -C "$2" remote add origin "$1" && git -C "$2" fetch -q --depth 1 origin "$3" &&
+git -C "$2" checkout -q FETCH_HEAD; }`
 ## PrestaShop
-    git clone --depth 1 https://github.com/PrestaShop/PrestaShop $W/ps && cd $W/ps
+    pin https://github.com/PrestaShop/PrestaShop $W/ps cb64d4b3436b31dbbdc342f7dff362eb87e59d02 && cd $W/ps
     composer install --no-dev --ignore-platform-reqs
     mkdir -p themes/hummingbird/assets/{js,css}       # the installer fails without these two files
     touch themes/hummingbird/assets/js/theme.js themes/hummingbird/assets/css/theme.css
@@ -20,9 +23,11 @@ Create `ps`, `wc`, `oc` (utf8mb4) and a user `demo` with password `local-demo-on
       $MY --batch --default-character-set=utf8mb4 ps > export.tsv
     python3 $J/compare.py export.tsv truth.json
 ## WooCommerce
-    git clone --depth 1 https://github.com/WordPress/WordPress $W/wp
-    git clone --depth 1 --filter=blob:none --sparse https://github.com/woocommerce/woocommerce $W/woo
-    cd $W/woo && git sparse-checkout set plugins/woocommerce packages/php && cd plugins/woocommerce
+    pin https://github.com/WordPress/WordPress $W/wp bcc26595b7fb44d6acac215fd42e801ad53adde8
+    git init -q $W/woo && cd $W/woo && git remote add origin https://github.com/woocommerce/woocommerce
+    git sparse-checkout set plugins/woocommerce packages/php
+    git fetch -q --depth 1 --filter=blob:none origin deb975c15a41eb145dc977dc085afb3476d64f15
+    git checkout -q FETCH_HEAD && cd plugins/woocommerce
     composer install --no-dev --ignore-platform-reqs
     php bin/generate-feature-config.php               # WooCommerce does not load without it
     ln -s $W/woo/plugins/woocommerce $W/wp/wp-content/plugins/woocommerce
@@ -36,7 +41,7 @@ Create `ps`, `wc`, `oc` (utf8mb4) and a user `demo` with password `local-demo-on
     python3 $J/compare.py export.tsv truth.json
     php $J/woocommerce_option.php $W/wp woocommerce_prices_include_tax no   # then redo truth, export, compare
 ## OpenCart 3 (source of a third-party product feed)
-    git clone --depth 1 --branch 3.0.x.x https://github.com/opencart/opencart $W/oc && cd $W/oc
+    pin https://github.com/opencart/opencart $W/oc 7bc7b4d24f8cb5865a8ac861df6e3ffeb52f3c99 && cd $W/oc
     composer install --no-dev --ignore-platform-reqs && cd upload
     cp config-dist.php config.php && cp admin/config-dist.php admin/config.php   # both must exist first
     php install/cli_install.php install --db_hostname 127.0.0.1 --db_username demo --db_password local-demo-only \
@@ -53,7 +58,8 @@ Create `ps`, `wc`, `oc` (utf8mb4) and a user `demo` with password `local-demo-on
 | OpenCart built-in feed against OpenCart itself | 3.0.5.2 (7bc7b4d) | 18 / 19, one title keeps `&quot;` |
 | GShoppingFlux feed on the PrestaShop above | 1.7.8 (0c300f9; 94a91fd does not parse) | 2 wrong prices in 15 items |
 
-For GShoppingFlux: install with `bin/console prestashop:module install gshoppingflux`, then open its `cron.php` over HTTP.
+For GShoppingFlux: `pin https://github.com/d1m007/gshoppingflux $W/ps/modules/gshoppingflux 0c300f918ec89ecb9ce38b34019d97793475f917`,
+then `bin/console prestashop:module install gshoppingflux`, and open its `cron.php` over HTTP.
 ## Not covered
 Several shops or shared stock, multilingual links, MySQL 5.7, speed of the WooCommerce export on large catalogues, price extensions and modules,
 compound or summed taxes, taxes by state or postcode, currency conversion, WooCommerce older than 11.1 (a late

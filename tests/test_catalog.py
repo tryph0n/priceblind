@@ -24,9 +24,6 @@ def titles(result):
     return [product.title for product in result[0]]
 
 
-# --- Reading ---
-
-
 def test_google_xml_feed(tmp_path):
     [product] = products(
         write(
@@ -690,9 +687,6 @@ def test_a_new_file_does_not_block_the_searches(tmp_path, monkeypatch):
     finish.set()
     first.join()
     assert titles(shop_catalog.search("mug")) == ["Mug"]
-
-
-# --- Searching ---
 
 
 def test_the_cheapest_drill_is_not_a_box_of_bits(shop):

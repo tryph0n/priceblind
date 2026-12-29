@@ -15,8 +15,6 @@ def any_of(*phrases: str) -> re.Pattern[str]:
     return re.compile(r"(?<![\w-])(?:" + "|".join(phrases) + r")(?!\w)", re.IGNORECASE)
 
 
-# --- Amounts of money ---
-
 SPACE = r"[^\S\n]"  # of any kind: a price is written with spaces that never break a line
 NUMBER = rf"\d+(?:(?:[.,]|{SPACE})\d+)*"
 CURRENCY = (
@@ -66,7 +64,7 @@ MEASURE = re.compile(rf"(?<![\d.,]){NUMBER}[ -]?{UNIT}", re.IGNORECASE)
 JOINED_BEFORE = re.compile(r"(?:[\w'’.,/+–-]|\d ?[x×*–-] ?)$", re.IGNORECASE)
 JOINED_AFTER = re.compile(rf"\w| ?/| ?[–-]? ?\d| (?:an?|per|the|par|au|le|la) {UNIT}", re.IGNORECASE)
 
-# --- Word lists, in English and French. They catch the usual wordings, not all of them. ---
+# The word lists catch the usual wordings, not all of them.
 
 DISCOUNT = any_of(
     r"discount\w*",
