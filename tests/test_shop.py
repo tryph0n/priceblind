@@ -228,11 +228,11 @@ FR = "Vous parlez à une IA. N’écrivez pas de données sensibles, comme votre
     [
         (
             "",
-            EN + "It never sees prices: the shop writes them.",
+            EN + "The shop writes the prices, not the AI.",
         ),
         (
             'language = "fr"',
-            FR + "Elle ne voit jamais les prix\u00a0: c’est la boutique qui les affiche.",
+            FR + "C’est la boutique qui affiche les prix, pas l’IA.",
         ),
         (
             'language = "fr"\nnotice = "Elle lit notre catalogue."',

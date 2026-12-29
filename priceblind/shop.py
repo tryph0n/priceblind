@@ -65,7 +65,7 @@ LABELS = {
         "error": "The assistant is not available right now.",
         "ai": "You are talking to an AI.",  # not a setting: the customer must always read it
         "sensitive": "Do not write sensitive data, such as your health.",  # not a setting either
-        "notice": "It never sees prices: the shop writes them.",  # the rest of the first sentence: `notice` replaces it
+        "notice": "The shop writes the prices, not the AI.",  # the rest of the first sentence: `notice` replaces it
         "ask": "Ask about a product",
         "send": "Send",
         "waiting": "Looking in the catalogue…",
@@ -123,7 +123,7 @@ LABELS = {
         "error": "L’assistant est indisponible pour le moment.",
         "ai": "Vous parlez à une IA.",
         "sensitive": "N’écrivez pas de données sensibles, comme votre santé.",
-        "notice": "Elle ne voit jamais les prix\u00a0: c’est la boutique qui les affiche.",
+        "notice": "C’est la boutique qui affiche les prix, pas l’IA.",
         "ask": "Posez une question",
         "send": "Envoyer",
         "waiting": "Je cherche dans le catalogue…",

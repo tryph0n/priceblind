@@ -87,7 +87,7 @@ option is for one country only, name the country in `carrier` ("Post, Belgium").
 
 The notice at the top of the box starts with two sentences: "You are talking to an AI." and "Do not write sensitive
 data, such as your health." The program writes them, and no setting removes them: the words of a customer go to the
-provider of the model. They are followed by "It never sees prices: the shop writes them." If your shop shows no
+provider of the model. They are followed by "The shop writes the prices, not the AI." If your shop shows no
 prices, or you want other words, write them in `notice`, for example `notice = "It answers from our catalogue."`.
 The box shows your text as it is, with no formatting. A line break becomes a space. An empty `notice` stops the
 program.
@@ -904,7 +904,7 @@ the right names. Write the settings without a section first, above `[model]` and
 | `max_questions_per_day` | `1000` | After this number, the assistant is not available until the next day |
 | `log` | no file | The file that gets one line for each question, for `priceblind report` |
 | `link_tags` | links stay as they are | What is added to the product links, for your analytics: `"utm_source=assistant"` |
-| `notice` | "It never sees prices: the shop writes them." | The words after the two fixed sentences ("You are talking to an AI. Do not write sensitive data, such as your health.") at the top of the box |
+| `notice` | "The shop writes the prices, not the AI." | The words after the two fixed sentences ("You are talking to an AI. Do not write sensitive data, such as your health.") at the top of the box |
 | `[model]` `url` | the program stops | The address of the provider of the model |
 | `[model]` `name` | the program stops | The name that the provider gives to the model |
 | `[model]` `key_env` | no key is used | The name of the environment variable that holds your key. Never the key itself |
