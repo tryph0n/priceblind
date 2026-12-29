@@ -787,9 +787,27 @@ address](#3-put-it-on-your-page).
 
 ### Update the program
 
+**1. See what is new.** Customers notice nothing:
+
 ```bash
 sudo -iu priceblind
 cd app
+git fetch
+git log HEAD..origin/main
+```
+
+- A long list opens page by page: the space bar shows the next page, `q` leaves it.
+- Nothing is shown: there is no new version. Type `exit`, and stop here.
+- After a way back (below), the list also shows the version that did not work. If it shows nothing else, stop here too.
+- Compare the list with [which change asks for a new test](going-live.md#which-change-asks-for-a-new-test). If a change
+  is in the first row of that table, or in doubt, this version waits for the test of the project: type `exit`, and stop
+  here. The list starts from the version that runs, so the next time it shows this change again.
+- For any other version, go on.
+
+**2. Take the new version.** The first line marks the version that runs, for a way back:
+
+```bash
+git tag --force before-update
 git switch main
 git merge --ff-only origin/main
 ~/.local/bin/uv sync --locked --no-dev
@@ -809,21 +827,20 @@ sudo systemctl restart priceblind
   `sed 's/ps_/abc_/g' priceblind/recipes/prestashop.sql | diff prestashop.sql -`
   If something is new, make your copy again [as in part 1](#prestashop-or-woocommerce-without-a-feed): copy, your
   settings, then the export.
-- After a way back (below), if `git pull` says `Already up to date`, there is no new version yet: do not restart, and go
-  back again.
 
 **If the new version does not work,** go back to the one before:
 
 ```bash
 sudo -iu priceblind
 cd app
-git switch --detach 'main@{1}'
+git switch --detach before-update
 ~/.local/bin/uv sync --locked --no-dev
 exit
 sudo systemctl restart priceblind
 ```
 
-If this version does not work either, do the same with `'main@{2}'`: each number is one update further back.
+If this version does not work either, `git reflog` lists the versions that this folder had, the newest first: put the
+code at the start of a line (for example `40d0c19`) in place of `before-update`.
 
 ### Remove it
 

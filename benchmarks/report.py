@@ -54,7 +54,9 @@ def print_test(test, plan, month):
             print(f"- NOT COUNTED, {found['label']} by the same program: {', '.join(found['again'])}")
         if found["variants"]:
             names = ", ".join(found["variants"])
-            print(f"- Other tests (another program, options or machine), {found['label']}: {names}")
+            print(f"- Other tests (another program, options or machine), {found['label']}: {names}.")
+            print("  If one of them rejected this model, only a change that asks for a new test gives it a new try:")
+            print("  see docs/going-live.md.")
     print()
     answered = {name_of(found, test): found for found in test if found["figures"]}
     print_table(
@@ -257,7 +259,7 @@ def print_advice(answered, plan, month):
         for title, place in zip(titles, advice.advise(passing, bills, shown, ranges), strict=True):
             print(f"- {title}: {' '.join(say_range(place, bills, shown, answered))}")
     print("\nNo mistake seen does not prove that there is never one. This holds for this shop only, until the date")
-    print("above, or until the model, its price or the program changes.")
+    print("above, or until the model or its price changes, or a change asks for a new test.")
     print(f"Runs: {', '.join(run['run_id'] for name in passing for run in answered[name]['runs'])}\n")
 
 

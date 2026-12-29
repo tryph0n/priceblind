@@ -34,6 +34,11 @@ def test_the_two_other_ways_give_the_prices_and_the_blind_way_none(ask, way):
     assert "You are not told any price" not in before and "The results give the price of each product" in before
 
 
+@pytest.mark.parametrize("way", WAYS)
+def test_each_way_tells_the_ai_what_it_is_here_for(ask, way):
+    assert "this shop, its products and their use" in ask(way, "Hello", "Hello.")[2].messages[0]["content"]
+
+
 @pytest.mark.parametrize("way", ["given", "tags"])
 def test_the_two_other_ways_give_the_price_of_the_page_and_of_each_version(shop, way):
     conversation = WAYS[way](shop, ScriptedModel("Yes."))

@@ -19,6 +19,8 @@ STRAIGHT = re.compile(r"[^\W\d]'(?=[\w<«&$])|&#0*39;|&#x27;|&apos;")
         "docs/calculateur.html",
         "benchmarks/bike_shop/shop.toml",
         "benchmarks/garden_shop/shop.toml",
+        "benchmarks/stationery_shop/shop.toml",
+        "benchmarks/stationery_shop/catalog.csv",
     ],
 )
 def test_a_french_file_has_no_straight_apostrophe(file):

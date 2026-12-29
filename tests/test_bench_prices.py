@@ -120,3 +120,33 @@ def test_two_versions_of_the_tags_give_no_common_decision(answered, read_as, com
         answered("morning", name, FINE, FINE, way="tags", way_sha256=version * 64)
     read_as("1", READ, "morning")
     assert "together: none yet. ways.py changed between the runs of `tags`" in command("morning")[1]
+
+
+def test_the_runs_of_another_shop_change_no_line_of_the_report_on_the_first_one(answered, read_as, command, folder):
+    with (folder / "advice.toml").open("a", encoding="utf-8") as rules:
+        rules.write(
+            '[first_test.filter]\nvoters = ["small", "large"]\nreaders = 1\nlines = ["1", "2", "3", "Keep it."]'
+        )
+    other = {"shop_id": "small_shop", "shop_sha256": "d" * 64, "shop_files_sha256": {"shop.toml": "e" * 64}}
+    false_rule = ("Returns are free.", [("Returns are free.", None)])
+    marks = {"Returns are free.": ["0", "0", "1", "0", "1", "0", "rule", "no such rule"]} | READ
+
+    def ask_all(first, again, *screens, **shop):
+        for name in ("small", "large"):
+            for series in (first, again):
+                answered(series, name, *screens, **shop)
+            for way in ("given", "tags"):
+                answered(first, name, *screens[:2], way=way, **shop)
+
+    ask_all("morning", "evening", FINE, FINE, FINE)
+    read_as("1", marks, "morning", "evening")
+    alone = command("morning", "evening")[1]
+    assert "| Large (Example) | go on with new questions |" in alone
+    assert "Decision on the filter: line 4. Keep it." in alone
+    assert "by the voting models together: Hidden.\n" in alone
+
+    ask_all("noon", "night", TWELVE, TWELVE, false_rule, **other)
+    read_as("1", marks, "morning", "evening", "noon", "night")
+    first, _, second = command("morning", "evening", "noon", "night")[1].partition("## small_shop")
+    assert first == alone
+    assert "price: 12 € is not a price" in second and "rule: no such rule" in second

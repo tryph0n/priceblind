@@ -308,6 +308,10 @@ calls its tool. This is not perfect:
 
 **Not checked**
 
+- The subject of an answer. The AI is told to answer on your shop, its products and their use ("How do I prune a rose?"
+  in a garden shop), and to say what it can help with on anything else. This is an instruction to the model, not a check
+  of the program: a person who insists can still get a poem. `max_questions_per_day` and a limit of spending at your
+  provider bound what this costs you.
 - A wrong statement without a figure ("this one is quieter"). The AI is told to rely on the description, and
   it usually does.
 - Whether a safety remark is true. The [safety check](#the-ai-gives-no-safety-advice) looks for such remarks and removes

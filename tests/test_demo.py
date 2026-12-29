@@ -111,7 +111,7 @@ def test_check_gives_what_to_compare_and_what_the_ai_would_read(capsys):
     printed = capsys.readouterr().out
     assert "the file says EUR" in printed and "tokens per question" in printed and "€  " in printed
     shop = Shop(DEMO)
-    # Measured: 2,000, see docs/cost.md. About 400 more for the safety check, which is younger than this measure.
+    # Measured: 2,000, see docs/cost.md. More for the safety check and longer instructions, younger than this measure.
     assert 2400 < tokens_per_question(shop, list(shop.catalog.products.values())) < 2900
 
 

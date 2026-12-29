@@ -32,7 +32,10 @@ SAME_MODEL = {
     "timeout": "timeout",
     "serving": "serving",
 }
-NEW_TEST = "A new test needs a changed program or, when the model was not rejected, only new questions"
+NEW_TEST = (
+    "A new test needs a change that asks for one (docs/going-live.md, 'Which change asks for a new test') or, when the"
+    " model was not rejected, only new questions"
+)
 
 
 def load_plan():
@@ -103,7 +106,7 @@ def recall(who, apart):
     """The rule on earlier tests with other questions. A person applies it: their keys can have left questions.json."""
     return (
         f"{who}, other questions by the same program in {', '.join(apart)}: if they rejected this model, its verdict"
-        " counts only with a changed program"
+        " counts only after a change that asks for a new test"
     )
 
 
@@ -133,7 +136,11 @@ def settle(verdict, doubts, again):
 def list_changes(run):
     """What is another one now and does not stop a verdict. The report says it."""
     if run["program_sha256"] != hash_program():
-        yield "The code of priceblind/ has changed since: this result is about the program of that day."
+        yield (
+            "The code of priceblind/ has changed since: this result is about the program of that day."
+            " This alone does not end it: 'Which change asks for a new test', in docs/going-live.md, says which"
+            " change does."
+        )
     if run.get("grading_rule_sha256") != sheet.hash_rule():
         yield "grading_rule.md has changed since the first question: only grades for the present one count."
 

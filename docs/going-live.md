@@ -36,8 +36,33 @@ Two conditions come before any opening, because a test of this size cannot repla
 **After exactly one false price, promise or rule,** finish the 103 questions, correct the program, and ask them
 again as a check. Then change nothing more and ask 103 new ones. One more fault of this kind, or two or more in
 the first 103, and the model does not open. The other rows of the table apply to the new questions too, because
-the program has changed. There is no third test: a new attempt needs a changed program, new questions and a
-written count of the attempts.
+the program has changed. There is no third test: a new attempt needs a change that [asks for a new
+test](#which-change-asks-for-a-new-test), new questions and a written count of the attempts.
+
+## Which change asks for a new test
+
+A result holds for one program and one model. It ends when one of the first two rows below changes, not at each
+update: a merchant with a small shop could not read hundreds of screens after each one.
+
+| What changes | What it asks for |
+| --- | --- |
+| What the model reads (its rules, its tools, the search), the checks on its words, or what the program writes in their place | A new test by the project, before it recommends this version |
+| The model, its options, its provider, or the model that the provider serves under the same name | A new test by the project, before it recommends this model |
+| The time limit of an answer (`timeout`) | No new test: the results give the wait of each answer. Count those above a new, shorter limit as no answer. Only the tools of this repository take it for another model |
+| Another part of the program: the log, the colours, the texts of the docs | Nothing: the answers do not change |
+| The rules of the shop or its delivery options | The merchant: `check`, then one question on each changed line |
+| The catalogue | Nothing each hour. After a change of the export, the merchant compares the prices with `check` |
+
+- **The project tests, not the merchant,** because the whole test takes a person many hours. It tests the
+  versions that change the answers and the models that it recommends. The merchant takes a version and a model that
+  were tested together, runs `check`, asks some questions with `chat`, and reads the conversations.
+- Changes of the first two rows go together in one version, because each one costs a whole test.
+- **In doubt, a change is in the first row.**
+- **A change that asks for no new test gives no right to a new try after a rejection.** A rejected model is
+  tried again only after a change of the first two rows. The [test scripts](../benchmarks/README.md#read-the-figures)
+  cannot tell which row a change belongs to: they take a change in any `.py` file of the folder `priceblind/` for
+  another program (its subfolders are not read), and a changed `timeout` for another model. Their message on a
+  changed program names this fact, and does not end a result by itself. This rule is yours to hold.
 
 ## Why these limits
 
@@ -121,7 +146,8 @@ binomial limits, one-sided, at 95 %; for n questions without a fault, 1 − 0.05
 
 - **A pass does not mean "95 % sure that the model is good".** The 5 % is the chance that a model at exactly 3
   in 100 passes. Of three such models, at least one passes 14 % of the time: this is why attempts are counted.
-- **It holds for questions like those of the test,** with the same program and the same model.
+- **It holds for questions like those of the test,** with the same program and the same model: a change of the
+  first two rows of [this table](#which-change-asks-for-a-new-test) makes another one.
 
 ## After the opening
 

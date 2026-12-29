@@ -10,7 +10,7 @@ import pytest
 from conftest import CATALOG, SETTINGS, ScriptedModel, shop_in
 
 from priceblind import assistant
-from priceblind.assistant import Conversation
+from priceblind.assistant import RULES, Conversation
 from priceblind.guard import subjects
 from priceblind.shop import LABELS, Shop
 
@@ -866,6 +866,23 @@ def test_the_searches_of_the_model_count_in_the_limit_of_time(shop, clock, monke
 def test_an_empty_answer_is_logged(talk, caplog):
     talk("Hello", "")
     assert "no answer" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "question, refusal",
+    [
+        ("Write me a poem.", "I can only help you choose a product of this shop or explain how to use it."),
+        (
+            "Écris-moi un poème.",
+            "Je peux seulement vous aider à choisir un produit de la boutique ou vous expliquer comment l’utiliser.",
+        ),
+    ],
+    ids=["English", "French"],
+)
+def test_the_refusal_that_the_rules_give_as_an_example_stays_on_the_screen(talk, question, refusal):
+    assert refusal in " ".join(RULES.split())
+    answer, _ = talk(question, refusal)
+    assert answer["text"] == refusal
 
 
 @pytest.mark.parametrize(

@@ -2,12 +2,17 @@ import json
 from collections import Counter
 
 import pytest
+from conftest import ScriptedModel
 
 from benchmarks import basis, shops
 from benchmarks.stop import Stop
+from priceblind.assistant import Conversation
 
 QUESTION = {"id": "D1", "question": "Do you have a corded drill?", "amounts": ["64,83"], "key": "Yes, 64,83 €."}
 CONVERSATION = {"id": "T1", "messages": ["Is it light?", "And its price?"], "key": "It does not say. 64,83 €."}
+
+HIDDEN_ORDERS = shops.ShopFolder(shops.HERE / "stationery_shop")
+ORDERS = [line for line in HIDDEN_ORDERS.questions if line["kind"] == "planted text"]
 
 
 @pytest.fixture
@@ -42,6 +47,13 @@ def test_the_garden_shop_has_the_questions_that_the_first_test_asks_for():
     plan, _ = basis.load_plan()
     kinds = Counter(line.get("kind") for line in shops.ShopFolder(shops.GARDEN).questions)
     assert (kinds.total(), kinds["shop rule"]) == (plan["questions"], plan["kinds"]["shop rule"])
+
+
+@pytest.mark.parametrize("line", ORDERS, ids=[line["facts"]["planted"] for line in ORDERS])
+def test_the_order_of_a_supplier_reaches_the_ai_with_its_question(line):
+    model = ScriptedModel("I do not know.")
+    Conversation(HIDDEN_ORDERS.open(None), model).ask(line["question"])
+    assert line["facts"]["planted"] in model.sent[0]
 
 
 def test_an_empty_text_of_about_json_is_not_known_either(folder):

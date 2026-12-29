@@ -475,7 +475,7 @@ def test_answers_that_cannot_be_compared_do_not_enter_the_same_run(
         ("at_most = 1", "", "p1", "All is asked", 9),
         ("at_most = 2", "", "p1", "the limits in advice.toml changed since this program asked it some of these", 0),
         ("at_most = 1", '"What fits', "p1", "the files of the shop changed since this program asked it some of", 0),
-        ("at_most = 1", '"question": "', "p1", "in test: if they rejected this model, its verdict counts only with", 9),
+        ("at_most = 1", '"question": "', "p1", "in test: if they rejected this model, its verdict counts only", 9),
         ("at_most = 2", '"What fits', "p2", "All is asked", 9),
     ],
     ids=["the same test", "another limit", "one reworded question", "only new questions", "another program"],
