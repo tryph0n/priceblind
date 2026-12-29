@@ -6,6 +6,7 @@ Nothing here enters the figures of a model, which come from the runs of the prog
 from benchmarks import advice, basis, figures, logs, ways, withdrawals
 from benchmarks.shops import ON_RULES
 
+CONFIRMED = {"built", "costs"}  # the words of advice.py that need a person to read all the screens of the two ways
 # What the three runs must share, so that they differ by the prices only.
 SAME = [name for name in (*basis.SAME_TEST, *basis.SAME_MODEL) if name != "way_sha256"]
 
@@ -20,14 +21,15 @@ def load(folder):
     return found
 
 
-def judge(test, counted, find_grade, plan, present):
+def judge(test, counted, decided, plan, present):
     """What the models of this test say of hiding the prices. None: no other way was asked to any of them.
 
-    test: what grade.py knows of each model. counted: the runs that count of each way, {way: [(run, answers), ...]}.
+    test: what grade.py knows of each model. counted: the runs that count of each way, {way: [(run, answers), ...]},
+    with the keys of today. decided: the grades that count, see `Grades` of final.py.
     Return {"models": [see `judge_model`, or None when no other way was asked to this one], "together": the decision on
     the tags or None, "why_not": [...]}.
     """
-    judged = [judge_model(found["runs"][0], counted, find_grade, plan, present) for found in test]
+    judged = [judge_model(found["runs"][0], counted, decided, plan, present, found["waiting"]) for found in test]
     if not any(judged):
         return None
     decisions, why_not, versions = [], [], set()
@@ -49,20 +51,24 @@ def list_runs(judged):
     return [run for model in judged["models"] if model for run in model["runs"].values()]
 
 
-def judge_model(run, counted, find_grade, plan, present):
+def judge_model(run, counted, decided, plan, present, waiting=()):
     """The first run of each way decides: another one, chosen after its result, would prove nothing.
 
-    Return {"runs": {way: run}, "counts": {way: see `count_prices`}, "problems": {way: why it decides nothing},
-    "tags", "hiding": the words of advice.py, or None}.
+    waiting: why no decision can be given yet, see `why_wait` of confirm.py, which needs `to_confirm` first.
+    Return {"runs": {way: run}, "counts": {way: see `count_prices`}, "mistakes": {way: see `list_mistakes`},
+    "problems": {way: why it decides nothing}, "tags", "hiding": the words of advice.py, or None, "to_confirm": the
+    answers that a person must read before a decision that is in `CONFIRMED`}.
     """
     first = {}
     for way, runs in counted.items():
         if same := [found for found in runs if all(found[0].get(name) == run.get(name) for name in SAME)]:
-            first[way] = min(same, key=lambda found: (found[0]["started_at"], found[0]["log_file"]))
+            first[way] = min(same, key=logs.by_start)
     if first.keys() <= {ways.BLIND}:
         return None
-    logs.use_present_keys(first.values(), present)
-    counts = {way: figures.count_prices(answers, find_grade) for way, (_, answers) in first.items()}
+    counts, before = (
+        {way: figures.count_prices(answers, find) for way, (_, answers) in first.items()}
+        for find in (decided.find, decided.find_before)
+    )
     problems = {way: ["no run"] for way in ways.WAYS} | {
         way: [
             *basis.find_doubts(*found, plan, present),
@@ -72,16 +78,27 @@ def judge_model(run, counted, find_grade, plan, present):
         for way, found in first.items()
     }
 
+    to_confirm = []
+
     def decide(way, by, rule):
-        ready = not problems[ways.BLIND] and not problems[way]
-        return by(counts[ways.BLIND], counts[way], plan["prices"][rule]) if ready else None
+        if problems[ways.BLIND] or problems[way]:
+            return None
+        now, then = (by(seen[ways.BLIND], seen[way], plan["prices"][rule]) for seen in (counts, before))
+        both = [*first[ways.BLIND][1], *first[way][1]]
+        unread = [answer for answer in figures.keep_compared(both) if answer["screen"] and decided.is_unread(answer)]
+        if CONFIRMED & {now, then}:
+            to_confirm.extend(unread)
+        problems[way] += waiting
+        return None if waiting else now
 
     return {
         "runs": {way: first[way][0] for way in ways.WAYS if way in first},
         "counts": counts,
+        "mistakes": {way: figures.list_mistakes(answers, decided.find) for way, (_, answers) in first.items()},
         "problems": problems,
         "tags": decide(ways.TAGS, advice.decide_tags, "tags"),
         "hiding": decide(ways.GIVEN, advice.decide_hiding, "hiding"),
+        "to_confirm": to_confirm,
     }
 
 

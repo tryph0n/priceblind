@@ -85,6 +85,8 @@ def error_codes(said: str) -> str:
         return "no code"  # a web page, for example
     if isinstance(body, list) and body:
         body = body[0]  # Google
+    if isinstance(body, dict) and not body.get("error") and isinstance(body.get("errors"), list) and body["errors"]:
+        body = body["errors"][0]  # Cloudflare
     error = body.get("error") or body if isinstance(body, dict) else {}
     codes = [str(error.get(name) or "") for name in ("status", "type", "code")] if isinstance(error, dict) else []
     return " ".join(code for code in codes if re.fullmatch(r"[\w.-]{1,50}", code)) or "no code"

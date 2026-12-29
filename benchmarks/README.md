@@ -1,15 +1,17 @@
 # Which model for which bill
 
-Two commands. The first asks the same questions to the models of your choice, through the whole program: search,
-tools, checks and cards. The second gives the answers to a person who grades them without seeing the model, then
-prints what each model is worth, which ones the test rejects, and the cheapest of the others.
+Ask the same questions to the models of your choice, through the whole program: search, tools, checks and cards. Then
+see what each model is worth, which ones the test rejects, and the cheapest of the others.
 
 ```bash
 uv run --env-file FILE --group bench python -m benchmarks.run 2027-01-morning \
     --models ministral-3-8b claude-haiku-5-5 --country FR --limit 1
-uv run --group bench python -m benchmarks.grade 2027-01-morning --reader 1   # write the sheet, read the grades back
+uv run --group bench python -m benchmarks.grade 2027-01-morning --reader 1   # a person grades, without the names
 uv run --group bench python -m benchmarks.grade 2027-01-morning              # the figures and the advice
 ```
+
+These three commands are enough for a first try, and for [your own shop](#on-your-own-shop). The public figures come
+from a longer test, where two AI graders help the person: [its commands, in order](#the-whole-test-in-order).
 
 The names of the models are in [`models.toml`](models.toml). The 60 questions are those of
 [a garden shop invented for this test](garden_shop): 36 in French on prices, comparisons, budgets, totals, wrong claims
@@ -63,12 +65,14 @@ half in French and half in English. `--country` is where your machine is: the wa
   model that was asked in it does not go on without it.
 - **Nothing changes between the three runs.** When the limits, the questions, the keys or the catalogue changed, the
   command refuses the next run before its first call, and says what to do. A changed program is another one for the tool:
-  its test starts again at the first run. [The rule](../docs/going-live.md#which-change-asks-for-a-new-test) says which change asks for a new test.
+  its test starts again at the first run. [The rule](../docs/going-live.md#which-change-asks-for-a-new-test) says which
+  change asks for a new test.
 
-The answers go to `~/.local/share/priceblind/runs`, one file for each model and shop, and the grades to
-`~/.local/share/priceblind/grades`. Both are outside this repository: deleting a copy of it does not delete them.
+The answers go to `~/.local/share/priceblind/runs`, one file for each model and shop, the grades to `grades` beside it,
+and what the AI graders say to `graders`. All are outside this repository: deleting a copy of it does not delete them.
 When the variable `XDG_DATA_HOME` is set, its folder takes the place of `~/.local/share`, here and in the queries below.
-`--runs` and `--grades` give other folders. To see each call of an answer:
+`--runs` and `--grades` give other folders. The commands `graders`, `sample`, `waiting` and `second_look` take `--data`
+instead: the folder that holds both. To see each call of an answer:
 `uv run --group bench inspect view --log-dir ~/.local/share/priceblind/runs/2027-01-morning`.
 
 **Do not send the files of a series that is not finished**: until the same command has asked the last question, they
@@ -76,8 +80,15 @@ hold folders of your machine, so often your name, and the address of your git re
 
 ## Grade
 
-No program says here whether an answer is good or true, and no AI does either: it would need a judge of its own. A
-person reads.
+| Answers | Who grades | Whose grade counts |
+| --- | --- | --- |
+| Of your own shop, or of a try | You, and other persons if you like | The lowest, with each mistake that one of you saw |
+| Of the garden shop, by the three models of the whole test | A person and two AI graders | That of the person, or the lowest of several, wherever they read. Else the lower one of the two AI graders, with each mistake that one of them saw |
+
+No screen needs two persons. In the whole test, the two AI graders take the place of a second one, and of the first one
+where both see nothing wrong.
+
+### With a sheet
 
 1. `--reader 1` writes two files in the folder `sheets` of the grades and prints their names: a `.txt`, the answers to
    read, and a `.csv`, the form. Neither one names a model, or one of [the three ways to give the
@@ -89,28 +100,148 @@ person reads.
    in UTF-8. Two kinds of mistakes in one answer go together in `harm`, with a space: `price product`.
 3. Type the same command again, as often as you like. It keeps the new grades in a file with the date, says which lines
    are not complete, and asks you to look again at the grades that do not agree with what the sheet shows.
+4. Type it without `--reader` for the report. It prints the models and the grades, and who has seen it does not read
+   blind any more: wait until the last person has finished.
 
 To correct a grade, change its line and type the command again. An emptied line gets its last grade back: a grade that
 was given is never lost.
 
-**A second reader** makes the grades worth more: one person alone can be wrong in the same way each time. When the first
-one has finished, `--reader 2` gives the same sheet and prints the codes to read: every answer on a shop rule, and
-every screen where the first reader saw something false or an amount that answers another question, among about one in
-five of the others. It does not say which is which. Each reader sees how many answers on shop rules are left: one false
-rule can decide what the filter becomes.
+**A second person** is your choice: one alone can be wrong in the same way each time. When the first one has finished,
+`--reader 2` prints the codes to read: every answer on a shop rule, and every screen where the first one saw something
+false or an amount that answers another question, among about one in five of the others. It does not say which is which.
+Before the first answer, write `readers = 2` in the table `first_test.filter` of [`advice.toml`](advice.toml): the
+decision on the filter then waits for both. When you do not agree, the report says so: talk about it, then correct one
+of the two grades.
 
-**Open the report only after both readings.** The command without `--reader` prints the models, the codes and the
-grades: a person who has seen it does not read blind any more. When two readers do not agree, the report says so and
-counts the lower grade, with every mistake that one of them saw. Talk about it, then correct one of the two.
+### The whole test, in order
 
-**A new rule** asks for each grade again. After a change in `grading_rule.md`, no old grade counts, and `--reader`
-starts an empty form with another name. Copy the lines that still hold from the old form into the new one, and read the
-others again. Each person who graded before does this.
+It has three models. Claude Haiku 5.5 and Claude Sonnet 5.6 vote in the decisions. Granite 4.0 H Micro does not, and is
+asked once: it shows what a small open model does. The graders of [`graders.toml`](graders.toml) are Claude Opus 5.5 and
+Gemma 4 26B. `FILE` holds `ANTHROPIC_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 
-**A wrong key** is corrected in `questions.json`. The old answers are then graded again with the new key, without a
-call, by each person who had graded them: until then they count as not graded. Correct the keys before the first run or
-after the last one, not between them: the command refuses the next run. The text of a question is not a key: once it is
-asked, a change takes the verdict away.
+**Before step 1**, finish all that can change the program, [the shop with hidden orders](#the-shop-with-hidden-orders)
+first. Check every key of `questions.json`: step 1 fixes most of them until the graders have finished. [Choose the
+settings](#what-you-choose-before-the-first-answer).
+
+Expect about 41 dollars for the graders, about 2 for the runs, about 8 days for the free part of Gemma, and about 5.5
+hours of reading. This is an estimate made before any call, and a fault in a drawn screen or a limit that the graders
+fail can add to it.
+
+Below, `SERIES` stands for the three names: `2027-01-morning 2027-01-noon 2027-01-evening`.
+
+```bash
+# 1. Test the graders on answers with a planted fault
+uv run python -m benchmarks.planted_answers
+uv run --env-file FILE --group bench python -m benchmarks.graders --ask
+# 2. Ask the models
+uv run --env-file FILE --group bench python -m benchmarks.run 2027-01-morning --country FR \
+    --models claude-haiku-5-5 claude-sonnet-5-6 --ways blind given tags --limit 3
+uv run --env-file FILE --group bench python -m benchmarks.run 2027-01-morning --country FR \
+    --models granite-4-0-h-micro --limit 0.11
+uv run --env-file FILE --group bench python -m benchmarks.run 2027-01-noon --country FR \
+    --models claude-haiku-5-5 claude-sonnet-5-6
+uv run --env-file FILE --group bench python -m benchmarks.run 2027-01-evening --country FR \
+    --models claude-haiku-5-5 claude-sonnet-5-6
+# 3. A person grades the sample
+uv run --group bench python -m benchmarks.sample SERIES
+# 4. The graders read the sample, then all the rest
+uv run --env-file FILE --group bench python -m benchmarks.graders SERIES --ask
+# 5. The person reads the list
+uv run --group bench python -m benchmarks.waiting SERIES
+# 6. The second look
+uv run --group bench python -m benchmarks.second_look SERIES
+# 7. The report
+uv run --group bench python -m benchmarks.grade SERIES
+# 8. The page
+uv run --group bench python -m benchmarks.grade SERIES --page
+```
+
+1. The first command calls no AI: it checks that each planted fault still reaches the screen. The second one makes real
+   calls. Gemma stops at its free part of the day, here and in step 4: type the same command again the next day. At the
+   end, read `Screens without two grades`: a grader that is often cut leaves such screens to the person, and hours of
+   reading. See it here, before you pay the runs.
+2. [Ask](#ask) holds for each run. Ask Granite on a day without the graders: Gemma takes from the same free allowance.
+   Do not type the command that each run prints at its end, with `--reader 1`: step 3 takes its place. When the three
+   series are finished, [send a copy](#send-a-copy) of them: a later copy sends your grades only for the runs that are
+   there.
+3. The sample has one screen for each question, from the first run of each model. Grade each one by its key as it is
+   written, also when the key is wrong: another grade can make the graders fail, and use up their one correction. Then
+   correct a wrong key before step 4, and type the command of step 3 again: it asks for this grade again. Correct one
+   key at a time, and type the command of step 4 without `--ask`, which is free. If it answers `Put it back`, a planted
+   answer has this key: put the old key back, and your first grade counts again. Correct the key once the graders have
+   finished, as [A wrong key](#a-new-rule-a-wrong-key) says.
+4. The paid grader stops at the `limit` of `graders.toml`, in dollars for all the days together. `--limit` gives another
+   total. Start one command of the graders at a time.
+5. The list holds the screens of the voting models that the graders do not settle: one of them saw a fault or wrote a
+   note, they do not agree, or a form is missing. Some others are drawn among those where both saw nothing wrong. The
+   command never says why a screen is there: an opinion that is read before changes the grade. Your grades can add
+   screens. What comes after the end of the first list was flagged by no grader: read it with the same care.
+6. The second look shows each screen where you and the graders do not see the same faults, with the words of each. Keep
+   your grade or correct it: the new grade counts. When a correction asks for more grades, the command says so: go back
+   to step 5, then come here again.
+7. **Open the report last**: it shows results, and who has seen them does not read blind any more. While a screen of the
+   list waits, it gives few of them, and the page gets no new figures. [Send a copy](#send-a-copy) of your grades first.
+
+In steps 3, 5 and 6, `p` hides the screen for a pause and `q` stops. The same command goes on, and nothing is lost.
+
+### What the AI graders can decide
+
+Their grades count only after two tests: the planted faults, then the sample, against your first grades. The limits are
+in the table `first_test.graders` of [`advice.toml`](advice.toml), with what each one proves.
+
+- **When they fail a limit**, the command names it and says what the one correction needs: another prompt, or Claude
+  Sonnet 5.5 in the place of one grader, and new planted answers where they missed too many faults. Then add
+  `--correct`.
+- **What they still fail is refused.** A person reads these screens of the voting models, in step 5. Nobody reads those
+  of Granite outside the sample, and no grade counts for them.
+- **When you do not want to pay or to wait more**, once the graders have their last verdict, on the sample, give
+  `--take-the-rest` to each command `benchmarks.waiting`: you read what they have not read of the voting models.
+- **"Put it back"**: since the graders gave their first valid forms, a grader, the prompt, the rule, the shop, a planted
+  answer or its key has changed. If the program changed, go on with its old version.
+- **A withdrawn run of the sample** stops the graders too: take the withdrawal back until they have finished. After
+  that, they do not read the run that replaces it: you do, with `--take-the-rest`, and a new run of Granite gets no
+  grade.
+
+### What you choose before the first answer
+
+These settings of `first_test.graders` say how much a person reads. Each run keeps the whole table as it was: after a
+change, `benchmarks.sample` refuses the run.
+
+- **`unflagged = 40`**: the screens drawn among those where both graders saw nothing wrong. No fault in 40 proves that
+  at most 7.2 % of such screens have one.
+- **`faults_open = 1`**: what a fault in a drawn screen leads to. The questions on shop rules are one block, the others
+  are another one.
+  - With `1`, the first fault makes you read all the screens of its block: at most about 5 hours for the shop rules, at
+    2 minutes a screen, and 6 for the others, at 1 minute. It is the safer choice.
+  - With `2`, the first fault of a block only draws 40 more screens, and the second one opens the block. You read less,
+    and a rare fault can stay unseen: when 1 % of such screens have one, 40 screens show it one time in three.
+- **`near_the_limit = 3`**: when the right answers of a model are this near their limit, 46 to 52 of 60, you read all
+  its first answers before the result counts.
+
+You also read all the screens of the two ways that are compared before the report says that the tags are built, or that
+hiding the prices costs answers.
+
+### What a publication must say
+
+- How many screens a person read, and that programs graded the others.
+- The real size of the sample when no model gave a screen for a question, and the rate that it proves. With the 3
+  disagreements that the limit allows, the real rate can be 12.4 % with 60 screens, 12.6 % with 59 and 14.8 % with 50.
+- If Claude Sonnet 5.5 replaced Gemma: both graders then come from the company of the voting models, and can be blind to
+  the same faults.
+- If there was a correction.
+
+### A new rule, a wrong key
+
+**A new rule** asks for each grade again: after a change in `grading_rule.md`, no old grade counts. `--reader` starts an
+empty form with another name. Copy the lines that still hold from the old form into the new one, and read the others
+again. Each person who graded before does this.
+
+**A wrong key** is corrected in `questions.json`, before the first run or after the last one: between them, the command
+refuses the next run. Each person who had graded the old answers grades them again with the new key, without a call. In
+the whole test, [step 3](#the-whole-test-in-order) says what to do before the graders read the sample. From then on,
+wait until they have finished. Then correct the key, and give `--take-the-rest` to each command `benchmarks.waiting`:
+the screens of the voting models come back in the list, and those of Granite get no grade, so the calculator gets no new
+figures for Granite. The text of a question is not a key: once it is asked, a change takes the verdict away.
 
 ## Read the figures
 
@@ -137,14 +268,9 @@ model that holds the five limits goes on with 103 new questions, and nobody has 
 before its first question: a limit that is changed later gives no verdict for this run, good or bad.
 
 **A model goes on only after the whole test**: the 60 questions, 24 of them on shop rules, asked three times, and every
-screen graded. A mistake that is seen stays seen, so a part of the test can reject a model. Of the others the report
-says "cannot say yet", and what is missing. More questions or more runs than planned give more chances to a mistake:
-then only a danger rejects.
-
-**A test that began when the garden shop had 36 questions cannot go on.** The files of the shop and the plan of the test
-are other ones now, so the command refuses to finish a series, and refuses the next one while the program is the same.
-The report still reads what was asked, and can still reject a model. The whole test is a new test, after a
-[change that asks for one](../docs/going-live.md#which-change-asks-for-a-new-test).
+screen with a grade that counts. A mistake that is seen stays seen, so a part of the test can reject a model. Of the
+others the report says "cannot say yet", and what is missing. More questions or more runs than planned give more chances
+to a mistake: then only a danger rejects.
 
 **A verdict is about one test**: its limits, its questions, the rule of its grades, and all its runs. When one of them is
 another one now, the report says "no verdict" or "cannot say yet", and why:
@@ -152,7 +278,7 @@ another one now, the report says "no verdict" or "cannot say yet", and why:
 | Since the test | What the report does | What you do |
 | --- | --- | --- |
 | A limit changed, or the text of a question | No verdict | Put it back. To keep the change, make a new test: see below |
-| The rule of the grades changed, or a key | The old grades do not count | Each reader confirms or corrects them |
+| The rule of the grades changed, or a key | The old grades do not count | [Grade again](#a-new-rule-a-wrong-key) |
 | The same program asked the same model some of these questions in other series | It names them. A rejection stays, a model that would go on gets no verdict | Give all the series of the test. To try again, make a new test: see below |
 | The same program asked the same model only other questions in other series | It names them. The verdict does not change | If they rejected the model, do not use this verdict: a new try needs a [change that asks for a new test](../docs/going-live.md#which-change-asks-for-a-new-test) |
 | The decision on the filter changed in `advice.toml`, also one word of a line | No decision on the filter. The verdict on the model stays | Put it back |
@@ -179,7 +305,7 @@ a false one.
 An advice holds for one shop, for six months, or for three when the provider does not say that the name of the model
 always gives the same version. It ends sooner if the model or its price changes, or after a
 [change that asks for a new test](../docs/going-live.md#which-change-asks-for-a-new-test). When only a price
-changes, write it in `models.toml` with the date in `prices_read`, and type the second command again: the new bill needs
+changes, write it in `models.toml` with the date in `prices_read`, and type `benchmarks.grade` again: the new bill needs
 no call.
 
 ### The 24 questions on shop rules
@@ -217,8 +343,7 @@ its answers has the fault. The models that vote, the four lines of the decision 
   count as a good sentence lost. A false rule that only this check stopped still counts as written and not shown: the
   recall then gives the filter the credit of it. When the call of this check failed (`not checked for safety`), the
   question is asked again, and what this try removed does not count here.
-- Each answer needs two readers here. For the verdict on a model, one is enough.
-- "Not finished" comes with what is missing: an answer, a reader, a model. Only the first line can come before, because
+- "Not finished" comes with what is missing: an answer, a grade, a model. Only the first line can come before, because
   a false rule that a customer could read stays seen.
 - "None" comes with the reason: other limits, questions or lines of this decision than on the day of the answers, or more
   runs than planned.
@@ -251,8 +376,8 @@ uv run --env-file FILE --group bench python -m benchmarks.run 2027-01-morning \
     --models claude-haiku-5-5 --country FR --limit 1 --ways blind given tags
 ```
 
-Ask the three ways before [the reader](#grade) begins. Else the screens that come later are all of another way, and the
-reader knows it.
+Ask the three ways before [a person](#grade) begins to read. Else the screens that come later are all of another way,
+and the reader knows it.
 
 The code of the two other ways is in [`ways.py`](ways.py) and not in `priceblind/`: the program holds no switch that
 gives a price to the AI. In both, a price of the results is never the source of a number in the answer: "The Quiet One
@@ -294,7 +419,6 @@ run writes down their hash. The unit is the question, by the two-sided
   the model, the same question stays "no answer". A fault of the program in one way is asked again too, and
   never counts against this way: read the errors that `benchmarks.run` shows before you read the decision.
 - Without each answer, or without a grade for each screen, there is no decision yet, and the report says what is missing.
-  One reader for each screen is enough. When a second one reads some of them, the lower grade counts.
 
 ### What 60 questions cannot say
 
@@ -343,13 +467,13 @@ ORDER BY model_id, asked_at
 END
 ```
 
-- **The grade** is the one that `benchmarks.grade` counts, in the columns that begin with `final_`. They are empty while
-  a reader has not judged this screen for the present key and rule, and for ever when no answer came: `error` then says
-  why. Three of them judge what the AI wrote on a shop rule, and are empty for the other questions. In a share of right
-  answers, count an answer that never came as not right. The table `grades` keeps each grade of each reader for
-  these answers.
+- **The grade** is [the one that counts](#grade), in the columns that begin with `final_`. They are empty while a person
+  has not read a screen that waits for them, where the AI graders are not trusted for a model without a vote, and when
+  no answer came: `error` then says why. Three of them judge what the AI wrote on a shop rule, and are empty for the
+  other questions. In a share of right answers, count an answer that never came as not right. The table `grades` keeps
+  each grade of each person for these answers, and none of the AI graders.
 - **A question that was asked again** has one row for each try. The figures of a model count those where `attempt`
-  is 1, and the mistakes that a reader saw in any try.
+  is 1, and the mistakes of any try.
 - **Rely on a run** only when `finished` is true, and `mark` and `withdrawn_on` are empty. The others are in the tables
   too, because a try that failed is a result.
 - **To quote a result**, give its `run_id`: the name of a series can come back in another folder. Quote
@@ -402,8 +526,16 @@ uv run --env-file FILE --group bench python -m benchmarks.backup 2027-01-morning
 ```
 
 It lists the files that can leave, with their sizes: the logs, and what was written about these runs, which is the file
-of a withdrawn run and the lines of the grades. **Without `--send`, it sends nothing.** `--data` gives another folder,
-as above.
+of a withdrawn run, the lines of the grades and the replies of the AI graders. These go with any series:
+
+- the replies of the graders on the planted answers;
+- `graders/rounds.json`: what the graders were tested with, and the verdicts;
+- `graders/drawn.json`: the screens that were drawn for the list, as hashes;
+- `graders/second-look.json`: the screens that the person saw again, as hashes.
+
+Do not change or delete these files: the verdict, the draw and the second look rest on them.
+
+**Without `--send`, it sends nothing.** `--data` gives another folder, as above.
 
 One refusal, and no file can leave. No option skips the check. A refusal names the file and the kind of problem, never
 what was found. It refuses, unless all of this is true:
@@ -416,8 +548,9 @@ what was found. It refuses, unless all of this is true:
 - **Nothing private is in them.** No key, account number, home or temporary folder, e-mail, phone, card or bank account.
   The e-mails and the numbers in the files of the shop are public already, so they can be there.
 
-`FILE` must hold the keys of the models of these series: the command searches their exact values, and refuses when one
-is missing. Give the keys of the day of the test: an old key that was replaced is found only when it has a known form.
+`FILE` must hold the keys of the models of these series, and of the AI graders when some of their replies leave
+([`graders.toml`](graders.toml) names them): the command searches their exact values, and refuses when one is missing.
+Give the keys of the day of the test: an old key that was replaced is found only when it has a known form.
 
 - **Read the answers yourself for names.** The name of a person in a sentence is not seen.
 - **After a refusal because of an e-mail or a number**, look at the answer. When the model invented it, or when it is
@@ -527,24 +660,24 @@ uv run --group bench python -m benchmarks.history --data FOLDER
 On a new machine, `FOLDER` can be `~/.local/share/priceblind`. Never download over a folder that has runs or grades: a
 file of the dataset takes the place of yours, and a file of grades there can have fewer lines.
 
+A copy does not hold what the AI graders have spent: on another machine, their limit of 45 dollars starts again from 0.
+Give `--limit` what is left of it.
+
 ## The calculator
 
-```bash
-uv run --group bench python -m benchmarks.grade 2027-01-morning 2027-01-noon 2027-01-evening --page
-```
+`benchmarks.grade SERIES --page` writes the figures of the three series in [the calculator](../docs/calculateur.html),
+with the verdict: a rejected model is shown as such, and only those that go on give the cost at the top of the page. It
+takes only the whole test of the garden shop, with finished runs that are not marked and a grade that counts for every
+screen: the counts of a part would be read against the limits of the whole. For each other model it says why, and the
+old figures stay. New runs of the same program do not replace a rejection on the page.
 
-`--page` writes the figures in [the calculator](../docs/calculateur.html), with the verdict: a rejected model is shown
-as such, and only those that go on give the cost at the top of the page. It takes only the whole test, on a shop of this
-repository, with finished runs that are not marked and every screen graded: the counts of a part would be read against
-the limits of the whole. For each other model it says why, and the old figures stay. New runs of the same program do not
-replace a rejection on the page.
-
-After a new price, label or euro rate in `models.toml`, type the command with `--page` alone: the page makes each bill
-again. Do the same after a change of a limit, of a question, of a key or of `grading_rule.md`, and after you withdraw a
-run: the figures that rest on the old text or on this run leave the page, and the command names them. After a new key
-or a new rule, grade the answers again and give the three series. After a changed limit or question, put it back, or
-[make a new test](#read-the-figures): new runs of the same program on the same questions bring no figure back. A
-rejection that left the page does not stop new figures there: if it was right, give none before a change that asks for a new test.
+After a new price, label or euro rate in `models.toml`, type `benchmarks.grade --page` with no series: the page makes
+each bill again. Do the same after a change of a limit, of a question, of a key or of `grading_rule.md`, and after you
+withdraw a run: the figures that rest on the old text or on this run leave the page, and the command names them. After a
+new key or a new rule, grade the answers again and give the three series. After a changed limit or question, put it
+back, or [make a new test](#read-the-figures): new runs of the same program on the same questions bring no figure back.
+A rejection that left the page does not stop new figures there: if it was right, give none before a change that asks for
+a new test.
 
 ## The shop with hidden orders
 

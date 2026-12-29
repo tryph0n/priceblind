@@ -1,6 +1,6 @@
 // Written by: uv run --group bench python -m benchmarks.grade --page
 const CALCULATOR = {
-  "prices_read": "2026-12-26",
+  "prices_read": "2026-12-28",
   "dollars_for_a_euro": 1.0704,
   "questions_for_a_person": 3,
   "limits": {
@@ -128,7 +128,7 @@ const CALCULATOR = {
         "name": "claude-haiku-5-5",
         "host": "api.anthropic.com",
         "options": {
-          "max_tokens": 2000
+          "max_tokens": 4000
         },
         "timeout": null
       },
@@ -142,7 +142,7 @@ const CALCULATOR = {
         "name": "claude-sonnet-5-6",
         "host": "api.anthropic.com",
         "options": {
-          "max_tokens": 2000
+          "max_tokens": 4000
         },
         "timeout": null
       },
@@ -163,6 +163,20 @@ const CALCULATOR = {
       },
       "read": 1.25,
       "written": 2.5,
+      "tried": null
+    },
+    {
+      "label": "Granite 4.0 H Micro (IBM, at Cloudflare)",
+      "asked": {
+        "name": "@cf/ibm-granite/granite-4.0-h-micro",
+        "host": "api.cloudflare.com",
+        "options": {
+          "max_tokens": 600
+        },
+        "timeout": null
+      },
+      "read": 0.017,
+      "written": 0.112,
       "tried": null
     }
   ]

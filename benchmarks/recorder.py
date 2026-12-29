@@ -21,7 +21,7 @@ from priceblind.safety import to_lines
 TO_PUT_RIGHT = {
     401: "the key is refused, check {key}",
     402: "the account has no credit left",
-    404: "this address or this name of model does not exist, check the block in models.toml",
+    404: "this address or this name of model does not exist, check the block in {file}",
     429: "the provider is too busy, or the account has no credit left",
 }
 EMPTY = "empty reply"  # a result of the model. Any other error: no answer came
@@ -71,17 +71,91 @@ class Watched(Conversation):
         self.turn = turn
 
 
-class Recorder:
+class Caller:
+    """Calls one model inside a budget, and keeps each try.
+
+    replied: this model has already given an answer, so its key, its name and its options are right.
+    """
+
+    file = "models.toml"  # where the block of this model is, for the person who must correct it
+
+    def __init__(self, model, budget, replied=False):
+        self.model, self.budget, self.replied = model, budget, replied
+        self.prices, self.tries = models.prices(model), []
+
+    def ask_provider(self, model, messages, tools):
+        try:
+            answer = llm.ask(model, messages, tools, self.one_try)
+        except Stop:
+            raise
+        except Exception as error:
+            if problem := self.to_put_right(error):
+                raise Stop(f"{models.host(model)}: {problem}") from None
+            raise
+        if not models.count_tokens(self.tries[-1]["reply"]):
+            raise Stop(f"{models.host(model)} gives no number of tokens, so the cost cannot be known")
+        self.replied = True
+        return answer
+
+    def one_try(self, model, messages, tools):
+        # A token is at least one byte. The options count too: they can hold the form of the answer.
+        sent = len(json.dumps([messages, tools, model["options"]], ensure_ascii=False).encode())
+        worst = models.dollars(self.prices, sent, llm.longest_answer(model))
+        self.budget.set_aside(worst)
+        this = {"started_at": now(), "seconds": 0, "status": None, "error": None, "sent": len(messages), "reply": None}
+        this["is_safety_check"] = advice.is_check(messages)
+        self.tries.append(this)
+        started = time.monotonic()
+        try:
+            reply = llm.send(model, messages, tools)
+        except urllib.error.HTTPError as error:
+            body = llm.read_body(error)
+            this |= {"status": error.code, "error": f"HTTP {error.code}, {llm.error_codes(body)}"}
+            if error.code < 500:  # nobody bills a refusal. Behind a gateway that gave up, a model can have answered
+                self.budget.give_back(worst)
+            raise
+        except Exception as error:  # the provider may bill an answer that came too late: nothing is given back
+            this |= {"status": 200 if isinstance(error, AFTER_THE_STATUS) else None, "error": describe(error)}
+            raise
+        finally:
+            this["seconds"] = round(time.monotonic() - started, 3)
+        this["status"], tokens = 200, models.count_tokens(reply)
+        if isinstance(reply, dict) and reply.get("choices"):
+            this["reply"] = copy.deepcopy(reply)
+        else:  # its words are not kept: they can hold a part of the key
+            this["error"] = f"no answer in the reply, {llm.error_codes(json.dumps(reply))}"
+            this["reply"] = {"model": reply.get("model"), "usage": reply["usage"]} if tokens else None
+        if tokens:
+            self.budget.give_back(worst - models.dollars(self.prices, tokens["input_tokens"], tokens["output_tokens"]))
+        return reply
+
+    def to_put_right(self, error):
+        """In plain words, a problem that the person can solve. None: the customer got no answer, and this counts."""
+        said = self.tries[-1]["error"]
+        if isinstance(error, urllib.error.HTTPError) and error.code in TO_PUT_RIGHT:
+            key = self.model.get("key_env") or f"key_env in {self.file}"
+            words = TO_PUT_RIGHT[error.code].format(key=key, file=self.file)
+            return f"{words} ({said})"
+        if isinstance(error, urllib.error.URLError) and not isinstance(error, urllib.error.HTTPError):
+            return f"no connection ({said})"
+        refused = isinstance(error, urllib.error.HTTPError) and error.code < 500
+        no_choices = isinstance(error, ValueError) and self.tries[-1]["status"] == 200
+        # One provider refuses a key with the status 400, another says with the status 200 that no credit is left.
+        if (refused or no_choices) and not self.replied:
+            return f"the first question is refused, check the key, the credit, the name and the options ({said})"
+        return None
+
+
+class Recorder(Caller):
     """One model in one shop. Each question, or list of messages, starts a new conversation.
 
-    replied: this model has already given an answer in this run, so its key, its name and its options are right.
+    replied: see `Caller`, for an answer in this run.
     conversation: the program, or another one to compare with it (ways.py).
     """
 
     def __init__(self, shop, budget, replied=False, conversation=Watched):
-        self.conversation = conversation
-        self.shop, self.model, self.budget, self.replied = shop, shop.model, budget, replied
-        self.prices, self.tries, self.messages, self.stopped = models.prices(shop.model), [], [], None
+        super().__init__(shop.model, budget, replied)
+        self.shop, self.conversation, self.messages, self.stopped = shop, conversation, [], None
 
     def ask(self, *messages):
         """The record of one question, or of a conversation of several messages.
@@ -141,66 +215,6 @@ class Recorder:
         except Stop as stop:
             self.stopped = stop
             raise
-
-    def ask_provider(self, model, messages, tools):
-        try:
-            answer = llm.ask(model, messages, tools, self.one_try)
-        except Stop:
-            raise
-        except Exception as error:
-            if problem := self.to_put_right(error):
-                raise Stop(f"{models.host(model)}: {problem}") from None
-            raise
-        if not models.count_tokens(self.tries[-1]["reply"]):
-            raise Stop(f"{models.host(model)} gives no number of tokens, so the cost cannot be known")
-        self.replied = True
-        return answer
-
-    def one_try(self, model, messages, tools):
-        sent = len(json.dumps([messages, tools], ensure_ascii=False).encode())  # a token is at least one byte
-        worst = models.dollars(self.prices, sent, llm.longest_answer(model))
-        self.budget.set_aside(worst)
-        this = {"started_at": now(), "seconds": 0, "status": None, "error": None, "sent": len(messages), "reply": None}
-        this["is_safety_check"] = advice.is_check(messages)
-        self.tries.append(this)
-        started = time.monotonic()
-        try:
-            reply = llm.send(model, messages, tools)
-        except urllib.error.HTTPError as error:
-            body = llm.read_body(error)
-            this |= {"status": error.code, "error": f"HTTP {error.code}, {llm.error_codes(body)}"}
-            if error.code < 500:  # nobody bills a refusal. Behind a gateway that gave up, a model can have answered
-                self.budget.give_back(worst)
-            raise
-        except Exception as error:  # the provider may bill an answer that came too late: nothing is given back
-            this |= {"status": 200 if isinstance(error, AFTER_THE_STATUS) else None, "error": describe(error)}
-            raise
-        finally:
-            this["seconds"] = round(time.monotonic() - started, 3)
-        this["status"], tokens = 200, models.count_tokens(reply)
-        if isinstance(reply, dict) and reply.get("choices"):
-            this["reply"] = copy.deepcopy(reply)
-        else:  # its words are not kept: they can hold a part of the key
-            this["error"] = f"no answer in the reply, {llm.error_codes(json.dumps(reply))}"
-            this["reply"] = {"model": reply.get("model"), "usage": reply["usage"]} if tokens else None
-        if tokens:
-            self.budget.give_back(worst - models.dollars(self.prices, tokens["input_tokens"], tokens["output_tokens"]))
-        return reply
-
-    def to_put_right(self, error):
-        """In plain words, a problem that the person can solve. None: the customer got no answer, and this counts."""
-        said = self.tries[-1]["error"]
-        if isinstance(error, urllib.error.HTTPError) and error.code in TO_PUT_RIGHT:
-            words = TO_PUT_RIGHT[error.code].format(key=self.model.get("key_env") or "key_env in models.toml")
-            return f"{words} ({said})"
-        if isinstance(error, urllib.error.URLError) and not isinstance(error, urllib.error.HTTPError):
-            return f"no connection ({said})"
-        refused = isinstance(error, urllib.error.HTTPError) and error.code < 500
-        no_choices = isinstance(error, ValueError) and self.tries[-1]["status"] == 200
-        # One provider refuses a key with the status 400, another says with the status 200 that no credit is left.
-        if (refused or no_choices) and not self.replied:
-            return f"the first question is refused, check the key, the credit, the name and the options ({said})"
-        return None
 
 
 def join(messages, turns):

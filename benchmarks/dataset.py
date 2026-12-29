@@ -3,10 +3,10 @@
 Its tables are made from its own files, never from the local tables: those can hold a run that must stay here.
 """
 
-from benchmarks import history, logs, sheet, withdrawals
+from benchmarks import history, logs, replies, withdrawals
 from benchmarks.stop import Stop
 
-GRADES = "grades/"
+REPLIES = f"{replies.PLACE}/"
 TABLES = {name: f"tables/{name}.parquet" for name in history.TABLES}
 CARD = "README.md"
 SUBSETS = "\n".join(f"- config_name: {name}\n  data_files: {path}" for name, path in TABLES.items())
@@ -20,6 +20,11 @@ configs:
 - `answers`: one row for each question of a run, and for each new try, with the screen that the customer would see.
 - `grades`: what a person said of a screen. One screen can have several grades.
 
+The columns of `answers` that begin with `final_` hold the grade that counts. It is the grade of a person when one read
+the screen, the lowest one of several. When none did, it is the lower grade of two AI graders, with each mistake that
+one of them saw, once they have passed a test on planted faults and on a sample that a person graded. They are empty
+when no grade counts.
+
 A run with a date in `withdrawn_on` is wrong: leave it out of each count. The keys of the questions are those of the day
 of each run. `program_commit` is the commit of the program that made the run, and `benchmarks/schema.toml` in this
 program says what each column means.
@@ -27,6 +32,12 @@ program says what each column means.
 The folder `runs/ways` holds the answers of two other ways to give the prices to the model. No customer saw them, and no
 table has them or their grades. The other files of `runs` and `grades` are those that the tables are made from. Each
 copy writes the tables and this page again: a change made here by hand is lost.
+
+The folder `graders` holds each reply of the AI graders, as it came, with the grade read from it. No table has them. A
+line with a name in `planted` is about an answer that was written to test the graders: no tested model gave it. Its file
+`rounds.json` says what this test was, the kind of each planted fault, and if the graders passed. `drawn.json` names the
+screens that were drawn for a person among those where the graders saw nothing wrong, and `second-look.json` those that
+the person saw again beside the words of the graders.
 """
 
 
@@ -78,9 +89,9 @@ def read_held(folder, name):
 def merge(name, held, content):
     """The file to send in place of the one that the dataset holds. held: its bytes, or none.
 
-    A file of grades has the name of a session, not of a series: another copy can have sent other lines of it.
+    A file of lines has the name of a session or of a day, not of a series: another copy can have sent other lines.
     """
-    if not name.startswith(GRADES):
+    if not name.endswith(".jsonl"):
         return content
     lines = dict.fromkeys([*held.splitlines(), *content.splitlines()])
     return b"".join(line + b"\n" for line in lines)
@@ -101,9 +112,10 @@ def fill(folder, files):
     if any(len(logs.without_copies(found)) < len(found) for found in places.values()):
         raise Stop("The dataset would hold the same run twice. Name only series that it does not hold")
     withdrawn = {place: withdrawals.load(place, found) for place, found in places.items()}
-    runs, withdrawn = places[folder / "runs"], withdrawn[folder / "runs"]
+    runs = places.pop(folder / "runs")
     if not runs:
         raise Stop("The dataset holds no run of the program yet. Name a series that has one")
-    history.write_tables(folder / "tables", runs, withdrawn, sheet.read_sessions(folder / GRADES))
+    others = [one for place, found in places.items() for one in withdrawals.leave_out(found, withdrawn[place])]
+    history.write_tables(folder, runs, withdrawn[folder / "runs"], others, is_whole=False)
     new |= {path: (folder / path).read_bytes() for path in TABLES.values()} | {CARD: CARD_TEXT.encode()}
     return {name: content for name, content in new.items() if content != old[name]}

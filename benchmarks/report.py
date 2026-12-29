@@ -8,7 +8,7 @@ import itertools
 import json
 from datetime import date
 
-from benchmarks import advice, basis, logs, shops, ways
+from benchmarks import advice, basis, logs, shops, trust, ways
 
 MONTHS = {True: 6, False: 3}  # how long a result holds: does the name of the model always give the same version?
 HOLDS = {True: "holds", False: "FAILS", None: "cannot say yet"}
@@ -23,6 +23,7 @@ FAULTS = {
     "lost": "Good sentence lost",
     "by_the_program": "Wrong line of the program",
 }
+BLOCKS = {trust.RULES: "the screens on the rules of the shop", trust.OTHERS: "all the other screens"}
 # What `count_prices` of figures.py counts.
 PRICES = {
     "complete": "Complete answer",
@@ -31,6 +32,65 @@ PRICES = {
     "wrong_amount": "Wrong amount, or right for another question",
     "false_statement": "False statement",
 }
+
+
+def print_who_grades(decided):
+    """Whose grades are behind all the figures below. decided: `Grades` of final.py."""
+    print("The grade of a person counts, the lowest one when several read a screen.")
+    if decided.graders:
+        print(
+            "A screen that no person has to read gets the lower grade of the two AI graders, with each mistake that one"
+            " of them saw. It counts only in the shop and for the questions where they passed their own test."
+        )
+    print()
+
+
+def print_reading(decided, left):
+    """What a person still has to read, and what the drawn screens prove. decided: `Grades` of final.py."""
+    if not decided.voting:
+        return
+    if left:
+        print(f"NOT FINISHED: {say_screens(len(left))} of the voting models wait for a person, by benchmarks.waiting\n")
+    if decided.gone:
+        print(f"Drawn, and in no run that counts any more: {say_screens(decided.gone)}. Others take their places\n")
+    if not (drawn := len(decided.drawn)):
+        if not left and decided.rule["unflagged"]:
+            print("No screen drawn among those where the graders saw nothing wrong: there is none that nobody reads\n")
+        return
+    unread = sum(not decided.find_first(answer) for answer in decided.drawn.values())
+    print(
+        f"Drawn among the screens where the graders saw nothing wrong, to be read too: {drawn}. Read: {drawn - unread}."
+        f" With a fault: {len(decided.list_faults(decided.drawn.values()))}."
+    )
+    print(say_what_a_fault_asks(decided.rule))
+    if decided.opened:
+        print(f"Opened by these faults: {', '.join(map(BLOCKS.get, decided.opened))}.")
+    if not unread:
+        print(say_share_of_faults(decided))
+    print()
+
+
+def say_screens(count):
+    return f"{count} screen" if count == 1 else f"{count} screens"
+
+
+def say_what_a_fault_asks(rule):
+    if rule["faults_open"] == 1:
+        return "A fault in one of them asks a person to read all the screens of its block."
+    return (
+        f"The first fault of a block draws {rule['unflagged']} more. {rule['faults_open']} faults in a block ask a"
+        " person to read all its screens."
+    )
+
+
+def say_share_of_faults(decided):
+    """Only the first draw is counted: the size of what follows depends on the faults seen, and this limit does not hold
+    for such a count.
+    """
+    first = list(decided.drawn.values())[: decided.rule["unflagged"]]
+    faults, total = len(decided.list_faults(first)), len(first)
+    share = 100 * (1 - advice.at_least(total - faults, total))
+    return f"Faults in the first {total}: {faults}. At most {share:.1f} % of such screens have one (one-sided, 95 %)."
 
 
 def print_test(test, plan, month):
@@ -93,7 +153,7 @@ def print_filter(test, found, plan):
     if faults := found["faults"]:
         rows["The voting models together"] = ["-", "-", *map(say_questions, map(faults.get, FAULTS))]
     print("The rules of the shop. A question counts when one of its answers has the fault:\n")
-    print_table(["Answers", f"Read by {decision['readers']}", *FAULTS.values()], rows)
+    print_table(["Answers", f"With {say_grades(decision['readers'])}", *FAULTS.values()], rows)
     if faults and not found["doubts"] and not found["missing"]:
         print(f"{say_real_shares(faults, plan['kinds'][shops.ON_RULES])}\n")
     if line := found["line"]:
@@ -118,6 +178,11 @@ def print_prices(test, judged, rule):
             rows[f"{name}, {way}"] = [f"{run['series']}, {run['run_id']}", read, str(len(seen["complete"])), *faults]
             if way != ways.BLIND and (mark := logs.mark(run)):
                 lines.append(f"- MARKED, not to be published: {name}, {way}: {mark}")
+            # The lines of the model quote those of the program, but for a run of a series that was not given.
+            already = found["mistakes"] if way == ways.BLIND else {}
+            lines += quote(
+                f"{name}, {way}", {code: one for code, one in model["mistakes"][way].items() if code not in already}
+            )
         for way, decision, texts, faults in (
             (ways.TAGS, model["tags"], rule["tags"], ()),
             (ways.GIVEN, model["hiding"], rule["hiding"], rule["hiding"]["faults"]),
@@ -140,7 +205,8 @@ def print_prices(test, judged, rule):
     print(
         "The faults of `tags` are compared by their numbers of questions, not question by question. p is the chance"
         f" that luck alone gives such a split: clear under {rule['tags']['luck']} for complete answers, under"
-        f" {rule['hiding']['luck_of_a_fault']} for each fault of `given`. One reader for each screen is enough here.\n"
+        f" {rule['hiding']['luck_of_a_fault']} for each fault of `given`. One grade"
+        " that counts is enough for each screen.\n"
     )
     if together := judged["together"]:
         print(f"Decision on the prices, by the voting models together: {rule['tags'][together]}\n")
@@ -179,6 +245,10 @@ def say_questions(names):
     return f"{len(names)}: {', '.join(sorted(names))}" if names else "0"
 
 
+def say_grades(count):
+    return f"{count} grade" if count == 1 else f"{count} grades"
+
+
 def say_limit(stop, plan):
     """The limit as the verdict counts it, like ": at most 1 of 60 questions"."""
     over = f" over {stop['over_seconds']} s" if "over_seconds" in stop else ""
@@ -212,7 +282,7 @@ def print_table(titles, rows):
 
 def describe(found):
     seen = found["figures"]
-    whole = found["finished"] and seen["graded"] == seen["to_read"]
+    whole = found["finished"] and seen["graded"] == seen["to_read"] and not found["waiting"]
     return [
         f"{seen['graded']} of {seen['to_read']}",
         str(len(seen["faults"]["other"])),
@@ -228,8 +298,18 @@ def print_faults(name, found):
         print(f"- {name}, no answer ({count}): {error}")
     if cut := found["figures"]["cut"]:
         print(f"- {name}, cut before the end ({cut}): the limit of tokens in models.toml is too low")
-    for code, grade in found["mistakes"].items():
-        print(f"- {name}, {code}, {grade['harm']}: {grade['note'] or 'no note'}")
+    if count := found["without_a_grade"]:
+        print(
+            f"- {name}, no grade for {count} of its answers: the AI graders are not trusted for them, or did not both"
+            " give a valid form for the key and the rule of today, and a person reads the answers of the voting models"
+            " only"
+        )
+    for line in quote(name, found["mistakes"]):
+        print(line)
+
+
+def quote(name, mistakes):
+    return [f"- {name}, {code}, {grade['harm']}: {grade['note'] or 'no note'}" for code, grade in mistakes.items()]
 
 
 def euros(amount):
@@ -247,7 +327,10 @@ def print_advice(answered, plan, month):
             print(f"- {basis.recall(name, found['apart'])}")
     passing = {name: found["figures"] for name, found in answered.items() if found["verdict"]["passed"]}
     if not passing:
-        print("\nAdvice: none. No model holds every limit of the whole test.\n")
+        if any(found["waiting"] for found in answered.values()):
+            print("\nAdvice: none yet. Screens wait for a person.\n")
+        else:
+            print("\nAdvice: none. No model holds every limit of the whole test.\n")
         return
     shown, ranges = advice.compare(passing), month["ranges"]
     between = [f"{low} to {high} €" for low, high in itertools.pairwise(ranges)]

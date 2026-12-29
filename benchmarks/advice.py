@@ -13,13 +13,15 @@ LUCK = 0.05  # a difference that luck alone gives more often than this proves no
 NEARLY = 1.2  # two bills this close are the same bill: take the faster model
 
 
-def judge(figures, plan, finished):
+def judge(figures, plan, finished, waiting=()):
     """What the test says of a model: {"stops": {name: {"seen": 1, "holds": True}}, "missing": [...], "passed": True}.
 
     True: the limit holds. False: it does not. None: too early to say. A fault that is seen stays seen, so a short test
     can reject a model. Only the whole test can let it go on, and `missing` says what it still needs.
+    waiting: why the grades can still change, see `why_wait` of confirm.py. The count of right answers says nothing
+    before, but a fault that is already seen does.
     """
-    missing = find_missing(figures, plan, finished)
+    missing = [*find_missing(figures, plan, finished), *waiting]
     stops = {}
     for name, stop in plan["stops"].items():
         seen, faults, asked = count_faults(figures, stop)
@@ -27,10 +29,18 @@ def judge(figures, plan, finished):
         allowed = stop["at_most"] if "at_most" in stop else size - stop["at_least"]
         # More questions or more runs give more chances to a fault: such a test can only break a limit of zero.
         fits = asked <= size and figures["runs"] <= plan["runs"]
-        rejected = faults > allowed and (fits or allowed == 0)
+        rejected = faults > allowed and (fits or allowed == 0) and not (waiting and "at_least" in stop)
         stops[name] = {"seen": seen, "holds": False if rejected else None if missing else True}
     holds = {stop["holds"] for stop in stops.values()}
     return {"stops": stops, "missing": missing, "passed": False if False in holds else None if missing else True}
+
+
+def is_near_the_limit(figures, plan):
+    """Can the right answers end within `near_the_limit` of their limit? An answer without a grade can be either."""
+    near = plan["graders"]["near_the_limit"]
+    lowest, highest = figures["first_not_right"], figures["questions"] - figures["first_right"]
+    limits = [plan["questions"] - stop["at_least"] for stop in plan["stops"].values() if "at_least" in stop]
+    return any(lowest <= limit + near and highest >= limit - near for limit in limits)
 
 
 def count_faults(figures, stop):
@@ -138,6 +148,23 @@ def decide_hiding(blind, given, rule):
     if any(has_clearly_more(given[fault], blind[fault], rule["luck_of_a_fault"]) for fault in rule["faults"]):
         return "helps"
     return "costs" if has_clearly_more(given["complete"], blind["complete"], rule["luck"]) else "neither"
+
+
+def judge_graders(found, rule, is_corrected):
+    """What the counts of trust.py let the two AI graders decide. See the table `graders` of advice.toml.
+
+    Give the limits that fail in `failed`: "rules", "others", "right", or the name of a grader with too many false
+    alarms. to_correct: the one correction can still repair them. refused: "rules", "others" or "right", where the
+    grades of the two do not count. A person reads these screens for the voting models only.
+    """
+    missed = [block for block, faults in found["missed"].items() if len(faults) > rule["missed_at_most"]]
+    differ = ["right"] if len(found["differ"]) > rule["differ_at_most"] else []
+    hasty = [name for name, flags in found["flagged"].items() if len(flags) * rule["flags_one_in"] > found["clean"]]
+    failed = [*missed, *differ, *hasty]
+    if len(hasty) > 1 or (hasty and is_corrected):
+        return {"failed": failed, "to_correct": False, "refused": [*found["missed"], "right"]}
+    to_correct = bool(failed) and not is_corrected
+    return {"failed": failed, "to_correct": to_correct, "refused": [] if to_correct else failed}
 
 
 def compare(tested):

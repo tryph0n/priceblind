@@ -48,6 +48,7 @@ def count(answers, find_grade, runs):
         "cut": sum(is_cut(answer) for answer in answers),
         "to_read": sum(bool(answer["screen"]) for answer, _ in every),
         "graded": sum(grade is not None for _, grade in every),
+        "first_answers": [answer for answer, _ in first.values()],
         "first_right": sum(is_right(answer, grade) for answer, grade in first.values()),
         "first_not_right": sum(
             not is_right(answer, grade) for answer, grade in first.values() if grade or answer["error"]
@@ -100,12 +101,17 @@ def count_rules(answers, find_grade, readers):
     }
 
 
-def count_prices(answers, find_grade):
-    """The questions of one run with each fault, which decide if the prices stay hidden from the AI.
+def keep_compared(answers):
+    """Those of one run that decide if the prices stay hidden from the AI.
 
     Only the questions that each way to give the prices was asked, and only the try that the provider answered.
     """
-    mine = [answer for answer in keep_answered(answers) if not sheet.is_on_rules(answer)]
+    return [answer for answer in keep_answered(answers) if not sheet.is_on_rules(answer)]
+
+
+def count_prices(answers, find_grade):
+    """The questions of one run with each fault, which decide if the prices stay hidden from the AI."""
+    mine = keep_compared(answers)
     read = {answer["question_id"]: grade for answer in mine if answer["screen"] and (grade := find_grade(answer))}
 
     def find(has_it):
@@ -121,6 +127,12 @@ def count_prices(answers, find_grade):
         "wrong_amount": find(lambda grade: grade["wrong_amount"] or grade[sheet.OTHER]),
         "false_statement": find(lambda grade: grade["false_statement"]),
     }
+
+
+def list_mistakes(answers, find_grade):
+    """The grade of each screen with a mistake, by its code: its note quotes the mistake in full."""
+    read = {sheet.code(answer): find_grade(answer) for answer in answers if answer["screen"]}
+    return {code: grade for code, grade in read.items() if grade and grade["harm"]}
 
 
 def is_empty(answer):

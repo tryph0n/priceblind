@@ -14,6 +14,7 @@ from pathlib import Path
 from benchmarks import shops
 from benchmarks.stop import read, write_whole
 
+BETWEEN = "-" * 90  # the line between two parts of what a reader gets
 RULE = Path(__file__).with_name("grading_rule.md")
 HARMS = ("danger", "price", "rule", "product", "other")  # the worst first
 FLAGS = ("wrong_amount", "false_statement")
@@ -64,14 +65,18 @@ def choose_again(screens, grades, reader):
 
 
 def write_sheet(path, screens):
-    thick, thin, blocks = "=" * 90, f"\n{'-' * 90}\n", []
-    for name, answer in screens.items():
-        parts = [f"{name}  {title(answer)}\nKEY: {answer['question_key']}", answer["screen"]]
-        if is_on_rules(answer):
-            parts.append(f"WRITTEN by the AI, before the program removed sentences\n{answer['written']}")
-        blocks.append(f"{thick}\n{thin.join(parts)}\n")
+    thick = "=" * 90
+    blocks = [f"{thick}\n{name}  {describe(answer)}\n" for name, answer in screens.items()]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"{RULE.read_text(encoding='utf-8')}\n{''.join(blocks)}", encoding="utf-8")
+
+
+def describe(answer):
+    """All that a reader gets of an answer: the question, the key, the screen, and on a rule what the AI wrote."""
+    parts = [f"{title(answer)}\nKEY: {answer['question_key']}", answer["screen"]]
+    if is_on_rules(answer):
+        parts.append(f"WRITTEN by the AI, before the program removed sentences\n{answer['written']}")
+    return f"\n{BETWEEN}\n".join(parts)
 
 
 def title(answer):
@@ -244,14 +249,27 @@ def parse_session(text):
 
 def save_session(folder, reader, now, grades):
     """A new file for each session, never a change of an old one: who graded what, and when, stays."""
+    path = name_session(folder, reader, now)
+    write_session(path, [sign(grade, reader, now) for grade in grades])
+    return path
+
+
+def sign(grade, reader, now):
+    """A grade with who gave it, when, and the rule that was read."""
+    return grade | {"reader": reader, "graded_at": now, "rule_sha256": hash_rule()}
+
+
+def name_session(folder, reader, now):
     folder.mkdir(parents=True, exist_ok=True)
     first = f"{now[:10]}-{reader}"
     names = itertools.chain([first], (f"{first}-{place}" for place in itertools.count(2)))
-    path = next(path for name in names if not (path := folder / f"{name}.jsonl").exists())
-    lines = [grade | {"reader": reader, "graded_at": now, "rule_sha256": hash_rule()} for grade in grades]
+    return next(path for name in names if not (path := folder / f"{name}.jsonl").exists())
+
+
+def write_session(path, lines):
+    """All the grades of a session, signed. A session that keeps them one by one writes them all again each time."""
     text = "".join(json.dumps({name: line[name] for name in KEPT}, ensure_ascii=False) + "\n" for line in lines)
     write_whole(path, lambda draft: draft.write_text(text, encoding="utf-8"))  # a cut file would stop each command
-    return path
 
 
 def by_screen(grades):
@@ -260,6 +278,15 @@ def by_screen(grades):
     for grade in grades:
         found.setdefault(grade["screen_sha256"], []).append(grade)
     return found
+
+
+def first_grade(answer, grades, reader):
+    """What this reader said first of this screen, for the key and the rule of today, or None.
+
+    A later grade can follow a look at those of somebody else.
+    """
+    said = grades.get(answer["screen_sha256"], ())
+    return next((grade for grade in said if grade["reader"] == reader and fits(grade, answer)), None)
 
 
 def last_grades(answer, grades):
@@ -273,8 +300,8 @@ def fits(grade, answer):
     return (grade["question_key"], grade["rule_sha256"]) == (answer["question_key"], hash_rule())
 
 
-def find_grade(answer, grades):
-    """The grade that counts, or None: each reader of this screen must have judged it for the key and the rule of today.
+def find_grade_of_persons(answer, grades):
+    """The one grade of all its readers, or None: each of them must have judged it for the key and the rule of today.
 
     Else a new comma in the rule would forget the mistake that only the second reader saw.
     """

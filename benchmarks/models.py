@@ -45,33 +45,32 @@ def choose(settings, name):
     return settings["models"][name]
 
 
-def check_block(name, block):
+def check_block(name, block, file=SETTINGS.name):
+    """file: the name of the settings that hold this block, for the person who must correct it."""
     if missing := NEEDED - block.keys():
-        raise Stop(f"{name}, in models.toml, needs: {', '.join(sorted(missing))}")
+        raise Stop(f"{name}, in {file}, needs: {', '.join(sorted(missing))}")
     if unknown := block.keys() - NEEDED - OPTIONAL:
-        raise Stop(f"{name}, in models.toml, has names that mean nothing here: {', '.join(sorted(unknown))}")
+        raise Stop(f"{name}, in {file}, has names that mean nothing here: {', '.join(sorted(unknown))}")
     if wrong := [field for field in PRICES.values() if field in block and not is_number(block[field])]:
-        raise Stop(f"{name}, in models.toml: {', '.join(wrong)} must be a number without quotes")
+        raise Stop(f"{name}, in {file}: {', '.join(wrong)} must be a number without quotes")
     is_right, rule = KNOWN_SETTINGS["model"]["timeout"]  # the same as in a shop.toml, where this line is copied
     if "timeout" in block and not is_right(block["timeout"]):
-        raise Stop(f"{name}, in models.toml: timeout must be {rule}")
+        raise Stop(f"{name}, in {file}: timeout must be {rule}")
     if not llm.longest_answer(block):
         raise Stop(
-            f"{name}, in models.toml: options must hold {' or '.join(llm.LIMITS)}, a whole number above 0"
+            f"{name}, in {file}: options must hold {' or '.join(llm.LIMITS)}, a whole number above 0"
             " without quotes, to limit the cost"
         )
     if not re.fullmatch(rf"https?://[^/\s{{}}]+(/([^\s{{}}]|{VARIABLE})*)?", block["url"]):
         raise Stop(
-            f"{name}, in models.toml: url must start with http:// or https:// and the name of a machine. After it,"
+            f"{name}, in {file}: url must start with http:// or https:// and the name of a machine. After it,"
             " braces hold the name of a variable, for example {CLOUDFLARE_ACCOUNT_ID}"
         )
     if not re.fullmatch(r"([A-Z][A-Z0-9_]*)?", block.get("key_env", "")):  # not repeated here: it may be the key
-        raise Stop(
-            f"{name}, in models.toml: key_env must be the name of a variable such as MISTRAL_API_KEY, not the key"
-        )
+        raise Stop(f"{name}, in {file}: key_env must be the name of a variable such as MISTRAL_API_KEY, not the key")
     if not block.get("key_env") and not block.get("serving"):
         raise Stop(
-            f"{name}, in models.toml: a model without a key runs on a machine of yours. Its answers depend on it, so"
+            f"{name}, in {file}: a model without a key runs on a machine of yours. Its answers depend on it, so"
             ' say what it is, for example serving = { engine = "vLLM 0.11", precision = "FP8", hardware = "1 x L4" }'
         )
 

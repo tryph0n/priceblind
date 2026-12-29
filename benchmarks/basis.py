@@ -2,7 +2,7 @@
 
 A verdict is about one test: the limits that stood before its first question, its questions with their keys, the
 grading rule, and all the runs of this model by this program. When one of them is another one now, or is left out, there
-is no verdict, and there is a reason. A grade for another key or another rule is no grade: see `find_grade` of sheet.py.
+is no verdict, and there is a reason. A grade for another key or another rule is no grade: see `fits` of sheet.py.
 """
 
 import hashlib
@@ -55,6 +55,7 @@ def describe_start(plan):
         "grading_rule_sha256": sheet.hash_rule(),
         "filter_rule_sha256": hash_decision(plan, "filter"),
         "prices_rule_sha256": hash_decision(plan, "prices"),
+        "graders_rule_sha256": hash_decision(plan, "graders"),
     }
 
 
@@ -74,8 +75,8 @@ def find_doubts(run, answers, plan, present):
 
 
 def find_decision_doubts(runs, plan, name):
-    """Why these runs do not give this decision today, "filter" or "prices". The verdict on their model does not depend
-    on it.
+    """Why these runs do not give this decision today, "filter", "prices" or "graders". The verdict on their model does
+    not depend on it.
     """
     if any(run.get(f"{name}_rule_sha256") != hash_decision(plan, name) for run in runs):
         return [
@@ -96,6 +97,15 @@ def find_tries(run, questions, others):
             known = any(answer["question"] in questions for answer in answers)
             (again if known else apart).append((other, answers))
     return again, apart
+
+
+def group(runs, names):
+    """The runs that have the same values for these names."""
+    found = {}
+    for run, answers in runs:
+        same = json.dumps([run.get(name) for name in names], sort_keys=True)
+        found.setdefault(same, []).append((run, answers))
+    return list(found.values())
 
 
 def name_series(runs):
@@ -195,7 +205,7 @@ def describe_limits(plan):
 
 
 def hash_decision(plan, name):
-    """Who votes, and what each line decides. A hash: the limits are published, this is not."""
+    """All that its table says, wording included. A hash: the limits are published, this is not."""
     return hashlib.sha256(json.dumps(plan.get(name), sort_keys=True).encode()).hexdigest()
 
 

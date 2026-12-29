@@ -24,7 +24,23 @@ from pathlib import Path
 
 import zstandard
 
-from benchmarks import dataset, hub, logs, models, private, repository, schema, sheet, shops, ways, withdrawals
+from benchmarks import (
+    dataset,
+    final,
+    graders,
+    hub,
+    logs,
+    models,
+    private,
+    replies,
+    repository,
+    rounds,
+    schema,
+    sheet,
+    shops,
+    ways,
+    withdrawals,
+)
 from benchmarks.stop import Stop, whole_path
 
 BESIDE = {".eval-set-id", "eval-set.json", "logs.json"}  # Inspect writes them for itself: they are not sent
@@ -138,8 +154,8 @@ def prepare(data, name, files):
 def check(data, series):
     """The files that can leave, as they were read: {name: bytes}. A file can change after the check: send these bytes.
 
-    They are the logs of these series, and what a person wrote about them: withdrawals and grades. One refusal, and
-    none can leave, or a series would look complete on the server without its bad run.
+    They are the logs of these series, and what was written about them: withdrawals, grades, and the replies of the AI
+    graders. One refusal, and none can leave, or a series would look complete on the server without its bad run.
     """
     kept, checked, found = repository.ask_server() if series else [], Check(data), {}
     for path in list_logs(data / "runs", dict.fromkeys(series)):
@@ -148,6 +164,8 @@ def check(data, series):
             found[name] = log
     for log in found.values():
         checked.values |= log.values
+    notes = read_notes(data, [(log.run, log.answers) for log in found.values()], checked)
+    add_keys_of_graders(notes, checked)
     numbers = Counter(log.run["run_id"] for log in found.values())
     files = {}
     for name, log in found.items():
@@ -155,7 +173,6 @@ def check(data, series):
             checked.refuse(name, "another file of these series holds the same run")
         checked.attempt(name, search, {"its name": name} | log.texts, checked.values, log.public)
         files[name] = log.content
-    notes = read_notes(data, [(log.run, log.answers) for log in found.values()], checked)
     files |= search_notes(notes, set().union(*(log.public for log in found.values())), checked)
     checked.end()
     return files
@@ -172,12 +189,17 @@ def check_later_notes(data, folder):
         held = dataset.read_held(folder, name)
         if dataset.merge(name, held, content) != held:
             notes[name] = content
+    add_keys_of_graders(notes, checked)
     seen, public = "\n".join([*notes, *(content.decode() for content in notes.values())]), set()
+    # The planted answers are about no run, and a reply on them can quote the public e-mail of their shop.
+    of_planted = {shops.GARDEN.name} if any(line["planted"] for line in list_replies(notes)) else set()
     for run, answers in runs:
+        name = (ways.locate(Path("runs"), run["way"]) / run["log_file"]).as_posix()
         # The key of a model that nobody uses any more is not asked for, when nothing new is about its runs.
-        if any(number in seen for number in (run["run_id"], *(answer["screen_sha256"] for answer in answers))):
-            name = (ways.locate(Path("runs"), run["way"]) / run["log_file"]).as_posix()
+        is_named = any(number in seen for number in (run["run_id"], *(answer["screen_sha256"] for answer in answers)))
+        if is_named:
             checked.values |= checked.attempt(name, list_values, run) or {}
+        if is_named or run["shop_id"] in of_planted:
             public |= checked.attempt(name, read_shop, run, answers) or set()
     files = search_notes(notes, public, checked)
     checked.end()
@@ -217,7 +239,13 @@ def list_folder(folder):
 
 
 def read_notes(data, runs, checked):
-    """What a person wrote about these runs, and nothing about another one: {name: bytes}."""
+    """What was written about these runs, and nothing about another one: {name: bytes}.
+
+    The replies of the AI graders on the planted answers go with any run, as the file of the rounds: they say how far to
+    trust the others.
+    """
+    if not runs:
+        return {}
     places = ways.list_places(data / "runs")
     paths = {withdrawals.locate(place, run["run_id"]) for place in places for run, _ in runs}
     screens = {answer["screen_sha256"] for _, answers in runs for answer in answers}
@@ -226,11 +254,30 @@ def read_notes(data, runs, checked):
         if path in paths:
             name = path.relative_to(data).as_posix()
             found[name] = checked.attempt(name, read_withdrawal, path, data)
-    for path in list_folder(data / "grades"):
-        if path.suffix == ".jsonl":
+    for place, parse in (("grades", sheet.parse_session), (replies.PLACE, replies.parse)):
+        for path in list_folder(data / place):
+            if path.suffix == ".jsonl":
+                name = path.relative_to(data).as_posix()
+                found[name] = checked.attempt(name, read_grades, path, data, screens, parse)
+    lists = [(file, final.parse_hashes) for file in (final.DRAWN, final.LOOKED)]
+    for file, parse in ((rounds.NAME, rounds.parse), *lists):
+        if (path := data / replies.PLACE / file).exists():
             name = path.relative_to(data).as_posix()
-            found[name] = checked.attempt(name, read_grades, path, data, screens)
+            found[name] = checked.attempt(name, read_parsed, path, data, parse)
     return {name: content for name, content in found.items() if content}
+
+
+def list_replies(notes):
+    """The lines of the AI graders in these notes."""
+    files = (one for name, one in notes.items() if name.startswith(dataset.REPLIES) and name.endswith(".jsonl"))
+    return [line for content in files for line in replies.parse(content.decode())]
+
+
+def add_keys_of_graders(notes, checked):
+    """Search the keys of the graders too, when some of their replies would leave."""
+    for name in sorted({line["grader"] for line in list_replies(notes)}):
+        block = checked.attempt(name, lambda name: graders.load()["models"][name], name)
+        checked.values |= (block and checked.attempt(name, list_keys, name, block)) or {}
 
 
 def search_notes(notes, public, checked):
@@ -320,10 +367,14 @@ def read_shop(run, answers):
 def list_values(run):
     """The key of the provider and the parts of its address that are not public, as this machine has them now."""
     settings = repository.read_file(run["program_commit"], "benchmarks/models.toml").decode()
-    block = tomllib.loads(settings)["models"][run["model"]]
+    return list_keys(run["model"], tomllib.loads(settings)["models"][run["model"]])
+
+
+def list_keys(name, block):
+    """The values that connect to the model of this block, with their kind."""
     variables = [*re.findall(models.VARIABLE, block["url"]), *filter(None, [block.get("key_env")])]
     try:
-        return {models.read_variable(run["model"], variable): f"the value of {variable}" for variable in variables}
+        return {models.read_variable(name, variable): f"the value of {variable}" for variable in variables}
     except Stop as problem:
         raise Refusal(f"what is not known cannot be searched. {problem}") from None
 
@@ -334,11 +385,18 @@ def read_withdrawal(path, data):
     return content
 
 
-def read_grades(path, data, screens):
-    """The lines about these screens only: the others can be about a shop that is not public."""
-    lines = read_file(path, data).splitlines(keepends=True)
-    content = b"".join(line for line in lines if json.loads(line)["screen_sha256"] in screens)
-    sheet.parse_session(content.decode())
+def read_parsed(path, data, parse):
+    content = read_file(path, data)
+    parse(content.decode())
+    return content
+
+
+def read_grades(path, data, screens, parse):
+    """The lines about these screens or a planted answer only: the others can be about a shop that is not public."""
+    lines = [(line, json.loads(line)) for line in read_file(path, data).splitlines(keepends=True)]
+    kept = [line for line, said in lines if said["screen_sha256"] in screens or said.get("planted")]
+    content = b"".join(kept)
+    parse(content.decode())
     return content
 
 

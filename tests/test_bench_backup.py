@@ -12,10 +12,12 @@ if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide t
     pytest.importorskip("inspect_ai", reason="needs: uv sync --group bench")
 
 import test_bench_grade as grading
+import test_bench_graders as grading_by_ai
 import test_bench_repository as cloning
 import zstandard
 from conftest import SETTINGS
 from test_bench_grade import BITS, FULL, MODELS, NO_IDEA
+from test_bench_graders import line_of_a_reply
 from test_bench_repository import git
 
 from benchmarks import backup, logs, private
@@ -23,6 +25,7 @@ from benchmarks.stop import Stop
 
 folder, answered, command, read_as = grading.folder, grading.answered, grading.command, grading.read_as
 conversation = grading.conversation
+settings = grading_by_ai.settings
 here = cloning.here
 SHOP_MAIL = "bonjour@example.com"
 NOTE = "It says so in a friendly way"
@@ -104,6 +107,52 @@ def test_a_set_that_follows_the_rules_leaves_with_only_what_is_about_it(run, rea
     }
     assert len(all_lines) == 3 and len(lines) == 2  # the two series show the same second screen
     assert {json.loads(line)["screen_sha256"] for line in lines} == screens
+
+
+def put_replies(folder, *lines):
+    path = folder / "graders/2027-07-01-first.jsonl"
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(b"".join(lines))
+    return f"graders/{path.name}"
+
+
+def test_the_replies_of_the_graders_leave_when_they_are_on_the_series_or_on_a_planted_answer(run, settings, folder):
+    run()
+    screen = logs.read_series(folder / "runs/morning")[0][1][0]["screen_sha256"]
+    leave = [line_of_a_reply(screen), line_of_a_reply("e" * 64, f"The mail is {SHOP_MAIL}", planted="entry-7")]
+    name = put_replies(folder, *leave, line_of_a_reply("f" * 64, "A screen of a run that stays here"))
+    (folder / "graders/spent.json").write_text("{}", encoding="utf-8")
+    (folder / "graders/rounds.json").write_text(json.dumps({"sample": None, "rounds": []}), encoding="utf-8")
+    for name_of_a_list in ("drawn", "second-look"):
+        (folder / f"graders/{name_of_a_list}.json").write_text(json.dumps([screen]), encoding="utf-8")
+    files = backup.check(folder, ["morning"])
+    assert files[name] == b"".join(leave)
+    whole = ["graders/rounds.json", "graders/drawn.json", "graders/second-look.json"]
+    assert [one for one in files if one.startswith("graders/")] == [name, *whole]
+
+
+def test_a_file_of_drawn_screens_that_holds_anything_else_is_refused(run, refusal, folder):
+    run()
+    (folder / "graders").mkdir()
+    (folder / "graders/drawn.json").write_text(json.dumps(["a" * 64, "a name typed by mistake"]), encoding="utf-8")
+    assert "graders/drawn.json: it cannot be checked" in refusal()
+
+
+def test_the_key_of_a_grader_is_searched_in_its_replies_and_in_the_logs(run, refusal, settings, folder, monkeypatch):
+    key = secrets.token_urlsafe(24)
+    monkeypatch.setenv("FIRST_API_KEY", key)
+    path = run("morning", BITS, f"The key is {key}")
+    name = put_replies(folder, line_of_a_reply("e" * 64, f"It shows {key}", planted="entry-7"))
+    shown = refusal()
+    assert f"runs/morning/{path.name}: it holds the value of FIRST_API_KEY (in " in shown and key not in shown
+    assert f"{name}: it holds the value of FIRST_API_KEY (in its text)" in shown
+
+
+def test_a_reply_whose_grader_has_no_key_here_is_refused(run, refusal, settings, folder, monkeypatch):
+    run()
+    put_replies(folder, line_of_a_reply("e" * 64, planted="entry-7"))
+    monkeypatch.delenv("FIRST_API_KEY")
+    assert "first: what is not known cannot be searched. " in (shown := refusal()) and "FIRST_API_KEY" in shown
 
 
 def test_the_bytes_to_send_are_those_that_were_searched_when_the_file_changes_meanwhile(run, folder, monkeypatch):

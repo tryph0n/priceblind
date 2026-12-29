@@ -17,6 +17,23 @@ from priceblind.cli import DEMO
 from priceblind.shop import Shop
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+NO_ADVICE = {"content": "OTHER"}  # the safety check is not what is measured here
+
+
+def tool_step(name, arguments):
+    """The step of a pretend model that calls one tool."""
+    call = {"id": "1", "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
+    return {"content": "", "tool_calls": [call]}
+
+
+def pretend_model(steps):
+    """A model that plays these steps one after the other. To the safety check, which is not a step, it says OTHER."""
+    steps = list(steps)
+
+    def ask(settings, messages, tools):
+        return (NO_ADVICE if advice.is_check(messages) else steps.pop(0)), (0, 0)
+
+    return ask
 
 
 def check(shop, question, tools, sentence, before=()):
@@ -25,20 +42,9 @@ def check(shop, question, tools, sentence, before=()):
     before: the messages that the customer wrote earlier, each with the answer of the model.
     """
     steps = [{"content": answer} for _, answer in before]
-    steps += [
-        {
-            "content": "",
-            "tool_calls": [
-                {"id": "1", "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
-            ],
-        }
-        for name, arguments in tools
-    ]
+    steps += [tool_step(name, arguments) for name, arguments in tools]
     steps.append({"content": sentence})
-    no_advice = {"content": "OTHER"}  # the safety check is not what is measured here
-    conversation = Conversation(
-        shop, lambda settings, messages, tools: (no_advice if advice.is_check(messages) else steps.pop(0), (0, 0))
-    )
+    conversation = Conversation(shop, pretend_model(steps))
     for message in [*(earlier for earlier, _ in before), question]:
         conversation.ask(message)
     return conversation.checked

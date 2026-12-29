@@ -146,6 +146,7 @@ def settings(tmp_path, provider, monkeypatch):
     for block in tomllib.loads(text)["models"].values():
         monkeypatch.setenv(block["key_env"], "test-key-1234")
     monkeypatch.setenv("EXAMPLE_ACCOUNT", "0123456789abcdef")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "0123456789abcdef")
     return path
 
 
@@ -299,7 +300,7 @@ def test_a_paid_answer_is_kept_when_nobody_reads_the_screen_any_more(command, pr
 
 @pytest.mark.parametrize("names, last", [(["grok-4-3"], True), (["new"], True), (["grok-4-3", "new"], False)])
 def test_the_limit_is_for_all_the_models_of_a_command(command, tmp_path, names, last):
-    status, _ = command(*names, "--limit", "0.017")
+    status, _ = command(*names, "--limit", "0.022")
     finished = {model: found["finished"] for (model, _), (found, _) in read(tmp_path).items()}
     assert finished == dict.fromkeys(names, True) | {names[-1]: last} and (status is None) == last
 
@@ -363,7 +364,7 @@ def test_the_facts_of_a_run_say_what_was_tested_where_and_at_what_price(command,
         "input_usd_per_mtok": 1.0,
         "output_usd_per_mtok": 4.0,
         "cache_read_usd_per_mtok": None,
-        "price_seen_on": "2026-12-26",
+        "price_seen_on": "2026-12-28",
         "shop_id": "tools",
         "shop_source": "private",
     }
@@ -518,7 +519,7 @@ def test_the_next_command_that_is_shown_is_for_a_reader_and_finds_the_series_and
     given = grade.read_command()
     assert given.reader == 1  # the report would show results before the reading
     assert [path.name for path in given.shops] == ["tools"] and given.shops == folders[:1]
-    assert [run["model"] for run, _ in grade.read_series([given.runs], *given.series)] == ["new"]
+    assert [run["model"] for run, _ in logs.find_series([given.runs], *given.series)] == ["new"]
 
 
 def replace(path, old, new):

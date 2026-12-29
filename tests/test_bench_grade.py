@@ -12,7 +12,7 @@ if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide t
 
 from conftest import CATALOG, SETTINGS
 
-from benchmarks import basis, calculator, grade, logs, models, report, run, sheet, shops, ways
+from benchmarks import basis, calculator, grade, logs, models, reading, report, run, sheet, shops, ways
 from benchmarks.recorder import join
 from benchmarks.stop import Stop
 from priceblind import advice
@@ -381,7 +381,7 @@ def test_a_grade_on_what_the_ai_wrote_is_read_again_when_no_sentence_can_give_it
         "messages": [{"sentences": [{"sentence": "Yes.", "removed": one} for one in fates]}],
     }
     given = {"rule_repeated": 0, "false_rule_written": False, "sentence_lost": False, "harm": None, "note": None}
-    assert grade.agrees(answer, given | marks) is agrees
+    assert reading.agrees(answer, given | marks) is agrees
 
 
 def test_two_readers_get_the_same_sheet_and_the_lower_grade_counts(answered, command, read_as, folder):
