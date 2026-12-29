@@ -19,15 +19,18 @@ import duckdb
 import httpx2
 import test_bench_backup as checking
 import test_bench_grade as grading
+import test_bench_graders as grading_by_ai
 from huggingface_hub import DatasetCard, HfApi
 from huggingface_hub.errors import GatedRepoError, HfHubHTTPError, RepositoryNotFoundError
-from test_bench_backup import NOTE
+from test_bench_backup import NOTE, SHOP_MAIL, put_replies
 from test_bench_grade import BITS, FULL, NO_IDEA
+from test_bench_graders import line_of_a_reply
 
-from benchmarks import backup, history, hub, logs
+from benchmarks import backup, history, hub, logs, shops
 from benchmarks.stop import Stop
 
 folder, answered, command, read_as = grading.folder, grading.answered, grading.command, grading.read_as
+settings = grading_by_ai.settings
 here, published, run = checking.here, checking.published, checking.run
 NAME = "someone/history"
 MADE = {".gitattributes", "README.md", "tables/runs.parquet", "tables/answers.parquet", "tables/grades.parquet"}
@@ -535,6 +538,21 @@ def test_the_runs_of_the_other_ways_go_with_their_series_and_enter_no_table(run,
     before = service.files
     assert send()[0] is None
     assert {name for name, content in service.files.items() if content != before[name]} == {note}
+
+
+def test_later_replies_on_the_planted_answers_join_those_of_another_copy_and_enter_no_table(
+    run, settings, send, service, folder, monkeypatch
+):
+    monkeypatch.setattr(shops, "GARDEN", folder / "tools")
+    run()
+    first = line_of_a_reply("e" * 64, planted="entry-7")
+    name = put_replies(folder, first)
+    send("morning")
+    later = line_of_a_reply("d" * 64, f"The mail is {SHOP_MAIL}", planted="entry-8")
+    put_replies(folder, later)
+    assert send()[0] is None
+    assert service.files[name] == first + later
+    assert ask(service.files, "SELECT count(*) FROM {grades}") == [(0,)]
 
 
 def test_with_no_series_a_dataset_without_a_run_gets_no_empty_tables(run, send, service):

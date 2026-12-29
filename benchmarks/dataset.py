@@ -3,10 +3,11 @@
 Its tables are made from its own files, never from the local tables: those can hold a run that must stay here.
 """
 
-from benchmarks import history, logs, sheet, withdrawals
+from benchmarks import graders, history, logs, sheet, withdrawals
 from benchmarks.stop import Stop
 
 GRADES = "grades/"
+REPLIES = f"{graders.PLACE}/"
 TABLES = {name: f"tables/{name}.parquet" for name in history.TABLES}
 CARD = "README.md"
 SUBSETS = "\n".join(f"- config_name: {name}\n  data_files: {path}" for name, path in TABLES.items())
@@ -27,6 +28,9 @@ program says what each column means.
 The folder `runs/ways` holds the answers of two other ways to give the prices to the model. No customer saw them, and no
 table has them or their grades. The other files of `runs` and `grades` are those that the tables are made from. Each
 copy writes the tables and this page again: a change made here by hand is lost.
+
+The folder `graders` holds each reply of the AI graders, as it came, with the grade read from it. No table has them. A
+line with a name in `planted` is about an answer that was written to test the graders: no tested model gave it.
 """
 
 
@@ -78,9 +82,9 @@ def read_held(folder, name):
 def merge(name, held, content):
     """The file to send in place of the one that the dataset holds. held: its bytes, or none.
 
-    A file of grades has the name of a session, not of a series: another copy can have sent other lines of it.
+    A file of grades has the name of a session or of a day, not of a series: another copy can have sent other lines.
     """
-    if not name.startswith(GRADES):
+    if not name.startswith((GRADES, REPLIES)):
         return content
     lines = dict.fromkeys([*held.splitlines(), *content.splitlines()])
     return b"".join(line + b"\n" for line in lines)

@@ -402,8 +402,8 @@ uv run --env-file FILE --group bench python -m benchmarks.backup 2027-01-morning
 ```
 
 It lists the files that can leave, with their sizes: the logs, and what was written about these runs, which is the file
-of a withdrawn run and the lines of the grades. **Without `--send`, it sends nothing.** `--data` gives another folder,
-as above.
+of a withdrawn run, the lines of the grades and the replies of the AI graders. The replies on the planted answers go
+with any series. **Without `--send`, it sends nothing.** `--data` gives another folder, as above.
 
 One refusal, and no file can leave. No option skips the check. A refusal names the file and the kind of problem, never
 what was found. It refuses, unless all of this is true:
@@ -416,7 +416,8 @@ what was found. It refuses, unless all of this is true:
 - **Nothing private is in them.** No key, account number, home or temporary folder, e-mail, phone, card or bank account.
   The e-mails and the numbers in the files of the shop are public already, so they can be there.
 
-`FILE` must hold the keys of the models of these series: the command searches their exact values, and refuses when one
+`FILE` must hold the keys of the models of these series, and of the AI graders when some of their replies leave
+(`benchmarks/graders.toml` names them): the command searches their exact values, and refuses when one
 is missing. Give the keys of the day of the test: an old key that was replaced is found only when it has a known form.
 
 - **Read the answers yourself for names.** The name of a person in a sentence is not seen.

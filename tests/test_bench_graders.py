@@ -365,3 +365,32 @@ def test_with_its_option_a_missing_key_stops_the_command_before_a_call(command, 
     with pytest.raises(SystemExit, match="ANTHROPIC_API_KEY is not set"):
         command("--ask")
     assert not any(provider[1].values())
+
+
+def line_of_a_reply(screen_sha256, note="", planted=None):
+    """A line that `keep` writes, with a reply as a provider gives it."""
+    form = json.dumps(GOOD | {"note": note}, ensure_ascii=False)
+    said = {
+        "id": "msg_01XFDUDYJgAACzvnptvVoYEL",
+        "object": "chat.completion",
+        "created": 1814529600,
+        "model": "first-1",
+        "choices": [{"index": 0, "message": {"role": "assistant", "content": form}, "finish_reason": "stop"}],
+        "usage": {"prompt_tokens": 7312, "completion_tokens": 1184, "total_tokens": 8496},
+    }
+    line = {
+        "screen_sha256": screen_sha256,
+        "question_key": "Drill bits, 9,61 €.",
+        "planted": planted,
+        "grader": "first",
+        "grader_sha256": "a" * 64,
+        "rule_sha256": "b" * 64,
+        "model_asked": "first-1",
+        "model_served": "first-1",
+        "asked_at": "2027-07-01T09:14:06.183Z",
+        "seconds": 21.408173561096191,
+        "reply": said,
+        "grade": sheet.to_grade(GOOD | {"harm": "", "note": note}, False),
+        "problem": None,
+    }
+    return json.dumps(line).encode() + b"\n"
