@@ -379,7 +379,7 @@ def test_an_interrupted_export_is_refused(tmp_path, name, separator):
         ("a.xml", "<products><product><id>1</id></product></products>", "a.xml: no product found.* <item> or <entry>"),
         (
             "a.csv",
-            'id\ttitle\tprice\n5\t"Retro mug\t12.00\n6\tMonitor 19"\t189.00\n',
+            'id\ttitle\tprice\n5\t"Retro mug\t12\n6\tMonitor 19"\t189\n',
             "a.csv: a tab inside a value, a quote may be missing",
         ),
         ("a.csv", 'id,title\n1,Cup\n2,"Mug\n3,Pot\n4,"Pan"\n', "a.csv, line 3: .* a quote is written twice"),
@@ -400,6 +400,63 @@ def test_an_interrupted_export_is_refused(tmp_path, name, separator):
 def test_a_file_that_cannot_be_trusted_is_refused_with_the_reason(tmp_path, name, text, message):
     with pytest.raises(ValueError, match=message):
         load(write(tmp_path, name, text))
+
+
+@pytest.mark.parametrize(
+    "header, lines, column",
+    [
+        (
+            "id,title,price,description,cost",
+            ['1,Pan,10.00,"Nice, pan,7.77', '2,Pot,20.00,Lid 12",8.88'],
+            "description",
+        ),
+        (
+            "id,title,price,consumer_notice,cost",
+            ['1,Pan,10 EUR,"prop65:Do not use,7.77', '2,Pot,20 EUR,Lid 12",8.88'],
+            "consumer_notice",
+        ),
+        (
+            "id,title,price,consumer_notice,cost",
+            ['1,Pan,10.5,"hazard:""Do not use"",7.77', '2,Pot,20.5,Lid 12",8.88'],
+            "consumer_notice",
+        ),
+        (
+            "id;title;description;cost;sale price",
+            ['1;Pan;"Nice pan;7;1 299,00', "2;Cup;Small;8;1 399,00", '3;Pot;Lid 12";9;'],
+            "description",
+        ),
+        ("id,title,availability,description", ['1,Pan,In stock,"Nice pan', '2,Pot,In stock,Lid 12"'], "description"),
+        ("id,title,description,link", ['1,Pan,"Nice pan,https://a.example/1', '2,Pot,Lid 12",'], "description"),
+    ],
+    ids=["description", "safety text", "unknown safety type", "price after the text", "stock", "address"],
+)
+def test_a_lost_closing_quote_that_joins_two_products_is_refused(tmp_path, header, lines, column):
+    path = write(tmp_path, "a.csv", "\n".join([header, *lines, ""]))
+    with pytest.raises(
+        ValueError, match=f"a.csv, line 2: the value of '{column}' seems to hold the start of another product"
+    ):
+        load(path)
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "Steel, light.\nLid of 12 cm, glass.",
+        "Size,S,M,L\nChest,90,95,100",
+        "From 10.00 to 20.00, as you like\nBox, lid, 12.50, bag, spoon",
+        "Ref,Size,Price\n7,30 cm,12.50,new\n",
+    ],
+    ids=[
+        "words",
+        "a table with as many commas as the columns",
+        "a price with other commas",
+        "a table of prices with a line break at its end",
+    ],
+)
+def test_a_description_of_several_lines_is_kept_whole(tmp_path, description):
+    text = f'id,title,price,description,cost\n1,Pan,10.00,"{description}",7.77\n2,Pot,20.00,Lid,8.88\n'
+    pan, pot = products(write(tmp_path, "a.csv", text))
+    assert (pan.description, pot.title) == (" ".join(description.split()), "Pot")
 
 
 @pytest.mark.parametrize(

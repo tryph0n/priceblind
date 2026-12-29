@@ -231,6 +231,11 @@ def read_csv(path: str, text: str) -> list[Row]:
     try:
         for line in reader:
             lines.append(line)
+            if column := swallows_a_product(lines[0], line, separator):
+                raise ValueError(
+                    f"{path}, line {read + 1}: the value of {column!r} seems to hold the start of another product, its"
+                    " closing quote may be missing. If this text is complete, add a line break at its end"
+                )
             read = reader.line_num
     except csv.Error as error:  # the reader sees a missing quote only at the next one, or at the end of the file
         raise ValueError(
@@ -242,6 +247,36 @@ def read_csv(path: str, text: str) -> list[Row]:
     if separator == "\t" and any("\t" in cell for line in lines for cell in line):
         raise ValueError(f"{path}: a tab inside a value, a quote may be missing")
     return to_rows(names, lines)
+
+
+def swallows_a_product(names: list[str], line: list[str], separator: str) -> str:
+    """The column whose value holds the start of another product, or "".
+
+    When a closing quote is missing, the next lone quote, like that of Lid 12", closes the value. For RFC 4180, the file
+    is then valid, and a purchase price can be a part of a description. Such a value ends with the first cells of a
+    product, after a line that ends with the last cells of another one. The lines of a table of sizes can have as many
+    separators, so one of these cells must also be something that such a table does not hold.
+    """
+    for place, value in enumerate(line):
+        if "\n" not in value:
+            continue
+        *_, before, last = value.split("\n")
+        first = last.split(separator)
+        rest = before.rstrip("\r").rsplit(separator, len(names) - len(first))[1:]
+        if len(first) != place + 1 or len(first) + len(rest) != len(names):
+            continue
+        if any(is_unmistakable(column_name(name), cell) for name, cell in zip(names, first + rest, strict=True)):
+            return column_name(names[place])
+    return ""
+
+
+def is_unmistakable(name: str, cell: str) -> bool:
+    """A price with decimals or its currency, a stock status or an address, in its column. "38" can be a size."""
+    if name in ("price", "sale_price"):
+        return bool(match_price(cell) and re.search(rf"[.,]\d|{CURRENCY}", cell))
+    if name == "availability":
+        return cell.lower().replace(" ", "_") in AVAILABILITY
+    return name in ("link", "image_link") and cell.startswith(("https://", "http://"))
 
 
 def to_rows(names: list[str], lines: list[list[str]]) -> list[Row]:
@@ -277,12 +312,15 @@ def read_mysql_export(path: str, text: str) -> list[Row]:
     return to_rows(names, [[decode(value) for value in line] for line in lines[1:]])
 
 
+def match_price(text: str) -> re.Match[str] | None:
+    return PRICE.fullmatch(re.sub(r"(?<=\d)[ \u00a0\u202f](?=\d{3}(?!\d))", "", text))
+
+
 def to_price(text: str, where: str) -> Decimal | None:
     """'15.00 EUR', '€15,00', '1 299,00 €' or '1,299.00' -> Decimal. An unclear price is refused, never guessed."""
     if not text:
         return None
-    text = re.sub(r"(?<=\d)[ \u00a0\u202f](?=\d{3}(?!\d))", "", text)
-    match = PRICE.fullmatch(text)
+    match = match_price(text)
     if not match:  # '1,299' could be one euro thirty or one thousand three hundred
         raise ValueError(
             f"{where}: cannot read the price {text!r}. Write the final price like 1299.90, in €, $, £ or CHF"

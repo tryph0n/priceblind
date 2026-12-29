@@ -147,6 +147,15 @@ line break, otherwise it is refused, because the export may have been cut. If yo
 These are [Google's names](https://support.google.com/merchants/answer/7052112), except `price_is_from`. Any
 other column is ignored: your purchase price can stay in the file, the program does not load it.
 
+A text with the separator or a line break needs quotes around it, and a quote inside it is written twice, as a
+spreadsheet does ([RFC 4180](https://www.rfc-editor.org/rfc/rfc4180#section-2)). When a closing quote is missing, the
+text can go on into the next products, with their purchase prices. The whole file is then refused, with the number of the
+line. The program recognises the next product by a price with decimals or a currency, a stock status such as `in_stock`,
+or an address that starts with `https://`, with no space before them. When the last product that is joined has none of
+these, there is no error. So write `89.00` or `89 EUR` rather than `89`, and fill `availability` and `link`. A right text
+that ends with a table of prices or of numbers with decimals, with no space after the separators, can be refused too:
+add a line break at the end of this text.
+
 ### Warnings and safety information
 
 Write in `consumer_notice` what your product page or the label says about a danger. The customer reads it word for
