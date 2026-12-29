@@ -54,18 +54,19 @@
   .site-header { color: #fff; background: var(--ink); --focus: #fff; }
   .site-header .wrap { display: flex; gap: .25rem 1.5rem; align-items: center; justify-content: space-between; padding-block: .75rem; }
   .brand { display: inline-flex; align-items: center; gap: .6rem; min-height: 2.75rem; font: 700 1.5rem/1 var(--signs); color: inherit; text-decoration: none; }
-  .brand::before { content: ""; width: 2.75rem; height: 1.75rem; border-radius: 2px; border: solid var(--label); border-width: .5rem .4rem; background: var(--ink); }
+  .brand::before { content: ""; width: 2.75rem; height: 1.75rem; border-radius: 4px; border: solid var(--label); border-width: .5rem .4rem; background: var(--ink); }
   .site-header ul { display: flex; gap: 0 1.5rem; margin: 0; padding: 0; list-style: none; }
   .site-header li a { display: inline-block; white-space: nowrap; padding-block: .5rem; color: inherit; }
   .site-footer { padding-block: 2rem; color: #fff; background: var(--ink); --focus: #fff; }
   .site-footer a { color: inherit; }
   .site-footer p { margin-bottom: .35rem; }
 
-  .button { display: inline-block; padding: .8rem 1.35rem; font-weight: 600; color: #fff; background: var(--ink); text-decoration: none; }
+  /* Round corners only on what stands for an object: a button, a label, a window, a picture, a frame. */
+  .button { display: inline-block; border-radius: 8px; padding: .8rem 1.35rem; font-weight: 600; color: #fff; background: var(--ink); text-decoration: none; }
   .button:hover { background: var(--carbon); }
-  .price { display: inline-block; padding: .3em .6em; font: 700 1.5625rem/1.1 var(--signs); white-space: nowrap; color: #000; background: var(--label); border-radius: 2px; }
+  .price { display: inline-block; padding: .3em .6em; font: 700 1.5625rem/1.1 var(--signs); white-space: nowrap; color: #000; background: var(--label); border-radius: 6px; }
   .price.words { font-size: 1.125rem; }
-  .blind { display: inline-block; width: 4.75rem; height: 1em; vertical-align: -.12em; background: var(--ink); forced-color-adjust: none; }
+  .blind { display: inline-block; width: 4.75rem; height: 1em; vertical-align: -.12em; background: var(--ink); border-radius: 4px; forced-color-adjust: none; }
 
   /* The chat box, as chat.js draws it: the question in bold after "Vous", a dashed line above it, the price on a label. */
   .box { container-type: inline-size; }
@@ -99,11 +100,11 @@
       radial-gradient(circle calc(var(--s) / 2) at calc(var(--s) * 1.5) 0, var(--awning) 97%, transparent) 0 100% / calc(var(--s) * 2) calc(var(--s) / 2) repeat-x,
       linear-gradient(90deg, var(--room) 50%, var(--awning) 0) 0 0 / calc(var(--s) * 2) calc(100% - var(--s) / 2 + .5px) repeat-x;
   }
-  .window { display: flex; flex-direction: column; margin: -1.2rem .875rem 0; color: var(--ink); background: #fff; border: .375rem solid var(--night); }
+  .window { display: flex; flex-direction: column; margin: -1.2rem .875rem 0; color: var(--ink); background: #fff; border: .375rem solid var(--night); border-radius: 16px; overflow: hidden; }
   .window .box { flex: 1; padding: 1.4rem .875rem .4rem; font-size: 1rem; line-height: 1.4; }
   .window .notice { display: none; }
   .window .customer { margin-top: 0; padding-top: 0; border-top: 0; }
-  .window .ask { display: flex; color: inherit; border-top: 2px solid var(--ink); text-decoration: none; --focus: var(--carbon); }
+  .window .ask { display: flex; color: inherit; border-top: 2px solid var(--ink); text-decoration: none; outline-offset: -3px; --focus: var(--carbon); }
   .window .ask em { flex: 1; padding: .65rem .875rem; }
   .window .ask b { padding: .65rem 1.1rem; font-weight: 600; color: #fff; background: var(--ink); }
   .window .ask:hover em { text-decoration: underline; }
@@ -124,7 +125,7 @@
   .list { padding: 0 1.25rem .9rem; background: var(--shop-floor); }
   .list .shelf { display: none; }
   .items { display: grid; grid-template-columns: 1fr 1fr; gap: .875rem; margin: .9rem 0 0; padding: 0; line-height: 1.3; list-style: none; }
-  .items .picture { display: block; aspect-ratio: 3 / 2; margin-bottom: .5rem; padding: .35rem; background: #fff; }
+  .items .picture { display: block; aspect-ratio: 3 / 2; margin-bottom: .5rem; padding: .35rem; background: #fff; border-radius: 10px; }
   .items .wide { display: none; }
   .items b { display: block; font-weight: 600; }
   .fiction { margin-top: .75rem; font-size: 1rem; }
@@ -143,7 +144,7 @@
   .back h3 { font-size: clamp(1.875rem, 1.5rem + 1.5vw, 2.625rem); font-weight: 700; }
   #slips { display: grid; gap: .875rem; margin-top: 1.1rem; }
   .steps { display: grid; gap: .875rem; }
-  .slip, .result { padding: 1.1rem 1.25rem 1.2rem; background: var(--slip); border-bottom: 2px dashed var(--carbon); }
+  .slip, .result { padding: 1.1rem 1.25rem 1.2rem; background: var(--slip); border-bottom: 2px dashed var(--carbon); border-radius: 12px 12px 0 0; }
   .slip h4, .result h4 { margin-bottom: .55rem; }
   .slip p + p { margin-top: .45rem; }
   .slip .name { font-weight: 600; }
@@ -164,7 +165,7 @@
 
   /* The drawing: white, ink and blue lanes on a wide screen, one box under the other on a phone.
      The small triangles show who comes next. */
-  .path { margin: 1.5rem 0 2rem; padding: 0; list-style: none; counter-reset: step; border: 2px solid var(--ink); }
+  .path { margin: 1.5rem 0 2rem; padding: 0; list-style: none; counter-reset: step; border: 2px solid var(--ink); border-radius: 16px; overflow: hidden; }
   .path li { position: relative; padding: 1rem 1.25rem 1.25rem 3.5rem; counter-increment: step; }
   .path li::before { content: counter(step); position: absolute; left: 1.25rem; top: 1rem; font: 700 2rem/.9 var(--signs); }
   .path li:not(:last-child)::after { content: ""; position: absolute; z-index: 1; left: 1.1rem; top: 100%; width: 1.4rem; height: .8rem; background: var(--lane); clip-path: polygon(0 0, 100% 0, 50% 100%); }
@@ -192,7 +193,7 @@
   .bill dd { margin: 0; white-space: nowrap; font: 700 1.5rem/1.15 var(--signs); text-align: right; }
 
   /* As on the label of a product to handle with care, and as in the chat box: a frame, and its heading in a band. */
-  .care { align-self: start; border: 2px solid var(--ink); }
+  .care { align-self: start; border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; }
   .care h3 { padding: .5rem 1.1rem .6rem; color: #fff; background: var(--ink); }
   .care p { margin: .9rem 1.1rem; }
   .install { border-top: 2px solid var(--ink); }
@@ -256,7 +257,7 @@
 
     .pair > .wrap { padding-block: 4.25rem 4.5rem; }
     .lead { max-width: 54rem; font-size: 1.3125rem; }
-    .page { display: grid; grid-template: auto 1fr / 55fr 45fr; margin: 2rem 0 0; border: 2px solid var(--shop); border-top: 0; }
+    .page { display: grid; grid-template: auto 1fr / 55fr 45fr; margin: 2rem 0 0; border: 2px solid var(--shop); border-top: 0; border-radius: 16px; overflow: hidden; }
     .bar { grid-column: 1 / -1; padding: .85rem 1.75rem; }
     .bar b { font-size: 1.625rem; }
     .tab { margin-inline: -1.75rem; padding: .55rem 1.75rem; font-size: 1.375rem; }
@@ -266,7 +267,7 @@
     .items .picture { padding: .875rem; }
     .items .wide { display: list-item; }
     .fiction { margin-top: auto; padding-top: 1.25rem; }
-    .chat { padding-inline: 1.5rem; border: solid var(--ink); border-width: 0 .375rem .375rem; }
+    .chat { padding-inline: 1.5rem; border: solid var(--ink); border-width: 0 .375rem .375rem; border-bottom-right-radius: 14px; }
     .chat .tab, .more-questions { margin-inline: -1.5rem; }
     .chat .tab { padding-inline: 1.5rem; }
     .chat .box { padding-block: 1.25rem 1rem; }
