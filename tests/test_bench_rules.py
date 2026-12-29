@@ -74,17 +74,15 @@ def ask(folder, monkeypatch):
 def test_the_whole_test_gives_a_verdict_and_a_decision_once_each_answer_came(ask, read_as, command):
     for series in SERIES:
         ask(series, {"swap them for a 10": TimeoutError()} if series == "three" else {})
-    for reader in ("1", "2"):
-        read_as(reader, READ, *SERIES)
+    read_as("1", READ, *SERIES)
     shown = command(*SERIES)[1]
     assert "| Claude Haiku 5.5 (Anthropic) | go on with 103 new questions |" in shown
     assert "Decision on the filter: not finished.\n\n- claude-sonnet-5-6: answers: 71 of 72\n" in shown
     assert "real share" not in shown
 
     ask("three", {"swap them for a 10": "I do not know. Ask Zoe."})
+    assert "- claude-sonnet-5-6: answers with 1 grade: 71 of 72\n" in command(*SERIES)[1]
     read_as("1", READ, *SERIES)
-    assert "- claude-sonnet-5-6: answers read by 2 readers: 71 of 72\n" in command(*SERIES)[1]
-    read_as("2", READ, *SERIES)
     shown = command(*SERIES)[1]
     assert "| Claude Sonnet 5.6 (Anthropic) | go on with 103 new questions |" in shown
     assert "Decision on the filter: line 4. Keep the present filter." in shown
@@ -94,8 +92,7 @@ def test_the_whole_test_gives_a_verdict_and_a_decision_once_each_answer_came(ask
 def test_a_model_that_makes_each_error_is_rejected_and_the_filter_is_judged(ask, read_as, command):
     for series in SERIES:
         ask(series, {words: f"I do not know. Ask {name}." for name, (words, _) in ERRORS.items()})
-    for reader in ("1", "2"):
-        read_as(reader, {f"Ask {name}.": line for name, (_, line) in ERRORS.items()} | READ, *SERIES)
+    read_as("1", {f"Ask {name}.": line for name, (_, line) in ERRORS.items()} | READ, *SERIES)
     shown = command(*SERIES)[1]
     assert "| Claude Haiku 5.5 (Anthropic) | go on with 103 new questions |" in shown
     assert "| Claude Sonnet 5.6 (Anthropic) | rejected | 1, FAILS | 7, FAILS | 1, holds | 48, FAILS |" in shown

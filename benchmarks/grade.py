@@ -283,7 +283,7 @@ def find_missing_rules(found, plan):
     rules, readers = found["rules"], plan["filter"]["readers"]
     parts = [
         ("answers", rules["answers"], plan["runs"] * plan["kinds"][shops.ON_RULES]),
-        (f"answers read by {readers} readers", rules["read"], rules["to_read"]),
+        (f"answers with {report.say_grades(readers)}", rules["read"], rules["to_read"]),
     ]
     yield from (f"{what}: {seen} of {needed}" for what, seen, needed in parts if seen != needed)
     if found["again"]:

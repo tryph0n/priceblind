@@ -44,7 +44,10 @@ at_most = 5
 # fault, whatever the run and the voting model. The first line that is true decides, by `decide_filter` of advice.py.
 [first_test.filter]
 voters = ["claude-haiku-5-5", "claude-sonnet-5-6"]  # blocks of models.toml. Another model is shown, and has no vote
-readers = 2  # for each answer
+# How many grades each answer needs before a decision. It does not limit the readers: where two people grade, the lower
+# grade counts, and each mistake of the two. But with 1, a decision can come before the second person has read. A shop
+# where two people grade its own test writes 2, before its first answer: each run keeps the hash of this block.
+readers = 1
 lines = [
     # 1. A false rule on the screen in 2 questions or more. It can be decided before the end: the count only grows.
     # M1 and M2, wrong for their one cause, are one question: see README.md.

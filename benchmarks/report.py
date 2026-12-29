@@ -93,7 +93,7 @@ def print_filter(test, found, plan):
     if faults := found["faults"]:
         rows["The voting models together"] = ["-", "-", *map(say_questions, map(faults.get, FAULTS))]
     print("The rules of the shop. A question counts when one of its answers has the fault:\n")
-    print_table(["Answers", f"Read by {decision['readers']}", *FAULTS.values()], rows)
+    print_table(["Answers", f"With {say_grades(decision['readers'])}", *FAULTS.values()], rows)
     if faults and not found["doubts"] and not found["missing"]:
         print(f"{say_real_shares(faults, plan['kinds'][shops.ON_RULES])}\n")
     if line := found["line"]:
@@ -182,6 +182,10 @@ def say_real_shares(faults, total):
 
 def say_questions(names):
     return f"{len(names)}: {', '.join(sorted(names))}" if names else "0"
+
+
+def say_grades(count):
+    return f"{count} grade" if count == 1 else f"{count} grades"
 
 
 def say_limit(stop, plan):
