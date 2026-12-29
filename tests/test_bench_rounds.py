@@ -25,19 +25,16 @@ REFUSED = {"failed": ["rules"], "to_correct": False, "refused": ["rules"]}
 
 def describe(names="first second", prompt="prompt", planted=None, shop="shop"):
     """What the command sees today. names: the graders, each one with its own hash."""
-    return rounds.describe(pair(names, prompt), shop, ON_RULES | ON_OTHERS if planted is None else planted)
+    pair = [SimpleNamespace(name=name, sha256=f"{name}-1", instructions_sha256=prompt) for name in names.split()]
+    return rounds.describe(pair, shop, ON_RULES | ON_OTHERS if planted is None else planted)
 
 
-def pair(names="first second", prompt="prompt"):
-    return [SimpleNamespace(name=name, sha256=f"{name}-1", instructions_sha256=prompt) for name in names.split()]
-
-
-def start(data, today, replied="", verdict=None):
-    """A command that begins this round: these graders reply, then the planted answers get this verdict."""
+def start(data, today, is_fixed=False, verdict=None):
+    """A command that begins this round. is_fixed: each grader gives a valid form. Then comes this verdict."""
     kept = rounds.Rounds(data, today, RULE)
     kept.save()
-    for grader in pair(replied):
-        kept.note_reply(grader)
+    if is_fixed:
+        kept.fix()
     if verdict:
         kept.settle("planted", lambda is_corrected: verdict)
     return kept
@@ -45,7 +42,7 @@ def start(data, today, replied="", verdict=None):
 
 def fail(data, verdict=FAILED):
     with pytest.raises(Stop, match="The graders cannot be trusted yet"):
-        start(data, describe(), "first second", verdict)
+        start(data, describe(), True, verdict)
 
 
 def change(name, **changes):
@@ -65,8 +62,8 @@ CHANGES = {
 
 
 @pytest.mark.parametrize("what", CHANGES)
-def test_a_change_after_the_graders_replied_stops_and_says_its_kind(tmp_path, what):
-    start(tmp_path, describe(), "first second")
+def test_a_change_after_each_grader_gave_a_form_stops_and_says_its_kind(tmp_path, what):
+    start(tmp_path, describe(), True)
     said = what if what in rounds.WORDS.values() or what == "the shop" else "the planted answers"
     with pytest.raises(Stop, match=f"this changed: {said}.*Put it back"):
         rounds.Rounds(tmp_path, CHANGES[what], RULE)
@@ -74,17 +71,14 @@ def test_a_change_after_the_graders_replied_stops_and_says_its_kind(tmp_path, wh
 
 
 @pytest.mark.parametrize("what", CHANGES)
-def test_before_a_reply_a_round_is_written_again(tmp_path, what):
+def test_before_each_grader_gave_a_form_a_round_is_written_again(tmp_path, what):
     start(tmp_path, describe())
     assert len(start(tmp_path, CHANGES[what]).rounds) == 1
 
 
-def test_after_the_reply_of_one_grader_only_a_grader_can_change(tmp_path):
-    start(tmp_path, describe(), "first")
-    for names in ("first other", "first third"):
-        start(tmp_path, describe(names))
-        with pytest.raises(Stop, match=r"this changed: .*the planted answers"):
-            rounds.Rounds(tmp_path, describe(names, planted=NEW_RULES | ON_OTHERS), RULE)
+def test_the_replacement_cannot_grade_in_the_first_round(tmp_path):
+    with pytest.raises(Stop, match="third cannot be one of the first two graders"):
+        rounds.Rounds(tmp_path, describe("first third"), RULE)
 
 
 PROMPT = "a corrected prompt or rule, or third in the place of one grader"
@@ -155,23 +149,22 @@ def test_the_second_round_says_all_that_it_still_needs(tmp_path, verdict, today,
     assert all(line.startswith(f"- {need}") for line, need in zip(said, needs, strict=False))
 
 
-def test_no_other_lot_when_the_new_grader_has_not_replied_and_no_third_round(tmp_path):
+def test_the_correction_can_change_until_each_grader_gave_a_form_and_there_is_no_third_round(tmp_path):
     fail(tmp_path)
-    second = describe("first third", planted=NEW_RULES | ON_OTHERS)
-    third = describe("first third", planted=show("r5 r6", "rule") | ON_OTHERS)
-    start(tmp_path, second, "first")
-    with pytest.raises(Stop, match="this changed: the planted answers"):
-        rounds.Rounds(tmp_path, third, RULE)
+    start(tmp_path, describe("first third", planted=NEW_RULES | ON_OTHERS))
+    # The third grader never answers: a new prompt takes its place, and still needs all that the first verdict asks for.
+    with pytest.raises(Stop, match=ANSWERS):
+        rounds.Rounds(tmp_path, describe(prompt="new"), RULE)
     asked = []
-    kept = start(tmp_path, second, "third")
+    kept = start(tmp_path, describe(prompt="new", planted=NEW_RULES | ON_OTHERS), True)
     kept.settle("planted", lambda is_corrected: asked.append(is_corrected) or REFUSED)
-    assert asked == [True] and not kept.is_new_correction
+    assert asked == [True] and len(kept.rounds) == 2 and not kept.is_new_correction
     with pytest.raises(Stop, match="this changed: the planted answers"):
-        rounds.Rounds(tmp_path, third, RULE)
+        rounds.Rounds(tmp_path, describe(prompt="new", planted=show("r5 r6", "rule") | ON_OTHERS), RULE)
 
 
 def test_a_verdict_is_given_once(tmp_path):
-    start(tmp_path, describe(), "first second", REFUSED)
+    start(tmp_path, describe(), True, REFUSED)
     assert start(tmp_path, describe(), verdict=PASSED).last["verdicts"] == {"planted": REFUSED}
 
 

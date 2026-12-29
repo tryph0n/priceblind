@@ -6,7 +6,8 @@
 #                    in dollars at the prices of its block, and goes on the next day (00:00 UTC)
 #
 # To replace a grader, add a block and change `graders`. The old block stays: a copy of the replies searches its key too.
-# Another name, address, option, prompt, rule or shop makes another grader: its forms begin again from none.
+# Another name, address, option, prompt, rule or shop makes another grader: its forms begin again from none. Once each
+# grader has given one valid form, only the one correction of advice.toml allows it (rounds.py).
 
 prices_read = 2026-12-29
 graders = ["claude-opus-5-5", "gemma-4-26b"]  # two, of two companies, and none is a tested model

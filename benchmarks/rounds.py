@@ -1,9 +1,10 @@
 """Keeps what the AI graders are tested with: a first round, then at most one correction, which is a second round.
 
-A round is on disk before its first call: the two graders, what they read, the shop and the planted answers. After the
-first reply, any change stops the command: a grader that failed would else get another try that nobody counts. A grader
-can still change until both have replied once, because a wrong name or option shows only there, so each one gets one
-planted answer before the others. The sample is fixed before a grader reads it, and it is the same one in both rounds.
+A round is on disk before its first call: the two graders, what they read, the shop and the planted answers. It is a
+draft until each grader has given one valid form. All can change before that, because a wrong name, option or prompt
+shows only in the replies. It hides no result: a grader without a form gets one planted answer at a time, and there is
+no verdict yet. Once the round is fixed, any change stops the command: a grader that failed would else get another try
+that nobody counts. The sample is fixed before a grader reads it, and it is the same one in both rounds.
 
 Only a verdict that asks for a correction opens the second round, and only when all that it needs is there.
 """
@@ -47,19 +48,23 @@ class Rounds:
         self.enter(today)
 
     def enter(self, today):
-        """Go on with the last round, write it again when it can still change, or open a round."""
-        changes = list_changes(self.last, today) if self.rounds else []
-        replied, is_draft = [], bool(changes) and can_change(self.last, changes)
+        """Go on with the last round, write it again when it is a draft, or open a round."""
+        is_draft = bool(self.rounds) and not self.last["is_fixed"]
         if is_draft:
-            replied = self.rounds.pop()["replied"]
+            self.rounds.pop()
         elif self.rounds and not find_failure(self.last):
-            if changes:
+            if changes := list_changes(self.last, today):
                 raise Stop(f"Since the graders began, this changed: {', '.join(changes)}. Put it back to go on")
             return
         if self.rounds:
             self.check_correction(today)
             self.is_new_correction = not is_draft
-        self.rounds.append(today | {"replied": replied, "verdicts": {}})
+        elif self.rule["replacement"] in [name for name, _ in today["graders"]]:
+            raise Stop(
+                f"{self.rule['replacement']} cannot be one of the first two graders in graders.toml: it can only take "
+                "the place of a grader that failed"
+            )
+        self.rounds.append(today | {"is_fixed": False, "verdicts": {}})
 
     @property
     def last(self):
@@ -76,10 +81,10 @@ class Rounds:
                 f"advice.toml allows one correction. It still needs:\n{left}\nThen add --correct"
             )
 
-    def note_reply(self, grader):
-        if grader.sha256 not in self.last["replied"]:
-            self.last["replied"].append(grader.sha256)
-            self.save()
+    def fix(self):
+        """Each grader has given a valid form: from now on, nothing can change in this round."""
+        self.last["is_fixed"] = True
+        self.save()
 
     def settle(self, step, judge):
         """The verdict of this step, given once: a grade or a limit that changes later cannot hide it.
@@ -98,7 +103,8 @@ class Rounds:
         """screens: the sample of today, by code. Empty, when no series was given."""
         if self.sample and screens and list_read(screens) != self.sample:
             raise Stop(
-                "The sample, or a key of its questions, changed after the graders began it. Put it back to go on"
+                "The sample, or a key of its questions, changed after the graders began it, or a run was withdrawn. "
+                "Put it back, or take the withdrawal back, to go on"
             )
 
     def fix_sample(self, screens):
@@ -116,7 +122,7 @@ class Rounds:
 
 def parse(text):
     kept = json.loads(text)
-    fields = {"shop_sha256", *WORDS, "replied", "verdicts"}
+    fields = {"shop_sha256", *WORDS, "is_fixed", "verdicts"}
     if kept.keys() != {"sample", "rounds"} or any(one.keys() != fields for one in kept["rounds"]):
         raise ValueError(f"each round needs exactly {', '.join(sorted(fields))}")
     return kept
@@ -146,12 +152,6 @@ def list_read(screens):
 def find_failure(kept):
     """The verdict of this round that asks for the correction, or None."""
     return next((verdict for verdict in kept["verdicts"].values() if verdict["to_correct"]), None)
-
-
-def can_change(kept, changes):
-    """Before any reply, all can. Before a reply of each grader, a grader can."""
-    is_fixed = all(sha256 in kept["replied"] for _, sha256 in kept["graders"])
-    return not is_fixed and (not kept["replied"] or changes == [WORDS["graders"]])
 
 
 def list_changes(kept, today):

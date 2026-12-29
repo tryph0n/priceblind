@@ -112,6 +112,10 @@ call, by each person who had graded them: until then they count as not graded. C
 after the last one, not between them: the command refuses the next run. The text of a question is not a key: once it is
 asked, a change takes the verdict away.
 
+Check every key before the two AI graders read the planted answers, which comes before the first run. Once each of
+them has given one valid form, a key cannot change until they have finished. Found later: leave it, let them finish,
+then correct it, and a person grades the answers to this question again.
+
 ## Read the figures
 
 The unit is the question. It is asked three times, and three times the same false price is one bad question. An answer
@@ -403,8 +407,8 @@ uv run --env-file FILE --group bench python -m benchmarks.backup 2027-01-morning
 
 It lists the files that can leave, with their sizes: the logs, and what was written about these runs, which is the file
 of a withdrawn run, the lines of the grades and the replies of the AI graders. The replies on the planted answers go
-with any series, as `graders/rounds.json`, which says what the graders were tested with. **Without `--send`, it sends
-nothing.** `--data` gives another folder, as above.
+with any series, and so does `graders/rounds.json`, which says what the graders were tested with. **Without `--send`,
+it sends nothing.** `--data` gives another folder, as above.
 
 One refusal, and no file can leave. No option skips the check. A refusal names the file and the kind of problem, never
 what was found. It refuses, unless all of this is true:

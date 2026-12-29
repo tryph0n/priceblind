@@ -1,5 +1,6 @@
 import json
 import os
+from collections import ChainMap
 
 import pytest
 
@@ -7,10 +8,11 @@ if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide t
     pytest.importorskip("inspect_ai", reason="needs: uv sync --group bench")
 
 import test_bench_grade as grading
-from test_bench_grade import BITS, NO_IDEA
+from test_bench_grade import BITS, NO_IDEA, replace
 from test_bench_recorder import refusal, reply
+from test_bench_sample import GRADERS
 
-from benchmarks import graders, logs, models, replies, sheet, shops, spending
+from benchmarks import basis, graders, logs, models, replies, sample, sheet, shops, spending
 from benchmarks.stop import Stop
 from priceblind import llm
 
@@ -269,12 +271,6 @@ def test_a_provider_that_fails_stops_its_grader_only(folder, ask, provider, erro
     assert kept.count("first") == tries and kept.count("second") == 2
 
 
-def test_a_second_command_at_the_same_time_asks_nothing(folder, ask, provider):
-    with graders.alone(folder), pytest.raises(Stop, match="Another command is asking the graders"):
-        ask()
-    assert not any(provider[1].values())
-
-
 def test_an_outage_over_two_starts_takes_no_screen_from_the_grader(folder, ask, provider):
     for _ in range(2):
         provider[0]["first-1"] = [TimeoutError("late")]
@@ -365,6 +361,184 @@ def test_with_its_option_a_missing_key_stops_the_command_before_a_call(command, 
     with pytest.raises(SystemExit, match="ANTHROPIC_API_KEY is not set"):
         command("--ask")
     assert not any(provider[1].values())
+
+
+def test_a_second_command_at_the_same_time_asks_nothing(command, tmp_path, provider):
+    with graders.alone(tmp_path / "data"), pytest.raises(SystemExit, match="Another command is asking the graders"):
+        command("--ask")
+    assert not any(provider[1].values())
+
+
+@pytest.fixture
+def steps(folder, answered, settings, provider, monkeypatch):
+    """The command after a small test, whose sample is 2 of its 6 screens. Return it, and all that is sent each time."""
+    replace(folder / "advice.toml", "[month]", f"{GRADERS}[month]")
+    replace(settings, "free_per_day = 0.7\n", "")
+    replace(settings, "limit = 10", "limit = 100")
+    for model in ("small", "large"):
+        answered("morning", model, f"Drill bits, {model}.", f"It is not said, {model}.")
+    answered("noon", "small", "Drill bits, tags.", "Tags.", way="tags")
+    shop = shops.ShopFolder(folder / "tools")
+    planted = screen("planted", planted="entry-7", planted_harm="price")
+    monkeypatch.setattr(shops, "GARDEN", folder / "tools")
+    monkeypatch.setattr(graders, "list_planted", lambda: (shop, planted))
+
+    def start(*options):
+        for sent in provider[1].values():
+            sent.clear()
+        monkeypatch.setattr("sys.argv", ["graders", "morning", "noon", "--ask", *options, "--data", str(folder)])
+        try:
+            graders.main()
+        except SystemExit as stop:
+            return str(stop), read()
+        return None, read()
+
+    def read():
+        """The last line of each screen that a grader got."""
+        found = [sorted(message["content"].splitlines()[-1] for _, message in sent) for sent in provider[1].values()]
+        assert found[0] == found[1]
+        return found[0]
+
+    return start
+
+
+def grade_the_sample(folder, answered="2"):
+    """The grades of the person on the sample. Return its screens."""
+    screens = sample.load(folder, ["morning"], shops.ShopFolder(folder / "tools"), basis.load_plan()[0])
+    grade = sheet.to_grade(GOOD | {"harm": "", "answered": answered})
+    lines = [{name: answer[name] for name in ("screen_sha256", "question_key")} | grade for answer in screens.values()]
+    sheet.save_session(folder / "grades", sample.READER, "2027-07-01T08:00:00.000Z", lines)
+    return sorted(answer["screen"] for answer in screens.values())
+
+
+def test_no_real_screen_before_the_grades_of_the_person_then_the_sample_and_the_rest(folder, steps, capsys):
+    stop, sent = steps()
+    assert "A person must grade the sample first: 2 screens left" in stop and sent == ["Drill bits, planted."]
+    drawn = grade_the_sample(folder)
+    every = ["Drill bits, large.", "Drill bits, small.", "Drill bits, tags."]
+    every += ["It is not said, large.", "It is not said, small.", "Tags."]
+    assert steps() == (None, every)
+    asked = [line for line in replies.load(folder) if line["grader"] == "first" and not line["planted"]]
+    codes = {answer["screen_sha256"]: answer["screen"] for answer in graders_screens(folder).values()}
+    assert sorted(codes[line["screen_sha256"]] for line in asked[:2]) == drawn
+    assert "Screens without two grades: 0" in capsys.readouterr().out
+
+
+def graders_screens(folder):
+    return graders.list_real(folder, ["morning", "noon"], shops.ShopFolder(folder / "tools"), ["small", "large"])
+
+
+def test_after_a_verdict_that_asks_for_a_correction_nothing_more_is_sent(folder, steps, monkeypatch, capsys):
+    drawn = grade_the_sample(folder, answered="0")
+    stop, sent = steps()
+    assert "both graders say the contrary of the person" in stop
+    assert sent == sorted(["Drill bits, planted.", *drawn])
+    assert steps() == (stop, [])
+    # The corrected graders pass the same steps again, from no form. The same result refuses them for good.
+    monkeypatch.setattr(graders, "INSTRUCTIONS", graders.INSTRUCTIONS + "Read twice.\n")
+    stop, sent = steps()
+    assert "Add --correct, or put back what changed" in stop and sent == []
+    stop, sent = steps("--correct")
+    assert stop is None and len(sent) == 7
+    assert "Not trusted for: right" in capsys.readouterr().out
+    assert steps() == (None, [])
+
+
+@pytest.fixture
+def plant(folder, steps, monkeypatch):
+    """Write four planted answers: two false rules, then two false prices, which the good forms of the graders miss."""
+
+    def write(*names):
+        faults = zip(names, ["rule", "rule", "price", "price"], strict=True)
+        planted = [screen(name, planted=name, planted_harm=harm) for name, harm in faults]
+        shop = shops.ShopFolder(folder / "tools")
+        monkeypatch.setattr(graders, "list_planted", lambda: (shop, dict(ChainMap(*planted))))
+
+    return write
+
+
+def test_who_follows_the_messages_gets_to_the_verdict_of_the_correction(folder, steps, plant, monkeypatch, capsys):
+    grade_the_sample(folder)
+    plant("one", "two", "three", "four")
+    stop, sent = steps()
+    assert "on the rules of the shop" in stop and "on the other questions" in stop and len(sent) == 4
+    assert "a corrected prompt" in stop
+    assert (
+        "2 new planted answers for the block `rules`" in stop and "2 new planted answers for the block `others`" in stop
+    )
+    plant("five", "six", "seven", "eight")
+    stop, sent = steps("--correct")
+    assert "a corrected prompt" in stop and "new planted answers" not in stop and sent == []
+    monkeypatch.setattr(graders, "INSTRUCTIONS", graders.INSTRUCTIONS + "Read twice.\n")
+    stop, sent = steps("--correct")
+    # Both blocks are refused, so a person reads all the real screens.
+    assert stop is None and sent == [f"Drill bits, {name}." for name in ("eight", "five", "seven", "six")]
+    assert "Not trusted for: rules, others." in capsys.readouterr().out
+    plant("one", "two", "seven", "eight")
+    stop, sent = steps("--correct")
+    assert "this changed: the planted answers" in stop and sent == []
+
+
+def test_an_outage_at_the_first_form_of_a_grader_takes_no_planted_answer_from_it(folder, steps, plant, provider):
+    plant("one", "two", "three", "four")
+    provider[0]["second-1"] = [TimeoutError("late")] * 3
+    steps()
+    for _ in range(2):
+        with pytest.raises(SystemExit, match="second: no answer came"):
+            graders.main()
+    assert [line["grader"] for line in replies.load(folder) if line["reply"]] == ["first"]
+    with pytest.raises(SystemExit, match="The graders cannot be trusted yet"):
+        graders.main()
+    assert left_to_a_person(folder, graders.list_planted()[1]) == {}
+
+
+@pytest.mark.parametrize(
+    "said, calls, stop, correct",
+    [
+        (
+            reply(FULL, finish="length"),
+            2,
+            "second fills no valid form",
+            lambda settings, patch: replace(settings, "max_tokens = 600", "max_tokens = 900"),
+        ),
+        (
+            refusal(400),
+            1,
+            "the first question is refused",
+            lambda settings, patch: patch.setattr(graders, "INSTRUCTIONS", graders.INSTRUCTIONS + "Read twice.\n"),
+        ),
+    ],
+    ids=["each reply is cut, then a new option", "the form is refused, then a new prompt"],
+)
+def test_a_grader_without_a_valid_form_stops_early_and_can_be_corrected(
+    folder, steps, plant, provider, settings, monkeypatch, said, calls, stop, correct
+):
+    plant("one", "two", "three", "four")
+    provider[0]["second-1"] = [said] * calls
+    monkeypatch.setattr("sys.argv", ["graders", "--ask", "--data", str(folder)])
+    with pytest.raises(SystemExit, match=stop):
+        graders.main()
+    assert [len(sent) for sent in provider[1].values()] == [1, calls]
+    correct(settings, monkeypatch)
+    assert "The graders cannot be trusted yet" in steps()[0]
+
+
+def test_a_sample_with_less_screens_than_questions_is_said(folder, steps, monkeypatch, capsys):
+    draw = sample.load
+    monkeypatch.setattr(sample, "load", lambda *given: dict([*draw(*given).items()][:1]))
+    grade_the_sample(folder)
+    assert steps()[0] is None
+    assert "The sample holds 1 screens and not 2: its limits prove less" in capsys.readouterr().out
+
+
+def test_the_graders_do_not_read_the_screens_of_a_block_that_is_refused(folder, steps, provider, capsys):
+    flag = json.dumps(GOOD | {"answered": "1", "other_amount": "1"})
+    drawn = grade_the_sample(folder)
+    for given in provider[0].values():
+        given.extend([FULL, flag, flag])
+    stop, sent = steps()
+    assert stop is None and sent == sorted(["Drill bits, planted.", *drawn])
+    assert "Not trusted for: rules, others, right" in capsys.readouterr().out
 
 
 def line_of_a_reply(screen_sha256, note="", planted=None):

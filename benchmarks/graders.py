@@ -1,9 +1,11 @@
 """Gives answers to the two AI graders of graders.toml, which fill the form of grading_rule.md.
 
-uv run --group bench python -m benchmarks.graders                          # what is left to ask, without a call
-uv run --env-file FILE --group bench python -m benchmarks.graders --ask    # REAL CALLS, which are paid
+uv run --group bench python -m benchmarks.graders [SERIES ...]                          # what is left, without a call
+uv run --env-file FILE --group bench python -m benchmarks.graders [SERIES ...] --ask    # REAL CALLS, which are paid
 
-The command gives them the planted answers. `ask_the_rest` takes any answers in the form of `sheet.list_screens`.
+Without a series, the graders get the planted answers only. With all the series of the test, they go on with the sample
+of sample.py, when a person has graded it, then with the other screens. After each of the first two steps, trust.py says
+if they can go on. When it asks for the one correction, --correct begins it. rounds.py says what cannot change.
 
 A grader reads the rule, the shop, and the text that a person reads on the sheet. It never reads a grade, a note, the
 name of a model or of a way, a code, nor a word that tells a planted answer from another: it would look harder.
@@ -20,10 +22,24 @@ import json
 import re
 import sys
 import tomllib
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
+from functools import partial
 from pathlib import Path
 
-from benchmarks import logs, models, planted_answers, replies, sheet, shops
+from benchmarks import (
+    basis,
+    logs,
+    models,
+    planted_answers,
+    replies,
+    rounds,
+    sample,
+    sheet,
+    shops,
+    trust,
+    ways,
+    withdrawals,
+)
 from benchmarks.recorder import Caller, describe
 from benchmarks.run import dollars
 from benchmarks.spending import KeptBudget
@@ -222,7 +238,7 @@ def describe_shop(shop):
 
 
 def list_planted():
-    """The planted answers, by code, in the form of `sheet.list_screens`. `planted` holds the name of each one."""
+    """The planted answers, by code, in the form of `sheet.list_screens`, with the name and the fault of each one."""
     folder = shops.ShopFolder(shops.GARDEN)
     entries, questions = planted_answers.load(folder), {line["id"]: line for line in folder.questions}
     planted_answers.check_plan(folder, entries)
@@ -232,7 +248,7 @@ def list_planted():
         line = questions[entry["id"]]
         texts = line.get("messages") or [line["question"]]
         answer = logs.read_screen(folder.facts["shop_sha256"], texts, line["key"], line.get("kind"), record)
-        answer |= {"question_id": line["id"], "planted": entry["entry"]}
+        answer |= {"question_id": line["id"], "planted": entry["entry"], "planted_harm": entry["harm"]}
         screens[sheet.code(answer)] = answer
     if lost:
         raise Stop(f"{lost} planted answers lost their fault: python -m benchmarks.planted_answers names them")
@@ -243,7 +259,7 @@ def list_planted():
 
 @contextmanager
 def alone(data):
-    """One command asks at a time: two would pay the same forms twice, and could lose a count of dollars or a reply.
+    """One command asks at a time.
 
     The system frees this lock when the command ends, also when it is killed. The file stays, and says nothing.
     """
@@ -264,16 +280,14 @@ def ask_the_rest(data, screens, graders, reasons):
 
     One grader that stops does not stop the other one. reasons: the list of `note_interrupt`, which stops both.
     """
-    stops = []
-    with alone(data):
-        kept = replies.load(data)
-        for grader in graders:
-            tries = {name: replies.find_tries(kept, answer, grader) for name, answer in screens.items()}
-            grader.replied = any(line["reply"] for line in kept if line["grader_sha256"] == grader.sha256)
-            try:
-                ask_one_grader(data, screens, grader, tries, reasons)
-            except Stop as stop:
-                stops.append(f"{grader.name}: {stop}")
+    stops, kept = [], replies.load(data)
+    for grader in graders:
+        tries = {name: replies.find_tries(kept, answer, grader) for name, answer in screens.items()}
+        grader.replied = any(line["reply"] for line in kept if line["grader_sha256"] == grader.sha256)
+        try:
+            ask_one_grader(data, screens, grader, tries, reasons)
+        except Stop as stop:
+            stops.append(f"{grader.name}: {stop}")
     return stops
 
 
@@ -310,30 +324,112 @@ def list_without_two_grades(data, screens, graders):
     return found
 
 
+def list_real(data, series, folder, models):
+    """All the screens of these models in this shop, for each way to give the prices, by code."""
+    places = ways.list_places(data / "runs")
+    runs = logs.without_copies([found for name in dict.fromkeys(series) for found in logs.find_series(places, name)])
+    counted = withdrawals.leave_out(runs, withdrawals.load_for(places, runs))
+    mine = [found for found in counted if found[0]["shop_id"] == folder.id and found[0]["model"] in models]
+    logs.use_present_keys(mine, {folder.id: {line["question"]: line for line in folder.questions}})
+    return sheet.list_screens(mine)
+
+
 def main():
     given = read_command()
     try:
-        folder, screens = list_planted()
-        graders = hire(load(), folder, given.data, given.limit)
-        say_what_is_left(given.data, screens, graders)
-        if not given.ask:
-            print("Nothing was asked. --ask sends these answers to the graders: these are REAL CALLS")
-            return
-        for grader in graders:  # both before the first call: a missing key must not wait for the second grader
-            grader.connect()
-        with note_interrupt() as reasons:
-            stops = ask_the_rest(given.data, screens, graders, reasons)
-        if stops:
-            shown = "\n".join(stops)
-            raise Stop(f"{shown}\nNot finished. The same command asks only what is left")
-        print(f"All is asked. Screens without two grades: {len(list_without_two_grades(given.data, screens, graders))}")
+        # Two commands at a time would pay the same forms twice, and could lose a count of dollars or a reply.
+        with alone(given.data) if given.ask else nullcontext():
+            follow_the_order(given)
     except Stop as problem:
         raise SystemExit(str(problem)) from None
 
 
+def follow_the_order(given):
+    """The planted answers, then the sample, then the other screens. A verdict comes after each of the first two."""
+    plan, _ = basis.load_plan()
+    folder, planted = list_planted()
+    graders = hire(load(), folder, given.data, given.limit)
+    drawn = sample.load(given.data, given.series, folder, plan) if given.series else {}
+    real = list_real(given.data, given.series, folder, plan["graders"]["models"]) if given.series else {}
+    first_grades = sample.load_first_grades(given.data, drawn)
+    today = rounds.describe(graders, folder.facts["shop_sha256"], planted)
+    kept = rounds.Rounds(given.data, today, plan["graders"])
+    kept.check_sample(drawn)
+    rest = {name: answer for name, answer in real.items() if name not in drawn}
+    for what, screens in (("planted answers", planted), ("sample", drawn), ("other screens", rest)):
+        if screens:
+            say_what_is_left(what, given.data, screens, graders)
+    if kept.is_new_correction and not given.correct:
+        raise Stop("This begins the one correction that advice.toml allows. Add --correct, or put back what changed")
+    if not given.ask:
+        print("Nothing was asked. --ask sends these answers to the graders: these are REAL CALLS")
+        return
+    for grader in graders:  # both before the first call: a missing key must not wait for the second grader
+        grader.connect()
+
+    def judge(screens, grades, is_corrected):
+        found = replies.load(given.data)
+        return trust.judge(found, graders, planted, screens, grades, plan["graders"], is_corrected)
+
+    with note_interrupt() as reasons:
+        kept.save()
+        reach(given.data, planted, graders, reasons, kept)
+        ask_to_the_end(given.data, planted, graders, reasons)
+        verdict = kept.settle("planted", partial(judge, {}, {}))
+        if {trust.RULES, trust.OTHERS} <= set(verdict["refused"]):
+            drawn = rest = {}  # a person reads every screen, so the forms of the sample would serve for nothing
+        if drawn:
+            if left := len(drawn) - len(first_grades):
+                raise Stop(f"A person must grade the sample first: {left} screens left in benchmarks.sample")
+            if len(drawn) < plan["questions"]:
+                print(f"The sample holds {len(drawn)} screens and not {plan['questions']}: its limits prove less")
+            kept.fix_sample(drawn)
+            ask_to_the_end(given.data, drawn, graders, reasons)
+            verdict = kept.settle("sample", partial(judge, drawn, first_grades))
+            rest = {name: one for name, one in rest.items() if trust.block_of(one) not in verdict["refused"]}
+            ask_to_the_end(given.data, rest, graders, reasons)
+    screens = planted | drawn | rest
+    print(f"All is asked. Screens without two grades: {len(list_without_two_grades(given.data, screens, graders))}")
+    if verdict["refused"]:
+        print(f"Not trusted for: {', '.join(verdict['refused'])}. A person reads these screens")
+
+
+def reach(data, planted, graders, reasons, kept):
+    """Get one valid form from each grader first: a wrong name, option or prompt must show while it can change."""
+    for grader in graders:
+        if has_form(data, planted, grader):
+            continue
+        said = replies.load(data)
+        tries = {name: len(replies.find_tries(said, answer, grader)) for name, answer in planted.items()}
+        name = min(planted, key=tries.get)  # always the same one would lose its two tries in an outage
+        ask_to_the_end(data, {name: planted[name]}, [grader], reasons)
+        if not has_form(data, planted, grader):
+            raise Stop(
+                f"{grader.name} fills no valid form. Correct its block in graders.toml, or the prompt. Without a "
+                "change, the same command tries another planted answer"
+            )
+    kept.fix()
+
+
+def has_form(data, screens, grader):
+    kept = replies.load(data)
+    return any(line["grade"] for answer in screens.values() for line in replies.find_tries(kept, answer, grader))
+
+
+def ask_to_the_end(data, screens, graders, reasons):
+    """Raise Stop when a form is left: the next step rests on all of them."""
+    if stops := ask_the_rest(data, screens, graders, reasons):
+        shown = "\n".join(stops)
+        raise Stop(f"{shown}\nNot finished. The same command asks only what is left")
+
+
 def read_command():
     parser = argparse.ArgumentParser(prog="python -m benchmarks.graders", description=__doc__.partition("\n")[0])
+    parser.add_argument(
+        "series", nargs="*", help="names given to benchmarks.run: all those of the test, once it is over"
+    )
     parser.add_argument("--ask", action="store_true", help="make the REAL CALLS. Without it, nothing is sent or paid")
+    parser.add_argument("--correct", action="store_true", help="begin the one correction that advice.toml allows")
     parser.add_argument(
         "--limit",
         type=dollars,
@@ -343,15 +439,14 @@ def read_command():
     return parser.parse_args()
 
 
-def say_what_is_left(data, screens, graders):
+def say_what_is_left(what, data, screens, graders):
     kept = replies.load(data)
     for grader in graders:
         left = sum(not replies.is_settled(replies.find_tries(kept, answer, grader)) for answer in screens.values())
         budget = grader.budget
         when = "today, the free part of the day" if budget.each_day else "in all"
-        print(
-            f"{grader.name}: {left} of {len(screens)} left, ${budget.spent():.4f} of ${budget.limit:g} counted {when}"
-        )
+        counted = f"${budget.spent():.4f} of ${budget.limit:g} counted {when}"
+        print(f"{what}, {grader.name}: {left} of {len(screens)} left, {counted}")
 
 
 if __name__ == "__main__":
