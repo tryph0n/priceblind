@@ -725,6 +725,7 @@ class Conversation:
             "total": total,
             "info": info,
             "contact": contact if needs_contact else "",
+            "headings": self.shop.headings,
         }
 
     def check_safety(self, kept: list[str], turn: Turn) -> str | None:

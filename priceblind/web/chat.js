@@ -120,12 +120,12 @@
 
   // The words of the merchant, never cut and never corrected. The line above them says that there is a warning, and what
   // a click does, also when they are folded.
-  function safetyBox(product, labels) {
+  function safetyBox(product, headings) {
     const texts = product.safety_texts;
     const box = make("details", "safety");
     box.open = texts.reduce((length, { text }) => length + text.length, 0) <= SHORT;
-    const kinds = texts.every(({ kind }) => kind) ? new Set(texts.map(({ kind }) => kind)) : [labels.safety];
-    const line = (action) => make("span", action, labels[action].replace("{kinds}", () => [...kinds].join(", ")));
+    const kinds = texts.every(({ kind }) => kind) ? new Set(texts.map(({ kind }) => kind)) : [headings.safety];
+    const line = (action) => make("span", action, headings[action].replace("{kinds}", () => [...kinds].join(", ")));
     const summary = make("summary");
     summary.append(line("read"), line("hide"), make("span", "name", `, ${product.title}`));  // the name: for a screen reader
     box.append(summary);
@@ -249,12 +249,13 @@
     }
 
     function drawReply(answer, reply) {
+      const headings = reply.headings ?? labels;  // an answer kept by an older version has none
       answer.replaceWith(message("answer", `${labels.assistant}.`, reply.text));
       for (const product of reply.products) {
         if (product.note) messages.append(make("p", "note", product.note));
         messages.append(productRow(product));
         // An answer kept by an older version has no safety text.
-        if (product.safety_texts?.length) messages.append(safetyBox(product, labels));
+        if (product.safety_texts?.length) messages.append(safetyBox(product, headings));
       }
       if (reply.total) messages.append(make("p", "total", reply.total));
       if (reply.delivery.length) {
@@ -264,7 +265,7 @@
           line.append(make("span", "", typeset(`${option.carrier}, ${option.days}`)), make("b", "", option.cost));
           list.append(line);
         }
-        messages.append(make("p", "note", typeset(labels.delivery)), list);
+        messages.append(make("p", "note", typeset(headings.delivery)), list);
       }
       const lines = [...(reply.info ?? []), reply.contact].filter(Boolean);  // an answer kept by an older version has less
       if (lines.length) {  // the shop's own words, so under its name. Last: above the products, they push the prices off a phone

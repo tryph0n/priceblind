@@ -317,6 +317,11 @@ class Shop:
         """
         return " ".join([self.name, self.info, self.contact, *(option["carrier"] for option in self.delivery)])
 
+    @property
+    def headings(self) -> dict[str, str]:
+        """The headings of an answer. The answer holds them, so that each screen that shows it writes the same ones."""
+        return {name: self.labels[name] for name in ("delivery", "safety", "read", "hide")}
+
     def write_price(self, amount: Decimal | float) -> str:
         """Follow the example of the settings file: '1 234,56 €', '€1,234.56'..."""
         example = re.fullmatch(r"(.*?)1(\D?)234(\D)56(.*)", self.settings["price_example"])

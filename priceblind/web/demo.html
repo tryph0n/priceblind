@@ -181,12 +181,12 @@
 
   document.getElementById("priceblind").addEventListener("priceblind-erase", () => slips.replaceChildren(invitation));
 
-  function showSafety(parent, { title, safety_texts: texts }, labels) {
+  function showSafety(parent, { title, safety_texts: texts }, headings) {
     const box = add(parent, "details");
     box.open = texts.reduce((length, { text }) => length + text.length, 0) <= 200;  // SHORT in chat.js
-    const kinds = texts.every(({ kind }) => kind) ? new Set(texts.map(({ kind }) => kind)) : [labels.safety];
+    const kinds = texts.every(({ kind }) => kind) ? new Set(texts.map(({ kind }) => kind)) : [headings.safety];
     const summary = add(box, "summary");
-    for (const action of ["read", "hide"]) add(summary, "span", labels[action].replace("{kinds}", () => [...kinds].join(", ")), action);
+    for (const action of ["read", "hide"]) add(summary, "span", headings[action].replace("{kinds}", () => [...kinds].join(", ")), action);
     add(summary, "span", `, ${title}`, "unseen");  // the name: for a screen reader
     for (const { kind, text } of texts) {
       if (kind && texts.length > 1) add(box, "b", kind);
@@ -197,6 +197,7 @@
   // What the chat box shows, in the same order, without its layout and its pictures: keep in step with `drawReply` of chat.js.
   // Its French signs are left out: only the recorded demo has a trial, and its shop is in English.
   function showToCustomer(reply, { shop, labels }) {
+    const headings = reply.headings ?? labels;  // the sentence of a failure has none
     const element = slip("The customer reads", "customer", result);
     add(element, "p", reply.text);
     if (reply.products.length) {
@@ -217,13 +218,13 @@
         if (!product.safety_texts.length) continue;
         const cell = add(add(table, "tr"), "td");
         cell.colSpan = 3;
-        showSafety(cell, product, labels);
+        showSafety(cell, product, headings);
       }
     }
     if (reply.total) add(element, "p", reply.total);
     const delivery = reply.delivery.map(({ carrier, days, cost }) => `${carrier}, ${days}: ${cost}`);
     const rules = [...reply.info, reply.contact].filter(Boolean);
-    for (const [heading, lines] of [[labels.delivery, delivery], [shop, rules]]) {
+    for (const [heading, lines] of [[headings.delivery, delivery], [shop, rules]]) {
       if (!lines.length) continue;
       add(element, "b", heading);
       for (const line of lines) add(element, "p", line);

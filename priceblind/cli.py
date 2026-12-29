@@ -280,13 +280,13 @@ def chat(arguments: argparse.Namespace) -> None:
             for line in filter(None, (product["versions_in_stock"], product["compared_with"])):
                 print(f"    {line}")
             if product["safety_texts"]:
-                print(f"    {shop.labels['safety']}")
+                print(f"    {answer['headings']['safety']}")
             for line in to_lines(product["safety_texts"]):
                 print(f"    {line}")
         if answer["total"]:
             print(f"  {answer['total']}")
         if answer["delivery"]:
-            print(f"  {shop.labels['delivery']}")
+            print(f"  {answer['headings']['delivery']}")
         for option in answer["delivery"]:
             print(f"  {option['carrier']}: {option['cost']}, {option['days']}")
         for line in filter(None, [*answer["info"], answer["contact"]]):

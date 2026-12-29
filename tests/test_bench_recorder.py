@@ -286,13 +286,17 @@ def test_the_screen_gives_each_safety_text_under_its_card(open_shop):
     ]
 
 
-def test_the_screen_gives_the_total_before_the_delivery_as_the_box_does():
-    answer = {
-        "text": "Both.",
-        "products": [],
-        "total": "Total: 20,00 €",
-        "delivery": [{"carrier": "Post", "cost": "4,90 €", "days": "2 days"}],
-        "info": [],
-        "contact": "",
-    }
-    assert screen(answer).splitlines() == ["Both.", "  [total] Total: 20,00 €", "  [delivery] Post | 4,90 € | 2 days"]
+def test_the_screen_gives_the_total_then_the_carriers_under_their_heading_as_the_box_does(shop):
+    steps = [
+        ("search_products", {"words": "corded drill"}),
+        ("add_up", {"references": "P1, P1"}),
+        ("get_delivery", {}),
+        "See below.",
+    ]
+    answer = Conversation(shop, ScriptedModel(*steps)).ask("How much is the delivery of two corded drills?")
+    assert [line for line in screen(answer).splitlines() if line.startswith(("  [total]", "  [delivery]"))] == [
+        "  [total] 2 × Corded drill = 129,66 €",
+        "  [delivery] Delivery (abroad: ask the shop first)",
+        "  [delivery] Courier (postcodes that start with 75) | 14,90 € | 1 day",
+        "  [delivery] Post | 4,35 € | 3 days",
+    ]

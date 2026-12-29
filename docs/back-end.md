@@ -30,7 +30,7 @@ def lines_to_show(conversation, question):
             lines += [safety["kind"], safety["text"]]
     lines.append(answer["total"])  # of the products that the customer wants together
     if answer["delivery"]:  # when the customer asks about delivery
-        lines.append(shop.labels["delivery"])  # the heading: it says where you deliver
+        lines.append(answer["headings"]["delivery"])  # the heading: it says where you deliver
         lines += [f"{option['carrier']}: {option['cost']}, {option['days']}" for option in answer["delivery"]]
     lines += answer["info"]  # your lines of `info` on this subject
     lines.append(answer["contact"])  # your line `contact`, when the customer needs it
