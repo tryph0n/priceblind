@@ -568,6 +568,19 @@ class Catalog:
     def variants(self, product: Product) -> list[Product]:
         return [other for other in self.products.values() if other.group == product.group]
 
+    def on_page(self, product_id: str) -> Product | None:
+        """The product of a page of the shop, from its id or its item_group_id, or None.
+
+        A page of a group does not say which version the customer looks at: this is the first one in stock, or the first
+        one when none is.
+        """
+        self.refresh()
+        products = self.products
+        if product_id in products:
+            return products[product_id]
+        versions = [product for product in products.values() if product.group == product_id]
+        return next((version for version in versions if version.sellable), versions[0] if versions else None)
+
     def mistaken_for_versions(self) -> list[tuple[Product, Product]]:
         """The products whose id is the item_group_id of products with another title, each with one of these.
 
@@ -631,13 +644,22 @@ class Catalog:
 
     def named_in(self, text: str) -> list[Product]:
         """Products that the text names: three words of the title, or two if one of them is rare in the shop.
-        "Espresso grinder" is a kind of product, not a name."""
-        words = important_words(text)
+        "Espresso grinder" is a kind of product, not a name.
+
+        "One" is often a pronoun: it counts only when the text holds it after the same word as in the title. For a title
+        that starts with "One", it never counts. So "Is this one quiet?" and "the red one" do not name "Quiet One
+        grinder", and "Is this one touch-sensitive?" does not name "One Touch opener", which "the One Touch opener"
+        names by its other words. Limits: "a quiet one" still names the first, "this one" a "This One lamp", and
+        "the first one" a "First One bottle". "This One Touch" alone names no "One Touch opener".
+        """
+        words, pairs = important_words(text), side_words(text)
         self.refresh()
         named: dict[str, Product] = {}
         with self.lock:
             for candidate in self._match(words, " OR ", "title")[:10] if words else []:
                 title = {word.rstrip("s") for word in important_words(candidate.title)}
+                if not any(pair[1] == "one" and pair in pairs for pair in side_words(candidate.title)):
+                    title.discard("one")
                 common = [word for word in words if word.rstrip("s") in title]
                 if len(common) < 2:
                     continue
@@ -669,9 +691,17 @@ def make_index(products: Iterable[Product]) -> sqlite3.Connection:
     return index
 
 
+def all_words(text: str) -> list[str]:
+    return re.findall(r"\w+", CONTRACTION.sub(" ", comparable(text).lower()))
+
+
 def important_words(text: str) -> list[str]:
-    text = CONTRACTION.sub(" ", comparable(text).lower())
-    return list(dict.fromkeys(word for word in re.findall(r"\w+", text) if word not in SMALL_WORDS))
+    return list(dict.fromkeys(word for word in all_words(text) if word not in SMALL_WORDS))
+
+
+def side_words(text: str) -> list[tuple[str, str]]:
+    """Each word with the next one: "Quiet One grinder" gives (quiet, one) and (one, grinder)."""
+    return list(itertools.pairwise(word.rstrip("s") for word in all_words(text)))
 
 
 def denying_words(text: str) -> list[str]:

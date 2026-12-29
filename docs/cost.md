@@ -95,6 +95,10 @@ come a long text about your shop in `info`, long lists of categories, and questi
 
 Not counted:
 
+- **The product of the page costs more**, when your pages [give its id](setup.md#the-two-lines-of-your-page). For three
+  questions on one page of the demo shop, it adds about 500 tokens to what each question reads, or 1,800 with a
+  description of 3,000 characters, the most that the AI gets: computed with the factors of `check`, not measured. The
+  description of each page is paid again at each later question of the conversation.
 - **Repeated text can be cheaper.** OpenAI charges a tenth for what it has just read, and a quarter more the
   first time. On our conversations, that would halve the price of reading. The bill counts
   everything at the price of a first reading.

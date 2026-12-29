@@ -1,6 +1,7 @@
 // The chat box. On your shop page:
 //   <div id="priceblind"></div>
 //   <script async src="https://YOUR-ASSISTANT/chat.js"></script>
+// On the page of a product, add its id: <div id="priceblind" data-product="42"></div>. "Is this one quiet?" then works.
 // Keep "async": without it, the rest of your page waits for the assistant, even when the assistant is stuck.
 // The box uses the font of your page. To match your shop, set --priceblind-ink (the text), --priceblind-paper (the
 // background) or --priceblind-font on #priceblind. Take two solid colours (not "transparent": each is also written on
@@ -9,6 +10,7 @@
   const server = new URL(".", document.currentScript.src);
   const MAX_KEPT = 50_000;  // characters of the conversation kept in the browser
   const SHORT = 200;  // characters of safety texts that a customer reads without a click: five lines on a phone
+  const LONG_ID = 100;  // characters: a longer id names no product, so it is not sent
   const MAX_AGE = 60 * 60 * 1000;  // milliseconds since the last answer: a price must not come back the next day
 
   const style = `
@@ -292,10 +294,13 @@
         conversation,  // it goes on
       };
       try {
+        const id = host.dataset.product;  // read at each question: a shop can change it without loading a new page
+        const product = id?.length > LONG_ID ? undefined : id;
         const response = await fetch(new URL("ask", server), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question, conversation }),
+          referrerPolicy: "strict-origin",  // the address of the site, never of the page
+          body: JSON.stringify({ question, conversation, product }),
         });
         if (!response.ok) throw new Error(response.status);
         reply = await response.json();

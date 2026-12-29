@@ -755,6 +755,29 @@ def test_the_category_counts_even_when_some_words_are_unknown(shop):
     assert [p.category for p in result] == ["Drills"] * 3 and not exact
 
 
+@pytest.mark.parametrize(
+    "given, found",
+    [("2", "2"), ("g", "3"), ("sold out", "4"), ("6", "6"), ("7", None), ("", None)],
+    ids=[
+        "an id",
+        "a group: a version that can be bought",
+        "a group that is sold out",
+        "an id that is also a group",
+        "unknown",
+        "empty",
+    ],
+)
+def test_the_product_of_a_page_is_found_by_its_id_or_its_group(tmp_path, given, found):
+    text = (
+        "id,title,availability,item_group_id\n"
+        "1,Gloves S,out_of_stock,g\n2,Gloves M,out_of_stock,g\n3,Gloves L,in_stock,g\n"
+        "4,Hat S,out_of_stock,sold out\n5,Hat M,out_of_stock,sold out\n"
+        "8,Scarf S,in_stock,6\n6,Scarf M,out_of_stock,6\n"
+    )
+    product = Catalog(write(tmp_path, "a.csv", text)).on_page(given)
+    assert (product and product.id) == found
+
+
 def test_products_named_in_a_sentence(shop):
     assert [p.id for p in shop.catalog.named_in("How much is the cordless 18v drill?")] == ["A1"]
     assert shop.catalog.named_in("Which drill do you suggest?") == []
@@ -789,3 +812,25 @@ def test_words_that_match_nothing_are_reported(shop):
 )
 def test_the_signs_of_the_search_language_count_for_nothing(shop, typed, understood):
     assert shop.catalog.search(typed) == shop.catalog.search(understood)
+
+
+@pytest.mark.parametrize(
+    "question, found",
+    [
+        ("Is this one quiet?", []),
+        ("Is this one electric?", []),
+        ("Is the Quiet One loud?", ["Quiet One electric grinder"]),
+        ("Is this one touch-sensitive?", []),
+        ("Is the One Touch opener loud?", ["One Touch opener"]),
+    ],
+    ids=[
+        "a pronoun",
+        "a pronoun before a word of the title",
+        "a name that ends with one",
+        "a pronoun before the word of a title that starts with one",
+        "a name that starts with one, by its other words",
+    ],
+)
+def test_one_of_this_one_is_not_the_name_of_a_product(tmp_path, question, found):
+    catalog = Catalog(write(tmp_path, "a.csv", "id,title\n1,Quiet One electric grinder\n2,One Touch opener\n"))
+    assert [p.title for p in catalog.named_in(question)] == found

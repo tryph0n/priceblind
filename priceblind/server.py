@@ -23,11 +23,11 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, StringConstraints, ValidationError
+from pydantic import BaseModel, BeforeValidator, StringConstraints, ValidationError
 from starlette.datastructures import Headers
 from starlette.requests import ClientDisconnect
 
-from priceblind.assistant import LOOK_UP, Conversation
+from priceblind.assistant import LOOK_UP, PAGE, Conversation
 from priceblind.shop import Shop
 
 HERE = Path(__file__).parent
@@ -35,6 +35,7 @@ MAX_CONVERSATIONS = 500
 MAX_QUESTIONS = 30  # per conversation
 MAX_MEMORY = 100_000  # characters per conversation: all of it is sent, and paid, again at each question
 MAX_LENGTH = 500  # characters per question
+MAX_ID = 100  # characters in the id of a product. Google takes 50 at most, but nothing checks it in a file
 MAX_BODY = 10_000  # bytes per request
 MAX_WAIT = 30  # seconds to send a request
 CLOSE = {"Connection": "close"}  # after a refusal: the rest of the request is not read
@@ -58,7 +59,7 @@ class App:
         self.today, self.questions_today = date.today(), 0
         self.lock = threading.Lock()  # for the conversations and the count of the day
 
-    def ask(self, question: str, conversation_id: str | None = None) -> dict[str, Any]:
+    def ask(self, question: str, conversation_id: str | None = None, product: str = "") -> dict[str, Any]:
         sorry = {
             "text": self.shop.labels["error"],
             "products": [],
@@ -80,7 +81,7 @@ class App:
         try:
             if is_full(conversation):
                 return sorry
-            answer = conversation.ask(question[:MAX_LENGTH])
+            answer = conversation.ask(question[:MAX_LENGTH], product)
             if self.demo:
                 answer["back_room"] = {
                     **back_room(conversation.messages),
@@ -126,16 +127,23 @@ def back_room(messages: list[dict[str, Any]]) -> dict[str, Any]:
     exchanges: list[dict[str, Any]] = []
     for message in messages[last_question:]:
         for call in message.get("tool_calls") or []:
-            author, function = "program" if call["id"] == LOOK_UP else "ai", call["function"]
+            author, function = "program" if call["id"] in (LOOK_UP, PAGE) else "ai", call["function"]
             exchanges.append({"from": author, "tool": function["name"], "arguments": function["arguments"]})
         if message["role"] == "tool":
             exchanges.append({"from": "program", "result": json.loads(message["content"])})
     return {"question": messages[last_question]["content"], "exchanges": exchanges}
 
 
+def product_id(sent: Any) -> str:
+    """The id that the page gives, or "": a mistake in the page must not cost the customer his answer."""
+    sent = sent.strip() if isinstance(sent, str) else ""
+    return sent if len(sent) <= MAX_ID else ""
+
+
 class Question(BaseModel):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
     conversation: str | None = None
+    product: Annotated[str, BeforeValidator(product_id)] = ""
 
 
 async def read_question(request: Request) -> Question:
@@ -171,7 +179,7 @@ def web_app(app: App) -> FastAPI:
 
     @web.post("/ask", dependencies=[Depends(refuse_other_sites)])
     def ask(asked: Annotated[Question, Depends(read_question)]) -> Response:
-        answer = app.ask(asked.question, asked.conversation)
+        answer = app.ask(asked.question, asked.conversation, asked.product)
         # json.dumps writes ASCII only: a model can cut an emoji in two, and half an emoji does not exist in UTF-8.
         return Response(json.dumps(answer), media_type="application/json")
 

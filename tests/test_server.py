@@ -131,6 +131,30 @@ def test_nonsense_is_refused(post, body):
     assert post(body)[0] == 400
 
 
+@pytest.mark.parametrize(
+    "sent, found",
+    [
+        ({"product": " A2 "}, True),
+        ({"product": "a" * 100}, True),
+        ({"product": "a" * 101}, False),
+        ({"product": "no such id"}, False),
+        ({"product": 42}, False),
+        ({"product": None}, False),
+        ({}, False),
+    ],
+    ids=["an id", "the longest", "too long", "unknown", "a number", "null", "an old chat box"],
+)
+def test_only_a_good_id_of_the_page_reaches_the_conversation_and_no_id_is_refused(open_shop, caplog, sent, found):
+    caplog.set_level("DEBUG", "priceblind")
+    rows = "".join(f"{i},Corded drill\n" for i in ("A2", "a" * 100, "a" * 101, "42"))
+    shop, model = open_shop(f"id,title\n{rows}"), ScriptedModel("Hello.")
+    app = App(shop, lambda: Conversation(shop, model))
+    response = TestClient(web_app(app)).post("/ask", json={"question": "Is this one heavy?", **sent})
+    assert (response.status_code, response.json()["text"]) == (200, "Hello.")
+    assert ("Corded drill" in model.sent[0]) == found
+    assert str(sent.get("product")).strip() not in model.sent[0] + caplog.text  # words of a stranger
+
+
 def test_a_request_that_is_too_long_is_refused(post):
     assert post({"question": "a" * 9000}, "Hi.")[0] == 200
     assert post({"question": "a" * 10_000}, "Hi.")[0] == 413

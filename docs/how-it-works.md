@@ -51,15 +51,47 @@ A question that names no subject ("And to Corsica?") goes on with the one before
 discounts. The program shows the carriers or your lines again, and removes what the AI says, unless it copies you, says
 that it does not know, asks a question, names a product with its reference, or only sends the customer to you or to what
 is below. "Please ask the shop." and "I do not know." stay, but "I do not know if we deliver there." does not when your
-shop has a line or a carrier on it. This ends when the customer names a product or when the AI finds one. A thank-you
-without a question or a figure, or "Are you a robot?", is answered as usual. When the AI calls its delivery tool and
-finds no product, the program takes any question for one on delivery, also a first question or a thank-you. The price is
-high: after a question on delivery, most right answers on another subject are lost, and nearly all of them when the AI
-calls its delivery tool. "Can I pay by card?" shows the carriers, and so does "Is it heavy?" if the AI does not look the
-product up again. The program does not know these subjects, and a lost answer is better than a false "yes" on delivery.
+shop has a line or a carrier on it. This ends when the customer names a product, or when the AI finds one. A
+thank-you without a question or a figure, or "Are you a robot?", is answered as usual. When the AI calls its delivery
+tool and finds no product, the program takes any question for one on delivery, also a first question or a thank-you. The
+price is high: after a question on delivery, most right answers on another subject are lost, and nearly all of them when
+the AI calls its delivery tool. "Can I pay by card?" shows the carriers, and so does "Is it heavy?" if the AI does not
+look the product up again. The program does not know these subjects, and a lost answer is better than a false "yes" on
+delivery.
 
 When a price matters to the answer, the program gives its conclusion and not the figures: *"Cheapest in Coffee
 beans: Old Port blend, beans 250 g"*, *"Each one, bought alone, is within the customer's budget"*.
+
+### The page of a product
+
+A customer who reads a product page asks "Is this one quiet?". When your page [gives the id of its
+product](setup.md#the-two-lines-of-your-page), the program looks this product up and gives it to the AI with the
+question, as `get_product` does: the description, the stock and the other versions, and no price.
+
+- **It is shown when the AI names it**, with its card, its price and its safety text. On the same page, "Do you
+  deliver?" gets the carriers and no card, and the price of this product does not count in the budget of a search.
+- **Its safety text does not need the AI to name it.** To "Is this one dangerous?", the AI writes "No, not at all." or
+  "It is 100% safe.": the program removes these words. When no word of the AI is left, the card of this product comes with
+  the safety text of the shop, and a sentence says that it is the text of the product of this page. The program does not
+  know what the question is about, so the text also comes when all the words on a colour or a price were removed.
+- **This text does not come** when the customer or the AI names a product (its own card is shown). Under a thank-you, or
+  when a search found other products, it comes only if the [safety check](#the-ai-gives-no-safety-advice) removed the
+  words. It never comes on delivery, returns, warranty or discounts. After a question on delivery, the customer then
+  reads only the carriers.
+- **A product that the customer names comes first**: its card is shown, and not the one of the page.
+- **The customer can change page.** The AI learns with each question which page it was asked on. The description and
+  the other versions come once in a conversation, then only the name and the stock. They come again when your catalogue
+  gives a new description, or a new stock of one of them.
+- **With an `item_group_id`, the page does not say which version the customer looks at.** The program takes the first one
+  in stock, or the first one when none is. The AI gets the stock of the others too, and is told to say which one it
+  speaks of.
+- The id can be anything, because a visitor can change it. It only chooses a product of your catalogue, which is public.
+  The AI never gets the id itself.
+
+To name the product of the page does not end the subject before it: the customer had it before his eyes all along. So
+after a question on delivery, the carriers come back under each answer until the customer names a product or the AI finds
+one, and a right "Yes." to "Is this one quiet?" is lost. A false "We cover Corsica as well for this drill." can pass, as
+without a page, but the carriers are shown with it.
 
 ## The program reads the answer before the customer does
 
@@ -119,6 +151,7 @@ safety texts and your own lines stay, with one of these sentences:
 
 | The answer shows | The customer reads |
 | --- | --- |
+| only the safety text of the [product of the page](#the-page-of-a-product), that nobody named | This assistant gives no safety advice. The safety text of the shop for the product of this page is below. |
 | a product with a safety text | This assistant gives no safety advice. The safety text of the shop is below, under its product. |
 | products without one, and the AI named at least one of them | This assistant gives no safety advice, and the shop gives no safety text for the products below. |
 | anything else | This assistant gives no safety advice. Name a product to read the safety text of the shop, if it gives one. |
@@ -255,6 +288,7 @@ Four problems mattered more than the engine:
 | The model does not answer, or not in time | "The assistant is not available right now", then your line `contact` |
 | The model answers, but its [safety check](#the-ai-gives-no-safety-advice) fails or comes too late | the products and the lines of the shop, without the words of the AI; the log gives the kind of error |
 | priceblind stops while a customer has the page open | the same message and the same line: the chat box got them with the page |
+| The page gives an id that is not in the catalogue | the same answers as on a page without an id |
 | priceblind is down when the page loads | your page without the chat box |
 | Someone asks thousands of questions | the same message, after `max_questions_per_day`, for everybody until the next day |
 | One customer asks more than 30 questions in the same conversation, or a very long one | the same message once, then a new conversation that remembers nothing |

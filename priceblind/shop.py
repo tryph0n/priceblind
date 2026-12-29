@@ -50,6 +50,9 @@ LABELS = {
         "discount": "This assistant cannot give a discount or a promo code.",
         "safety_is_below": "This assistant gives no safety advice."
         " The safety text of the shop is below, under its product.",
+        "safety_of_page": "This assistant gives no safety advice."
+        " The safety text of the shop for the product of this page is below.",
+        "text_of_page": "The safety text of the shop for the product of this page is below.",
         "no_safety_text": "This assistant gives no safety advice,"
         " and the shop gives no safety text for the products below.",
         "no_advice": "This assistant gives no safety advice."
@@ -101,6 +104,9 @@ LABELS = {
         "discount": "Cet assistant ne peut accorder ni remise ni code promo.",
         "safety_is_below": "Cet assistant ne donne pas de conseil de sécurité. Le texte de sécurité de la boutique est"
         " ci-dessous, sous le produit concerné.",
+        "safety_of_page": "Cet assistant ne donne pas de conseil de sécurité. Le texte de sécurité de la boutique pour"
+        " le produit de cette page est ci-dessous.",
+        "text_of_page": "Le texte de sécurité de la boutique pour le produit de cette page est ci-dessous.",
         "no_safety_text": "Cet assistant ne donne pas de conseil de sécurité, et la boutique ne donne aucun texte de"
         " sécurité pour les produits ci-dessous.",
         "no_advice": "Cet assistant ne donne pas de conseil de sécurité. Nommez un produit pour lire le texte de"

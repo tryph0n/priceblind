@@ -864,6 +864,106 @@ def test_references_stay_the_same_between_questions(shop):
     assert first["products"][0]["id"] == second["products"][0]["id"] == "A2"
 
 
+def results(conversation):
+    return [json.loads(message["content"]) for message in conversation.messages if message["role"] == "tool"]
+
+
+def test_this_one_is_the_product_of_the_page(shop):
+    """The AI gets its description, so a figure of it has a source. Its card comes when the AI names it."""
+    conversation = Conversation(shop, ScriptedModel("It weighs 2 kg [P1]."))
+    answer = conversation.ask("Is this one heavy?", "A2")
+    [page] = results(conversation)
+    assert (page["product"]["name"], page["product"]["description"]) == ("Corded drill", "600 W, 2 kg")
+    assert answer["text"] == "It weighs 2 kg." and [card["id"] for card in answer["products"]] == ["A2"]
+
+
+def test_the_ai_learns_at_each_question_which_page_the_customer_reads(shop):
+    conversation = Conversation(shop, ScriptedModel("Yes.", "Yes.", "Yes.", "Yes."))
+    for question, page in (("Is this one quiet?", "A2"), ("And this one?", "A3"), ("And this one?", "A2"), ("Ok?", "")):
+        conversation.ask(question, page)
+    pages = [result["product"] for result in results(conversation)]
+    assert [(page["name"], page["availability"]) for page in pages] == [
+        ("Corded drill", "in_stock"),
+        ("Old drill", "out_of_stock"),
+        ("Corded drill", "in_stock"),
+    ]
+    assert [page.get("description") for page in pages] == ["600 W, 2 kg", "400 W", None]  # each is paid once
+
+
+def test_the_ai_reads_the_page_again_when_the_catalogue_changes(tmp_path):
+    wool = CATALOG.replace('Red gloves,"Leather"', 'Red gloves,"Wool"')
+    shop = shop_in(tmp_path, CATALOG)
+    conversation = Conversation(shop, ScriptedModel("Yes.", "Yes.", "Yes."))
+    for day, catalog in enumerate([CATALOG, wool, wool.replace("out_of_stock,gloves", "in_stock,gloves")], 1):
+        (tmp_path / "catalog.csv").write_text(catalog, encoding="utf-8")
+        os.utime(tmp_path / "catalog.csv", (day, day))
+        conversation.ask("Is this one warm?", "A5")
+    pages = [(page["product"]["description"], page["other_versions"]) for page in results(conversation)]
+    assert pages == [
+        ("Leather", [{"name": "Blue gloves", "availability": "out_of_stock"}]),
+        ("Wool", [{"name": "Blue gloves", "availability": "out_of_stock"}]),
+        ("Wool", [{"name": "Blue gloves", "availability": "in_stock"}]),
+    ]
+
+
+def test_the_ai_gets_the_stock_of_each_version_of_the_page(shop):
+    conversation = Conversation(shop, ScriptedModel("Yes."))
+    conversation.ask("Is this one warm?", "gloves")
+    [page] = results(conversation)
+    assert (page["product"]["name"], page["product"]["availability"]) == ("Red gloves", "in_stock")
+    assert page["other_versions"] == [{"name": "Blue gloves", "availability": "out_of_stock"}]
+
+
+def test_the_product_that_the_customer_names_wins_over_the_one_of_the_page(shop):
+    answer = Conversation(shop, ScriptedModel("Yes.")).ask("Is the corded drill quiet?", "A1")
+    assert [card["id"] for card in answer["products"]] == ["A2"]
+
+
+@pytest.mark.parametrize(
+    "question, words, text, cards, carriers",
+    [
+        ("And to Corsica?", "We cover Corsica as well.", "Here is what I found.", [], True),
+        (
+            "And to Corsica?",
+            "We cover Corsica as well. The drill [P1] is in stock.",
+            "The drill is in stock.",
+            ["A2"],
+            True,
+        ),
+        ("Thanks!", "Enjoy the drill [P1].", "Enjoy the drill.", ["A2"], False),
+        ("Is this one quiet?", "Yes, the drill [P1] is quiet.", "Yes, the drill is quiet.", ["A2"], True),
+    ],
+    ids=[
+        "a rule",
+        "a rule beside a sentence on the product",
+        "a thank-you",
+        "only the product",
+    ],
+)
+def test_the_page_does_not_end_a_question_on_a_rule(shop, question, words, text, cards, carriers):
+    """After a question on delivery. The last answer says that the talk is still about it."""
+    conversation = Conversation(shop, ScriptedModel("See below.", words, "We cover Guadeloupe as well."))
+    first, answer, last = [conversation.ask(asked, "A2") for asked in ("Do you deliver?", question, "And Guadeloupe?")]
+    assert first["products"] == [] and first["delivery"]
+    assert (answer["text"], [card["id"] for card in answer["products"]]) == (text, cards)
+    assert bool(answer["delivery"]) == carriers
+    assert last["text"] == "Here is what I found." and last["delivery"]
+
+
+def test_the_price_of_the_page_does_not_count_in_the_budget_of_a_search(shop):
+    search = ("search_products", {"words": "drill", "max_price": 100})
+    conversation = Conversation(shop, ScriptedModel(search, "Both are within your budget."))
+    assert conversation.ask("Another drill, 100 € at most?", "A1")["text"] == "Both are within your budget."
+
+
+def test_a_page_whose_question_failed_is_described_again(shop):
+    conversation = Conversation(shop, ScriptedModel(ConnectionError(), "Yes."))
+    with pytest.raises(ConnectionError):
+        conversation.ask("Is this one heavy?", "A2")
+    conversation.ask("Is this one heavy?", "A2")
+    assert [result["product"]["description"] for result in results(conversation)] == ["600 W, 2 kg"]
+
+
 def test_a_failed_question_leaves_no_trace(shop):
     """The next answer cannot talk about a product that the AI no longer knows."""
     conversation = Conversation(shop, ScriptedModel(("search_products", {"words": "drill"})))

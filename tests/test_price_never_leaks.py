@@ -41,6 +41,16 @@ def test_no_price_in_anything_sent_to_the_ai(talk, steps):
         assert secret not in sent and secret.replace(".", ",") not in sent, secret
 
 
+def test_no_price_of_the_product_of_the_page_in_anything_sent_to_the_ai(shop):
+    model = ScriptedModel("Yes [P1].", "Yes [P2].", "Yes [P1].")
+    conversation = Conversation(shop, model)
+    for page in ("A1", "gloves", "A1"):
+        conversation.ask("Is this one good?", page)
+    sent = "\n".join(model.sent + model.checks)
+    assert "Cordless drill 18V" in sent and "Red gloves" in sent
+    assert [secret for secret in [*SECRETS, "211"] if secret in sent or secret.replace(".", ",") in sent] == []
+
+
 @pytest.mark.parametrize(
     "written",
     ["1264.83", "1264,83", "1259.90", "1 264,83", "1,264.83"],

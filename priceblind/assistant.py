@@ -73,10 +73,19 @@ About the shop:
 RESULTS = 6
 MAX_STEPS = 6
 LOOK_UP = "shoplook1"  # marks the search made by the program itself
+PAGE = "shoppage1"  # marks the product of the page, given by the program itself
 NAMED = (
     "Found in the catalogue: products whose name looks like the question."
     " If the customer wants something else, search for it."
 )
+# True of one question, not of the talk: it stays true when the next question comes from another page.
+ON_PAGE = (
+    'The customer asks this question on the page of this product: words like "this one" mean it, unless the customer'
+    " names another. If you speak of it, write its reference: only then does the website show it with its price."
+    " If the question is on something else, do not speak of it."
+)
+SEEN_BEFORE = "Its description is in a result above."
+VERSIONS = "This page may show its other versions too. Each has its own availability: say which one you speak of."
 
 
 def tool(name: str, description: str, properties: dict[str, Any], required: Sequence[str] = ()) -> dict[str, Any]:
@@ -150,6 +159,8 @@ class Turn:
 
     end: float  # when it is too late to answer, see `llm.deadline`
     products: list[Product] = field(default_factory=list)
+    is_named: bool = False  # the customer named a product
+    page: Product | None = None  # the one of the page. `finish` says when it is shown
     searches: list[dict[str, Any]] = field(default_factory=list)
     delivery: bool = False  # the AI used its delivery tool
     contact: bool = False  # the AI used its contact tool
@@ -177,6 +188,7 @@ class Conversation:
         self.shop, self.ask_model = shop, ask
         self.tools = [*TOOLS, GET_CONTACT] if shop.contact else TOOLS
         self.references: dict[str, str] = {}  # "P1" -> product id
+        self.pages: dict[str, dict[str, Any]] = {}  # product id -> all that the AI read of it for a page
         self.topic: set[str] = set()  # the rules that the talk is about: {"delivery"}
         self.asked: set[str] = set()  # those that the last question is about: none for "Thank you!"
         # What the AI wrote for the last question: each sentence, and why it was removed, or None. Never for a customer.
@@ -190,24 +202,31 @@ class Conversation:
         self.questions: list[str] = []  # as the customer wrote them, without phone numbers and e-mails
         self.told: set[Decimal] = set()  # the prices that the program wrote in its sentences. Never for the AI
 
-    def ask(self, question: str) -> dict[str, Any]:
+    def ask(self, question: str, product: str = "") -> dict[str, Any]:
         """Answer one question with a dictionary ready to be displayed: a customer may read all that it holds.
 
         `checked` then gives the sentences of the AI, those that were removed too.
+
+        Args:
+            question: The words of the customer.
+            product: The `id` or the `item_group_id` of the product whose page the customer reads. An unknown one counts
+                as none: the catalogue can be older than the page.
         """
-        before, asked, references = len(self.messages), len(self.questions), dict(self.references)
+        before, asked = len(self.messages), len(self.questions)
+        references, pages = dict(self.references), dict(self.pages)
         self.checked, self.safety_check = [], []
         try:
-            return self._answer(question)
+            return self._answer(question, product)
         except Exception:  # forget this question only: the customer can ask it again and go on
             del self.messages[before:], self.questions[asked:]
-            self.references = references
+            self.references, self.pages = references, pages
             raise
 
-    def _answer(self, question: str) -> dict[str, Any]:
+    def _answer(self, question: str, product: str) -> dict[str, Any]:
         started, turn = time.time(), Turn(llm.deadline(self.shop.model))
         self.questions.append(hide_personal(question))
         self.messages.append({"role": "user", "content": hide_told(self.questions[-1], self.told)})
+        self.look_up_page(product, turn)
         self.look_up_named_products(question, turn)
         text = ""
         for _ in range(MAX_STEPS):
@@ -237,18 +256,43 @@ class Conversation:
         return message
 
     def look_up_named_products(self, question: str, turn: Turn) -> None:
-        """Save the AI a search when the customer names a product. It looks like a tool call: any model understands."""
+        """Save the AI a search when the customer names a product."""
         named = self.shop.catalog.named_in(question)
         if not named:
             return
         turn.products += named
-        words = {"words": hide_amounts(named[0].title)}
-        call = {"name": "search_products", "arguments": json.dumps(words, ensure_ascii=False)}
+        turn.is_named = True
         facts = " ".join([NAMED, *self.nothing_was_excluded()])
         result = {"facts": facts, "products": self.for_ai(named, 300)}
+        self.add_look_up(LOOK_UP, "search_products", {"words": hide_amounts(named[0].title)}, result)
+
+    def look_up_page(self, product_id: str, turn: Turn) -> None:
+        """Tell the AI which product the customer has before his eyes, at each question: he can change page.
+
+        The id comes from outside, so the AI gets our reference and never the id. The description and the
+        versions come once, and again when the catalogue changes one of them or a stock.
+        """
+        turn.page = product = self.shop.catalog.on_page(product_id)
+        if not product:
+            return
+        reference, facts = self.reference(product), [ON_PAGE]
+        result = self.with_versions(product)
+        if self.pages.get(product.id) == result:
+            facts.append(SEEN_BEFORE)
+            seen = result["product"]
+            result = {"product": {key: seen[key] for key in ("reference", "name", "availability")}}
+        else:
+            self.pages[product.id] = result
+            if result["other_versions"]:
+                facts.append(VERSIONS)
+        self.add_look_up(PAGE, "get_product", {"reference": reference}, {"facts": " ".join(facts), **result})
+
+    def add_look_up(self, call_id: str, name: str, arguments: dict[str, str], result: dict[str, Any]) -> None:
+        """What the program finds before the AI asks for it. It looks like a tool call: any model understands."""
+        call = {"name": name, "arguments": json.dumps(arguments, ensure_ascii=False)}
         self.messages += [
-            {"role": "assistant", "content": "", "tool_calls": [{"id": LOOK_UP, "type": "function", "function": call}]},
-            {"role": "tool", "tool_call_id": LOOK_UP, "content": json.dumps(result, ensure_ascii=False)},
+            {"role": "assistant", "content": "", "tool_calls": [{"id": call_id, "type": "function", "function": call}]},
+            {"role": "tool", "tool_call_id": call_id, "content": json.dumps(result, ensure_ascii=False)},
         ]
 
     # --- Tools: the AI gets these results, and nothing else ---
@@ -399,6 +443,9 @@ class Conversation:
     def details(self, turn: Turn, reference: str) -> dict[str, Any]:
         product = self.find(reference)
         turn.products.append(product)
+        return self.with_versions(product)
+
+    def with_versions(self, product: Product) -> dict[str, Any]:
         variants = [
             {"name": hide_amounts(other.title), "availability": other.availability}
             for other in self.shop.catalog.variants(product)
@@ -486,15 +533,21 @@ class Conversation:
             for message in self.messages
             if message["role"] == "tool" and not message["content"].startswith('"error')
         )
+        turn.cited = cited = [
+            self.references[reference] for reference in re.findall(r"\bP\d+\b", text) if reference in self.references
+        ]
+        page_named = {turn.page.id} & set(cited) if turn.page else set()
         ranked = {
             reference: turn.order[product_id]
             for reference, product_id in self.references.items()
             if product_id in turn.order
         }
         affordable = [reference for reference, product_id in self.references.items() if product_id in turn.affordable]
-        all_affordable = bool(turn.affordable) and turn.affordable >= {product.id for product in turn.products}
+        spoken_of = {product.id for product in turn.products} | page_named
+        all_affordable = bool(turn.affordable) and turn.affordable >= spoken_of
         before, named, question = self.topic, self.subjects_of_question(turn), self.questions[-1]
         # "And to Corsica?" goes on with the subject before it, even if the AI searches for "Corsica" and finds nothing.
+        # The AI can name the product of the page: the customer had it before his eyes all along, so nothing ends.
         if named or turn.products:
             self.topic = named
         aside = THANKS.fullmatch(question) or ON_THE_ASSISTANT.search(question)
@@ -513,11 +566,6 @@ class Conversation:
         ).check(text)
         if turn.contact:  # "How do I reach you?" after a question on delivery does not ask for the carriers again
             self.asked = named
-        # The products are shown even if the sentence about them is removed: the card says the price.
-        cited = [
-            self.references[reference] for reference in re.findall(r"\bP\d+\b", text) if reference in self.references
-        ]
-        turn.cited = cited
         # Before the program adds its own lines: a line of the shop that goes with the words of the AI is then added.
         advice_is_possible = self.check_safety([said for said, why in checked if not why], turn)
         checked = [(said, why or advice_is_possible) for said, why in checked]
@@ -527,6 +575,7 @@ class Conversation:
         info = self.own_lines(checked, named, spoken)
         delivery = self.shop.delivery if "delivery" in spoken else []
         totalled = [product.id for product in turn.totalled]
+        # The products are shown even if the sentence about them is removed: the card says the price.
         ids = [*turn.order, *totalled, *cited] or [product.id for product in turn.products][:3]
         written = [said for said, why in checked if not why] + info
         contact = "" if is_written(self.shop.contact, written) else self.shop.contact
@@ -536,19 +585,29 @@ class Conversation:
         ]
         kept = [said for said, why in checked if not why]
         text = " ".join(kept).replace("\n ", "\n").strip()
+        has_answer = kept or self.asked or self.own_answers(checked, named, True)  # "Can I have it cheaper?"
+        page = None if has_answer else self.page_to_read(turn, bool(ids), bool(advice_is_possible))
+        if page:
+            ids.append(page.id)
         # The catalogue may have been replaced since the search: read the products again, so that all prices agree.
         products = self.shop.catalog.products
         shown = [products[i] for i in dict.fromkeys(ids) if i in products]
         cards = [self.card(product, turn) for product in shown]
         total = self.shop.total_label([products[i] for i in totalled]) if all(i in products for i in totalled) else ""
         price = "" if total or len(cards) != 1 else self.price_answer(shown[0], cards[0])
-        no_advice = self.no_advice(shown, cited) if advice_is_possible else ""
-        something_left = bool(text or info or delivery or price or no_advice)
-        own_answers = self.own_answers(checked, named, something_left)
-        text = "\n".join(filter(None, [text, *own_answers, no_advice]))
+        only_page = page and [page.id] == [product.id for product in shown if product.safety_texts]
         something_shown = bool(info or delivery or other_is_shown)
+        on_safety = ""
+        if advice_is_possible:
+            on_safety = self.shop.labels["safety_of_page"] if only_page else self.no_advice(shown, cited)
+        elif only_page:  # the question can be on anything: "Is it blue?"
+            is_found = something_shown or not turn.searches
+            on_safety = f"{self.shop.labels['found' if is_found else 'nothing']} {self.shop.labels['text_of_page']}"
+        something_left = bool(text or info or delivery or price or on_safety)
+        own_answers = self.own_answers(checked, named, something_left)
+        text = "\n".join(filter(None, [text, *own_answers, on_safety]))
         is_stuck = self.is_stuck(turn, kept, shown, something_shown, own_answers, price)
-        needs_contact = turn.contact or is_stuck or bool(no_advice)
+        needs_contact = turn.contact or is_stuck or bool(on_safety)
         # Without the sentence on the price: the AI reads this with the next question.
         self.messages.append({"role": "assistant", "content": text or "(removed)"})
         return {
@@ -585,6 +644,20 @@ class Conversation:
         self.safety_check = [*self.safety_check, {"role": "assistant", "content": reply}]
         is_clear = advice.finds_none(reply) and not message.get("is_cut")
         return None if is_clear else "possible safety advice"
+
+    def page_to_read(self, turn: Turn, others: bool, is_unsafe: bool) -> Product | None:
+        """The product of the page, if the customer must read its safety text when no word of the AI is left.
+
+        "Is this one dangerous?": the shop has an answer, whichever check removed the words, and even if the AI did not
+        name the product. Never when the customer or the AI named one: its card is shown.
+
+        others: the program shows products that a search found.
+        is_unsafe: the safety check removed the words, so the question is on a danger or close to one. Else it can be on
+            the products found, or a thank-you, and this text would be out of place.
+        """
+        if not (turn.page and turn.page.safety_texts) or turn.is_named or turn.totalled or turn.cited:
+            return None
+        return turn.page if is_unsafe or not (others or THANKS.fullmatch(self.questions[-1])) else None
 
     def no_advice(self, shown: list[Product], cited: list[str]) -> str:
         """The sentence in place of the words of the AI. It never says that there is no danger, nor what to do."""

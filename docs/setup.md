@@ -436,6 +436,103 @@ Keep `async`: without it, your page waits for the assistant's server, also when 
 fills the width of its container and is at least 384 pixels high. It takes the font of your page. The other
 styles of your theme do not leak into it, nor its styles into your page.
 
+On the page of a product, add the id of this product, so that "Is this one quiet?" gets an answer:
+
+```html
+<div id="priceblind" data-product="42"></div>
+```
+
+- The id is the `id` of your catalogue file, or its `item_group_id` when one page shows all the versions. Prefer the `id`
+  when the page knows which version the customer looks at: with the `item_group_id`, the assistant starts from the first
+  version in stock, or the first one when none is.
+- Your page template writes it, not you by hand: `data-product` must change with the page. It is optional, and an id that
+  is not in your catalogue, or is longer than 100 characters, changes nothing. The customer gets no error, and neither
+  do you: ask "What is this product?" on one page to check it.
+- With each question, the box sends your server the question, the number of the conversation and this id. It sends no
+  address, title or text of the page. The browser adds its own headers, as to any request: the box asks it to give the
+  address of your site there, and not the one of the page.
+
+[What the assistant does with it](how-it-works.md#the-page-of-a-product).
+
+### PrestaShop or WordPress
+
+One small file puts the two lines above under the footer of each page, with the id on the page of a product only. It is
+not in your theme, so an update of the theme does not remove it. Write your own address in place of
+`assistant.your-shop.com`, and do not paste the two lines as well. To create the file, use the file manager of your
+host, or FTP.
+
+**PrestaShop 8.2 or later:** create the file `modules/priceblind/priceblind.php`. Then open the Module Manager of your
+back office, look for `priceblind` and install it.
+
+```php
+<?php
+if (!defined('_PS_VERSION_')) {
+    exit;
+}
+
+class Priceblind extends Module
+{
+    public function __construct()
+    {
+        $this->name = 'priceblind';
+        $this->version = '1.0.0';
+        $this->author = 'Your shop';
+        $this->ps_versions_compliancy = ['min' => '8.2.0', 'max' => _PS_VERSION_];
+        parent::__construct();
+        $this->displayName = 'priceblind';
+        $this->description = 'Shows the shop assistant.';
+    }
+
+    public function install()
+    {
+        return parent::install() && $this->registerHook('displayBeforeBodyClosingTag');
+    }
+
+    public function hookDisplayBeforeBodyClosingTag()
+    {
+        $onProduct = $this->context->controller instanceof ProductController;
+        $id = $onProduct ? sprintf(' data-product="%d"', Tools::getValue('id_product')) : '';
+
+        // Not registerJavascript: with a media server and no script cache, PrestaShop drops a script of another site.
+        return '<div id="priceblind"' . $id . '></div>
+            <script async src="https://assistant.your-shop.com/chat.js"></script>';
+    }
+}
+```
+
+**WordPress with WooCommerce:** create the file `wp-content/plugins/priceblind.php`, then activate `priceblind` in the
+list of your plugins. It also works with a block theme, which has no `footer.php`.
+
+```php
+<?php
+/**
+ * Plugin Name: priceblind
+ */
+defined( 'ABSPATH' ) || exit;
+
+add_action( 'wp_enqueue_scripts', function () {
+	$args = array( 'strategy' => 'async', 'in_footer' => true );
+	wp_enqueue_script( 'priceblind', 'https://assistant.your-shop.com/chat.js', array(), null, $args );
+} );
+
+add_action( 'wp_footer', function () {
+	$on_product = function_exists( 'is_product' ) && is_product();
+	$id         = $on_product ? sprintf( ' data-product="%d"', get_queried_object_id() ) : '';
+
+	echo '<div id="priceblind"' . $id . '></div>';
+} );
+```
+
+- The id is the number of the product in your shop, as in the [two SQL files](#prestashop-or-woocommerce-without-a-feed).
+  It stays the same when the customer chooses a size or a colour. If your catalogue comes from a feed, look in it first:
+  the `id` or the `item_group_id` must be this number alone. If it is `shop_42`, write `shop_%d` in place of
+  `%d` in the file. Then ask "What is this product?" on one page. If the assistant does not describe this product,
+  the id is wrong: no error says it.
+- If your shop keeps ready-made pages in a cache, empty it once after this change.
+- Tried on 28 December 2026 on test shops: PrestaShop 9.2.2 (themes Hummingbird and Classic) and 8.2.9 (Classic),
+  WordPress 7.2.0 with WooCommerce 11.4.1 (themes Ipsum and Storefront). Not tried: several shops or
+  several languages in one installation, and page builders.
+
 ### From your own back end
 
 For a site with its own Python back end, skip the server and call the assistant directly:
@@ -471,9 +568,12 @@ The limits (questions per day, length, number of conversations) belong to `serve
 add. So is the sentence that says it is an AI: show `shop.labels["notice"]` before the
 first question.
 
-The `id` is the one of your catalogue. If you already have a product card in your templates, use the `id` and
-draw your own card: the price then comes straight from your shop, with no delay at all. `answer["text"]` can also
-hold the price of the product, from the catalogue file: when this file is late, the two differ.
+On the page of a product, give its `id` or its `item_group_id` too:
+`conversation.ask("Is this one quiet?", product="42")`.
+
+The `id` of a product in the answer is the one of your catalogue. If you already have a product card in your templates,
+use the `id` and draw your own card: the price then comes straight from your shop, with no delay at all.
+`answer["text"]` can also hold the price of the product, from the catalogue file: when this file is late, the two differ.
 
 Draw the `safety_texts` of each product too, whole and next to it: `kind` is the heading, or "", and `text` the
 words of your file. Write them as text, not as HTML. `versions_in_stock` is a ready sentence for a product that is sold
@@ -528,6 +628,9 @@ This is not legal advice.
   code of 13 digits (EAN, ISBN), which looks like a card number: the program then finds the product only when its name
   holds this number and the question holds another word of the name. Mention the assistant and your model provider in
   your privacy policy.
+- With `data-product`, your server also learns on which product page each question is asked. The model provider gets the
+  name, the category, the description and the stock of this product with the question, the name and the stock of its
+  other versions, and not its id. Your `log` holds the products shown, and not the page.
 - Mistral may train its models on these questions, with its free plan and with the paid one, until you opt out
   ([by plan](https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models),
   [how to opt out](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training)).

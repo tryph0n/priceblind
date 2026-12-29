@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
+from conftest import ScriptedModel
 
 from priceblind.assistant import Conversation
 from priceblind.cli import DEMO, check, main, tokens_per_question
@@ -51,3 +52,11 @@ def test_a_missing_catalogue_is_said_in_plain_words(tmp_path, monkeypatch):
     monkeypatch.setattr("sys.argv", ["priceblind", "check", str(tmp_path / "shop.toml")])
     with pytest.raises(SystemExit, match=r"^\S*catalog.csv does not exist. Put the file there"):
         main()
+
+
+def test_this_one_on_a_demo_page_does_not_show_the_card_of_the_quiet_one():
+    """The question of the docs, on the page of another grinder, with an answer that holds no reference."""
+    shop = Shop(DEMO)
+    answer = Conversation(shop, ScriptedModel("Yes, it is quiet.")).ask("Is this one quiet?", "106")
+    assert answer["text"] == "Yes, it is quiet."
+    assert [card["title"] for card in answer["products"]] == []
