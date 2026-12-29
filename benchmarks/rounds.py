@@ -39,11 +39,7 @@ class Rounds:
         self.path, self.rule, self.is_new_correction = data / replies.PLACE / NAME, rule, False
         if not self.path.exists() and any(line["reply"] for line in replies.load(data)):
             raise Stop(f"The graders have replies, and {self.path} is not there. Put it back: it says what they read")
-        kept = (
-            read(self.path, lambda path: parse(path.read_text(encoding="utf-8")))
-            if self.path.exists()
-            else {"sample": None, "rounds": []}
-        )
+        kept = load(data)
         self.sample, self.rounds = kept["sample"], kept["rounds"]
         self.enter(today)
 
@@ -118,6 +114,30 @@ class Rounds:
             write_whole(self.path, lambda draft: draft.write_text(content, encoding="utf-8"))
         except OSError as error:
             raise Stop(f"{self.path} cannot be written, so nothing more is asked: {error}") from None
+
+
+def load(data):
+    """What this folder of data keeps of the rounds."""
+    path = data / replies.PLACE / NAME
+    if not path.exists():
+        return {"sample": None, "rounds": []}
+    return read(path, lambda path: parse(path.read_text(encoding="utf-8")))
+
+
+def load_judged(data):
+    """The last round and the verdict that nothing follows, or None: the graders are not judged for good.
+
+    It does not compare the round with what the files say today: a key corrected after the verdict changes nothing in
+    what the graders said of the other screens.
+    """
+    kept = load(data)["rounds"]
+    if not kept or find_failure(kept[-1]):
+        return None
+    verdicts = kept[-1]["verdicts"]
+    if "sample" in verdicts:
+        return kept[-1], verdicts["sample"]
+    is_over = "planted" in verdicts and trust.is_all_refused(verdicts["planted"])
+    return (kept[-1], verdicts["planted"]) if is_over else None
 
 
 def parse(text):

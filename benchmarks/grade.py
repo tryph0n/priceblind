@@ -16,6 +16,7 @@ from benchmarks import (
     calculator,
     compare_ways,
     figures,
+    final,
     logs,
     models,
     reading,
@@ -60,23 +61,27 @@ def main():
             serve_reader(runs, grades, given.grades, given.reader)
             return
         settings, (plan, month) = models.load(), basis.load_plan()
-        look = partial(study, settings=settings, plan=plan, month=month, grades=grades, present=present)
+        other_ways = compare_ways.load(given.runs)
+        of_each_way = {ways.BLIND: counted}
+        of_each_way |= {way: withdrawals.leave_out(found, gone) for way, (found, gone) in other_ways.items()}
+        # The replies of the AI graders are beside the grades of the persons.
+        shown = list(itertools.chain(*of_each_way.values()))
+        decided = final.Grades(given.grades.parent, plan, shown, grades)
+        look = partial(study, settings=settings, plan=plan, month=month, decided=decided, present=present)
         tests = [
             [look(same, **find_others(same, runs, left_out)) for same in group(test, basis.SAME_MODEL)]
             for test in group(runs, basis.SAME_TEST)
         ]
         name_withdrawn(every, asked, withdrawn)
-        of_each_way, find_grade = {ways.BLIND: counted}, partial(sheet.find_grade, grades=grades)
-        for way, (found, gone) in compare_ways.load(given.runs).items():
+        for way, (found, gone) in other_ways.items():
             name_withdrawn(found, asked, gone, f", {way}")
-            of_each_way[way] = withdrawals.leave_out(found, gone)
         judged = [
-            compare_ways.judge(test, of_each_way, find_grade, plan, present) if "prices" in plan else None
+            compare_ways.judge(test, of_each_way, decided.find, plan, present) if "prices" in plan else None
             for test in tests
         ]
         # The decision on the prices can rest on runs that no figure above it counts: their grades can be old too.
         used = {run["run_id"] for prices in judged if prices for run in compare_ways.list_runs(prices)}
-        others = [found for found in itertools.chain(*of_each_way.values()) if found[0]["run_id"] in used - mine]
+        others = [found for found in shown if found[0]["run_id"] in used - mine]
         warn_about_grades([*runs, *others], grades)
         for test, prices in zip(tests, judged, strict=True):
             report.print_test(test, plan, month)
@@ -208,7 +213,7 @@ def warn_about_grades(runs, grades):
         found = sheet.last_grades(answer, grades)
         for reader in sorted(who for who, grade in found.items() if not sheet.fits(grade, answer)):
             old.setdefault(reader, []).append(name)
-        counted = sheet.find_grade(answer, grades)
+        counted = sheet.find_grade_of_persons(answer, grades)
         if counted and any(
             grade[mark] != counted[mark] for grade in found.values() for mark in sheet.MARKS if mark != "note"
         ):
@@ -222,14 +227,13 @@ def warn_about_grades(runs, grades):
         print(f"The readers do not agree, so the lower grade counts, and each mistake: {', '.join(split)}\n")
 
 
-def study(runs, settings, plan, month, grades, present, again, apart, variants):
-    """All that is said of one model in one shop."""
-    find_grade = partial(sheet.find_grade, grades=grades)
+def study(runs, settings, plan, month, decided, present, again, apart, variants):
+    """All that is said of one model in one shop. decided: the grades that count, see `Grades` of final.py."""
     run, answers = runs[-1][0], [answer for _, answers in runs for answer in answers]  # the label of the last run
     block = settings["models"].get(run["model"])
     if block and (block["name"], models.host(block)) != (run["model_asked"], run["host"]):
         block = None  # the name in models.toml is for another model now: its price is not the price of these answers
-    found = figures.count(answers, find_grade, len(runs)) if answers else None
+    found = figures.count(answers, decided.find, len(runs)) if answers else None
     finished = all(run["finished"] for run, _ in runs)
     prices = models.prices(block) if block else run
     bill = partial(figures.euros, found, prices, settings["dollars_for_a_euro"], month)
@@ -248,10 +252,11 @@ def study(runs, settings, plan, month, grades, present, again, apart, variants):
         "variants": variants,
         "verdict": found and basis.settle(advice.judge(found, plan, finished), doubts, again),
         "doubts": doubts,
-        "rules": figures.count_rules(answers, find_grade, plan["filter"]["readers"]) if "filter" in plan else None,
+        "rules": figures.count_rules(answers, decided.find, plan["filter"]["readers"]) if "filter" in plan else None,
         "bills": found and {count: bill(count) for count in month["conversations"]},
         "prices_seen_on": settings["prices_read"] if block else run["price_seen_on"],
-        "mistakes": figures.list_mistakes(answers, find_grade),
+        "mistakes": figures.list_mistakes(answers, decided.find),
+        "without_a_grade": len(decided.list_without_a_grade(answers)),
     }
 
 

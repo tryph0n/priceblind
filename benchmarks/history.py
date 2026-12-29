@@ -12,7 +12,7 @@ import os
 
 import duckdb
 
-from benchmarks import figures, logs, schema, sheet, shops, withdrawals
+from benchmarks import basis, figures, final, logs, schema, sheet, shops, withdrawals
 from benchmarks.stop import Stop, whole_path
 
 TABLES = ("runs", "answers", "grades")
@@ -35,7 +35,7 @@ def main():
         if left := sorted({run["shop_id"] for run, _ in runs} - present.keys()):
             print(f"The keys are those of the day of each run, without --shops and the folder, for: {', '.join(left)}")
         withdrawn = withdrawals.load(folder, runs)
-        tables = write_tables(given.data / "tables", runs, withdrawn, sheet.read_sessions(given.data / "grades"))
+        tables = write_tables(given.data, runs, withdrawn)
         print(f"{', '.join(f'{len(table.rows)} {table.name}' for table in tables)} in {given.data / 'tables'}")
     except Stop as problem:
         raise SystemExit(str(problem)) from None
@@ -65,22 +65,23 @@ def find_place(folder, runs, run_id):
     return folder, runs
 
 
-def write_tables(folder, runs, withdrawn, sessions):
-    """Make the three files from these rows only. The old ones stay, whole, until the new ones are all written.
+def write_tables(data, runs, withdrawn):
+    """Make the three files from these runs. The old ones stay, whole, until the new ones are all written.
 
-    withdrawn: from `load` of withdrawals.py. sessions: from `read_sessions` of sheet.py. They also hold the grades of
-    the other ways to give the prices, which are in no table.
+    data: the folder with the grades. They also hold those of the other ways to give the prices, which are in no table.
+    withdrawn: from `load` of withdrawals.py.
     """
-    loaded = schema.load()
+    folder, sessions, loaded = data / "tables", sheet.read_sessions(data / "grades"), schema.load()
     tables = of_runs, of_answers, of_grades = [schema.Table(name, loaded) for name in TABLES]
     for path, lines in sessions.items():
         for line in lines:
             of_grades.add(line | {"harm": sheet.harms_of(line)}, path)
-    grades = sheet.by_screen(sheet.sort(sessions))
+    said, counted = sheet.by_screen(sheet.sort(sessions)), withdrawals.leave_out(runs, withdrawn)
+    grades = final.Grades(data, basis.load_plan()[0], counted, said)
     for run, answers in runs:
         of_runs.add(run | {"mark": logs.mark(run)} | withdrawn.get(run["run_id"], {}), run["log_file"])
         for answer in answers:
-            of_answers.add(describe(answer, sheet.find_grade(answer, grades)), run["log_file"])
+            of_answers.add(describe(answer, grades.find(answer)), run["log_file"])
     screens = {row["screen_sha256"] for row in of_answers.rows}
     of_grades.rows = [row for row in of_grades.rows if row["screen_sha256"] in screens]
     folder.mkdir(parents=True, exist_ok=True)

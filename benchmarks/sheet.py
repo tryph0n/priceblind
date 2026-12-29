@@ -299,8 +299,8 @@ def fits(grade, answer):
     return (grade["question_key"], grade["rule_sha256"]) == (answer["question_key"], hash_rule())
 
 
-def find_grade(answer, grades):
-    """The grade that counts, or None: each reader of this screen must have judged it for the key and the rule of today.
+def find_grade_of_persons(answer, grades):
+    """The one grade of all its readers, or None: each of them must have judged it for the key and the rule of today.
 
     Else a new comma in the rule would forget the mistake that only the second reader saw.
     """

@@ -164,10 +164,10 @@ def test_a_run_that_does_not_fit_the_schema_is_named_with_its_column(answered, m
     ids=["a private unknown column", "a wrong type", "a list", "an unknown kind", "two kinds that would be one"],
 )
 def test_a_grade_that_does_not_fit_the_schema_is_named_with_its_column(tmp_path, old, new, column):
-    path = sheet.save_session(tmp_path, "reader-1", "2027-06-23T08:00:00.000Z", [GRADE])
+    path = sheet.save_session(tmp_path / "grades", "reader-1", "2027-06-23T08:00:00.000Z", [GRADE])
     path.write_text(path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
     with pytest.raises(Stop, match=rf"^{re.escape(str(path))}\W.*\b{column}(:| does not fit| must)") as error:
-        history.write_tables(tmp_path / "tables", [], {}, sheet.read_sessions(tmp_path))
+        history.write_tables(tmp_path, [], {})
     assert "jean" not in str(error.value)
 
 

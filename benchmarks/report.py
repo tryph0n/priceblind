@@ -237,6 +237,11 @@ def print_faults(name, found):
         print(f"- {name}, no answer ({count}): {error}")
     if cut := found["figures"]["cut"]:
         print(f"- {name}, cut before the end ({cut}): the limit of tokens in models.toml is too low")
+    if count := found["without_a_grade"]:
+        print(
+            f"- {name}, no grade for {count} of its answers: the AI graders are not trusted for them, or one gave no"
+            " valid form, and a person reads the answers of the voting models only"
+        )
     for line in quote(name, found["mistakes"]):
         print(line)
 

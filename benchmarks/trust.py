@@ -60,6 +60,11 @@ def block_of(answer):
     return RULES if sheet.is_on_rules(answer) else OTHERS
 
 
+def is_all_refused(verdict):
+    """Must a person read every screen? Then the graders are not asked anything more."""
+    return {RULES, OTHERS} <= set(verdict["refused"])
+
+
 def read_forms(kept, screens, graders):
     forms = {grader.name: {} for grader in graders}
     for grader in graders:

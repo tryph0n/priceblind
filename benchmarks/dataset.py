@@ -3,10 +3,9 @@
 Its tables are made from its own files, never from the local tables: those can hold a run that must stay here.
 """
 
-from benchmarks import history, logs, replies, sheet, withdrawals
+from benchmarks import history, logs, replies, withdrawals
 from benchmarks.stop import Stop
 
-GRADES = "grades/"
 REPLIES = f"{replies.PLACE}/"
 TABLES = {name: f"tables/{name}.parquet" for name in history.TABLES}
 CARD = "README.md"
@@ -109,6 +108,6 @@ def fill(folder, files):
     runs, withdrawn = places[folder / "runs"], withdrawn[folder / "runs"]
     if not runs:
         raise Stop("The dataset holds no run of the program yet. Name a series that has one")
-    history.write_tables(folder / "tables", runs, withdrawn, sheet.read_sessions(folder / GRADES))
+    history.write_tables(folder, runs, withdrawn)
     new |= {path: (folder / path).read_bytes() for path in TABLES.values()} | {CARD: CARD_TEXT.encode()}
     return {name: content for name, content in new.items() if content != old[name]}

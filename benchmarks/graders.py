@@ -376,8 +376,8 @@ def follow_the_order(given):
         reach(given.data, planted, graders, reasons, kept)
         ask_to_the_end(given.data, planted, graders, reasons)
         verdict = kept.settle("planted", partial(judge, {}, {}))
-        if {trust.RULES, trust.OTHERS} <= set(verdict["refused"]):
-            drawn = rest = {}  # a person reads every screen, so the forms of the sample would serve for nothing
+        if trust.is_all_refused(verdict):
+            drawn = rest = {}  # the forms of the sample would serve for nothing
         if drawn:
             if left := len(drawn) - len(first_grades):
                 raise Stop(f"A person must grade the sample first: {left} screens left in benchmarks.sample")

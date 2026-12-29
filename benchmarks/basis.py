@@ -2,7 +2,7 @@
 
 A verdict is about one test: the limits that stood before its first question, its questions with their keys, the
 grading rule, and all the runs of this model by this program. When one of them is another one now, or is left out, there
-is no verdict, and there is a reason. A grade for another key or another rule is no grade: see `find_grade` of sheet.py.
+is no verdict, and there is a reason. A grade for another key or another rule is no grade: see `fits` of sheet.py.
 """
 
 import hashlib
