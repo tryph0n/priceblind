@@ -38,7 +38,7 @@ def main():
         # are about the program alone.
         places = ways.list_places(given.runs) if given.reader else [given.runs]
         folders = [given.runs / series for series in dict.fromkeys(given.series)]
-        asked = [found for folder in folders for found in read_series(places, folder.name)]
+        asked = [found for folder in folders for found in logs.find_series(places, folder.name)]
         # A fault in another series stops the report, because it could hide a try. It does not stop a reader, who
         # decides no verdict.
         others = [] if given.reader else logs.read_others(given.runs, folders)
@@ -109,12 +109,6 @@ def read_command():
     if not given.series and not given.page:
         parser.error("give the names of the series")
     return given
-
-
-def read_series(places, series):
-    if not (runs := [found for place in places for found in logs.read_series(place / series)]):
-        raise Stop(f"{places[0] / series} holds no run")
-    return runs
 
 
 def group(runs, names):

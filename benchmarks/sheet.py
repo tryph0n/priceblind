@@ -248,14 +248,27 @@ def parse_session(text):
 
 def save_session(folder, reader, now, grades):
     """A new file for each session, never a change of an old one: who graded what, and when, stays."""
+    path = name_session(folder, reader, now)
+    write_session(path, [sign(grade, reader, now) for grade in grades])
+    return path
+
+
+def sign(grade, reader, now):
+    """A grade with who gave it, when, and the rule that was read."""
+    return grade | {"reader": reader, "graded_at": now, "rule_sha256": hash_rule()}
+
+
+def name_session(folder, reader, now):
     folder.mkdir(parents=True, exist_ok=True)
     first = f"{now[:10]}-{reader}"
     names = itertools.chain([first], (f"{first}-{place}" for place in itertools.count(2)))
-    path = next(path for name in names if not (path := folder / f"{name}.jsonl").exists())
-    lines = [grade | {"reader": reader, "graded_at": now, "rule_sha256": hash_rule()} for grade in grades]
+    return next(path for name in names if not (path := folder / f"{name}.jsonl").exists())
+
+
+def write_session(path, lines):
+    """All the grades of a session, signed. A session that keeps them one by one writes them all again each time."""
     text = "".join(json.dumps({name: line[name] for name in KEPT}, ensure_ascii=False) + "\n" for line in lines)
     write_whole(path, lambda draft: draft.write_text(text, encoding="utf-8"))  # a cut file would stop each command
-    return path
 
 
 def by_screen(grades):

@@ -519,7 +519,7 @@ def test_the_next_command_that_is_shown_is_for_a_reader_and_finds_the_series_and
     given = grade.read_command()
     assert given.reader == 1  # the report would show results before the reading
     assert [path.name for path in given.shops] == ["tools"] and given.shops == folders[:1]
-    assert [run["model"] for run, _ in grade.read_series([given.runs], *given.series)] == ["new"]
+    assert [run["model"] for run, _ in logs.find_series([given.runs], *given.series)] == ["new"]
 
 
 def replace(path, old, new):

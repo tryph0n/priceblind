@@ -151,6 +151,13 @@ def read_series(folder):
     return [copies[-1] for copies in read_copies(folder).values()]
 
 
+def find_series(places, series):
+    """The runs of the series of this name in each of these folders. None at all is a wrong name."""
+    if not (runs := [found for place in places for found in read_series(place / series)]):
+        raise Stop(f"{places[0] / series} holds no run")
+    return runs
+
+
 def read_others(folder, given):
     """The runs of all the series of this folder, but for those of the folders that are given."""
     return [found for path in sorted(folder.glob("*/")) if path not in given for found in read_series(path)]
