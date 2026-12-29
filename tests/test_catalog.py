@@ -756,6 +756,79 @@ def test_a_wrong_category_does_not_make_the_shop_look_empty(shop):
     assert shop.catalog.search(category="Perceuses")[1] is False
 
 
+GLOVES = (
+    "id,title,product_type,price\n"
+    "1,Plain gloves,Gloves,30\n"
+    "2,Winter gloves,Gloves > Winter,20\n"
+    "3,Kids gloves,Children's gloves,5\n"
+    "4,Kids silk gloves,Children's gloves,3\n"
+    "5,Deep winter gloves,gloves>winter>deep,25\n"
+)
+
+
+@pytest.mark.parametrize("words", ["gloves", ""], ids=["with words", "without words"])
+@pytest.mark.parametrize(
+    "wanted", ["Gloves", "GLOVES", "Gloves >", " > gloves "], ids=["exact", "capitals", "empty level", "spaces"]
+)
+def test_an_exact_category_takes_what_is_under_it_and_no_other_category_with_its_name(tmp_path, words, wanted):
+    catalog = Catalog(write(tmp_path, "a.csv", GLOVES))
+    for order in ("cheapest_first", "best_match"):
+        result = catalog.search(words, category=wanted, order=order)
+        assert {p.title for p in result[0]} == {"Plain gloves", "Winter gloves", "Deep winter gloves"}
+
+
+def test_the_levels_of_a_path_match_with_or_without_spaces_around_the_sign(tmp_path):
+    catalog = Catalog(write(tmp_path, "a.csv", GLOVES))
+    assert {p.title for p in catalog.search("gloves", category="gloves>winter")[0]} == {
+        "Winter gloves",
+        "Deep winter gloves",
+    }
+
+
+def test_the_cheapest_of_a_category_is_one_of_its_sub_categories_and_never_of_another_category(tmp_path):
+    catalog = Catalog(write(tmp_path, "a.csv", GLOVES))
+    assert titles(catalog.search("gloves", category="Gloves", order="cheapest_first"))[0] == "Winter gloves"
+    assert (
+        titles(catalog.search("gloves", category="gloves > winter", order="dearest_first"))[0] == "Deep winter gloves"
+    )
+
+
+def test_a_category_that_only_has_sub_categories_exists(tmp_path):
+    catalog = Catalog(
+        write(
+            tmp_path,
+            "a.csv",
+            "id,title,product_type\n1,Kids gloves,Children's gloves\n2,Coat,Wear > Coats\n3,Wear set,Wear sets\n",
+        )
+    )
+    assert titles(catalog.search("", category="Wear")) == ["Coat"]
+
+
+@pytest.mark.parametrize("order", ["cheapest_first", "best_match"])
+def test_a_category_with_no_match_gives_the_nearest_products_and_never_an_exact_result(tmp_path, order):
+    catalog = Catalog(write(tmp_path, "a.csv", GLOVES))
+    result = catalog.search("silk gloves", category="Gloves", order=order)
+    assert [p.title for p in result[0]] != [] and "Kids silk gloves" in titles(result) and result[1] is False
+
+
+def test_a_part_of_a_name_that_is_no_category_is_looked_for_inside_the_names(tmp_path):
+    catalog = Catalog(write(tmp_path, "a.csv", GLOVES))
+    assert {p.title for p in catalog.search("gloves", category="Winter")[0]} == {"Winter gloves", "Deep winter gloves"}
+    assert titles(catalog.search("gloves", category="Children", order="cheapest_first"))[0] == "Kids silk gloves"
+    assert titles(catalog.search("gloves", category=">"))[0] == "Plain gloves"
+    assert catalog.search("gloves", category="Nope")[1] is True
+
+
+@pytest.mark.parametrize("order", ["cheapest_first", "best_match"])
+def test_a_budget_still_removes_the_words_that_exist_beyond_it_when_the_category_has_no_match(tmp_path, order):
+    text = (
+        "id,title,product_type,price\n"
+        "1,Plain gloves,Gloves,30\n2,Kids gloves,Children's gloves,5\n3,Silk gloves,Children's gloves,13\n"
+    )
+    result = Catalog(write(tmp_path, "a.csv", text)).search("silk gloves", category="Gloves", max_price=10, order=order)
+    assert result == ([], False)
+
+
 def test_the_category_counts_even_when_some_words_are_unknown(shop):
     result, exact = shop.catalog.search("quiet drill for beginners", category="Drills", order="cheapest_first")
     assert [p.category for p in result] == ["Drills"] * 3 and not exact

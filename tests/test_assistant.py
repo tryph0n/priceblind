@@ -133,7 +133,7 @@ def test_no_label_without_a_real_comparison(talk, question, search):
 def test_the_label_holds_no_word_of_the_search_nor_a_category(open_shop, language, order, label):
     """No safety check reads the label, and "chocolat sans noix, 3 €" above a chocolate with nuts can hurt someone."""
     rows = (
-        "1,Chocolat sans noix 3 €,,Sans noix,4.10,in_stock\n2,Lait sans noix 3 €,,Chocolats sans noix,5.20,in_stock\n"
+        "1,Chocolat sans noix 3 €,,Sans noix,4.10,in_stock\n2,Lait sans noix 3 €,,Sans noix > Chocolats,5.20,in_stock\n"
     )
     shop = open_shop(f"id,title,description,product_type,price,availability\n{rows}")
     shop.labels = LABELS[language]

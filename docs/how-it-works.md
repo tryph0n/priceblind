@@ -335,6 +335,10 @@ Four problems mattered more than the engine:
   kind](measurements.md#mistakes-that-reached-the-customer-in-the-blind-version) was recorded before this rule.
 - **A small model picks a wrong category or searches in the wrong language.** If a filter leaves nothing, the
   program widens the search instead of answering "we do not have that".
+  When the shop has the category that was asked, the search keeps this category and those under it ("Gloves >
+  Winter"), not another one that holds the same word ("Children's gloves"). Capitals and spaces around ">" change
+  nothing. If this category holds no match, the nearest products are shown and none is called the cheapest. When no
+  category has the name that was asked, the program looks for it inside the names: "Winter" finds "Gloves > Winter".
 - **No search can leave a product out.** "Chocolate without nuts" also finds a chocolate with nuts. When the question
   or the search of the AI holds "without", "free", "zero", "no", "not", "sans", "zéro" or "non", the program does not
   tell the AI that the products match: it says that this word left none out, and to rely on the name and the description

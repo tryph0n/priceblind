@@ -409,7 +409,7 @@ class Conversation:
 
         note = self.nothing_was_excluded(words)
         if not exact:
-            facts = ["No product matches all the words: these are the nearest, they may be off topic."]
+            facts = ["No product matches all that was asked: these are the nearest, they may be off topic."]
         elif beyond_limits:
             facts = [
                 "The shop has such products, but none within the customer's budget or in stock."

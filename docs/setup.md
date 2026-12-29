@@ -160,6 +160,9 @@ mysql --batch --default-character-set=utf8mb4 YOUR_DATABASE < prestashop.sql > c
 - The file reads products, prices, taxes and stock status. No customer, no order, no purchase price.
 - It exports no safety text. The program reads them in a column that you add: [Warnings and safety
   information](#warnings-and-safety-information).
+- It exports one category per product, with its last name only (no path). When products are filed in "Bikes" itself, a search in it
+  leaves out those of "Electric bikes". To give the path, change the `product_type` line of
+  your copy: the files do not do it, because it was not tried on a real shop.
 - It exports the barcode of each product (`gtin`), and not those of its sizes and colours. WooCommerce has this field
   since version 9.2: with an older one, the column is empty. This column was not tried on a real shop: compare a few
   barcodes with your products.
@@ -208,7 +211,7 @@ line break, otherwise it is refused, because the export may have been cut. If yo
 | `id` | yes | `4021` |
 | `title` | yes | `Steel Mill hand grinder` |
 | `description` | strongly advised | what a good salesperson would say about it |
-| `product_type` | advised | `Grinders` |
+| `product_type` | advised | `Grinders`. For a tree, write the whole path with `>` between the levels, as [Google asks](https://support.google.com/merchants/answer/6324406): `Grinders > Manual`. A search in `Grinders` then takes `Grinders > Manual` too. With only the last name (`Manual`), the shop cannot say what is under what: a search in `Grinders` finds only the products filed in `Grinders` itself |
 | `price` | no | `89.00`, final price, tax included, one currency for the whole file. `1 299,00`, `1.299,00` and `€1,299.00` are read too; `1,299` alone is unclear, so the line is left out. Empty or zero means "price on request" |
 | `sale_price`, `sale_price_effective_date` | no | `79.00`, `2026-12-26T00:00+0100/2027-01-31T23:59+0100`. Without `+0100`, the time is read as UTC, [as Google does](https://support.google.com/merchants/answer/6324460). A sale price must be below the `price`, [as Google asks](https://support.google.com/merchants/answer/6324471): a sale price above it is ignored, and one with no `price` shows "price on request". `check` and `serve` count them |
 | `availability` | advised | `in_stock`, `out_of_stock`, `preorder`, `backorder`. Empty counts as in stock, any other word does not |
