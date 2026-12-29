@@ -162,8 +162,8 @@ uv run --group bench python -m benchmarks.grade SERIES --page
    reading. See it here, before you pay the runs.
 2. [Ask](#ask) holds for each run. Ask Granite on a day without the graders: Gemma takes from the same free allowance.
    Do not type the command that each run prints at its end, with `--reader 1`: step 3 takes its place. When the three
-   series are finished, [send a copy](#send-a-copy) of them: a later copy sends your grades only for the runs that are
-   there.
+   series are finished, [send a copy](#send-a-copy) of them to a private dataset: a later copy sends your grades only
+   for the runs that are there.
 3. The sample has one screen for each question, from the first run of each model. Grade each one by its key as it is
    written, also when the key is wrong: another grade can make the graders fail, and use up their one correction. Then
    correct a wrong key before step 4, and type the command of step 3 again: it asks for this grade again. Correct one
@@ -563,9 +563,33 @@ Give the keys of the day of the test: an old key that was replaced is found only
 
 ### Send a copy
 
-The copy goes to a private dataset of Hugging Face. Once, on its site:
+The copy goes to a private dataset of Hugging Face. For one that is public on purpose, add `--public` to the check and
+to `--send`: the command then leaves out of the logs and tables what describes your machine (`deployment`, and the times
+that count from its start). It refuses a dataset that is not what you say.
 
-1. [Create the dataset](https://huggingface.co/new-dataset), private. The command never creates one.
+Nothing goes to a public dataset while an answer of your data folder waits for a grade, in any series: the person who
+grades must see no result before the end. The refusal names the series that wait:
+
+- **In [the whole test](#the-whole-test-in-order)**, finish step 6. The answers of Granite that the graders are refused
+  for still wait then, because nobody reads them: give them provisional grades, or withdraw this run. Before the last
+  verdict on the graders, a provisional grade is not enough.
+- **In another test**, a grade of a person or a provisional one is enough. An answer of a voting model on a shop rule
+  waits for as many persons as `readers` says, once one of them has graded it.
+- **A run that nobody will grade** waits for nothing once it is withdrawn, and its answers go with the others. If
+  another run replaces it, send after the grades of the new one.
+- **Tests that have nothing to do with each other** can be in two folders (`--data`).
+
+The command cannot know all that a person still has to read. Before you send, wait until a second reader has finished,
+and give no provisional grade to a series that a person will read. This holds for the whole test too when you did not
+start with step 1.
+
+The files inside a public log have the hour of your machine, which can show its time zone. Type `TZ=UTC` before
+`uv run` to write the universal time.
+
+Once, on its site:
+
+1. [Create the dataset](https://huggingface.co/new-dataset), private or public. Never make a private one public later: its
+   history describes your machine. The command never creates one.
 2. [Create a fine-grained token](https://huggingface.co/settings/tokens) that can read and write this dataset only.
 3. Write this token in `FILE` twice: `PRICEBLIND_HF_TOKEN=...` for this command, and `HF_TOKEN=...` for the `hf`
    commands below. Without the second line, `hf` takes the login of your machine, which can often change much more.
@@ -577,8 +601,9 @@ Then add `--send`:
 uv run --env-file FILE --group bench python -m benchmarks.backup 2027-01-morning 2027-01-evening --send OWNER/NAME
 ```
 
-**Send a series after its run, and send again after the grades.** The answers can be bought again, but not the hours of
-the person who graded. The second time, name no series:
+**To a private dataset, send a series after its run, and send again after the grades.** The answers can be bought again,
+but not the hours of the person who graded. To a public one, send it after the last grade, and again after a correction
+or a withdrawal. The second time, name no series:
 
 ```bash
 uv run --env-file FILE --group bench python -m benchmarks.backup --send OWNER/NAME

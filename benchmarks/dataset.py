@@ -9,9 +9,11 @@ from benchmarks.stop import Stop
 REPLIES = f"{replies.PLACE}/"
 TABLES = {name: f"tables/{name}.parquet" for name in history.TABLES}
 CARD = "README.md"
+# The licence of a public dataset, by its name in https://huggingface.co/docs/hub/repositories-licenses. The owner of
+# the dataset chooses it: until then, None, and nothing goes to a public one.
+LICENCE = None
 SUBSETS = "\n".join(f"- config_name: {name}\n  data_files: {path}" for name, path in TABLES.items())
-CARD_TEXT = f"""---
-configs:
+CARD_TEXT = f"""configs:
 {SUBSETS}
 ---
 # Answers of language models to the customers of a shop
@@ -43,6 +45,24 @@ line with a name in `planted` is about an answer that was written to test the gr
 screens that were drawn for a person among those where the graders saw nothing wrong, and `second-look.json` those that
 the person saw again beside the words of the graders.
 """
+PUBLIC_TEXT = """
+## Licence and origin
+
+Licence of this dataset: `{licence}`. It covers what its owner can license: the questions, the expected answers, the
+grades and the tables. AI models wrote the answers, and `model_id` names the model of each run: the terms of its
+provider also apply to what you do with them, such as the training of another model. The shops, their products and their
+prices are invented.
+
+`deployment` is empty: the machine that ran the program is not described in a public dataset.
+"""
+
+
+def write_card(is_public):
+    if not is_public:
+        return f"---\n{CARD_TEXT}"
+    if not LICENCE:
+        raise Stop("The licence of a public dataset is not chosen yet: its owner writes it in LICENCE of dataset.py")
+    return f"---\nlicense: {LICENCE}\n{CARD_TEXT}{PUBLIC_TEXT.format(licence=LICENCE)}"
 
 
 def compare(held, files, data):
@@ -69,19 +89,30 @@ def compare(held, files, data):
         )
 
 
-def compare_logs(folder, data):
+def compare_logs(folder, data, is_public):
     """Stop at a log that is not the same in the dataset and here. folder: the files of the dataset.
 
     This comes before anything reads it: the tables would take its answers, and a damaged one would get the advice for a
     log of this machine, which is to ask, and pay, its questions again.
     """
     names = [path.relative_to(folder).as_posix() for path in sorted(folder.glob("runs/**/*.eval"))]
-    if other := [name for name in names if (folder / name).read_bytes() != (data / name).read_bytes()]:
+    if other := [name for name in names if not is_copy((folder / name).read_bytes(), data / name, is_public)]:
         shown = "\n".join(other)
+        why = (
+            ". Or it was sent while the dataset was private: it then describes your machine, and so does the history of"
+            " the dataset. Make a new public dataset in that case"
+        )
         raise Stop(
             f"{shown}\n\nThese files are not the same in the dataset and on this machine: one of the two was changed or"
             " damaged, and nothing here says which. benchmarks/README.md says how to look at both"
+            f"{why if is_public else ''}"
         )
+
+
+def is_copy(held, path, is_public):
+    """Is this what a copy of this log gives? held: the bytes in the dataset. path: the log of this machine."""
+    content = path.read_bytes()
+    return logs.is_public_copy(held, content) if is_public else held == content
 
 
 def read_held(folder, name):
@@ -101,12 +132,13 @@ def merge(name, held, content):
     return b"".join(line + b"\n" for line in lines)
 
 
-def fill(folder, files):
+def fill(folder, files, is_public):
     """Put the checked files with those that the dataset holds, and make its tables again.
 
     folder: its files. Give all that changes in it: {name: bytes}. It can be the tables only, after a person deleted a
     file there, or nothing.
     """
+    card = write_card(is_public)
     old = {name: read_held(folder, name) for name in (*files, *TABLES.values(), CARD)}
     new = {name: merge(name, old[name], content) for name, content in files.items()}
     for name, content in new.items():
@@ -121,5 +153,5 @@ def fill(folder, files):
         raise Stop("The dataset holds no run of the program yet. Name a series that has one")
     others = [one for place, found in places.items() for one in withdrawals.leave_out(found, withdrawn[place])]
     history.write_tables(folder, runs, withdrawn[folder / "runs"], others, is_whole=False)
-    new |= {path: (folder / path).read_bytes() for path in TABLES.values()} | {CARD: CARD_TEXT.encode()}
+    new |= {path: (folder / path).read_bytes() for path in TABLES.values()} | {CARD: card.encode()}
     return {name: content for name, content in new.items() if content != old[name]}

@@ -22,17 +22,20 @@ import test_bench_grade as grading
 import test_bench_graders as grading_by_ai
 from huggingface_hub import DatasetCard, HfApi
 from huggingface_hub.errors import GatedRepoError, HfHubHTTPError, RepositoryNotFoundError
+from inspect_ai.log import read_eval_log
 from test_bench_backup import NOTE, SHOP_MAIL, put_replies
 from test_bench_grade import BITS, FULL, NO_IDEA, grade_provisionally
 from test_bench_graders import line_of_a_reply
 
-from benchmarks import backup, history, hub, logs, shops
+from benchmarks import backup, dataset, history, hub, logs, shops
 from benchmarks.stop import Stop
 
 folder, answered, command, read_as = grading.folder, grading.answered, grading.command, grading.read_as
 settings = grading_by_ai.settings
 here, published, run = checking.here, checking.published, checking.run
 NAME = "someone/history"
+PUBLICLY = ("--public", "--send", NAME)
+MACHINE = {"system": "Linux", "machine": "x86_64", "cores": 43214321, "memory_gb": 87658765, "country": "NZ"}
 MADE = {".gitattributes", "README.md", "tables/runs.parquet", "tables/answers.parquet", "tables/grades.parquet"}
 WITHDRAWAL = {"withdrawn_on": "2027-07-01", "withdrawn_reason": "An old catalogue", "replaced_by": None}
 
@@ -476,6 +479,121 @@ def test_a_file_of_grades_keeps_the_lines_that_another_copy_sent(run, read_as, s
     assert send("evening")[0] is None
     assert sorted(service.files[name].splitlines(keepends=True)) == sorted(lines)
     assert ask(service.files, "SELECT count(*) FROM {grades}") == [(4,)]
+
+
+@pytest.fixture
+def public(service, monkeypatch):
+    """The false dataset is public, and its owner chose a licence."""
+    service.private = False
+    monkeypatch.setattr(dataset, "LICENCE", "cc-by-4.0")
+
+
+@pytest.fixture
+def graded(run, folder):
+    """Write the log of a run of a described machine, whose answers all have a provisional grade."""
+
+    def write(series="morning", *screens):
+        path = run(series, *screens, deployment=MACHINE)
+        grade_provisionally(folder, series, reader="maker/judge", graded_at="2027-06-23T08:00:00Z", answered=1, harm=[])
+        return path
+
+    return write
+
+
+def says_the_machine(files):
+    return any(json.dumps(fact) in text for text in read_all(files) for fact in MACHINE.values())
+
+
+def says_when_it_was_switched_on(log):
+    """Is there a time that is longer than the question took? It counts from the start of the machine."""
+    samples = read_eval_log(io.BytesIO(log), format="eval").samples
+    return any(event.working_start > sample.total_time + 1 for sample in samples for event in sample.events)
+
+
+def test_a_public_copy_does_not_describe_the_machine_and_the_logs_here_still_do(graded, send, service, public):
+    path = graded()
+    before = path.read_bytes()
+    status, shown = send("morning", to=PUBLICLY)
+    assert status is None and f"in {NAME}, which is public, in the commit commit-2" in shown
+    name = f"runs/morning/{path.name}"
+    assert says_the_machine({name: before} | {one: service.files[one] for one in MADE if one.startswith("tables/")})
+    assert not says_the_machine(service.files) and path.read_bytes() == before
+    (here, answers), (there, same) = logs.read_run(path), logs.read_run(path, service.files[name])
+    changed = {fact for fact in here if here[fact] != there[fact]}
+    assert changed == {"deployment", "log_sha256"} and there["deployment"] is None and same == answers
+    assert says_when_it_was_switched_on(before) and not says_when_it_was_switched_on(service.files[name])
+
+
+def test_the_lists_of_the_graders_stay_here_while_a_screen_that_they_name_waits_for_a_grade(
+    graded, run, withdraw, send, service, public, folder
+):
+    graded()
+    assert send("morning", to=PUBLICLY)[0] is None
+    run("evening", "Another screen", "And one more")
+    [(_, answers)] = logs.read_series(folder / "runs/evening")
+    put(folder / "graders/drawn.json", json.dumps([answers[0]["screen_sha256"]]).encode())
+    status, _ = send(to=PUBLICLY)
+    assert "the series evening: it waits for a grade" in status and len(service.commits) == 2
+    withdraw("evening")  # nobody will read it
+    assert send(to=PUBLICLY)[0] is None and "graders/drawn.json" in service.files
+
+
+def test_a_log_that_still_describes_the_machine_stays_here(graded, send, service, public, monkeypatch):
+    graded()
+    monkeypatch.setattr(logs, "without_machine", lambda content: content)
+    status, _ = send("morning", to=PUBLICLY)
+    assert "it still describes this machine" in status and len(service.commits) == 1
+
+
+def test_the_next_public_copies_accept_the_logs_that_were_sent(graded, withdraw, send, service, public):
+    first = graded()
+    send("morning", to=PUBLICLY)
+    graded("evening", "Another screen", "And one more")
+    assert send("evening", to=PUBLICLY)[0] is None
+    name = withdraw("morning")
+    assert send(to=PUBLICLY)[0] is None and name in service.files
+    service.change({f"runs/morning/{first.name}": first.read_bytes()})  # as a copy sent while it was private
+    withdraw("evening")
+    status, _ = send(to=PUBLICLY)
+    assert "Or it was sent while the dataset was private: it then describes your machine" in status
+    assert status.endswith("\nNothing was sent") and len(service.commits) == 5
+
+
+@pytest.mark.parametrize(
+    ("private", "to", "problem"),
+    [
+        pytest.param(False, ("--send", NAME), "is public: everybody can read all", id="public without the word"),
+        pytest.param(True, PUBLICLY, "is private, and --public is for a dataset that", id="private with the word"),
+        pytest.param(None, PUBLICLY, "does not say if it is public", id="unknown with the word"),
+    ],
+)
+def test_a_dataset_that_is_not_what_the_person_says_gets_nothing(graded, send, service, public, private, to, problem):
+    graded()
+    service.private = private
+    status, _ = send("morning", to=to)
+    assert problem in status and status.endswith("\nNothing was sent") and len(service.commits) == 1
+
+
+def test_nothing_goes_to_a_public_dataset_before_its_licence_is_chosen(graded, send, service, public, monkeypatch):
+    graded()
+    monkeypatch.setattr(dataset, "LICENCE", None)
+    status, _ = send("morning", to=PUBLICLY)
+    assert "The licence of a public dataset is not chosen yet" in status and len(service.commits) == 1
+    monkeypatch.setattr(dataset, "LICENCE", "odbl")
+    send("morning", to=PUBLICLY)
+    assert DatasetCard(service.files["README.md"].decode()).data.license == "odbl"
+
+
+def test_a_public_copy_whose_answer_is_lost_is_not_said_to_be_absent(graded, send, service, public):
+    graded()
+
+    def cut():
+        service.when_asked = raising(httpx2.ConnectError("no network"))
+        raise httpx2.ReadError("cut")
+
+    service.after_commit = cut
+    status, _ = send("morning", to=PUBLICLY)
+    assert "does not say its last commit: this copy can be in it" in status and "Nothing was sent" not in status
 
 
 def test_the_provisional_grades_of_a_series_go_with_it_and_fill_the_same_columns(

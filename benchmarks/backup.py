@@ -4,6 +4,8 @@ uv run --env-file FILE --group bench python -m benchmarks.backup SERIES ...
 uv run --env-file FILE --group bench python -m benchmarks.backup SERIES ... --send OWNER/NAME
 uv run --env-file FILE --group bench python -m benchmarks.backup --send OWNER/NAME
 
+--public goes with each of them for a dataset that everybody can read.
+
 What is on a server cannot be taken back, so each doubt is a refusal, and no option skips the check.
 """
 
@@ -25,6 +27,8 @@ from pathlib import Path
 import zstandard
 
 from benchmarks import (
+    basis,
+    confirm,
     dataset,
     final,
     graders,
@@ -37,6 +41,7 @@ from benchmarks import (
     repository,
     rounds,
     schema,
+    second_look,
     sheet,
     shops,
     ways,
@@ -93,9 +98,9 @@ class Check:
 def main():
     given = read_command()
     try:
-        files = check(given.data, given.series)
+        files = check(given.data, given.series, given.public)
         if given.send:
-            server, files = prepare(given.data, given.send, files)
+            server, files = prepare(given.data, given.send, files, given.public)
         show(files)
     except Stop as problem:
         raise SystemExit(f"{problem}\nNothing was sent") from None
@@ -109,7 +114,8 @@ def main():
         number = server.send(files, f"Add {names}" if names else "Update the grades, the withdrawals and the tables")
     except Stop as problem:
         raise SystemExit(f"\n{problem}") from None
-    print(f"\nThese files are in {server.name}, which is private, in the commit {number}")
+    who = "public" if given.public else "private"
+    print(f"\nThese files are in {server.name}, which is {who}, in the commit {number}")
 
 
 def read_command():
@@ -118,7 +124,10 @@ def read_command():
         "series", nargs="*", help="names given to benchmarks.run. None: --send sends the later grades and withdrawals"
     )
     parser.add_argument("--data", type=whole_path, default=logs.DATA, help=f"runs and grades: {logs.DATA} by default")
-    parser.add_argument("--send", metavar="OWNER/NAME", help="send them to this private dataset of Hugging Face")
+    parser.add_argument("--send", metavar="OWNER/NAME", help="send them to this dataset of Hugging Face, private")
+    parser.add_argument(
+        "--public", action="store_true", help="the dataset is public, on purpose: everybody can read it, for ever"
+    )
     given = parser.parse_args()
     if not given.series and not given.send:
         parser.error("name a series, or give --send alone for the grades and withdrawals written since the last copy")
@@ -130,21 +139,21 @@ def show(files):
     print("\n".join(lines), flush=True)  # now: what goes wrong next is said after it, in a file too
 
 
-def prepare(data, name, files):
-    """The private dataset with this name, and all that must change in it: {name: bytes}.
+def prepare(data, name, files, is_public):
+    """The dataset with this name, and all that must change in it: {name: bytes}.
 
     files: those of new series, checked. What was written since about the runs that it holds goes with them.
     """
-    server = hub.Dataset(name)
+    server = hub.Dataset(name, is_public)
     dataset.compare(server.files, files, data)
     with tempfile.TemporaryDirectory(prefix="dataset-") as place:
         folder = Path(place).resolve()
         server.download(folder)
-        dataset.compare_logs(folder, data)
+        dataset.compare_logs(folder, data, is_public)
         try:
             for path, content in check_later_notes(data, folder).items():
                 files[path] = dataset.merge(path, files.get(path, b""), content)
-            changed = dataset.fill(folder, files)
+            changed = dataset.fill(folder, files, is_public)
         except Stop as problem:  # this folder is gone when a person reads its name
             raise Stop(str(problem).replace(str(folder), server.name)) from None
     if not changed:
@@ -152,18 +161,24 @@ def prepare(data, name, files):
     return server, changed
 
 
-def check(data, series):
+def check(data, series, is_public=False):
     """The files that can leave, as they were read: {name: bytes}. A file can change after the check: send these bytes.
 
     They are the logs of these series, and what was written about them: withdrawals, grades, provisional grades, and the
     replies of the AI graders. One refusal, and none can leave, or a series would look complete on the server without
     its bad run.
+
+    is_public: everybody will read them, also the person who grades. So a log does not describe this machine, and
+    nothing leaves while a grade is missing in this folder, in these series or in others.
     """
     kept, checked, found = repository.ask_server() if series else [], Check(data), {}
     for path in list_logs(data / "runs", dict.fromkeys(series)):
         name = path.relative_to(data).as_posix()
-        if log := checked.attempt(name, read_log, path, data, kept):
+        if log := checked.attempt(name, read_log, path, data, kept, is_public):
             found[name] = log
+    if is_public:
+        for name in checked.attempt("the grades", list_waiting, data) or ():
+            checked.refuse(f"the series {name}", "it waits for a grade, and nothing is public before the last one")
     for log in found.values():
         checked.values |= log.values
     notes = read_notes(data, [(log.run, log.answers) for log in found.values()], checked)
@@ -300,11 +315,58 @@ def read_file(path, data):
     return path.read_bytes()
 
 
-def read_log(path, data, kept):
+def list_waiting(data):
+    """The names of the series with an answer that waits for a grade. An answer that never came waits for none, nor does
+    one of a withdrawn run.
+
+    Of all the runs here and not only of those to send: a fault in one can ask a person to read the screens of another,
+    and the lists of the graders are about all of them. This person must see nothing of the test before the end.
+    A provisional grade is enough for an answer that no person has to read. In the whole test, nobody knows which ones
+    before the last verdict on the graders: until then, only the grade of a person counts.
+    """
+    places = ways.list_places(data / "runs")
+    every = logs.without_copies(itertools.chain(*logs.read_places(data / "runs").values()))
+    runs = withdrawals.leave_out(every, withdrawals.load_for(places, every))
+    first_look = provisional.load(data)
+
+    def list_bare():
+        shown = (answer for _, answers in runs for answer in answers if answer["screen"])
+        return {id(answer) for answer in shown if not provisional.find(answer, first_look)}
+
+    bare = list_bare()  # with the keys of the day: a key corrected since does not open a finished round again
+    folders = {shops.GARDEN, *(shops.HERE / run["shop_id"] for run, _ in runs)}
+    present = shops.load_questions(folder for folder in folders if folder.exists())
+    logs.use_present_keys(runs, present)
+    bare &= list_bare()
+    plan, _ = basis.load_plan()
+    grades = final.Grades(data, plan, runs, sheet.by_screen(sheet.load_grades(data / "grades")))
+    left = {*confirm.list_left(grades, plan, present)}
+    if grades.voting and not left:
+        left = {sheet.code(answer) for answer in second_look.list_left(data, grades, runs)}
+    begun = () if grades.graders else rounds.load(data)["rounds"][-1:]
+    judged_later = {(one["shop_sha256"], model) for one in begun for model in plan.get("graders", {}).get("models", ())}
+    voters, readers = (plan.get("filter", {}).get(name) for name in ("voters", "readers"))
+
+    def waits(run, answer):
+        if sheet.code(answer) in left:
+            return True
+        if not (grade := grades.find(answer)):
+            return id(answer) in bare or (run["shop_sha256"], run["model"]) in judged_later
+        # The decision on the filter needs as many readers, see `count_rules` of figures.py.
+        return sheet.is_on_rules(answer) and run["model"] in (voters or ()) and grade["readers"] < readers
+
+    return sorted({run["series"] for run, answers in runs for one in answers if one["screen"] and waits(run, one)})
+
+
+def read_log(path, data, kept, is_public):
     if path.suffix != ".eval":
         raise Refusal("this kind of file is not known here. Move it out of the folder of the series")
     content = read_file(path, data)
+    if is_public:
+        content = logs.without_machine(content)  # first: what is searched below is what leaves
     texts = read_archive(content)
+    if is_public and any(re.search(r'"deployment"\s*:\s*(?!\s|null)', text) for text in texts.values()):
+        raise Refusal("it still describes this machine: Inspect AI wrote these facts in a new place")
     run, answers = logs.read_run(path, content)
     if not run["finished"] or len({answer["question_id"] for answer in answers}) != run["questions"]:
         raise Refusal("its run is not finished")

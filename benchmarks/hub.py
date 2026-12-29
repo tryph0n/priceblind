@@ -1,4 +1,4 @@
-"""The only module that knows Hugging Face: what a private dataset holds, and one commit in it.
+"""The only module that knows Hugging Face: what a dataset holds, and one commit in it.
 
 Nothing here creates a dataset, deletes a file of it or changes who can see it: a person does this, on the site.
 """
@@ -15,26 +15,40 @@ AGAIN = "Type the same command again. If the files arrived, it says that the dat
 
 
 class Dataset:
-    """A private dataset as it was when it was read: its last commit, and the names of its files."""
+    """A dataset as it was when it was read: its last commit, and the names of its files.
 
-    def __init__(self, name):
+    is_public: what the person said of it. Another answer of the server is a Stop, both ways: a dataset can become
+    public by accident, and a file made for a public one says less than it should in a private one.
+    """
+
+    def __init__(self, name, is_public):
         self.name, self.server = name, HfApi(token=models.read_variable(name, TOKEN))
+        self.is_public = is_public
         try:
             found = self.server.dataset_info(name)
         except RepositoryNotFoundError:
             raise Stop(
                 f"There is no dataset {name}, or this token cannot see it, or the token is wrong or expired. Create the"
-                " dataset on the site, private, or give a token that can read it and write to it"
+                " dataset on the site, or give a token that can read it and write to it"
             ) from None
         except Exception as error:
             raise Stop(
                 f"{name} cannot be read ({describe(error)}). Is it OWNER/NAME, is the token still good, and is the"
                 " network there?"
             ) from None
-        if found.private is not True:
+        if is_public and found.private is not False:
+            known = "is private" if found.private else "does not say if it is public"
+            raise Stop(
+                f"{name} {known}, and --public is for a dataset that everybody can read. Leave this word out, or see"
+                " the settings of the dataset on the site"
+            )
+        if not is_public and found.private is not True:
             public = "is public: everybody can read all that it holds"
             known = public if found.private is False else "does not say if it is private"
-            raise Stop(f"{name} {known}. Only a private dataset gets these files: see its settings on the site")
+            raise Stop(
+                f"{name} {known}. Only a private dataset gets these files: see its settings on the site. For a dataset"
+                " that you made public on purpose, add --public"
+            )
         if not found.sha or found.siblings is None:
             raise Stop(f"{name} does not say its last commit or its files: a copy made meanwhile would not be seen")
         self.name = found.id  # the present one: the server also answers to an old name
@@ -81,6 +95,8 @@ class Dataset:
 
     def doubt_privacy(self, now, copy):
         """What to do when the dataset is not surely private any more, or None. now: from `look`. copy: where it is."""
+        if self.is_public:
+            return None
         if now and now.private is False:
             return (
                 f"{self.name} IS PUBLIC, and {copy}: everybody can read all that it holds. It was private just before."
@@ -97,7 +113,7 @@ class Dataset:
         now = self.look()
         if doubt := self.doubt_privacy(now, "this copy can be in it"):
             return f"{what}. {doubt}. {AGAIN}"
-        if not now.sha:
+        if not now or not now.sha:
             return f"{what}, and {self.name} does not say its last commit: this copy can be in it. {AGAIN}"
         if now.sha != self.commit:
             return (

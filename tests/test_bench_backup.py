@@ -16,7 +16,7 @@ import test_bench_graders as grading_by_ai
 import test_bench_repository as cloning
 import zstandard
 from conftest import SETTINGS
-from test_bench_grade import BITS, FULL, MODELS, NO_IDEA
+from test_bench_grade import BITS, FULL, MODELS, NO_IDEA, grade_provisionally
 from test_bench_graders import line_of_a_reply
 from test_bench_repository import git
 
@@ -252,6 +252,26 @@ def test_a_shop_is_public_when_one_commit_of_the_server_holds_its_files(
         assert list(backup.check(folder, ["morning"]))
     else:
         assert "the files of its shop are not those of this repository" in refusal()
+
+
+def test_nothing_is_public_while_a_series_of_this_folder_waits_for_a_grade(run, read_as, folder):
+    run("morning", BITS, None)
+    run("evening", BITS, "It is 12 €.")
+
+    def refused():
+        assert backup.check(folder, ["morning"])  # a private copy waits for nothing
+        try:
+            backup.check(folder, ["morning"], is_public=True)
+        except Stop as problem:
+            return str(problem).partition("\n\n")[0].splitlines()
+        return []
+
+    waits = "it waits for a grade, and nothing is public before the last one"
+    assert refused() == [f"the series evening: {waits}", f"the series morning: {waits}"]
+    read_as("1", {"": FULL}, "morning")  # it graded all, but for the answer that never came
+    assert refused() == [f"the series evening: {waits}"]
+    grade_provisionally(folder, "evening", reader="a/b", graded_at="2027-06-23T08:00:00Z", answered=0, harm=None)
+    assert refused() == []
 
 
 def test_a_key_that_is_not_given_is_a_refusal_because_it_cannot_be_searched(run, refusal, monkeypatch):

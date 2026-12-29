@@ -9,6 +9,7 @@ import hashlib
 import io
 import json
 import os
+import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -146,6 +147,39 @@ def forget_this_machine(path):
     for sample in log.samples:
         sample.error_retries = None
     write_whole(path, lambda draft: write_eval_log(log, str(draft), format="eval"))
+
+
+def without_machine(content):
+    """The same log for a copy that everybody can read: it does not say on which machine of the person it was made, nor
+    when this machine was switched on.
+
+    Written by Inspect and not by hand, because it keeps these facts in more than one place of a log.
+    """
+    log = read_eval_log(io.BytesIO(content), format="eval")
+    log.eval.metadata = (log.eval.metadata or {}) | {"deployment": None}
+    for sample in log.samples:
+        for event in sample.events:
+            # Inspect counts from the start of the question. What it writes before has the clock of the machine.
+            if event.timestamp <= datetime.fromisoformat(sample.started_at):
+                event.working_start = 0
+    with tempfile.TemporaryDirectory(prefix="log-") as folder:
+        path = Path(folder) / "public.eval"
+        write_eval_log(log, str(path), format="eval")
+        return path.read_bytes()
+
+
+def is_public_copy(held, content):
+    """Do these bytes say the same as this log without the machine? An archive also holds the time when it was written,
+    so two copies of one log have other bytes.
+    """
+    try:
+        one, two = (
+            read_eval_log(io.BytesIO(log), format="eval").model_dump(exclude={"location", "etag"})
+            for log in (held, without_machine(content))
+        )
+    except Exception:  # a damaged file gives errors of many kinds
+        return False
+    return one == two
 
 
 def read_series(folder):
