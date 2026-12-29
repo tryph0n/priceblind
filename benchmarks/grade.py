@@ -89,6 +89,8 @@ def main():
         used = {run["run_id"] for prices in judged if prices for run in compare_ways.list_runs(prices)}
         others = [found for found in shown if found[0]["run_id"] in used - mine]
         warn_about_grades([*runs, *others], grades)
+        if tests:
+            report.print_who_grades(decided)
         if decided.graders:
             report.print_reading(decided, left)
             if decided.voting and not left:
@@ -189,7 +191,7 @@ def serve_reader(runs, grades, folder, number):
         )
     if on_rules := [name for name in to_read if sheet.is_on_rules(screens[name])]:
         waiting = len(set(on_rules) & set(left))
-        print(f"On the rules of the shop: {waiting} of {len(on_rules)} left. Each reader reads them all")
+        print(f"On the rules of the shop: {waiting} of {len(on_rules)} left")
     if number > 1:
         print(f"Only these: {', '.join(left)}")
 

@@ -10,7 +10,7 @@ from benchmarks import sheet
 from benchmarks.stop import read, write_whole
 
 PLACE = "graders"  # the folder of the replies, in the data
-TRIES = 2  # replies without a form, or calls without an answer, for each screen and grader. Then a person reads it
+TRIES = 2  # replies without a form, or calls without an answer, for each screen and grader. Then it gets no more
 # A line of a file of replies. planted: the name of the planted answer, or None. The hashes: see `Grader`.
 # grade: the marks as in the files of `grades`, or None, and `problem` says why.
 KEPT = (

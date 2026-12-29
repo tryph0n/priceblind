@@ -12,7 +12,8 @@ name of a model or of a way, a code, nor a word that tells a planted answer from
 
 The folder `graders` of the data (replies.py) keeps each reply as it came, with the grade read from it. It is not the
 folder `grades`: there, each name is a person who read. A refusal, a cut reply or a form that is not valid is asked once
-more. After that, the screen has no grade of this grader and goes to a person.
+more. After that, this grader has no grade for the screen: a person reads it when a voting model gave it, and no
+grade counts for it when another model did.
 """
 
 import argparse
@@ -311,7 +312,7 @@ def ask_one_grader(data, screens, grader, tries, reasons):
 
 
 def list_without_two_grades(data, screens, graders):
-    """The screens that go to a person, by code: {code: {grader: why it gave no grade}}."""
+    """The screens that miss the grade of a grader, by code: {code: {grader: why it gave none}}."""
     kept, found = replies.load(data), {}
     for name, answer in screens.items():
         for grader in graders:
@@ -384,7 +385,10 @@ def follow_the_order(given):
     screens = planted | drawn | rest
     print(f"All is asked. Screens without two grades: {len(list_without_two_grades(given.data, screens, graders))}")
     if verdict["refused"]:
-        print(f"Not trusted for: {', '.join(verdict['refused'])}. A person reads these screens")
+        print(
+            f"Not trusted for: {', '.join(verdict['refused'])}. A person reads these screens of the voting models,"
+            " and no grade counts for those of another model"
+        )
 
 
 def reach(data, planted, graders, reasons, kept):

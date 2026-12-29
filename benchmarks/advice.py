@@ -19,7 +19,7 @@ def judge(figures, plan, finished, waiting=()):
     True: the limit holds. False: it does not. None: too early to say. A fault that is seen stays seen, so a short test
     can reject a model. Only the whole test can let it go on, and `missing` says what it still needs.
     waiting: why the grades can still change, see `why_wait` of confirm.py. The count of right answers says nothing
-    before, but a fault that a person saw does.
+    before, but a fault that is already seen does.
     """
     missing = [*find_missing(figures, plan, finished), *waiting]
     stops = {}
@@ -154,8 +154,8 @@ def judge_graders(found, rule, is_corrected):
     """What the counts of trust.py let the two AI graders decide. See the table `graders` of advice.toml.
 
     Give the limits that fail in `failed`: "rules", "others", "right", or the name of a grader with too many false
-    alarms. to_correct: the one correction can still repair them. refused: "rules", "others" or "right", what a person
-    reads in place of the graders.
+    alarms. to_correct: the one correction can still repair them. refused: "rules", "others" or "right", where the
+    grades of the two do not count. A person reads these screens for the voting models only.
     """
     missed = [block for block, faults in found["missed"].items() if len(faults) > rule["missed_at_most"]]
     differ = ["right"] if len(found["differ"]) > rule["differ_at_most"] else []

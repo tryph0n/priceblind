@@ -34,6 +34,17 @@ PRICES = {
 }
 
 
+def print_who_grades(decided):
+    """Whose grades are behind all the figures below. decided: `Grades` of final.py."""
+    print("The grade of a person counts, the lowest one when several read a screen.")
+    if decided.graders:
+        print(
+            "A screen that no person has to read gets the lower grade of the two AI graders, with each mistake that one"
+            " of them saw. It counts only in the shop and for the questions where they passed their own test."
+        )
+    print()
+
+
 def print_reading(decided, left):
     """What a person still has to read, and what the drawn screens prove. decided: `Grades` of final.py."""
     if not decided.voting:
@@ -194,7 +205,8 @@ def print_prices(test, judged, rule):
     print(
         "The faults of `tags` are compared by their numbers of questions, not question by question. p is the chance"
         f" that luck alone gives such a split: clear under {rule['tags']['luck']} for complete answers, under"
-        f" {rule['hiding']['luck_of_a_fault']} for each fault of `given`. One reader for each screen is enough here.\n"
+        f" {rule['hiding']['luck_of_a_fault']} for each fault of `given`. One grade"
+        " that counts is enough for each screen.\n"
     )
     if together := judged["together"]:
         print(f"Decision on the prices, by the voting models together: {rule['tags'][together]}\n")

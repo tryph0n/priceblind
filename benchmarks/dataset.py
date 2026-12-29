@@ -20,6 +20,11 @@ configs:
 - `answers`: one row for each question of a run, and for each new try, with the screen that the customer would see.
 - `grades`: what a person said of a screen. One screen can have several grades.
 
+The columns of `answers` that begin with `final_` hold the grade that counts. It is the grade of a person when one read
+the screen, the lowest one of several. When none did, it is the lower grade of two AI graders, with each mistake that
+one of them saw, once they have passed a test on planted faults and on a sample that a person graded. They are empty
+when no grade counts.
+
 A run with a date in `withdrawn_on` is wrong: leave it out of each count. The keys of the questions are those of the day
 of each run. `program_commit` is the commit of the program that made the run, and `benchmarks/schema.toml` in this
 program says what each column means.
@@ -30,7 +35,9 @@ copy writes the tables and this page again: a change made here by hand is lost.
 
 The folder `graders` holds each reply of the AI graders, as it came, with the grade read from it. No table has them. A
 line with a name in `planted` is about an answer that was written to test the graders: no tested model gave it. Its file
-`rounds.json` says what this test was, the kind of each planted fault, and if the graders passed.
+`rounds.json` says what this test was, the kind of each planted fault, and if the graders passed. `drawn.json` names the
+screens that were drawn for a person among those where the graders saw nothing wrong, and `second-look.json` those that
+the person saw again beside the words of the graders.
 """
 
 
