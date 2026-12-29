@@ -19,7 +19,10 @@ def any_of(*phrases: str) -> re.Pattern[str]:
 
 SPACE = r"[^\S\n]"  # of any kind: a price is written with spaces that never break a line
 NUMBER = rf"\d+(?:(?:[.,]|{SPACE})\d+)*"
-CURRENCY = r"(?:€|\$|£|(?<![^\W\d])(?:euros?|eur|dollars?|usd|bucks|pence|quid|gbp|chf|cents|centimes?|ttc)(?![^\W\d]))"
+CURRENCY = (
+    r"(?:€|\$|£|(?<![^\W\d])"
+    r"(?:euros?|eur|dollars?|usd|bucks|pence|quid|gbp|chf|cents|centimes?|francs|ttc)(?![^\W\d]))"
+)
 COST = (
     r"\b(?:costs?|costing|coût\w*|(?:sells?|sold|yours) (?:for|at)|priced? (?:at|is|was|of|will be)"
     r"|prix (?:est )?(?:de )?|prices?:|prix ?:)"
@@ -35,8 +38,8 @@ BIG_NUMBER = (
     rf"(?:-\w+| {SMALL_NUMBER})*\b"
 )
 
-# "149 €", "€149", "149-199 €"
-WITH_CURRENCY = rf"{CURRENCY}\s*{NUMBER}|(?:{NUMBER}(?:-|–| to | and | à | et ))?{NUMBER}\s*{CURRENCY}"
+# "149 €", "€149", "149-199 €", "149,- €"
+WITH_CURRENCY = rf"{CURRENCY}\s*{NUMBER}|(?:{NUMBER}(?:-|–| to | and | à | et ))?{NUMBER}(?:[.,][-–—]+)?\s*{CURRENCY}"
 AMOUNT = re.compile(rf"{WITH_CURRENCY}|{COST}\s*{NUMBER}", re.IGNORECASE)  # and "costs 149"
 # To judge a sentence of the AI: "two hundred euros", "it costs ninety-nine", "around sixty, I think"
 MONEY = re.compile(

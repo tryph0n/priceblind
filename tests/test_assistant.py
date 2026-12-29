@@ -228,6 +228,8 @@ def presses(open_shop):
 2,Steel press 1 L,64.83
 3,Gloves,22.44
 4,Gloves,17.93
+5,Kettle 45.10,45.10
+6,Kettle 17.20,17.20
 """)
 
 
@@ -238,8 +240,14 @@ def test_a_product_is_added_up_by_its_whole_title(presses, talk):
 
 @pytest.mark.parametrize(
     "near",
-    ["insulated steel press", "Quiet steel press 1 L", "Steel press 1 L, red", "Gloves"],
-    ids=["part of a title", "a word before the title", "a word after the title", "the title of two products"],
+    ["insulated steel press", "Quiet steel press 1 L", "Steel press 1 L, red", "Gloves", "Kettle"],
+    ids=[
+        "part of a title",
+        "a word before the title",
+        "a word after the title",
+        "the title of two products",
+        "the title of two products without their prices",
+    ],
 )
 def test_the_program_never_guesses_which_product_to_add_up(presses, talk, near):
     answer, sent = talk(
@@ -256,6 +264,18 @@ def test_a_title_with_a_comma_is_one_product(shop, talk):
         "?", ("add_up", {"references": "Drill bits, Travel dripper, folding steel, Drill bits"}), "See below."
     )
     assert answer["total"] == "2 × Drill bits + 1 × Travel dripper, folding steel = 208,59\u00a0€"
+
+
+def test_the_ai_can_give_the_name_that_it_got_for_a_title_with_a_price(open_shop, talk):
+    shop = open_shop('id,title,price\n1,"Travel dripper, steel 45.10",45.10\n2,Kettle 17.20,17.20\n')
+    answer, _ = talk(
+        "The travel dripper and the kettle?",
+        ("search_products", {"words": "dripper kettle"}),
+        ("add_up", {"references": "Kettle, Travel dripper, steel"}),
+        "See below.",
+        shop=shop,
+    )
+    assert answer["total"] == "1 × Kettle 17.20 + 1 × Travel dripper, steel 45.10 = 62,30\u00a0€"
 
 
 def test_the_ai_knows_that_other_versions_exist(talk):

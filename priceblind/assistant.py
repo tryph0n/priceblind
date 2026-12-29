@@ -16,6 +16,7 @@ from priceblind.catalog import Product, denying_words, important_words
 from priceblind.guard import (
     AFTER_THE_SALE,
     BELOW,
+    CURRENCY,
     IGNORANCE,
     MONEY,
     NEXT_CLAUSE,
@@ -136,6 +137,23 @@ GET_CONTACT = tool(
 DELIVERY_IS_FREE = re.compile(
     r"\b(?:delivery|shipping|returns?)(?: (?:is|are))? free\b(?!\W+(?:of|from)\b)", re.IGNORECASE
 )
+
+HIDDEN = rf"(?:{CURRENCY}\s*)*\[price hidden\](?:\s*{CURRENCY})*"
+# With the brackets around it, or the signs before it: "Pan (99 €)", "Pan - 99 €"
+HIDDEN_IN_TITLE = re.compile(rf"\s*[(\[]\s*{HIDDEN}\s*[)\]]|[\s,;:/|–—-]*{HIDDEN}", re.IGNORECASE)
+
+
+def title_for_ai(product: Product) -> str:
+    """The title without the amounts that it holds: "Pan 32 cm" for "Pan 32 cm 1300.55".
+
+    Nothing stands in their place: the AI repeats the names, and a sentence with "[price hidden]" is removed. A title
+    that is only an amount keeps this mark.
+    """
+    title = hide_amounts(product.title, product.regular_price, product.sale_price)
+    if title == product.title:
+        return title
+    name = " ".join(HIDDEN_IN_TITLE.sub(" ", title).split()).replace(" ,", ",").replace(" )", ")")
+    return name.strip(" ,;:/|–—-") or title
 
 
 def singular(text: str) -> set[str]:
@@ -264,7 +282,7 @@ class Conversation:
         turn.is_named = True
         facts = " ".join([NAMED, *self.nothing_was_excluded()])
         result = {"facts": facts, "products": self.for_ai(named, 300)}
-        self.add_look_up(LOOK_UP, "search_products", {"words": hide_amounts(named[0].title)}, result)
+        self.add_look_up(LOOK_UP, "search_products", {"words": title_for_ai(named[0])}, result)
 
     def look_up_page(self, product_id: str, turn: Turn) -> None:
         """Tell the AI which product the customer has before his eyes, at each question: he can change page.
@@ -438,7 +456,7 @@ class Conversation:
             turn.ranked[first] = self.shop.ranking_label(asked.order, products, asked.words, asked.max_price, in_stock)
 
     def name(self, product: Product) -> str:
-        return f"{hide_amounts(product.title)} [{self.reference(product)}]"
+        return f"{title_for_ai(product)} [{self.reference(product)}]"
 
     def details(self, turn: Turn, reference: str) -> dict[str, Any]:
         product = self.find(reference)
@@ -447,7 +465,7 @@ class Conversation:
 
     def with_versions(self, product: Product) -> dict[str, Any]:
         variants = [
-            {"name": hide_amounts(other.title), "availability": other.availability}
+            {"name": title_for_ai(other), "availability": other.availability}
             for other in self.shop.catalog.variants(product)
             if other.id != product.id
         ]
@@ -455,11 +473,10 @@ class Conversation:
 
     def add_up(self, turn: Turn, references: str) -> str:
         # A title can hold a comma: "Travel dripper, steel" is one product. The longest titles come first.
-        titles = sorted(
-            (p.title for p in self.shop.catalog.products.values() if p.title.lower() in references.lower()),
-            key=len,
-            reverse=True,
-        )
+        catalog = self.shop.catalog.products
+        known = [title_for_ai(catalog[i]) for i in self.references.values() if i in catalog]
+        known += [p.title for p in catalog.values()]
+        titles = sorted({title for title in known if title.lower() in references.lower()}, key=len, reverse=True)
         names = "|".join([re.escape(title) + r"(?=\s*(?:,|$))" for title in titles] + [r"[^\s,][^,]*"])
         products = [self.find(name) for name in re.findall(names, references, re.IGNORECASE) or [references]]
         turn.products += products
@@ -469,12 +486,22 @@ class Conversation:
         return f"The total of these {len(products)} items is shown to the customer."
 
     def find(self, reference: str) -> Product:
-        """Small models sometimes give a name instead of a reference: it must be the exact title."""
+        """Small models sometimes give a name instead of a reference: the exact title, or the one that the AI got."""
         reference = reference.strip(" []")
         catalog = self.shop.catalog
         if reference in self.references:
             return catalog.products[self.references[reference]]
-        named = [p for p in catalog.products.values() if p.title.lower() == reference.lower()]
+        name = reference.lower()
+        words = re.findall(r"\w+", name)
+
+        def is_called(product: Product) -> bool:
+            title = product.title.lower()
+            # Hiding the amounts of each title of a large shop is slow (7 s for 43,000 titles that hold the words). The
+            # name is a title without its amounts, so that title holds every word, and is not much longer.
+            has_words = bool(words) and len(title) < len(name) + 200 and all(word in title for word in words)
+            return title == name or (has_words and title_for_ai(product).lower() == name)
+
+        named = [product for product in catalog.products.values() if is_called(product)]
         if len(named) != 1:  # never guess: the wrong product would give a wrong total
             raise LookupError(f"which product is {reference!r}? Give its reference, for example P3")
         return named[0]
@@ -512,7 +539,7 @@ class Conversation:
         return [
             {
                 "reference": self.reference(p),
-                "name": hide_amounts(p.title),
+                "name": title_for_ai(p),
                 "category": hide_amounts(p.category),
                 "description": hide_amounts(p.description, p.regular_price, p.sale_price)[:length],
                 "availability": p.availability or "unknown",

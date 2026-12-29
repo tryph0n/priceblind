@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 from conftest import CATALOG, ScriptedModel
 
-from priceblind.assistant import LOOK_UP, Conversation
+from priceblind.assistant import LOOK_UP, Conversation, title_for_ai
 from priceblind.guard import hide_personal, hide_told
 
 SECRETS = re.findall(r"\d+\.\d{2}\b", CATALOG)  # selling prices, sale prices and purchase prices
@@ -591,3 +591,56 @@ def test_the_cost_of_one_thing_is_not_the_cost_of_another(shop, talk):
 
 def test_within_your_budget_needs_a_search(talk):
     assert talk("100 € at most", "It is within your budget.")[0]["text"] == "I found no answer in the catalogue."
+
+
+def test_a_price_in_a_title_does_not_reach_the_ai_and_costs_no_sentence_on_the_product(open_shop, talk):
+    """The size stays, a version has its own price, and the card keeps the real title."""
+    shop = open_shop("""id,title,price,item_group_id
+1,Cast iron pan 32 cm 1300.55,1300.55,pans
+2,Cast iron pan 28 cm 1100.20,1100.20,pans
+3,Steel kettle 2 L 45.10,45.10,
+""")
+    answer, sent = talk(
+        "The cast iron pan, please",
+        ("search_products", {"words": "pan", "order": "cheapest_first"}),
+        ("get_product", {"reference": "P1"}),
+        "The Cast iron pan 32 cm [P1] is sturdy.",
+        shop=shop,
+    )
+    for hidden in ("1300.55", "1300,55", "1100.20", "1100,20"):
+        assert hidden not in sent, hidden
+    assert "Cast iron pan 32 cm" in sent and "Cast iron pan 28 cm" in sent and "[price hidden]" not in sent
+    assert answer["text"] == "The Cast iron pan 32 cm is sturdy."
+    assert {card["title"] for card in answer["products"]} >= {"Cast iron pan 32 cm 1300.55"}
+
+
+@pytest.mark.parametrize(
+    "title, name",
+    [
+        ("Wi-Fi scale - Pro 45.10", "Wi-Fi scale - Pro"),
+        ("Scale € 45.10 steel", "Scale steel"),
+        ("Scale 45.10 € TTC", "Scale"),
+        ("Scale (45.10 €) steel", "Scale steel"),
+        ("Scale (2 kg, 45.10)", "Scale (2 kg)"),
+        ("45.10 - Scale", "Scale"),
+        ("Scale 45,- €", "Scale"),
+        ("Scale 45 francs", "Scale"),
+        ("Scale 45.10 / 99 €", "Scale"),
+        ("45.10 €", "[price hidden] €"),
+    ],
+    ids=[
+        "a dash of the name",
+        "currency before, in the middle",
+        "currency after",
+        "alone in brackets",
+        "with words in brackets",
+        "at the start",
+        "a dash for the cents",
+        "a currency in words, in the plural",
+        "two amounts",
+        "only an amount",
+    ],
+)
+def test_the_name_for_the_ai_is_the_title_without_its_amounts(open_shop, title, name):
+    shop = open_shop(f'id,title,price\n1,"{title}",45.10\n')
+    assert title_for_ai(shop.catalog.products["1"]) == name
