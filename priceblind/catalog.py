@@ -25,6 +25,7 @@ from decimal import Decimal
 from typing import Any, NamedTuple
 from xml.sax.saxutils import quoteattr
 
+from priceblind.addresses import without_addresses
 from priceblind.safety import SAFETY_COLUMN, SafetyText, as_valid_csv, read_safety_texts
 from priceblind.visible import visible
 
@@ -382,8 +383,9 @@ def to_read(text: str) -> str:
     """A description or a category, which no screen shows, as the search and the AI read it.
 
     It is the same text for both: the AI gives back a category that it read, and the search must find its products.
+    It holds no web or e-mail address: an AI that never read one does not repeat it.
     """
-    return without_invisible(plain(text))
+    return without_invisible(without_addresses(visible(plain(text))))
 
 
 def currencies_in(text: str) -> set[str]:

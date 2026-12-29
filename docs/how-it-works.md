@@ -12,12 +12,15 @@ description are blanked out ("Was 99 €" becomes "Was [price hidden]"), and rem
 `<style>` and `<script>` tags and the codes of WordPress page builders are not words: they are removed, and the text
 between two codes stays. The program knows a code by an underscore in its name (`[vc_row]`), a value between quotes
 (`[col span="6"]`) or the `/` of its end (`[/col]`). Any other text in brackets stays: "[2 pieces]", but also a code
-such as `[row]`. For delivery it receives carriers and days, not costs.
+such as `[row]`. Web and e-mail addresses are removed too, from a description, a category, and the brand, colour, size,
+material and `mpn` that join the description (a brand "Booking.com" reaches the AI as "Brand: ."). A name keeps its
+addresses, also those of a colour, a size or a material that joins it. For delivery the AI receives carriers and days,
+not costs.
 
 The AI does not read the safety texts either (`consumer_notice`): it would shorten them, or answer in their place. It
 only learns that the website shows one under the product, and nothing when there is none. The program puts the whole
-text under each product of the answer, [as you wrote it](setup.md#warnings-and-safety-information). A long one is
-folded, and a click opens it.
+text under each product of the answer, [as you wrote it](setup.md#warnings-and-safety-information), with its web
+addresses: it is your text, word for word. A long one is folded, and a click opens it.
 
 The words of the customer go to the AI, with the amounts in them. One is blanked out in the next questions: the
 price that the program [gave in a sentence](#the-program-reads-the-answer-before-the-customer-does). It is hidden in
@@ -111,7 +114,7 @@ and removed if it contains:
 | any other number in figures: warranty, weight, percentage. In words ("twelve kilos"), it gets through | it is in the catalogue or in your text, or the customer wrote it with the same unit ("15 km") |
 | "yes...", when the customer asks "is it 99 €?": the program gives the real price, see below | the program has just checked that amount as a budget. Less usual ways to agree ("Yeah") get through |
 | a product reference | the product exists |
-| a web address with `www` or `https`, or one that ends in .com, .net, .org, .fr, .eu, .shop, .store, .io or .co. Another one ("shop.de") gets through | it is in your text or in a description of the catalogue |
+| a web or e-mail address that the AI did not read from you: `http://`, `https://` or `www.` with any ending, a name, `@` and a domain, or a name that ends in .com, .net, .org, .fr, .eu, .shop, .store, .io or .co. An address with a less usual ending ("shop.de"), or written in words, gets through. A capital in the ending of a name ("after use.Store"), or a capital then small letters in that of an e-mail address ("Info@Maker.Com"), counts as a new sentence after a missing space: in a description it is no address, in an answer it is one | it is in the settings that a customer reads (`name`, `info`, `contact`, the carriers) or in the title of a product that the AI got or of another version of it, and is the same whole address: "my-shop.com" does not allow "shop.com", and the e-mail address "me@mail.com" does not allow "mail.com". Capitals, `http://` or `https://`, `www.` and a final `/` do not count. In your text any ending counts ("my-shop.be", "my-shop.co.uk"). The site alone passes when you wrote one of its pages. A full stop, a comma, a bracket, a quotation mark, a star, a bar or a dash after the address is not a part of it |
 | a discount, something free, even when the AI refuses it | it repeats a sentence of your own text word for word |
 | a rule on delivery, returns or warranty, or a request for a postcode | it repeats a sentence of your own text word for word: the program shows your lines on the subject itself |
 | "see below", when nothing is below | never |
@@ -309,7 +312,7 @@ Four problems mattered more than the engine:
 | priceblind is down when the page loads | your page without the chat box |
 | Someone asks thousands of questions | the same message, after `max_questions_per_day`, for everybody until the next day |
 | One customer asks more than 30 questions in the same conversation, or a very long one | the same message once, then a new conversation that remembers nothing |
-| A supplier hides instructions in a description | at worst a false sentence, or a discount code or web address copied from that description. The AI has no access to orders, customers or prices |
+| A supplier hides instructions in a description | at worst a false sentence, or a discount code or phone number copied from that description. The AI reads no web or e-mail address of a description or a category: the program takes them out by their form first, and one with a less usual ending still gets through. "6W@4000K.Dimmable" is kept, but "4K@120Hz.HDMI" loses its figures, because a sign "at" with no space looks like an e-mail address. A subject whose name looks like an address ("a book on ASP.NET") loses its sentence when the name is in a description only: the card still shows the product. A sentence that repeats an address that the customer wrote is removed too: the program knows nothing of this site. The AI has no access to orders, customers or prices |
 
 ## The code
 
@@ -323,6 +326,7 @@ box. In reading order:
 | [`assistant.py`](../priceblind/assistant.py) | the conversation, the tools |
 | [`guard.py`](../priceblind/guard.py) | checks the answers |
 | [`visible.py`](../priceblind/visible.py) | removes the characters that show nothing |
+| [`addresses.py`](../priceblind/addresses.py) | knows the form of a web or e-mail address, and compares two of them |
 | [`advice.py`](../priceblind/advice.py) | asks the model if an answer gives safety advice |
 | [`shop.py`](../priceblind/shop.py) | settings, and everything the program writes itself |
 | [`llm.py`](../priceblind/llm.py) | the only file that talks to a model |

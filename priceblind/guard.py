@@ -9,6 +9,7 @@ import unicodedata
 from collections.abc import Set
 from decimal import Decimal
 
+from priceblind.addresses import unknown_in
 from priceblind.visible import MISLEADING, as_written, visible
 
 
@@ -332,7 +333,6 @@ SAME = any_of(
     "identique",
 )
 PRONOUN = re.compile(r"(?:it|this|they|these|il|elle|ils|elles|ce|cette|ces)\b", re.IGNORECASE)
-WEB_ADDRESS = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+\.(?:com|net|org|shop|store|fr|eu|io|co)\b", re.IGNORECASE)
 # An IBAN (ISO 13616): two letters, two digits, then 11 to 30 letters or digits, in one block or in groups of four.
 # At least ten of these are digits: "AB12 CADRE ALU TAILLE 54" and "LR44 AG13 SR44 A76" are products. In one block with
 # small letters, few letters follow those of the bank: "ab12f03c9e..." is a random name of a log.
@@ -551,6 +551,8 @@ class Guard:
     asked       the rules that the last question is about: {"delivery"}
     goes_on     True if it does not name them all: "And to Corsica?"
     answered    the rules that the program shows itself: {"delivery", "returns"}
+    readable    where an address of the answer may come from: the settings that a customer reads (`Shop.readable`) and
+                the titles of the products that the AI got and of their versions
     """
 
     def __init__(
@@ -565,6 +567,7 @@ class Guard:
         asked: set[str],
         goes_on: bool,
         answered: set[str],
+        readable: str,
     ) -> None:
         shop_text = visible(shop_text)
         self.references, self.ranked, self.affordable, self.all_affordable = (
@@ -577,6 +580,7 @@ class Guard:
         self.shop_sentences = [exact(sentence) for sentence in sentences if not sentence.endswith("?")]
         self.asked, self.goes_on, self.answered = asked, goes_on, answered
         self.given = f"{shop_text} {given}"
+        self.readable = visible(readable)
         self.given_words = f" {plain(self.given)} "
         self.known_numbers = numbers(self.without_references(self.given))
         self.known_percentages = percentages(self.given)
@@ -617,7 +621,7 @@ class Guard:
 
     def reason_to_remove(self, sentence: str, about: set[str]) -> str | None:
         sentence = " ".join(sentence.split())  # the spaces of any kind
-        if any(address.lower() not in self.given.lower() for address in WEB_ADDRESS.findall(sentence)):
+        if unknown_in(sentence, self.readable):
             return "web address"
         if any(reference not in self.references for reference in re.findall(r"\[(P\d+)\]", sentence)):
             return "unknown product"

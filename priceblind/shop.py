@@ -307,6 +307,14 @@ class Shop:
         self.catalog = Catalog(os.path.join(folder, self.settings["catalog"]), self.settings["price_example"])
         self.write_price(0)  # stop now rather than in front of a customer if price_example cannot be used
 
+    @property
+    def readable(self) -> str:
+        """The settings that a customer reads: the name, the text, the contact line and the carriers.
+
+        An address written here comes from the shop, so the AI may repeat it.
+        """
+        return " ".join([self.name, self.info, self.contact, *(option["carrier"] for option in self.delivery)])
+
     def write_price(self, amount: Decimal | float) -> str:
         """Follow the example of the settings file: '1 234,56 €', '€1,234.56'..."""
         example = re.fullmatch(r"(.*?)1(\D?)234(\D)56(.*)", self.settings["price_example"])

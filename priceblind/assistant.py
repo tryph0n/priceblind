@@ -607,6 +607,7 @@ class Conversation:
             self.asked,
             bool(self.asked - subjects(question, before)) and not turn.products,
             self.answered(),
+            self.readable(),
         ).check(text)
         if turn.contact:  # "How do I reach you?" after a question on delivery does not ask for the carriers again
             self.asked = named
@@ -716,6 +717,18 @@ class Conversation:
         # The first products found are not always those that the customer speaks of: then nothing is said on them.
         about_these = any(product.id in cited for product in shown)
         return self.shop.labels["no_safety_text" if about_these else "no_advice"]
+
+    def readable(self) -> str:
+        """Where an address of the answer may come from: the settings that a customer reads, the titles of the products
+        that the AI got and those of all their versions, read by the AI or not.
+
+        Not a description: it can hold an address that the program did not recognise, and the AI could repeat it.
+        """
+        catalog = self.shop.catalog.products
+        groups = {catalog[i].group for i in self.references.values() if i in catalog}
+        # With their amounts: only the addresses are read, and hiding the amounts of 10,000 versions takes a second.
+        titles = [p.name for p in catalog.values() if p.group in groups]
+        return " ".join([self.shop.readable, *titles])
 
     def said_by_tools(self) -> list[str]:
         """What the AI can rely on: each result that it got, but for the errors."""
