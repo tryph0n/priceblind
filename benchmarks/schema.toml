@@ -12,7 +12,7 @@
 # always has a value. `left_out` holds the names of a run or an answer that no table keeps: they stay in the logs, so a
 # name that becomes a column is filled for the old runs too. Any other name stops the command.
 
-version = "1.5.1"
+version = "1.6.0"
 
 [runs]
 run_id = { type = "VARCHAR", means = "The number of the run. It stays the same when a run that stopped goes on" }
@@ -50,7 +50,7 @@ shop_products = { type = "BIGINT", means = "How many products its catalogue hold
 catalog_source = { type = "VARCHAR", means = "Where its catalogue comes from, such as WooCommerce, in the words of its about.json", empty = "about.json does not say it" }
 program_commit = { type = "VARCHAR", means = "The full commit of the code", empty = "the code was in no commit, see mark" }
 program_sha256 = { type = "VARCHAR", means = "The hash of the files of priceblind/" }
-deployment = { type = "JSON", means = "The machine that ran the program, with its memory in GB, and its country" }
+deployment = { type = "JSON", means = "The machine that ran the program, with its memory in GB, and its country", empty = "the log comes from a dataset that everybody can read, where it was taken away. Two runs without it can come from two machines" }
 log_file = { type = "VARCHAR", means = "Its log, in the folder of the runs" }
 
 [answers]

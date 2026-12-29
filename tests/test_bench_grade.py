@@ -213,6 +213,15 @@ def grade_provisionally(folder, series, **said):
     path.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
 
 
+def test_the_report_of_a_public_copy_which_does_not_name_the_machine_says_no_country(answered, read_as, command):
+    answered("morning", "small", BITS, NO_IDEA)
+    read_as("1", {"": FULL}, "morning")
+    assert f"Program {'c' * 40}, from FR.\n" in command("morning")[1]
+    answered("evening", "small", BITS, NO_IDEA, deployment=None)
+    read_as("1", {"": FULL}, "evening")
+    assert f"Program {'c' * 40}.\n" in command("evening")[1]
+
+
 def test_two_models_are_read_blind_then_get_a_verdict_figures_and_an_advice(answered, read_as, command, folder):
     for series in ("morning", "evening"):
         answered(series, "large", BITS, NO_IDEA)
