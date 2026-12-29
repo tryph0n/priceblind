@@ -1,7 +1,6 @@
 # priceblind
 
-*Vous avez une boutique en ligne ? [La présentation est en français](https://tryph0n.github.io/priceblind/),
-avec un [calculateur de coût](https://tryph0n.github.io/priceblind/calculateur.html).*
+*Vous avez une boutique en ligne ? [La présentation est en français](https://tryph0n.github.io/priceblind/).*
 
 **An AI shop assistant that is never told a price.** It understands what the customer needs and explains the
 right product. Your shop writes the prices.
@@ -13,7 +12,7 @@ the customer reads: the program gives the real price, beside the one in the ques
 given, and the sentence that the program removed. The check for safety advice came after this recording: its result was
 written by hand for the demo.
 
-**Status:** version 0.1.0, tested on real shop software with demo products. No real shop uses it yet.
+**Status:** version 0.1.0, tested on real shop software with demo products.
 
 ## The business questions behind it
 
@@ -56,7 +55,7 @@ the AI. *So the model is a setting, and the same checks apply to all of them: st
 It is made for products that need advice (tools, garden, bikes, music, kitchen, spare parts), sold in English
 or French, with or without a displayed price. Under 50 products, a clear comparison page does the same job.
 Above 50,000, [count more memory](docs/measurements.md#how-many-products-how-many-visitors). These thresholds
-are our judgement: no real shop has confirmed them.
+are our judgement: check them on your own shop.
 
 ## Try it
 
