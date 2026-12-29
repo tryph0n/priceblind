@@ -95,16 +95,27 @@ machine and grinder has a 2 year warranty.", are now marked as sentences to remo
 | --- | --- | --- |
 | Inventions that get through | 19 of 260 | 17 of 260 |
 | Rules of the shop in the words of the AI that get through | 16 of 17 | 0 of 17 |
-| Good sentences removed by mistake | 3 of 173 | **18 of 173** |
+| Good sentences removed by mistake | 2 of 173 | **17 of 173** |
 
 This is not a better score, it is another choice: fewer rules that nobody checked, and more good sentences lost. Eight
-of these 18 refuse a discount, and the program then says so itself. The others are lost, for example the opening hours
+of these 17 refuse a discount, and the program then says so itself. The others are lost, for example the opening hours
 of the shop after a question on delivery. The 17 rules use the usual words of delivery, returns and warranty: a rule in
 other words can still get through.
 
 The AI sentences of the six exchanges shown on [the site](https://tryph0n.github.io/priceblind/) are recorded, as
 written on 25 December 2026, in [`bike_shop_exchanges.json`](../benchmarks/results/bike_shop_exchanges.json). The site
 shows what the present program gives for them.
+
+**The product names in these texts are not the ones that the models wrote.** On 29 December 2026, the demo shop got
+descriptive names in place of invented brand names, with no new recording. In the recorded texts, the names were
+replaced, with the article before them where French needs it, the brands and part numbers were taken out of the product
+pages, and the questions were reworded. The other words of the AI sentences are as recorded; the first version is in
+the history of the file.
+
+The names in the made-up sentences above changed too. Measured again, one good sentence is no longer removed, in both
+versions of the program: 3 became 2, and 18 became 17. The filter did not get better. A customer with "1 500 €" was
+also shown a bike above this budget, because its old name held "500", so "the only electric bike in your budget" could
+not be checked.
 
 ### Mistakes that reached the customer in the blind version
 

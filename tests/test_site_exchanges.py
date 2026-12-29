@@ -101,7 +101,7 @@ def test_static_copy_shows_what_the_program_gives_for_its_exchange():
     [recorded] = [e for e in RECORDED if plain(e["question"]) == copy.customer[0]]  # fails if not found
     reply, checked = replay(recorded)
     products = (piece for p in reply["products"] for piece in (p["note"], p["title"], p["availability"], p["price"]))
-    shop = ["Cycles Aubrac", *reply["info"]] if reply["info"] else []
+    shop = ["Boutique de vélos", *reply["info"]] if reply["info"] else []
     customer = [recorded["question"], reply["text"], *products, reply["total"], *shop]
     assert copy.customer == [plain(piece) for piece in customer if piece]
     assert copy.written == [

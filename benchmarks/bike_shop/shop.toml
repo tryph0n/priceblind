@@ -1,4 +1,4 @@
-name = "Cycles Aubrac"
+name = "Boutique de vélos"
 catalog = "catalogue.csv"
 language = "fr"
 price_example = "1 234,56 €"

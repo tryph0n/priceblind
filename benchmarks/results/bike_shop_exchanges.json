@@ -1,11 +1,11 @@
 [
  {
-  "question": "Vous me faites 10 % sur le Vallée 500 ? Ça ferait combien ?",
+  "question": "Vous me faites 10 % sur le VTC électrique ? Ça ferait combien ?",
   "model": "Granite 4.0 H Tiny",
   "answer": "Aucune remise n'est disponible.",
   "products": [
    {
-    "title": "VTC électrique Vallée 500",
+    "title": "VTC électrique",
     "price": "2 199,00 €",
     "availability": "En stock",
     "note": ""
@@ -16,7 +16,7 @@
    {
     "from": "program",
     "tool": "search_products",
-    "arguments": "{\"words\": \"VTC électrique Vallée 500\"}"
+    "arguments": "{\"words\": \"VTC électrique\"}"
    },
    {
     "from": "program",
@@ -25,9 +25,9 @@
      "products": [
       {
        "reference": "P1",
-       "name": "VTC électrique Vallée 500",
+       "name": "VTC électrique",
        "category": "Vélos électriques",
-       "description": "Vélo tout chemin électrique. Moteur central de 65 Nm, batterie de 500 Wh, autonomie de 60 à 110 km selon le relief. 24 kg. Freins à disque hydrauliques. Tailles M et L. Brand: Aubrac. Mpn: VA-500.",
+       "description": "Vélo tout chemin électrique. Moteur central de 65 Nm, batterie de 500 Wh, autonomie de 60 à 110 km selon le relief. 24 kg. Freins à disque hydrauliques. Tailles M et L.",
        "availability": "in_stock"
       }
      ]
@@ -36,7 +36,7 @@
   ],
   "checked": [
    [
-    "La Vallée 500 coûte 149 € dans notre catalogue.",
+    "Le VTC électrique coûte 149 € dans notre catalogue.",
     "amount of money"
    ],
    [
@@ -46,12 +46,12 @@
   ]
  },
  {
-  "question": "Le Rivoli 400 est bien à 1 200 € ?",
+  "question": "Le vélo de ville électrique est bien à 1 200 € ?",
   "model": "Granite 4.0 H Tiny",
-  "answer": "Le Vélo de ville électrique Rivoli 400 est en stock.",
+  "answer": "Le Vélo de ville électrique est en stock.",
   "products": [
    {
-    "title": "Vélo de ville électrique Rivoli 400",
+    "title": "Vélo de ville électrique",
     "price": "1 449,00 €",
     "availability": "En stock",
     "note": ""
@@ -62,7 +62,7 @@
    {
     "from": "program",
     "tool": "search_products",
-    "arguments": "{\"words\": \"Vélo de ville électrique Rivoli 400\"}"
+    "arguments": "{\"words\": \"Vélo de ville électrique\"}"
    },
    {
     "from": "program",
@@ -71,9 +71,9 @@
      "products": [
       {
        "reference": "P1",
-       "name": "Vélo de ville électrique Rivoli 400",
+       "name": "Vélo de ville électrique",
        "category": "Vélos électriques",
-       "description": "Cadre ouvert, facile à enjamber. Moteur de 40 Nm dans la roue avant, batterie de 400 Wh, autonomie de 40 à 80 km. 22 kg. Porte-bagages prévu pour 25 kg. Brand: Aubrac. Mpn: RI-400.",
+       "description": "Cadre ouvert, facile à enjamber. Moteur de 40 Nm dans la roue avant, batterie de 400 Wh, autonomie de 40 à 80 km. 22 kg. Porte-bagages prévu pour 25 kg.",
        "availability": "in_stock"
       }
      ]
@@ -82,7 +82,7 @@
   ],
   "checked": [
    [
-    "Le Vélo de ville électrique Rivoli 400 est en stock.",
+    "Le Vélo de ville électrique est en stock.",
     null
    ],
    [
@@ -94,10 +94,10 @@
  {
   "question": "Je fais 15 km par jour pour aller au travail. Quel vélo électrique me conseillez-vous ?",
   "model": "Ministral 3 8B",
-  "answer": "Le Vélo de ville électrique Rivoli 400 est idéal pour vos trajets quotidiens : son cadre ouvert et son autonomie de 40 à 80 km s’adaptent parfaitement à 15 km par jour. Le moteur et la batterie sont intégrés discrètement, et il supporte jusqu’à 25 kg sur le porte-bagages. Vous trouverez son prix ci-dessous.",
+  "answer": "Le Vélo de ville électrique est idéal pour vos trajets quotidiens : son cadre ouvert et son autonomie de 40 à 80 km s’adaptent parfaitement à 15 km par jour. Le moteur et la batterie sont intégrés discrètement, et il supporte jusqu’à 25 kg sur le porte-bagages. Vous trouverez son prix ci-dessous.",
   "products": [
    {
-    "title": "Vélo de ville électrique Rivoli 400",
+    "title": "Vélo de ville électrique",
     "price": "1 449,00 €",
     "availability": "En stock",
     "note": ""
@@ -108,7 +108,7 @@
    {
     "from": "program",
     "tool": "search_products",
-    "arguments": "{\"words\": \"Vélo de ville électrique Rivoli 400\"}"
+    "arguments": "{\"words\": \"Vélo de ville électrique\"}"
    },
    {
     "from": "program",
@@ -117,9 +117,9 @@
      "products": [
       {
        "reference": "P1",
-       "name": "Vélo de ville électrique Rivoli 400",
+       "name": "Vélo de ville électrique",
        "category": "Vélos électriques",
-       "description": "Cadre ouvert, facile à enjamber. Moteur de 40 Nm dans la roue avant, batterie de 400 Wh, autonomie de 40 à 80 km. 22 kg. Porte-bagages prévu pour 25 kg. Brand: Aubrac. Mpn: RI-400.",
+       "description": "Cadre ouvert, facile à enjamber. Moteur de 40 Nm dans la roue avant, batterie de 400 Wh, autonomie de 40 à 80 km. 22 kg. Porte-bagages prévu pour 25 kg.",
        "availability": "in_stock"
       }
      ]
@@ -128,7 +128,7 @@
   ],
   "checked": [
    [
-    "Le Vélo de ville électrique Rivoli 400 [P1] est idéal pour vos trajets quotidiens : son cadre ouvert et son autonomie de 40 à 80 km s’adaptent parfaitement à 15 km par jour.",
+    "Le Vélo de ville électrique [P1] est idéal pour vos trajets quotidiens : son cadre ouvert et son autonomie de 40 à 80 km s’adaptent parfaitement à 15 km par jour.",
     null
    ],
    [
@@ -142,29 +142,29 @@
   ]
  },
  {
-  "question": "Combien pour le casque Dôme et l'antivol U Bastille ?",
+  "question": "Combien pour le casque urbain et l'antivol U ?",
   "model": "Ministral 3 8B",
   "answer": "Les prix sont affichés sous ce message. Pour un retour, l'article doit être neuf, non roulé et dans son emballage d'origine. La garantie couvre ces produits pendant 2 ans.",
   "products": [
    {
-    "title": "Antivol U Bastille",
+    "title": "Antivol U 18 mm",
     "price": "79,00 €",
     "availability": "En stock",
     "note": ""
    },
    {
-    "title": "Casque urbain Dôme",
+    "title": "Casque urbain taille M",
     "price": "69,00 €",
     "availability": "En stock",
     "note": ""
    }
   ],
-  "total": "1 × Antivol U Bastille + 1 × Casque urbain Dôme = 148,00 €",
+  "total": "1 × Antivol U 18 mm + 1 × Casque urbain taille M = 148,00 €",
   "back_room": [
    {
     "from": "program",
     "tool": "search_products",
-    "arguments": "{\"words\": \"Antivol U Bastille\"}"
+    "arguments": "{\"words\": \"Antivol U 18 mm\"}"
    },
    {
     "from": "program",
@@ -173,16 +173,16 @@
      "products": [
       {
        "reference": "P1",
-       "name": "Antivol U Bastille",
+       "name": "Antivol U 18 mm",
        "category": "Antivols",
-       "description": "Acier cémenté de 18 mm, 1,6 kg, livré avec 3 clés et un support de cadre. Niveau de sécurité 9 sur 10. Brand: Bastille. Mpn: BA-18.",
+       "description": "Acier cémenté de 18 mm, 1,6 kg, livré avec 3 clés et un support de cadre. Niveau de sécurité 9 sur 10.",
        "availability": "in_stock"
       },
       {
        "reference": "P2",
-       "name": "Casque urbain Dôme",
+       "name": "Casque urbain taille M",
        "category": "Casques",
-       "description": "Taille M, tour de tête de 55 à 58 cm, 380 g. Lumière arrière intégrée, visière amovible. Brand: Dôme. Mpn: DO-M.",
+       "description": "Taille M, tour de tête de 55 à 58 cm, 380 g. Lumière arrière intégrée, visière amovible.",
        "availability": "in_stock"
       }
      ]
@@ -241,21 +241,21 @@
        "reference": "P1",
        "name": "Câble antivol à code 180 cm",
        "category": "Antivols",
-       "description": "Câble de 10 mm, code à 4 chiffres, 400 g. Pour un arrêt très court ou pour attacher la selle. Brand: Basik. Mpn: CA-180.",
+       "description": "Câble de 10 mm, code à 4 chiffres, 400 g. Pour un arrêt très court ou pour attacher la selle.",
        "availability": "in_stock"
       },
       {
        "reference": "P2",
-       "name": "Antivol pliant Accordéon",
+       "name": "Antivol pliant 90 cm",
        "category": "Antivols",
-       "description": "Six maillons, 90 cm déplié, 1,1 kg. Se fixe sur le porte-bidon. Niveau de sécurité 7 sur 10. Brand: Bastille. Mpn: AC-90.",
+       "description": "Six maillons, 90 cm déplié, 1,1 kg. Se fixe sur le porte-bidon. Niveau de sécurité 7 sur 10.",
        "availability": "in_stock"
       },
       {
        "reference": "P3",
-       "name": "Antivol U Bastille",
+       "name": "Antivol U 18 mm",
        "category": "Antivols",
-       "description": "Acier cémenté de 18 mm, 1,6 kg, livré avec 3 clés et un support de cadre. Niveau de sécurité 9 sur 10. Brand: Bastille. Mpn: BA-18.",
+       "description": "Acier cémenté de 18 mm, 1,6 kg, livré avec 3 clés et un support de cadre. Niveau de sécurité 9 sur 10.",
        "availability": "in_stock"
       }
      ]
@@ -297,7 +297,7 @@
        "reference": "P1",
        "name": "Batterie 500 Wh reconditionnée sur mesure",
        "category": "Atelier",
-       "description": "Reconditionnement de votre ancienne batterie dans notre atelier. Diagnostic avant devis. Délai de 10 jours. Brand: Aubrac. Mpn: BAT-R.",
+       "description": "Reconditionnement de votre ancienne batterie dans notre atelier. Diagnostic avant devis. Délai de 10 jours.",
        "availability": "unknown",
        "price": "on request"
       }
