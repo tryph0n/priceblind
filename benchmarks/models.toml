@@ -122,7 +122,7 @@ url = "https://api.anthropic.com/v1"
 name = "claude-haiku-5-5"
 pinned = true  # https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
 key_env = "ANTHROPIC_API_KEY"
-options = { max_tokens = 2000 }
+options = { max_tokens = 4000 }
 read = 0.10
 cache_read = 0.01
 written = 0.50
@@ -136,7 +136,7 @@ url = "https://api.anthropic.com/v1"
 name = "claude-sonnet-5-6"
 pinned = true  # https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
 key_env = "ANTHROPIC_API_KEY"
-options = { max_tokens = 2000 }
+options = { max_tokens = 4000 }
 read = 2.00
 cache_read = 0.10
 written = 10.00

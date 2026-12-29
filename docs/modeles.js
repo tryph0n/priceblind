@@ -128,7 +128,7 @@ const CALCULATOR = {
         "name": "claude-haiku-5-5",
         "host": "api.anthropic.com",
         "options": {
-          "max_tokens": 2000
+          "max_tokens": 4000
         },
         "timeout": null
       },
@@ -142,7 +142,7 @@ const CALCULATOR = {
         "name": "claude-sonnet-5-6",
         "host": "api.anthropic.com",
         "options": {
-          "max_tokens": 2000
+          "max_tokens": 4000
         },
         "timeout": null
       },
