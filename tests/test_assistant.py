@@ -264,6 +264,15 @@ def test_the_ai_knows_that_other_versions_exist(talk):
     assert "other_versions" not in talk("A drill?", ("search_products", {"words": "drill"}), "See below.")[1]
 
 
+def test_the_customer_reads_the_versions_in_stock_and_the_ai_does_not(shop):
+    model = ScriptedModel("The Blue gloves are leather.", "I do not know.")
+    conversation = Conversation(shop, model)
+    [card] = conversation.ask("The blue gloves?")["products"]
+    conversation.ask("Are they warm?")
+    assert card["versions_in_stock"] == "In stock in another version: “Red gloves”"
+    assert "in another version" not in "\n".join(model.sent + model.checks)
+
+
 def test_the_ai_can_read_the_other_versions_of_a_product(talk):
     _, sent = talk("Red gloves?", ("get_product", {"reference": "Red gloves"}), "See below.")
     assert "Blue gloves" in sent

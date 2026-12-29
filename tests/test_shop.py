@@ -304,3 +304,60 @@ def test_nothing_is_compared_when_the_amount_is_not_certain(tmp_path, question):
 )
 def test_a_dollar_is_compared_only_with_the_same_dollar(tmp_path, price, question, is_compared):
     assert bool(price_answer(tmp_path, question, example="$1,234.56", price=price)) == is_compared
+
+
+@pytest.mark.parametrize(
+    "lines, line",
+    [
+        (["1,Gloves,out_of_stock,g,,S", "2,Gloves,in_stock,g,,L"], "In stock in another version: “L”"),
+        (["1,Gloves,in_stock,g,,S", "2,Gloves,in_stock,g,,L"], ""),
+        (["1,Gloves,preorder,g,,S", "2,Gloves,in_stock,g,,L"], ""),
+        (["1,Gloves,out_of_stock,g,,S", "2,Gloves,,g,,L", "3,Gloves,2 weeks,g,,XL", "4,Gloves,out_of_stock,g,,M"], ""),
+        (["1,Gloves,out_of_stock,,,S", "2,Gloves,in_stock,,,L"], ""),
+        (["1,Gloves,out_of_stock,g,,", "2,Gloves,in_stock,g,,"], ""),
+        (
+            ["1,Mug,out_of_stock,g,slate blue,", "2,Mug,in_stock,g,light blue,"],
+            "In stock in another version: “light blue”",
+        ),
+        (["1,Blue mug,out_of_stock,g,,", "2,Red mug,in_stock,g,,"], "In stock in another version: “Red mug”"),
+        (["1,Mug,out_of_stock,g,red,", "2,Mug,in_stock,g,,"], "In stock in another version: “Mug”"),
+        (['1,"Shoe, Red, 42",out_of_stock,g,,', '2,"Shoe, red, 42",in_stock,g,,'], ""),
+        (
+            ["1,Gloves,out_of_stock,g,red,S", "2,Gloves,in_stock,g,blue,L", "3,Gloves,in_stock,g,blue,S"],
+            "In stock in another version: “blue, S”, “blue, L”",
+        ),
+    ],
+    ids=[
+        "sold out",
+        "in stock",
+        "can be ordered",
+        "no other version is surely in stock",
+        "not the same product",
+        "a title that says no difference",
+        "a colour of two words",
+        "titles without a comma",
+        "a title without the colour",
+        "the same title in other capitals",
+        "the same size first",
+    ],
+)
+def test_only_a_version_that_is_sold_out_names_the_ones_in_stock(open_shop, lines, line):
+    shop = open_shop("\n".join(["id,title,availability,item_group_id,color,size", *lines, ""]))
+    assert shop.versions_in_stock(shop.catalog.products["1"]) == line
+
+
+@pytest.mark.parametrize(
+    "language, count, end",
+    [
+        ("en", 11, "“colour 010”, “colour 011”"),
+        ("en", 12, "“colour 009”, “colour 010” and 2 more"),
+        ("fr", 30, "«\u00a0colour 009\u00a0», «\u00a0colour 010\u00a0» et 20 autres"),
+    ],
+)
+def test_many_versions_in_stock_are_counted_when_the_room_is_full(open_shop, language, count, end):
+    colours = [f"{number},Mug,in_stock,mug,colour {number:03}" for number in range(1, count + 1)]
+    shop = open_shop(
+        "\n".join(["id,title,availability,item_group_id,color", "0,Mug,out_of_stock,mug,red", *colours, ""])
+    )
+    shop.labels = LABELS[language]
+    assert shop.versions_in_stock(shop.catalog.products["0"]).endswith(end)

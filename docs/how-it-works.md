@@ -95,6 +95,18 @@ even with the next question. The program writes nothing when it is not sure of t
 - a question on delivery, returns, warranty or a discount ("10 € off");
 - a total, or a price that is "from", on request, or hidden because the file is too old.
 
+### A version that is sold out
+
+Under a product that is `out_of_stock`, the program writes which versions are `in_stock`: *In stock in another version:
+“L”, “XL”*. The versions are the products with the same `item_group_id`. The AI does not write this line and does not
+read it. The program does not put another version in the place of the product: the customer may need this very size.
+
+- A version has its title, without the parts that all of them share before a comma: “L” for "Work gloves, L" under
+  "Work gloves, S", but “Red gloves” under "Blue gloves".
+- After about 160 characters, the line ends with "and 12 more". The versions nearest to the product come first: the same
+  size or the same colour.
+- An empty or unknown stock is not written as in stock. The line gives no price: the other version can have another one.
+
 ### The AI gives no safety advice
 
 On heat, electricity, chemicals, children and allergies, wrong advice can hurt. The AI is told to give none, but it can

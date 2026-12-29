@@ -167,6 +167,15 @@ def test_chat_shows_each_safety_text_under_its_product(run, tmp_path, monkeypatc
     assert "safety" not in under_glue[1]
 
 
+def test_chat_shows_the_versions_in_stock_under_a_product_that_is_sold_out(run, tmp_path, monkeypatch, capsys):
+    (tmp_path / "logs").mkdir()
+    monkeypatch.setattr(cli, "Conversation", lambda shop: Conversation(shop, ScriptedModel("The Blue gloves.")))
+    monkeypatch.setattr("sys.stdin", io.StringIO("The blue gloves?\n"))
+    run("chat")
+    shown = capsys.readouterr().out
+    assert "  Blue gloves | 22,44\u00a0€ | Out of stock\n    In stock in another version: “Red gloves”\n" in shown
+
+
 def test_chat_never_shows_the_words_of_the_provider(run, tmp_path, monkeypatch):
     def cut(*_):
         raise http.client.BadStatusLine("Bearer sk-secret is wrong")
@@ -205,6 +214,19 @@ def test_check_warns_about_a_safety_text_whose_words_are_missing(run, tmp_path, 
     run("check")
     text = capsys.readouterr().out
     assert "warning: 1 product(s) with a type of safety text but no text" in text and "0 with a safety text" in text
+
+
+@pytest.mark.parametrize(
+    "title, group, warned",
+    [("Frying pan", "", True), ("Work gloves", "", False), ("Work gloves, S", "", False), ("Mittens", "7", False)],
+    ids=["another product", "the parent of the versions", "one of the versions", "a version, says the file"],
+)
+def test_check_warns_about_a_product_with_the_id_of_a_group_of_others(run, tmp_path, capsys, title, group, warned):
+    rows = f'id,title,size,item_group_id\n7,"{title}",,{group}\n8,Work gloves,M,7\n9,Work gloves,L,7\n'
+    (tmp_path / "catalog.csv").write_text(rows, encoding="utf-8")
+    run("check")
+    warning = "1 product(s) with no item_group_id, whose id is the item_group_id of products with another title"
+    assert (warning in capsys.readouterr().out) == warned
 
 
 def test_the_report_does_not_call_missing_what_the_shop_sells(run, tmp_path, capsys):

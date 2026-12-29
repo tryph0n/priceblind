@@ -204,6 +204,13 @@ def test_it_stops_before_the_call_that_can_pass_the_limit(recorder):
         asked.ask("Is it light?")
 
 
+def test_the_screen_gives_the_versions_in_stock_of_a_product_that_is_sold_out(shop):
+    answer = Conversation(shop, ScriptedModel("The Blue gloves are leather.")).ask("The blue gloves?")
+    assert screen(answer).splitlines()[1:] == [
+        "  [card] Blue gloves | 22,44 € | Out of stock. In stock in another version: “Red gloves” | "
+    ]
+
+
 def test_the_screen_gives_each_safety_text_under_its_card(open_shop):
     shop = open_shop("""id,title,price,availability,consumer_notice,consumer_notice
 1,Glue,5.00,in_stock,safety_warning:Flammable<br>Toxic,Wear gloves

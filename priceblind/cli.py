@@ -160,6 +160,14 @@ def warnings(shop: Shop) -> list[str]:
             f"{no_words} product(s) with a type of safety text but no text, in {SAFETY_COLUMN}:"
             " the customer does not see this warning. Correct what the export writes"
         )
+    mistaken = shop.catalog.mistaken_for_versions()
+    if mistaken:
+        product, other = mistaken[0]
+        found.append(
+            f"{len(mistaken)} product(s) with no item_group_id, whose id is the item_group_id of products with another"
+            f" title, like {product.title!r} ({product.id}) and {other.title!r} ({other.id}): they are shown as"
+            " versions of one product. Give the product another id or, if it is one of the versions, this item_group_id"
+        )
     if "max_age_hours" not in shop.settings and any(product.price is not None for product in products):
         found.append("max_age_hours is not set: if the export stops, the old prices stay on display")
     if "delivers_to" in shop.settings and not shop.delivery:
@@ -268,6 +276,8 @@ def chat(arguments: argparse.Namespace) -> None:
                     filter(None, (product["note"], product["title"], product["price"], product["availability"]))
                 )
             )
+            if product["versions_in_stock"]:
+                print(f"    {product['versions_in_stock']}")
             if product["safety_texts"]:
                 print(f"    {shop.labels['safety']}")
             for line in to_lines(product["safety_texts"]):

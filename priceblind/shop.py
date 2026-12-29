@@ -1,5 +1,6 @@
 """A shop: its settings file, its catalogue, and the words the program writes itself."""
 
+import itertools
 import os
 import re
 import tomllib
@@ -18,6 +19,9 @@ LABELS = {
         "out_of_stock": "Out of stock",
         "preorder": "Pre-order",
         "backorder": "On back-order",
+        "versions_in_stock": "In stock in another version: {names}",
+        "version": "“{name}”",
+        "more_versions": "{names} and {count} more",
         "unknown": "",
         "": "",
         "on_request": "Price on request",
@@ -66,6 +70,9 @@ LABELS = {
         "out_of_stock": "Épuisé",
         "preorder": "Précommande",
         "backorder": "Sur commande",
+        "versions_in_stock": "En stock dans une autre version\u00a0: {names}",
+        "version": "«\u00a0{name}\u00a0»",
+        "more_versions": "{names} et {count} autres",
         "unknown": "",
         "": "",
         "on_request": "Prix sur devis",
@@ -110,6 +117,9 @@ LABELS = {
         "customer": "Vous",
     },
 }
+
+# characters of the names of the versions in stock, with their quotation marks: about five lines on a small phone
+ROOM = 160
 
 
 def is_number(value: Any) -> bool:
@@ -320,6 +330,35 @@ class Shop:
             {"kind": self.labels[type] if type in TYPES else type.replace("_", " "), "text": text}
             for type, text in product.safety_texts
         ]
+
+    def versions_in_stock(self, product: Product) -> str:
+        """'In stock in another version: “L”, “XL”' for a product that is sold out, or "".
+
+        It shows no price: it could be another one, and the card of that version gives it.
+        """
+        if product.availability != "out_of_stock":
+            return ""
+        others = [  # an empty availability is not a fact to write
+            other
+            for other in self.catalog.variants(product)
+            if other.availability == "in_stock" and other.title.casefold() != product.title.casefold()
+        ]
+        if not others:
+            return ""
+        own = product.title.split(", ")
+        titles = [other.title.split(", ") for other in others]
+        titles.sort(key=lambda title: len({*title} & {*own}), reverse=True)  # the nearest first: same size, same colour
+        # "Gloves, red, L" is "L" under "Gloves, red, S". Only whole parts go: "light" does not name a light blue mug.
+        parts = zip(*(title[:-1] for title in (own, *titles)), strict=False)
+        common = len(list(itertools.takewhile(lambda part: len(set(part)) == 1, parts)))
+        names = list(dict.fromkeys(", ".join(title[common:]) for title in titles))
+        fit = sum(length <= ROOM for length in itertools.accumulate(len(name) + 6 for name in names)) or 1
+        if fit >= len(names) - 1:  # a single one takes the room of "and 1 more"
+            fit = len(names)
+        written = ", ".join(self.labels["version"].format(name=name) for name in names[:fit])
+        if fit < len(names):
+            written = self.labels["more_versions"].format(names=written, count=len(names) - fit)
+        return self.labels["versions_in_stock"].format(names=written)
 
     def price_answer(self, product: Product, price: Decimal, question: str) -> str:
         """'The price of “Corded drill” is 64,83 €, less than the 99,00 € of your question.'

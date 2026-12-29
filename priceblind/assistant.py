@@ -709,6 +709,7 @@ class Conversation:
             "title": product.title,
             "price": self.shop.price_label(product),
             "availability": self.shop.labels[product.availability],
+            "versions_in_stock": self.shop.versions_in_stock(product),
             "link": self.shop.link(product),
             "image": product.image,
             "note": turn.ranked.get(product.id, ""),

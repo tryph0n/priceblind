@@ -139,7 +139,7 @@ line break, otherwise it is refused, because the export may have been cut. If yo
 | `sale_price`, `sale_price_effective_date` | no | `79.00`, `2026-12-26T00:00+0100/2027-01-31T23:59+0100`. Without `+0100`, the time is read as UTC, [as Google does](https://support.google.com/merchants/answer/6324460). A sale price must be below the `price`, [as Google asks](https://support.google.com/merchants/answer/6324471): a sale price above it is ignored, and one with no `price` shows "price on request". `check` and `serve` count them |
 | `availability` | advised | `in_stock`, `out_of_stock`, `preorder`, `backorder`. Empty counts as in stock, any other word does not |
 | `link`, `image_link` | advised | web addresses |
-| `item_group_id` | for variants | the same value for all sizes and colours of one product |
+| `item_group_id` | for variants | the same value for all sizes and colours of one product. Under one that is sold out, the customer reads [which others are in stock](how-it-works.md#a-version-that-is-sold-out) |
 | `price_is_from` | no | `yes` if `price` is the lowest of several |
 | `consumer_notice` | for a product with a warning | `safety_warning:"Flammable. Keep away from heat."`, or the text alone. Several columns can have this name: see [Warnings and safety information](#warnings-and-safety-information) |
 | `brand`, `mpn`, `color`, `size`, `material` | no | they can be searched |
@@ -227,8 +227,8 @@ It prints:
   is unreadable, the whole file is refused;
 - how many products have a safety text. If it says 0 and your file has some, their column has another name;
 - warnings: a stock status that it does not know, a sale price that is ignored, a type of safety text without its
-  text, `max_age_hours` or `contact` not set, `delivers_to` without any `[[delivery]]`, or a model without a limit of
-  tokens. `serve` writes them in its log;
+  text, a product whose `id` is the `item_group_id` of others with another title, `max_age_hours` or `contact` not set,
+  `delivers_to` without any `[[delivery]]`, or a model without a limit of tokens. `serve` writes them in its log;
 - a dozen prices to compare by hand. This finds systematic mistakes, such as prices without tax. It cannot find
   one wrong price among thousands;
 - what customers will be told about your shop: name, language, first sentence of the box, delivery, `info`,
@@ -448,7 +448,8 @@ shop = Shop("shop.toml")
 conversation = Conversation(shop)          # one per visitor
 answer = conversation.ask("Which grinder for espresso?")
 answer["text"]                             # advice, checked, sometimes with the real price at the end
-answer["products"]                         # id, title, price, availability, link, image, note, safety_texts
+answer["products"]                         # id, title, price, availability, versions_in_stock, link, image, note,
+                                           # safety_texts
 answer["delivery"]                         # carrier, cost, days: when the customer asks about delivery
 answer["total"]                            # of the products that the customer wants together, or ""
 answer["info"]                             # the lines of `info` that the question is about
@@ -475,7 +476,8 @@ draw your own card: the price then comes straight from your shop, with no delay 
 hold the price of the product, from the catalogue file: when this file is late, the two differ.
 
 Draw the `safety_texts` of each product too, whole and next to it: `kind` is the heading, or "", and `text` the
-words of your file. Write them as text, not as HTML.
+words of your file. Write them as text, not as HTML. `versions_in_stock` is a ready sentence for a product that is sold
+out, or "".
 
 ## 4. Measure what it brings
 

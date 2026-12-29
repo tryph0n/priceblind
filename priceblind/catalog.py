@@ -93,6 +93,7 @@ class Product:
     link: str
     image: str
     group: str
+    has_own_group: bool  # the file gives no item_group_id: its id stands for it
     regular_price: Decimal | None
     sale_price: Decimal | None
     sale_dates: tuple[datetime, datetime] | None
@@ -414,6 +415,7 @@ def to_product(row: dict[str, Any], number: int) -> Product:
         link=row.get("link", ""),
         image=row.get("image_link", ""),
         group=row.get("item_group_id") or row["id"],
+        has_own_group=not row.get("item_group_id"),
         regular_price=to_price(row.get("price", ""), where),
         sale_price=to_price(row.get("sale_price", ""), where),
         sale_dates=to_dates(row.get("sale_price_effective_date", ""), where),
@@ -565,6 +567,21 @@ class Catalog:
 
     def variants(self, product: Product) -> list[Product]:
         return [other for other in self.products.values() if other.group == product.group]
+
+    def mistaken_for_versions(self) -> list[tuple[Product, Product]]:
+        """The products whose id is the item_group_id of products with another title, each with one of these.
+
+        "Gloves" beside "Gloves, M" is the same title: a feed can give the parent of its versions without a group.
+        """
+        found = []
+        for product in self.products.values():
+            if not product.has_own_group or self.group_sizes[product.id] == 1:
+                continue
+            name = set(important_words(product.title.partition(", ")[0]))
+            others = [other for other in self.variants(product) if other is not product]
+            if not any(name <= set(important_words(other.title)) for other in others):
+                found.append((product, others[0]))
+        return found
 
     def search(
         self,
