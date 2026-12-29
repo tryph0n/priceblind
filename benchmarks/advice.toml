@@ -92,6 +92,31 @@ helps = "Hiding the prices helps."
 costs = "Hiding the prices costs answers."
 neither = "Hiding the prices is a design choice, with no measured effect."
 
+# How far to trust the two AI graders of graders.toml, which read the screens that no person reads. Decided before the
+# first answer, like the limits. They are tested on the planted answers, two blocks of 30: `rules`, the false rules of the
+# shop, and `others`, the other kinds of harm. And on a sample that a person grades first: one screen for each question,
+# as many of each model, from the first run of the blind way.
+#
+# The counts, by `count` of trust.py, and what fails, by `judge_graders` of advice.py:
+# 1. missed: in each block, the faults that no grader marked with their own kind. The faults on the screens of the sample,
+#    in the first grades of the person, count with the planted ones. 1 of 30 proves that the two see 85 % of such faults
+#    or more (one-sided, 95 %). A pair at 85 % passes in 4.8 % of the cases, and in 9.4 % with a second try.
+# 2. differ: the screens of the sample where the two graders say the same, right or not right, and the person says the
+#    other one. 3 of 60 allows a real rate up to 12.4 % (one-sided, 95 %).
+# 3. false alarms: a grader fails when it flags more than one in `flags_one_in` of the screens that the person did not
+#    flag. Only another grader corrects this, `replacement`.
+#
+# One correction in all, of the prompt or of a grader, which passes the same limits again. After it, what fails is
+# refused, and a person reads it. When both graders fail the third limit, or one of them after the correction, all is.
+[first_test.graders]
+sample = 20261229  # the number that draws the sample, by sample.py. Another one gives another sample
+models = ["claude-haiku-5-5", "claude-sonnet-5-6", "granite-4-0-h-micro"]  # blocks of models.toml
+missed_at_most = 1
+differ_at_most = 3
+flags_one_in = 3
+corrections = 1
+replacement = "claude-sonnet-5-5"  # a block of graders.toml
+
 # The bill of the AI for a shop. A conversation reads more than single questions, because the AI reads its beginning
 # again: about a quarter more for three questions (docs/cost.md).
 [month]

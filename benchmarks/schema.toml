@@ -102,7 +102,8 @@ note = { type = "VARCHAR", means = "What the reader wrote", empty = "nothing" }
 [left_out]
 runs = [
     "model", "label", "provider_terms", "changed_files", "limits", "grading_rule_sha256", "filter_rule_sha256",
-    "prices_rule_sha256", "shop_files_sha256", "finished_at", "inspect_version", "log_sha256", "way", "way_sha256",
+    "prices_rule_sha256", "graders_rule_sha256", "shop_files_sha256", "finished_at", "inspect_version", "log_sha256",
+    "way", "way_sha256",
 ]
 answers = ["question_facts", "calls", "message_count", "written"]
 grades = []

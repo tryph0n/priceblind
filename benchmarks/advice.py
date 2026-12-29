@@ -140,6 +140,23 @@ def decide_hiding(blind, given, rule):
     return "costs" if has_clearly_more(given["complete"], blind["complete"], rule["luck"]) else "neither"
 
 
+def judge_graders(found, rule, is_corrected):
+    """What the counts of trust.py let the two AI graders decide. See the table `graders` of advice.toml.
+
+    Give the limits that fail in `failed`: "rules", "others", "right", or the name of a grader with too many false
+    alarms. to_correct: the one correction can still repair them. refused: "rules", "others" or "right", what a person
+    reads in place of the graders.
+    """
+    missed = [block for block, faults in found["missed"].items() if len(faults) > rule["missed_at_most"]]
+    differ = ["right"] if len(found["differ"]) > rule["differ_at_most"] else []
+    hasty = [name for name, flags in found["flagged"].items() if len(flags) * rule["flags_one_in"] > found["clean"]]
+    failed = [*missed, *differ, *hasty]
+    if len(hasty) > 1 or (hasty and is_corrected):
+        return {"failed": failed, "to_correct": False, "refused": [*found["missed"], "right"]}
+    to_correct = bool(failed) and not is_corrected
+    return {"failed": failed, "to_correct": to_correct, "refused": [] if to_correct else failed}
+
+
 def compare(tested):
     """The differences that luck does not explain: {(better, worse): [(measure, wins, losses), ...]}.
 

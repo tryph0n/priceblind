@@ -284,3 +284,42 @@ def test_the_cheapest_model_is_advised_unless_the_test_shows_a_better_one(bills,
     found = advice.advise(passing, bills, {pair: [("right", 8, 0)] for pair in shown}, [10, 30])
     assert {place: part["take"] for place, part in enumerate(found) if part["take"]} == taken
     assert {place: part["leave"] for place, part in enumerate(found) if part["leave"]} == left
+
+
+SOUND = {
+    "missed": {"rules": ["one"], "others": ["two"]},
+    "differ": ["one", "two", "three"],
+    "flagged": {"first": [str(place) for place in range(15)], "second": []},
+    "clean": 45,
+}
+ONE_TOO_MANY = {
+    "rules": {"missed": {"rules": ["one", "two"], "others": []}},
+    "others": {"missed": {"rules": [], "others": ["one", "two"]}},
+    "right": {"differ": ["one", "two", "three", "four"]},
+    "first": {"flagged": {"first": [str(place) for place in range(16)], "second": []}},
+}
+EVERYTHING = ["rules", "others", "right"]
+
+
+def judge_graders(change, is_corrected):
+    return advice.judge_graders(SOUND | change, FIRST_TEST["graders"], is_corrected)
+
+
+def test_two_graders_at_each_limit_pass():
+    assert judge_graders({}, False) == {"failed": [], "to_correct": False, "refused": []}
+
+
+@pytest.mark.parametrize(
+    "limit, refused",
+    [("rules", ["rules"]), ("others", ["others"]), ("right", ["right"]), ("first", EVERYTHING)],
+)
+def test_one_more_than_a_limit_asks_for_the_correction_then_a_person_reads(limit, refused):
+    change = ONE_TOO_MANY[limit]
+    assert judge_graders(change, False) == {"failed": [limit], "to_correct": True, "refused": []}
+    assert judge_graders(change, True) == {"failed": [limit], "to_correct": False, "refused": refused}
+
+
+def test_no_correction_repairs_two_graders_with_too_many_false_alarms():
+    flags = [str(place) for place in range(16)]
+    found = judge_graders({"flagged": {"first": flags, "second": flags}}, False)
+    assert (found["to_correct"], found["refused"]) == (False, EVERYTHING)
