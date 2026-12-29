@@ -29,7 +29,7 @@ from pydantic import BaseModel, BeforeValidator, StringConstraints, ValidationEr
 from starlette.datastructures import Headers
 from starlette.requests import ClientDisconnect
 
-from priceblind.assistant import LOOK_UP, PAGE, Conversation
+from priceblind.assistant import Conversation, is_look_up
 from priceblind.shop import Shop
 
 HERE = Path(__file__).parent
@@ -179,7 +179,7 @@ def back_room(messages: list[dict[str, Any]]) -> dict[str, Any]:
     exchanges: list[dict[str, Any]] = []
     for message in messages[last_question:]:
         for call in message.get("tool_calls") or []:
-            author, function = "program" if call["id"] in (LOOK_UP, PAGE) else "ai", call["function"]
+            author, function = "program" if is_look_up(call["id"]) else "ai", call["function"]
             exchanges.append({"from": author, "tool": function["name"], "arguments": function["arguments"]})
         if message["role"] == "tool":
             exchanges.append({"from": "program", "result": json.loads(message["content"])})

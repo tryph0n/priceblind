@@ -40,7 +40,7 @@ class ScriptedModel:
     """
 
     def __init__(self, *steps, check="OTHER"):
-        self.steps, self.check, self.sent, self.checks = list(steps), check, [], []
+        self.steps, self.check, self.sent, self.checks, self.calls = list(steps), check, [], [], 0
 
     def __call__(self, model, messages, tools):
         is_check = advice.is_check(messages)
@@ -51,7 +51,12 @@ class ScriptedModel:
         if isinstance(step, str):
             return {"role": "assistant", "content": step}, (0, 0)
         name, arguments = step
-        call = {"id": "call00001", "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
+        self.calls += 1
+        call = {
+            "id": f"call{self.calls:05}",
+            "type": "function",
+            "function": {"name": name, "arguments": json.dumps(arguments)},
+        }
         return {"role": "assistant", "content": None, "tool_calls": [call]}, (0, 0)
 
 

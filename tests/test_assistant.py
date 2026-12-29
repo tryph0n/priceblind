@@ -1,3 +1,4 @@
+import contextlib
 import copy
 import json
 import os
@@ -1201,3 +1202,19 @@ def test_a_barcode_has_a_source_and_opens_no_way_for_a_price(open_shop, question
     conversation = Conversation(open_shop(GTIN_CATALOG), ScriptedModel(sentence))
     conversation.ask(question)
     assert conversation.checked == [(sentence, reason)]
+
+
+def test_each_look_up_of_the_program_has_its_own_id_also_after_a_failed_question(shop):
+    conversation = Conversation(shop, ScriptedModel("Yes.", ConnectionError(), "Yes.", "Yes."))
+    for question in ("Is the cordless drill 18V heavy?", "And this one?", "And this one?", "The cordless drill 18V?"):
+        with contextlib.suppress(ConnectionError):
+            conversation.ask(question, "A2")
+    calls = [call["id"] for message in conversation.messages for call in message.get("tool_calls") or []]
+    answers = [message["tool_call_id"] for message in conversation.messages if message["role"] == "tool"]
+    assert len(calls) == 5 and len(set(calls)) == 5
+    assert answers == calls
+    assert all(re.fullmatch(r"[A-Za-z0-9]{9}", call) and assistant.is_look_up(call) for call in calls)
+
+
+def test_a_call_of_the_ai_is_not_a_look_up_of_the_program():
+    assert not assistant.is_look_up("call00001") and not assistant.is_look_up("shoplk1")

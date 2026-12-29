@@ -80,8 +80,11 @@ About the shop:
 
 RESULTS = 6
 MAX_STEPS = 6
-LOOK_UP = "shoplook1"  # marks the search made by the program itself
-PAGE = "shoppage1"  # marks the product of the page, given by the program itself
+# The program marks its own look-ups with the ids of a tool call: 9 letters and digits, the form that Mistral asks for.
+# A prefix for the kind and 3 digits for the number: at most 30 questions of 2 look-ups in a conversation (`server.py`).
+LOOK_UP = "shoplk"  # the search made by the program itself
+PAGE = "shoppg"  # the product of the page, given by the program itself
+IS_LOOK_UP = re.compile(rf"(?:{LOOK_UP}|{PAGE})\d{{3}}")
 NAMED = (
     "Found in the catalogue: products whose name looks like the question."
     " If the customer wants something else, search for it."
@@ -212,6 +215,11 @@ class Search:
     order: str
 
 
+def is_look_up(call_id: str) -> bool:
+    """True when the program made the call itself: the AI did not ask for it."""
+    return IS_LOOK_UP.fullmatch(call_id) is not None
+
+
 class Conversation:
     guard: Callable[..., Guard] = Guard  # what checks the text of the AI
 
@@ -339,12 +347,17 @@ class Conversation:
                 facts.append(VERSIONS)
         self.add_look_up(PAGE, "get_product", {"reference": reference}, {"facts": " ".join(facts), **result})
 
-    def add_look_up(self, call_id: str, name: str, arguments: dict[str, str], result: dict[str, Any]) -> None:
+    def add_look_up(self, kind: str, name: str, arguments: dict[str, str], result: dict[str, Any]) -> None:
         """What the program finds before the AI asks for it. It looks like a tool call: any model understands."""
+        call_id = f"{kind}{self.look_ups_made() + 1:03}"
         call = {"name": name, "arguments": json.dumps(arguments, ensure_ascii=False)}
         calls = [{"id": call_id, "type": "function", "function": call}]
         self.add({"role": "assistant", "content": "", "tool_calls": calls})
         self.add({"role": "tool", "tool_call_id": call_id, "content": json.dumps(result, ensure_ascii=False)})
+
+    def look_ups_made(self) -> int:
+        """Counted in the messages: a question that `ask` took back gives its numbers again, so no id comes twice."""
+        return sum(is_look_up(call["id"]) for message in self.messages for call in message.get("tool_calls") or [])
 
     # The AI gets these results, and nothing else.
     def run_tool(self, function: dict[str, Any], turn: Turn) -> Any:

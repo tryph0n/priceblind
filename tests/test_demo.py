@@ -38,6 +38,14 @@ def test_the_scene_of_the_readme():
     assert answer["back_room"]["is_recorded"]  # the page then says that no model gave this reply
 
 
+def test_the_back_room_tells_the_look_ups_of_the_program_from_those_of_the_ai():
+    shop, model = Shop(DEMO), ScriptedModel(("search_products", {"words": "filter papers"}), "Yes.")
+    app = App(shop, lambda: Conversation(shop, model), demo=True)
+    answer = app.ask("Is this one better than the Quiet One electric grinder?", product="106")
+    calls = [(call["from"], call["tool"]) for call in answer["back_room"]["exchanges"] if "tool" in call]
+    assert calls == [("program", "get_product"), ("program", "search_products"), ("ai", "search_products")]
+
+
 @pytest.fixture
 def demo_app():
     shop = Shop(DEMO)
