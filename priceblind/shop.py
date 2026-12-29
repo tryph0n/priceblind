@@ -299,6 +299,7 @@ class Shop:
         for option in self.delivery:
             if isinstance(option["days"], str):  # the same text for the customer and for the AI
                 option["days"] = "-".join(map(str, day_numbers(option["days"])))
+        self.delivers_to = self.settings.get("delivers_to", "").strip()
         self.language = self.settings.get("language", "en")
         self.labels = self.labels_in(self.language)
         self.log = self.settings.get("log") and os.path.join(folder, self.settings["log"])
@@ -308,7 +309,7 @@ class Shop:
     def labels_in(self, language: str) -> dict[str, str]:
         """The words of the program in this language. Those of the merchant inside them stay as he wrote them."""
         labels = LABELS[language]
-        place = self.settings.get("delivers_to", "").strip() or labels["any_place"]
+        place = self.delivers_to or labels["any_place"]
         return {
             **labels,
             "delivery": labels["delivery"].format(place=place),
@@ -337,7 +338,7 @@ class Shop:
     @property
     def headings(self) -> dict[str, str]:
         """The headings of an answer. The answer holds them, so that each screen that shows it writes the same ones."""
-        return {name: self.labels[name] for name in ("delivery", "safety", "read", "hide")}
+        return {name: self.labels[name] for name in ("delivery", "safety", "read", "hide", *TYPES)}
 
     def write_price(self, amount: Decimal | float) -> str:
         """Follow the example of the settings file: '1 234,56 €', '€1,234.56'..."""

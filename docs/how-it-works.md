@@ -287,7 +287,8 @@ settings.
 
 Your own words are never translated: your rules, `contact`, `delivers_to`, the names of your carriers and products,
 and your safety texts. The form of the prices does not change either. The fixed words of the box (its notice, its
-buttons) and the message when the assistant is not available keep `language`.
+buttons) and the message when the assistant is not available keep `language`. In the page, each part says its
+language, so that a screen reader pronounces it well.
 
 ### What is certain and what is not
 

@@ -367,7 +367,8 @@ def test_the_card_gives_the_new_price_and_warning_when_the_catalogue_changes_dur
 def test_delivery_costs_come_from_the_program(shop, talk, days, shown):
     shop.delivery[-1]["days"] = days
     answer, sent = talk("Delivery to Lyon 69001?", ("get_delivery", {}), "See below.")
-    assert answer["delivery"][-1] == {"carrier": "Post", "cost": "4,35\u00a0€", "days": shown} and shown in sent
+    post = {"name": "Post", "carrier": "Post", "cost": "4,35\u00a0€", "days": shown}
+    assert answer["delivery"][-1] == post and shown in sent
 
 
 ALL = ["Courier (postcodes that start with 75)", "Post"]

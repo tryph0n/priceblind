@@ -93,9 +93,34 @@
     return element;
   }
 
+  // The names that the program quotes in a sentence: “Mug”, « Tasse ».
+  const quoted = (text) => text.match(/“[^”]*”|«\u00a0.*?\u00a0»/g) ?? [];
+
+  // For a screen reader, an answer in another language than the shop says it, part by part. Gives the function that writes
+  // a text of the program in an element. `own`: the words of the merchant in this text, in order. They keep the language
+  // of the shop, which is the one of the box. `set` corrects the signs of a text.
+  const writer = (language, ofShop) => (element, text, own = [], set = (part) => part) => {
+    if (language === ofShop) {
+      element.append(set(text, ofShop));
+      return element;
+    }
+    element.lang = language;
+    let rest = text;
+    for (const words of own) {
+      const start = words ? rest.indexOf(words) : -1;
+      if (start < 0) continue;
+      const span = make("span", "", set(words, ofShop));
+      span.lang = ofShop;
+      element.append(set(rest.slice(0, start), language), span);
+      rest = rest.slice(start + words.length);
+    }
+    element.append(set(rest, language));
+    return element;
+  };
+
   const isWeb = (address) => /^(https?:)?\/\//.test(address);
 
-  function productRow(product) {
+  function productRow(product, write) {
     const row = make("div", "product");
     if (product.image) {
       const image = make("img");
@@ -108,29 +133,31 @@
     const middle = make("div");
     const name = make(isWeb(product.link) ? "a" : "b", "", product.title);
     if (name.tagName === "A") name.href = product.link;
-    middle.append(name, make("small", "", product.availability));
+    middle.append(name, write(make("small"), product.availability));
     // An answer kept by an older version has no list of the products compared.
     for (const line of [product.versions_in_stock, product.compared_with]) {
-      if (line) middle.append(make("small", "", line));
+      if (line) middle.append(write(make("small"), line, quoted(line)));
     }
-    const price = make("div", /\d/.test(product.price) ? "price" : "price words", product.price);
-    row.append(middle, price);
+    const price = make("div", /\d/.test(product.price) ? "price" : "price words");
+    row.append(middle, write(price, product.price));
     return row;
   }
 
   // The words of the merchant, never cut and never corrected. The line above them says that there is a warning, and what
   // a click does, also when they are folded.
-  function safetyBox(product, headings) {
+  function safetyBox(product, headings, write) {
     const texts = product.safety_texts;
     const box = make("details", "safety");
     box.open = texts.reduce((length, { text }) => length + text.length, 0) <= SHORT;
     const kinds = texts.every(({ kind }) => kind) ? new Set(texts.map(({ kind }) => kind)) : [headings.safety];
-    const line = (action) => make("span", action, headings[action].replace("{kinds}", () => [...kinds].join(", ")));
+    // The kinds that the merchant made up.
+    const own = texts.map(({ kind }) => kind).filter((kind) => !Object.values(headings).includes(kind));
+    const line = (action) => write(make("span", action), headings[action].replace("{kinds}", () => [...kinds].join(", ")), own);
     const summary = make("summary");
     summary.append(line("read"), line("hide"), make("span", "name", `, ${product.title}`));  // the name: for a screen reader
     box.append(summary);
     for (const { kind, text } of texts) {
-      if (kind && texts.length > 1) box.append(make("b", "", kind));
+      if (kind && texts.length > 1) box.append(write(make("b"), kind, own));
       const words = make("p", "", text);
       words.dir = "auto";  // a text in Arabic or Hebrew, in a shop in English
       box.append(words);
@@ -230,14 +257,15 @@
 
     // French wants a curly apostrophe (not in a web address), and no line break before these signs or inside a number.
     // The models type like on a keyboard.
-    const typeset = (text) => settings.language !== "fr" ? text
+    const typeset = (text, language) => language !== "fr" ? text
       : text.replace(/(?:https?:\/\/|www\.)\S+|(\p{L})'(?=[\p{L}\d])/gu, (all, letter) => letter ? `${letter}’` : all)
         .replace(/(\d) (?=\d{3}(?!\d))/g, "$1\u00a0").replace(/ ([:;!?»€%])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
 
     // The name of the assistant is for screen readers only: the eye sees who speaks from the form of the message.
-    function message(className, name, text) {
+    function message(className, name, text, language = settings.language) {
       const element = make("p", className);
-      element.append(make("span", "name", name), " ", typeset(text));
+      const words = writer(language, settings.language)(make("span"), text, [], typeset);
+      element.append(make("span", "name", name), " ", words);
       return element;
     }
 
@@ -249,28 +277,32 @@
     }
 
     function drawReply(answer, reply) {
-      const headings = reply.headings ?? labels;  // an answer kept by an older version has none
-      answer.replaceWith(message("answer", `${labels.assistant}.`, reply.text));
+      // An answer kept by an older version, or the message of a failure, has no headings and no language.
+      const { headings = labels, language = settings.language } = reply;
+      const write = writer(language, settings.language);
+      if (language !== settings.language) asked.lastChild.lang = language;
+      answer.replaceWith(message("answer", `${labels.assistant}.`, reply.text, language));
       for (const product of reply.products) {
-        if (product.note) messages.append(make("p", "note", product.note));
-        messages.append(productRow(product));
+        if (product.note) messages.append(write(make("p", "note"), product.note));
+        messages.append(productRow(product, write));
         // An answer kept by an older version has no safety text.
-        if (product.safety_texts?.length) messages.append(safetyBox(product, headings));
+        if (product.safety_texts?.length) messages.append(safetyBox(product, headings, write));
       }
       if (reply.total) messages.append(make("p", "total", reply.total));
       if (reply.delivery.length) {
         const list = make("ul", "delivery");
         for (const option of reply.delivery) {
           const line = make("li");
-          line.append(make("span", "", typeset(`${option.carrier}, ${option.days}`)), make("b", "", option.cost));
+          const words = write(make("span"), `${option.carrier}, ${option.days}`, [option.name], typeset);
+          line.append(words, make("b", "", option.cost));
           list.append(line);
         }
-        messages.append(make("p", "note", typeset(headings.delivery)), list);
+        messages.append(write(make("p", "note"), headings.delivery, [settings.delivers_to], typeset), list);
       }
       const lines = [...(reply.info ?? []), reply.contact].filter(Boolean);  // an answer kept by an older version has less
       if (lines.length) {  // the shop's own words, so under its name. Last: above the products, they push the prices off a phone
         const list = make("ul", "info");
-        list.append(...lines.map((line) => make("li", "", typeset(line))));
+        list.append(...lines.map((line) => make("li", "", typeset(line, settings.language))));
         messages.append(make("p", "note", settings.shop), list);
       }
     }

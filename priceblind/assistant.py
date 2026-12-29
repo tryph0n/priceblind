@@ -729,6 +729,7 @@ class Conversation:
             "products": cards,
             "delivery": [
                 {
+                    "name": option["carrier"],  # as the merchant wrote it, without the words of the program
                     "carrier": self.writer.carrier_label(option),
                     "cost": self.shop.write_price(option["cost"]),
                     "days": self.writer.delay(option["days"]),

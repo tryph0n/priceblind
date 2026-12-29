@@ -195,7 +195,8 @@
   }
 
   // What the chat box shows, in the same order, without its layout and its pictures: keep in step with `drawReply` of chat.js.
-  // Its French signs are left out: only the recorded demo has a trial, and its shop is in English.
+  // The French signs and the language of each part are left out: only the recorded demo has a trial, and all its texts are
+  // in English.
   function showToCustomer(reply, { shop, labels }) {
     const headings = reply.headings ?? labels;  // the sentence of a failure has none
     const element = slip("The customer reads", "customer", result);

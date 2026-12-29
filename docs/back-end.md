@@ -47,7 +47,9 @@ reads only `text` misses them.
 
 **The lines of the program are in the language of the question**, English or French, and `answer["language"]` gives it:
 "en" or "fr". Your own words stay as you wrote them. Take the headings from `answer["headings"]`: `shop.labels` keeps
-the language of the shop.
+the language of the shop. For a screen reader, give the two languages in the
+[`lang` attribute](https://www.w3.org/TR/WCAG22/#language-of-parts) of each part. In `delivery`, `name` is the name of a
+carrier alone, and `carrier` adds the postcodes in the words of the program.
 
 **`ask` raises an error when the model does not answer:** a `TimeoutError` after the `timeout` of `[model]`, or another
 one when the provider refuses or sends a broken answer. Catch them all, as above: the customer then reads a sentence and

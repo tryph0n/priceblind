@@ -108,7 +108,9 @@ def test_the_program_writes_in_the_language_of_the_question_and_the_merchant_kee
         "days": courier["days"],
     } == lines
     assert (card["title"], card["safety_texts"][0]["text"]) == ("Bouilloire des Alpes et du Jura", "Surface chaude")
-    assert (answer["contact"], answer["language"]) == ("Appelez-nous.", language)
+    assert (answer["contact"], courier["name"], answer["language"]) == ("Appelez-nous.", "Courier", language)
+    # The chat box takes any other kind for a word of the merchant, in the language of the shop.
+    assert card["safety_texts"][0]["kind"] in answer["headings"].values()
     assert (card["price"], courier["cost"]) == ("29,90\u00a0€", "14,90\u00a0€")  # the price example of the shop
     assert days_for_the_ai in model.sent[-1]
 
