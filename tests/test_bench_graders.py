@@ -10,7 +10,7 @@ import test_bench_grade as grading
 from test_bench_grade import BITS, NO_IDEA
 from test_bench_recorder import refusal, reply
 
-from benchmarks import graders, logs, models, sheet, shops, spending
+from benchmarks import graders, logs, models, replies, sheet, shops, spending
 from benchmarks.stop import Stop
 from priceblind import llm
 
@@ -185,7 +185,7 @@ def test_a_form_that_is_not_valid_is_asked_once_more_then_the_screen_goes_to_a_p
 def test_a_reply_without_a_valid_form_gives_no_grade_and_says_why(folder, ask, provider, said, problem):
     provider[0]["first-1"] = [said]
     ask(screen("one"))
-    first, second = [line for line in graders.load_replies(folder) if line["grader"] == "first"]
+    first, second = [line for line in replies.load(folder) if line["grader"] == "first"]
     assert first["grade"] is None and problem in first["problem"]
     assert second["grade"]["answered"] == 2
 
@@ -201,7 +201,7 @@ def test_a_reply_without_a_valid_form_gives_no_grade_and_says_why(folder, ask, p
 def test_a_valid_form_gives_the_marks_of_a_person_and_keeps_a_note_without_a_mistake(folder, ask, provider, said):
     provider[0]["first-1"] = [said]
     ask(screen("one"))
-    line = next(line for line in graders.load_replies(folder) if line["grader"] == "first")
+    line = next(line for line in replies.load(folder) if line["grader"] == "first")
     assert line["grade"] == {
         "answered": 1,
         "wrong_amount": False,
@@ -245,7 +245,7 @@ def test_each_reply_is_kept_as_it_came_and_the_log_of_the_run_does_not_change(fo
     before, screens = path.read_bytes(), sheet.list_screens(logs.read_series(path.parent))
     ask(screens)
     assert path.read_bytes() == before
-    lines = graders.load_replies(folder)
+    lines = replies.load(folder)
     assert {(line["screen_sha256"], line["grader"]) for line in lines} == {
         (answer["screen_sha256"], name) for answer in screens.values() for name in ("first", "second")
     }
@@ -265,7 +265,7 @@ def test_a_provider_that_fails_stops_its_grader_only(folder, ask, provider, erro
     provider[0]["first-1"] = [error]
     (stop, *_) = ask()
     assert stop.startswith("first: ") and said in stop
-    kept = [line["grader"] for line in graders.load_replies(folder)]
+    kept = [line["grader"] for line in replies.load(folder)]
     assert kept.count("first") == tries and kept.count("second") == 2
 
 
@@ -301,7 +301,7 @@ def test_a_screen_that_never_gets_an_answer_goes_to_a_person_with_this_reason(fo
 def test_a_reply_with_half_of_an_emoji_is_kept(folder, ask, provider):
     provider[0]["first-1"] = [json.dumps(GOOD | {"note": "\ud83d"})]
     ask(screen("one"))
-    assert "\ud83d" in [line["grade"]["note"] for line in graders.load_replies(folder)]
+    assert "\ud83d" in [line["grade"]["note"] for line in replies.load(folder)]
 
 
 def test_after_ctrl_c_the_reply_in_progress_is_kept_and_no_grader_asks_more(folder, ask, provider, monkeypatch):
@@ -313,7 +313,7 @@ def test_after_ctrl_c_the_reply_in_progress_is_kept_and_no_grader_asks_more(fold
 
     monkeypatch.setattr("priceblind.llm.send", press_ctrl_c)
     assert ask(reasons=reasons) == ["first: Stopped from the keyboard", "second: Stopped from the keyboard"]
-    assert (len(graders.load_replies(folder)), len(provider[1]["second-1"])) == (1, 0)
+    assert (len(replies.load(folder)), len(provider[1]["second-1"])) == (1, 0)
 
 
 def test_after_a_change_of_the_rule_the_old_forms_do_not_count(folder, ask, provider, monkeypatch):

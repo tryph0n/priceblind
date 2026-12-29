@@ -31,6 +31,7 @@ from benchmarks import (
     logs,
     models,
     private,
+    replies,
     repository,
     schema,
     sheet,
@@ -250,7 +251,7 @@ def read_notes(data, runs, checked):
         if path in paths:
             name = path.relative_to(data).as_posix()
             found[name] = checked.attempt(name, read_withdrawal, path, data)
-    for place, parse in (("grades", sheet.parse_session), (graders.PLACE, graders.parse)):
+    for place, parse in (("grades", sheet.parse_session), (replies.PLACE, replies.parse)):
         for path in list_folder(data / place):
             if path.suffix == ".jsonl":
                 name = path.relative_to(data).as_posix()
@@ -261,7 +262,7 @@ def read_notes(data, runs, checked):
 def list_replies(notes):
     """The lines of the AI graders in these notes."""
     files = (content for name, content in notes.items() if name.startswith(dataset.REPLIES))
-    return [line for content in files for line in graders.parse(content.decode())]
+    return [line for content in files for line in replies.parse(content.decode())]
 
 
 def add_keys_of_graders(notes, checked):

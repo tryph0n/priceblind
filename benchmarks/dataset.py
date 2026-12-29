@@ -3,11 +3,11 @@
 Its tables are made from its own files, never from the local tables: those can hold a run that must stay here.
 """
 
-from benchmarks import graders, history, logs, sheet, withdrawals
+from benchmarks import history, logs, replies, sheet, withdrawals
 from benchmarks.stop import Stop
 
 GRADES = "grades/"
-REPLIES = f"{graders.PLACE}/"
+REPLIES = f"{replies.PLACE}/"
 TABLES = {name: f"tables/{name}.parquet" for name in history.TABLES}
 CARD = "README.md"
 SUBSETS = "\n".join(f"- config_name: {name}\n  data_files: {path}" for name, path in TABLES.items())

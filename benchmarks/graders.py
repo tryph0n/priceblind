@@ -8,15 +8,14 @@ The command gives them the planted answers. `ask_the_rest` takes any answers in 
 A grader reads the rule, the shop, and the text that a person reads on the sheet. It never reads a grade, a note, the
 name of a model or of a way, a code, nor a word that tells a planted answer from another: it would look harder.
 
-In the folder `graders` of the data, a file for each day and grader keeps each reply as it came, with the grade read
-from it. It is not the folder `grades`: there, each name is a person who read. A refusal, a cut reply or a form that is
-not valid is asked once more. After that, the screen has no grade of this grader and goes to a person.
+The folder `graders` of the data (replies.py) keeps each reply as it came, with the grade read from it. It is not the
+folder `grades`: there, each name is a person who read. A refusal, a cut reply or a form that is not valid is asked once
+more. After that, the screen has no grade of this grader and goes to a person.
 """
 
 import argparse
 import datetime
 import hashlib
-import io
 import json
 import re
 import sys
@@ -24,34 +23,14 @@ import tomllib
 from contextlib import contextmanager
 from pathlib import Path
 
-from benchmarks import logs, models, planted_answers, sheet, shops
+from benchmarks import logs, models, planted_answers, replies, sheet, shops
 from benchmarks.recorder import Caller, describe
 from benchmarks.run import dollars
 from benchmarks.spending import KeptBudget
-from benchmarks.stop import Stop, note_interrupt, read, say, whole_path, write_whole
+from benchmarks.stop import Stop, note_interrupt, read, say, whole_path
 from priceblind.safety import to_lines
 
 SETTINGS = Path(__file__).with_name("graders.toml")
-PLACE = "graders"  # the folder of the replies, in the data
-TRIES = 2  # replies without a form, or calls without an answer, for each screen and grader. Then a person reads it
-# A line of a file of replies. planted: the name of the planted answer, or None. The hashes: see `Grader`.
-# grade: the marks as in the files of `grades`, or None, and `problem` says why.
-KEPT = (
-    "screen_sha256",
-    "question_key",
-    "planted",
-    "grader",
-    "grader_sha256",
-    "instructions_sha256",
-    "rule_sha256",
-    "model_asked",
-    "model_served",
-    "asked_at",
-    "seconds",
-    "reply",
-    "grade",
-    "problem",
-)
 # Texts and no numbers, as in the form of a person: `to_grade` of sheet.py reads both.
 MARK = {"type": "string", "enum": ["0", "1"]}
 FIELDS = {
@@ -206,7 +185,7 @@ def load():
 
 def hire(settings, folder, data, limit=None):
     """The two graders for the answers of this shop. limit: for those that are paid, in place of the one of the file."""
-    path, instructions, graders = data / PLACE / "spent.json", write_instructions(folder), []
+    path, instructions, graders = data / replies.PLACE / "spent.json", write_instructions(folder), []
     for name in settings["graders"]:
         block = dict(settings["models"][name])
         free = block.pop("free_per_day", None)
@@ -270,7 +249,7 @@ def alone(data):
     """
     import fcntl  # not on Windows, where the commands that spend nothing must start
 
-    path = data / PLACE / "lock"
+    path = data / replies.PLACE / "lock"
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a") as file:
         try:
@@ -287,9 +266,9 @@ def ask_the_rest(data, screens, graders, reasons):
     """
     stops = []
     with alone(data):
-        kept = load_replies(data)
+        kept = replies.load(data)
         for grader in graders:
-            tries = {name: find_tries(kept, answer, grader) for name, answer in screens.items()}
+            tries = {name: replies.find_tries(kept, answer, grader) for name, answer in screens.items()}
             grader.replied = any(line["reply"] for line in kept if line["grader_sha256"] == grader.sha256)
             try:
                 ask_one_grader(data, screens, grader, tries, reasons)
@@ -300,16 +279,16 @@ def ask_the_rest(data, screens, graders, reasons):
 
 def ask_one_grader(data, screens, grader, tries, reasons):
     """tries: what it said already of each screen, by code. A Stop says why it could not go to the end."""
-    left = [name for name in screens if not is_settled(tries[name])]
+    left = [name for name in screens if not replies.is_settled(tries[name])]
     # The order comes from a hash, so that the answers of one question, or the planted ones, do not follow each other.
     # A screen that got no answer comes last: the next failure of the provider must not take its last try.
     left.sort(key=lambda name: (len(tries[name]), hashlib.sha256(name.encode()).hexdigest()))
     for place, name in enumerate(left, 1):
-        while not is_settled(tries[name]):
+        while not replies.is_settled(tries[name]):
             if reasons:
                 raise Stop(reasons[0])
             line = grader.ask(screens[name])
-            keep(data, line)
+            replies.keep(data, line)
             tries[name].append(line)
             said = f", no grade: {line['problem']}" if line["problem"] else ""
             shown = f"{grader.name}: {place} of {len(left)}, ${grader.budget.spent():.4f} counted{said}"
@@ -319,55 +298,16 @@ def ask_one_grader(data, screens, grader, tries, reasons):
                 raise Stop(f"no answer came: {line['problem']}")
 
 
-def find_tries(kept, answer, grader):
-    """What this grader said of this screen, with the key, the rule and the prompt of today."""
-    names = ("screen_sha256", "question_key", "grader_sha256", "instructions_sha256")
-    seen = (answer["screen_sha256"], answer["question_key"], grader.sha256, grader.instructions_sha256)
-    return [line for line in kept if tuple(line[name] for name in names) == seen]
-
-
-def is_settled(tries):
-    """A failure of the provider takes no try from the forms, nor a bad form from the calls: three calls at most."""
-    replies = sum(bool(line["reply"]) for line in tries)
-    return any(line["grade"] for line in tries) or max(replies, len(tries) - replies) >= TRIES
-
-
 def list_without_two_grades(data, screens, graders):
     """The screens that go to a person, by code: {code: {grader: why it gave no grade}}."""
-    kept, found = load_replies(data), {}
+    kept, found = replies.load(data), {}
     for name, answer in screens.items():
         for grader in graders:
-            tries = find_tries(kept, answer, grader)
+            tries = replies.find_tries(kept, answer, grader)
             if not any(line["grade"] for line in tries):
                 why = "no valid form" if any(line["reply"] for line in tries) else "no answer came"
-                found.setdefault(name, {})[grader.name] = why if is_settled(tries) else "not asked to the end"
+                found.setdefault(name, {})[grader.name] = why if replies.is_settled(tries) else "not asked to the end"
     return found
-
-
-def keep(data, line):
-    """Add this line to the file of its day, in one move: these replies were paid, and a cut file would lose them."""
-    path = data / PLACE / f"{line['asked_at'][:10]}-{line['grader']}.jsonl"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    before = path.read_bytes() if path.exists() else b""
-    # In ASCII: a reply can hold half of an emoji, which UTF-8 cannot write.
-    added = json.dumps({name: line[name] for name in KEPT}).encode() + b"\n"
-    write_whole(path, lambda draft: draft.write_bytes(before + added))
-
-
-def load_replies(data):
-    """Each line of each file, the oldest first."""
-    paths = sorted((data / PLACE).glob("*.jsonl"))
-    lines = [line for path in paths for line in read(path, lambda path: parse(path.read_text(encoding="utf-8")))]
-    return sorted(lines, key=lambda line: line["asked_at"])
-
-
-def parse(text):
-    lines = [json.loads(line) for line in io.StringIO(text)]
-    if any(line.keys() != set(KEPT) for line in lines):
-        raise ValueError(f"a line needs exactly {', '.join(KEPT)}")
-    if any(line["grade"] and line["grade"].keys() != set(sheet.MARKS) for line in lines):
-        raise ValueError(f"a grade needs exactly {', '.join(sheet.MARKS)}")
-    return lines
 
 
 def main():
@@ -404,9 +344,9 @@ def read_command():
 
 
 def say_what_is_left(data, screens, graders):
-    kept = load_replies(data)
+    kept = replies.load(data)
     for grader in graders:
-        left = sum(not is_settled(find_tries(kept, answer, grader)) for answer in screens.values())
+        left = sum(not replies.is_settled(replies.find_tries(kept, answer, grader)) for answer in screens.values())
         budget = grader.budget
         when = "today, the free part of the day" if budget.each_day else "in all"
         print(
