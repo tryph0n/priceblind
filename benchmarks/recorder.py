@@ -244,7 +244,7 @@ def screen(answer):
     """What the customer reads, as a text. The spaces inside a price become plain ones, which a person can type."""
     lines = [answer["text"]]
     for p in answer["products"]:
-        stock = ". ".join(filter(None, (p["availability"], p["versions_in_stock"])))
+        stock = ". ".join(filter(None, (p["availability"], p["versions_in_stock"], p["compared_with"])))
         lines += [f"  [card] {p['title']} | {p['price']} | {stock} | {p['note']}"]
         lines += [f"  [safety] {line}" for line in to_lines(p["safety_texts"])]
     lines += [f"  [total] {answer['total']}"] if answer["total"] else []

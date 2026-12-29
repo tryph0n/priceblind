@@ -4,13 +4,14 @@ import itertools
 import os
 import re
 import tomllib
+from collections import Counter
 from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
 from urllib.parse import unquote_plus
 
-from priceblind.catalog import CURRENCY, Catalog, Product, currencies_in, side_by_side, to_price
-from priceblind.guard import AMOUNT, only_amount
+from priceblind.catalog import CURRENCY, Catalog, Product, currencies_in, to_price
+from priceblind.guard import only_amount
 from priceblind.safety import TYPES
 
 LABELS = {
@@ -20,8 +21,10 @@ LABELS = {
         "preorder": "Pre-order",
         "backorder": "On back-order",
         "versions_in_stock": "In stock in another version: {names}",
-        "version": "“{name}”",
-        "more_versions": "{names} and {count} more",
+        "compared_with": "Compared with: {names}",
+        "name": "“{name}”",
+        "1 more name": "{names} and 1 more",
+        "more_names": "{names} and {count} more",
         "unknown": "",
         "": "",
         "on_request": "Price on request",
@@ -30,9 +33,10 @@ LABELS = {
         "price": "The price of “{title}” is {price}.",
         "price_above": "The price of “{title}” is {price}, more than the {asked} of your question.",
         "price_below": "The price of “{title}” is {price}, less than the {asked} of your question.",
-        "cheapest_first": "Cheapest of {count}: {search}",
-        "dearest_first": "Most expensive of {count}: {search}",
+        "cheapest_first": "Cheapest of the {count} products compared",
+        "dearest_first": "Most expensive of the {count} products compared",
         "budget": "up to {price}",
+        "only_in_stock": "in stock",
         "1 day": "1 day",
         "days": "{days} days",
         "delivery": "Delivery ({place})",
@@ -74,8 +78,10 @@ LABELS = {
         "preorder": "Précommande",
         "backorder": "Sur commande",
         "versions_in_stock": "En stock dans une autre version\u00a0: {names}",
-        "version": "«\u00a0{name}\u00a0»",
-        "more_versions": "{names} et {count} autres",
+        "compared_with": "Comparé avec\u00a0: {names}",
+        "name": "«\u00a0{name}\u00a0»",
+        "1 more name": "{names} et 1 autre",
+        "more_names": "{names} et {count} autres",
         "unknown": "",
         "": "",
         "on_request": "Prix sur devis",
@@ -84,9 +90,10 @@ LABELS = {
         "price": "Le prix de «\u00a0{title}\u00a0» est de {price}.",
         "price_above": "Le prix de «\u00a0{title}\u00a0» est de {price}, soit plus que les {asked} de votre question.",
         "price_below": "Le prix de «\u00a0{title}\u00a0» est de {price}, soit moins que les {asked} de votre question.",
-        "cheapest_first": "Le moins cher des {count}\u00a0: {search}",
-        "dearest_first": "Le plus cher des {count}\u00a0: {search}",
+        "cheapest_first": "Le moins cher des {count} produits comparés",
+        "dearest_first": "Le plus cher des {count} produits comparés",
         "budget": "jusqu’à {price}",
+        "only_in_stock": "en stock",
         "1 day": "1 jour",
         "days": "{days} jours",
         "delivery": "Livraison ({place})",
@@ -124,7 +131,7 @@ LABELS = {
     },
 }
 
-# characters of the names of the versions in stock, with their quotation marks: about five lines on a small phone
+# characters of a list of names under a product, with their quotation marks: about five lines on a small phone
 ROOM = 160
 
 
@@ -358,13 +365,29 @@ class Shop:
         parts = zip(*(title[:-1] for title in (own, *titles)), strict=False)
         common = len(list(itertools.takewhile(lambda part: len(set(part)) == 1, parts)))
         names = list(dict.fromkeys(", ".join(title[common:]) for title in titles))
-        fit = sum(length <= ROOM for length in itertools.accumulate(len(name) + 6 for name in names)) or 1
-        if fit >= len(names) - 1:  # a single one takes the room of "and 1 more"
-            fit = len(names)
-        written = ", ".join(self.labels["version"].format(name=name) for name in names[:fit])
-        if fit < len(names):
-            written = self.labels["more_versions"].format(names=written, count=len(names) - fit)
-        return self.labels["versions_in_stock"].format(names=written)
+        return self.labels["versions_in_stock"].format(names=self.list_names(names))
+
+    def compared_with(self, others: list[Product]) -> str:
+        """'Compared with: “Corded drill”, “Cordless drill 18V”' for the first product of a ranking.
+
+        others: the rest of the ranking, in its order, so the nearest price comes first.
+        """
+        return self.labels["compared_with"].format(names=self.list_names([other.title for other in others]))
+
+    def list_names(self, names: list[str]) -> str:
+        """'“Mug”, 2 × “Cup” and 12 more', in the order given: a full list is too long for a card.
+
+        The first name is always there, however long. Each product counts, also when several have the same name.
+        """
+        counts = Counter(names)
+        fit = sum(length <= ROOM for length in itertools.accumulate(len(name) + 6 for name in counts)) or 1
+        shown = list(counts.items())[:fit]
+        quoted = [(self.labels["name"].format(name=name), count) for name, count in shown]
+        written = ", ".join(f"{count} × {name}" if count > 1 else name for name, count in quoted)
+        more = len(names) - sum(count for _, count in shown)
+        if not more:
+            return written
+        return self.labels["1 more name" if more == 1 else "more_names"].format(names=written, count=more)
 
     def price_answer(self, product: Product, price: Decimal, question: str) -> str:
         """'The price of “Corded drill” is 64,83 €, less than the 99,00 € of your question.'
@@ -395,29 +418,18 @@ class Shop:
         except ValueError:  # "1,299 €" may be one euro thirty
             return None
 
-    def ranking_label(
-        self, order: str, products: list[Product], words: str, max_price: float | None, in_stock: bool
-    ) -> str:
-        """'Cheapest of 3: Grinders, espresso, in stock' says exactly what was compared.
+    def ranking_label(self, order: str, count: int, max_price: float | None, in_stock: bool) -> str:
+        """'Cheapest of the 3 products compared (up to 100,00 €, in stock)'.
 
-        words: the search of the AI. It chose them, and no safety check reads this label. So they stay only when the
-        merchant wrote the same in the name or the category of the first product: "nut-free bar" is no label for a nut
-        bar. No list of words could tell which searches promise something.
+        It holds only what the program did. The words of the search come from the AI, and no safety check reads this
+        label: "nut-free bar" above a nut bar can hurt. A category would say that all of it was compared.
         """
-        shown = AMOUNT.sub("", words).strip()  # "drill 600 €" is not the "Drill 600" of the merchant
-        if not any(side_by_side(shown, name) for name in (products[0].title, products[0].category)):
-            shown = ""
-        categories = {product.category for product in products}
-        category = categories.pop() if len(categories) == 1 else ""
-        if not category and not shown and (words or not (max_price or in_stock)):
-            return ""  # "Cheapest of 2: In stock" does not say of which products
-        search = [
-            category,
-            shown,
+        limits = [
             self.labels["budget"].format(price=self.write_price(max_price)) if max_price else "",
-            self.labels["in_stock"] if in_stock else "",
+            self.labels["only_in_stock"] if in_stock else "",
         ]
-        return self.labels[order].format(count=len(products), search=", ".join(filter(None, search)))
+        written = ", ".join(filter(None, limits))
+        return self.labels[order].format(count=count) + (f" ({written})" if written else "")
 
     def total_label(self, products: list[Product]) -> str:
         """'2 × Corded drill + 1 × Drill bits = 139,27 €': the customer can see what was added up."""

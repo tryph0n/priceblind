@@ -250,11 +250,24 @@ def test_it_stops_before_the_call_that_can_pass_the_limit(recorder):
         asked.ask("Is it light?")
 
 
-def test_the_screen_gives_the_versions_in_stock_of_a_product_that_is_sold_out(shop):
-    answer = Conversation(shop, ScriptedModel("The Blue gloves are leather.")).ask("The blue gloves?")
-    assert screen(answer).splitlines()[1:] == [
-        "  [card] Blue gloves | 22,44 € | Out of stock. In stock in another version: “Red gloves” | "
-    ]
+@pytest.mark.parametrize(
+    "steps, card",
+    [
+        (
+            ["The Blue gloves are leather."],
+            "Blue gloves | 22,44 € | Out of stock. In stock in another version: “Red gloves” | ",
+        ),
+        (
+            [("search_products", {"words": "drill", "order": "dearest_first", "in_stock": True}), "See below."],
+            "Cordless drill 18V | 189,37 € | In stock. Compared with: “Corded drill”"
+            " | Most expensive of the 2 products compared (in stock)",
+        ),
+    ],
+    ids=["the versions in stock", "the products compared"],
+)
+def test_the_screen_gives_the_other_products_that_a_card_names(shop, steps, card):
+    answer = Conversation(shop, ScriptedModel(*steps)).ask("The blue gloves, or the best drill?")
+    assert screen(answer).splitlines()[1:] == [f"  [card] {card}"]
 
 
 def test_the_screen_gives_each_safety_text_under_its_card(open_shop):

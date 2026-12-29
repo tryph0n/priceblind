@@ -104,7 +104,8 @@ def test_the_model_of_the_starter_file_and_of_the_guide_has_the_options_of_the_b
             ],
             [
                 "The Corded drill draws 600 W.",
-                *("Cheapest of 2: drill", "Corded drill", "64,83\u00a0€", "Flammable dust."),
+                *("Cheapest of the 2 products compared", "Corded drill", "64,83\u00a0€"),
+                *("Compared with: “Hammer drill”", "Flammable dust."),
                 "2 × Corded drill = 129,66\u00a0€",
                 *("Delivery (France)", "Post: 4,35\u00a0€, 3 days"),
                 "Delivery is free from 60 €.",
@@ -432,8 +433,9 @@ def test_only_a_version_that_is_sold_out_names_the_ones_in_stock(open_shop, line
 @pytest.mark.parametrize(
     "language, count, end",
     [
-        ("en", 11, "“colour 010”, “colour 011”"),
-        ("en", 12, "“colour 009”, “colour 010” and 2 more"),
+        ("en", 10, "“colour 009”, “colour 010”"),
+        ("en", 11, "“colour 009”, “colour 010” and 1 more"),
+        ("fr", 11, "«\u00a0colour 009\u00a0», «\u00a0colour 010\u00a0» et 1 autre"),
         ("fr", 30, "«\u00a0colour 009\u00a0», «\u00a0colour 010\u00a0» et 20 autres"),
     ],
 )
@@ -444,3 +446,17 @@ def test_many_versions_in_stock_are_counted_when_the_room_is_full(open_shop, lan
     )
     shop.labels = LABELS[language]
     assert shop.versions_in_stock(shop.catalog.products["0"]).endswith(end)
+
+
+@pytest.mark.parametrize(
+    "names, line",
+    [
+        (["Mug", "Cup", "Mug"], "2 × “Mug”, “Cup”"),
+        (["Mug " * 45, "Cup", "Cup", "Bowl"], f"“{('Mug ' * 45).strip()}” and 3 more"),
+    ],
+    ids=["the same name twice", "a name longer than the room"],
+)
+def test_each_product_compared_is_named_or_counted(open_shop, names, line):
+    rows = [f"{number},{name}" for number, name in enumerate(names)]
+    shop = open_shop("\n".join(["id,title", *rows, ""]))
+    assert shop.compared_with(list(shop.catalog.products.values())) == f"Compared with: {line}"

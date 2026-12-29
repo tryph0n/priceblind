@@ -194,13 +194,27 @@ def test_chat_shows_each_safety_text_under_its_product(run, tmp_path, monkeypatc
     assert "safety" not in under_glue[1]
 
 
-def test_chat_shows_the_versions_in_stock_under_a_product_that_is_sold_out(run, tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize(
+    "steps, card",
+    [
+        (
+            ["The Blue gloves."],
+            "  Blue gloves | 22,44\u00a0€ | Out of stock\n    In stock in another version: “Red gloves”\n",
+        ),
+        (
+            [("search_products", {"words": "drill", "order": "dearest_first", "in_stock": True}), "See below."],
+            "  Most expensive of the 2 products compared (in stock) | Cordless drill 18V | 189,37\u00a0€ | In stock\n"
+            "    Compared with: “Corded drill”\n",
+        ),
+    ],
+    ids=["the versions in stock", "the products compared"],
+)
+def test_chat_shows_other_products_under_the_card(run, tmp_path, monkeypatch, capsys, steps, card):
     (tmp_path / "logs").mkdir()
-    monkeypatch.setattr(cli, "Conversation", lambda shop: Conversation(shop, ScriptedModel("The Blue gloves.")))
-    monkeypatch.setattr("sys.stdin", io.StringIO("The blue gloves?\n"))
+    monkeypatch.setattr(cli, "Conversation", lambda shop: Conversation(shop, ScriptedModel(*steps)))
+    monkeypatch.setattr("sys.stdin", io.StringIO("The blue gloves, or the best drill?\n"))
     run("chat")
-    shown = capsys.readouterr().out
-    assert "  Blue gloves | 22,44\u00a0€ | Out of stock\n    In stock in another version: “Red gloves”\n" in shown
+    assert card in capsys.readouterr().out
 
 
 def test_chat_never_shows_the_words_of_the_provider(run, tmp_path, monkeypatch):

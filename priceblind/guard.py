@@ -253,7 +253,7 @@ RANKING = {
     "cheapest_first": any_of("cheapest", "least expensive", r"(?:le|la|les|\w+) moins ch(?:er|ère)s?(?! que)"),
     "dearest_first": any_of("most expensive", "plus ch(?:er|ère)s?(?! que)"),
 }
-# The program compared the products of this shop only, and each one alone with the budget.
+# The program compared products of this shop only, and each one alone with the budget.
 ELSEWHERE = any_of(
     "(?:market|world|country|marché|monde|pays)",
     "(?:in|de|en) (?:the uk|europe|france)",
@@ -530,7 +530,7 @@ class Guard:
     given       everything the program gave to the AI: search results, delivery options
     questions   everything the customer wrote, the last question at the end
     references  the products that exist: {"P1", "P2"...}
-    ranked      what the program compared: {"P1": "cheapest_first"} if P1 is the cheapest
+    ranked      what the program compared: {"P1": "cheapest_first"} if P1 is the cheapest of a search
     affordable  the products that the program found to be within the customer's budget
     all_affordable  True if this is the case of every product found for this question
     asked       the rules that the last question is about: {"delivery"}
@@ -678,6 +678,10 @@ class Guard:
         return bool(rules)
 
     def is_ranked(self, sentence: str, about: set[str]) -> bool:
-        """ "The cheapest" is right for the cheapest of this shop only, and "cheaper than elsewhere" never is."""
+        """ "The cheapest" gets through for the first product of a comparison, and "cheaper than elsewhere" never does.
+
+        A sentence that goes beyond the comparison ("the cheapest of the shop") gets through too: the label and the
+        names in the card say what was compared.
+        """
         order = self.ranked.get(*about) if len(about) == 1 else None
         return bool(order and RANKING[order].search(sentence)) and not ELSEWHERE.search(sentence)

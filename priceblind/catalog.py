@@ -704,19 +704,6 @@ def denying_words(text: str) -> list[str]:
     return [word for word in dict.fromkeys(re.findall(r"\w+", text.lower())) if word in NEGATIONS]
 
 
-def side_by_side(words: str, name: str) -> bool:
-    """Whether the name holds all these words together, in this order. Capitals, hyphens and plurals do not count.
-
-    "Nut bar, gluten-free" has both words of "nut-free", and does not say it. Nor does "Bar with nuts, free from palm
-    oil": a sign with a space beside it ends what the words before it say.
-    """
-    said, *parts = (
-        " ".join(word.rstrip("s") for word in re.findall(r"\w+", comparable(part).lower()))
-        for part in (words, *re.split(r"(?<=\s)[^\w\s]|[^\w\s](?=\s)", name))
-    )
-    return any(f" {said} " in f" {part} " for part in parts)
-
-
 def comparable(text: str) -> str:
     """What the stemmer of SQLite, made for English, does not see: "58mm" and "58 mm", or the French plurals in -x."""
     # The letters come first and what precedes them last: four times faster on the descriptions of a large shop.

@@ -212,6 +212,7 @@
         if (isWeb) title.href = product.link;
         const stock = add(row, "td", product.availability);
         if (product.versions_in_stock) add(stock, "p", product.versions_in_stock);
+        if (product.compared_with) add(stock, "p", product.compared_with);
         add(add(row, "td"), "span", product.price, "price");
         if (!product.safety_texts.length) continue;
         const cell = add(add(table, "tr"), "td");

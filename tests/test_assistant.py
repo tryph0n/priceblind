@@ -12,7 +12,7 @@ from conftest import CATALOG, SETTINGS, ScriptedModel, shop_in
 from priceblind import assistant
 from priceblind.assistant import Conversation
 from priceblind.guard import subjects
-from priceblind.shop import Shop
+from priceblind.shop import LABELS, Shop
 
 AMOUNT = re.compile(r"\d+,\d\d")
 CONTACT = "Call 01 99 00 12 34, Monday to Friday."
@@ -31,7 +31,7 @@ def test_the_program_names_the_cheapest_even_if_the_ai_is_wrong(talk):
     )
     assert (
         answer["products"][0]["title"] == "Corded drill"
-        and notes(answer)["Corded drill"] == "Cheapest of 2: Drills, drill, In stock"
+        and notes(answer)["Corded drill"] == "Cheapest of the 2 products compared (in stock)"
     )
     assert answer["text"] == "Here is what I found."
 
@@ -42,7 +42,14 @@ def test_the_only_one_in_stock_is_not_the_cheapest_of_one(talk):
         ("search_products", {"words": "drill", "category": "Drills", "max_price": 100, "order": "cheapest_first"}),
         "See below.",
     )
-    assert notes(answer) == {"Old drill": "Cheapest of 2: Drills, drill, up to 100,00\u00a0€", "Corded drill": ""}
+    assert [(card["title"], card["note"], card["compared_with"]) for card in answer["products"]] == [
+        (
+            "Old drill",
+            "Cheapest of the 2 products compared (up to 100,00\u00a0€)",
+            "Compared with: “Corded drill”",
+        ),
+        ("Corded drill", "", ""),
+    ]
 
 
 def test_the_cheapest_can_be_named_when_the_program_found_it(talk):
@@ -53,9 +60,32 @@ def test_the_cheapest_can_be_named_when_the_program_found_it(talk):
     )
     assert answer["text"] == "The Old drill is sold out. It is the cheapest. The cheapest in stock is the Corded drill."
     assert notes(answer) == {
-        "Old drill": "Cheapest of 3: Drills, drill",
-        "Corded drill": "Cheapest of 2: Drills, drill, In stock",
+        "Old drill": "Cheapest of the 3 products compared",
+        "Corded drill": "Cheapest of the 2 products compared (in stock)",
     }
+
+
+def test_the_customer_reads_what_each_first_product_was_compared_with_and_the_ai_does_not(talk):
+    """The second ranking, of those in stock, has its own list."""
+    answer, sent = talk("Cheapest drill?", ("search_products", {"words": "drill", "order": "cheapest_first"}), "Look.")
+    assert [(card["title"], card["compared_with"]) for card in answer["products"]] == [
+        ("Old drill", "Compared with: “Corded drill”, “Cordless drill 18V”"),
+        ("Corded drill", "Compared with: “Cordless drill 18V”"),
+    ]
+    assert "Compared with" not in sent
+
+
+def test_the_ai_learns_that_the_first_is_the_cheapest_of_the_products_compared_only(talk):
+    _, sent = talk("The cheapest?", ("search_products", {"words": "drill", "order": "cheapest_first"}), "See below.")
+    first = "Cheapest of the products compared, which may not be the whole shop: Old drill [P1]."
+    assert f"{first} Cheapest of them in stock: Corded drill [P2]." in sent
+
+
+def test_the_ai_cannot_use_the_number_of_products_compared_as_a_figure_of_a_product(talk):
+    search = ("search_products", {"words": "drill", "order": "cheapest_first"})
+    answer, _ = talk("The cheapest drill?", search, "The Old drill [P1] is the cheapest. It has 3 speeds.")
+    assert "Cheapest of the 3 products compared" in notes(answer).values()
+    assert answer["text"] == "The Old drill is the cheapest."
 
 
 def test_a_comparison_with_another_product_is_not_the_ranking(talk):
@@ -67,19 +97,17 @@ def test_a_comparison_with_another_product_is_not_the_ranking(talk):
     assert answer["text"] == "Here is what I found."
 
 
-def test_the_label_says_what_was_compared(talk):
-    answer, _ = talk(
-        "The best drill under 100 €?",
-        ("search_products", {"words": "drill", "order": "dearest_first", "max_price": 100}),
-        "See below.",
-    )
-    assert notes(answer) == {"Corded drill": "Most expensive of 2: Drills, drill, up to 100,00\u00a0€"}
+def test_the_label_gives_the_limits_that_the_program_applied(talk):
+    search = {"words": "drill", "order": "dearest_first", "max_price": 200, "in_stock": True}
+    answer, _ = talk("The best drill in stock under 200 €?", ("search_products", search), "See below.")
+    label = "Most expensive of the 2 products compared (up to 200,00\u00a0€, in stock)"
+    assert notes(answer) == {"Cordless drill 18V": label}
 
 
 @pytest.mark.parametrize("search", [{"words": "diamond drill"}, {"category": "Perceuses"}])
 def test_nothing_is_called_the_cheapest_when_the_search_is_only_approximate(talk, search):
     answer, sent = talk("?", ("search_products", {**search, "order": "cheapest_first"}), "See below.")
-    assert not any(notes(answer).values()) and "Cheapest:" not in sent
+    assert not any(notes(answer).values()) and "Cheapest of" not in sent
 
 
 @pytest.mark.parametrize(
@@ -95,31 +123,22 @@ def test_no_label_without_a_real_comparison(talk, question, search):
 
 
 @pytest.mark.parametrize(
-    "words, title, category, label",
+    "language, order, label",
     [
-        ("perceuse sans-fil", "Perceuses sans fil 18V", "Outils", "Outils, perceuse sans-fil"),
-        ("sans gluten", "Barre aux noix", "Sans gluten", "Sans gluten, sans gluten"),
-        ("nut-free bar", "Nut bar", "Gluten-free", "Gluten-free"),
-        ("nut-free", "Bar with nuts, free from palm oil", "Bars", "Bars"),
-        ("drill 600 €", "Drill 600", "Drills", "Drills, drill"),
+        ("en", "cheapest_first", "Cheapest of the 2 products compared"),
+        ("fr", "dearest_first", "Le plus cher des 2 produits comparés"),
     ],
-    ids=["in the name", "in the category", "apart", "on both sides of a comma", "an amount of the AI"],
 )
-def test_the_label_repeats_the_search_only_as_the_merchant_wrote_it(open_shop, words, title, category, label):
-    """No safety check reads the label, and "nut-free bar" above a nut bar can hurt someone."""
-    rows = f'1,"{title}",,{category},4.10,in_stock\n2,Other,,{category},5.20,in_stock\n'
+def test_the_label_holds_no_word_of_the_search_nor_a_category(open_shop, language, order, label):
+    """No safety check reads the label, and "chocolat sans noix, 3 €" above a chocolate with nuts can hurt someone."""
+    rows = (
+        "1,Chocolat sans noix 3 €,,Sans noix,4.10,in_stock\n2,Lait sans noix 3 €,,Chocolats sans noix,5.20,in_stock\n"
+    )
     shop = open_shop(f"id,title,description,product_type,price,availability\n{rows}")
-    products = list(shop.catalog.products.values())
-    assert shop.ranking_label("cheapest_first", products, words, None, False) == f"Cheapest of 2: {label}"
-
-
-def test_no_label_when_nothing_says_what_was_compared(open_shop):
-    """The search is not repeated and the two categories differ: "Cheapest of 2: In stock" would say too little."""
-    rows = "1,Nut bar,,Gluten-free,4.10,in_stock\n2,Free nut bar,,Gluten-free sweets,5.20,in_stock\n"
-    shop = open_shop(f"id,title,description,product_type,price,availability\n{rows}")
-    search = {"words": "nut-free bar", "category": "gluten-free", "in_stock": True, "order": "cheapest_first"}
-    answer = Conversation(shop, ScriptedModel(("search_products", search), "See below.")).ask("A bar?")
-    assert notes(answer) == {"Nut bar": ""}
+    shop.labels = LABELS[language]
+    search = {"words": "chocolat sans noix 3 €", "category": "Sans noix", "order": order}
+    answer = Conversation(shop, ScriptedModel(("search_products", search), "See below.")).ask("Un chocolat ?")
+    assert [note for note in notes(answer).values() if note] == [label]
 
 
 @pytest.mark.parametrize(
@@ -142,7 +161,7 @@ def test_a_sold_out_version_on_request_does_not_count_among_those_in_stock(shop,
     shop.catalog.products["A3"].regular_price, shop.catalog.products["A3"].group = None, "A2"
     search = {"words": "drill", "order": "dearest_first", "in_stock": True}
     answer, _ = talk("The best drill in stock?", ("search_products", search), "See below.")
-    assert notes(answer) == {"Cordless drill 18V": "Most expensive of 2: Drills, drill, In stock"}
+    assert notes(answer) == {"Cordless drill 18V": "Most expensive of the 2 products compared (in stock)"}
 
 
 def test_nothing_is_the_cheapest_in_a_shop_without_prices(shop, talk):

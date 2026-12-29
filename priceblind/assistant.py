@@ -183,7 +183,8 @@ class Turn:
     delivery: bool = False  # the AI used its delivery tool
     contact: bool = False  # the AI used its contact tool
     totalled: list[Product] = field(default_factory=list)
-    ranked: dict[str, str] = field(default_factory=dict)  # product id -> "Cheapest of 6: Grinders"
+    ranked: dict[str, str] = field(default_factory=dict)  # product id -> "Cheapest of the 6 products compared"
+    compared: dict[str, str] = field(default_factory=dict)  # product id -> "Compared with: “Mug”, “Cup”"
     order: dict[str, str] = field(default_factory=dict)  # product id -> "cheapest_first" or "dearest_first"
     affordable: set[str] = field(default_factory=set)  # ids of the products found within the customer's budget
     cited: list[str] = field(default_factory=list)  # ids of the products that the AI named in its answer
@@ -418,16 +419,15 @@ class Conversation:
         if first.price is None or self.may_be_off_topic(asked, first):
             return []
         word = "Cheapest" if asked.order == "cheapest_first" else "Most expensive"
-        if len({product.category for product in found}) == 1:
-            word += f" in {hide_amounts(first.category)}"
         self.rank(turn, asked, found, asked.in_stock)
-        facts = [f"{word}: {self.name(first)}."]
+        # Without their number: the filter would then let through "it weighs 3 kg" after a comparison of 3 products.
+        facts = [f"{word} of the products compared, which may not be the whole shop: {self.name(first)}."]
         if first.availability == "out_of_stock":
             available, _ = self.shop.catalog.search(asked.words, asked.category, asked.max_price, True, asked.order)
             if available and not self.may_be_off_topic(asked, available[0]):
                 self.rank(turn, asked, available, True)
                 turn.products.append(available[0])
-                facts.append(f"{word} in stock: {self.name(available[0])}.")
+                facts.append(f"{word} of them in stock: {self.name(available[0])}.")
         return facts
 
     def dearest_is_unknown(self, asked: Search) -> bool:
@@ -450,11 +450,12 @@ class Conversation:
         return bool(singular(asked.words) - singular(f"{first.title} {first.category}"))
 
     def rank(self, turn: Turn, asked: Search, products: list[Product], in_stock: bool) -> None:
-        """The card of the first product will say what was compared: "Cheapest of 6: Grinders"."""
-        first = products[0].id
+        """The card of the first product will say how many products were compared, and which ones."""
+        first, others = products[0].id, products[1:]
         turn.order[first] = asked.order
-        if len(products) > 1:
-            turn.ranked[first] = self.shop.ranking_label(asked.order, products, asked.words, asked.max_price, in_stock)
+        if others:
+            turn.compared[first] = self.shop.compared_with(others)
+            turn.ranked[first] = self.shop.ranking_label(asked.order, len(products), asked.max_price, in_stock)
 
     def name(self, product: Product) -> str:
         return f"{title_for_ai(product)} [{self.reference(product)}]"
@@ -817,6 +818,7 @@ class Conversation:
             "link": self.shop.link(product),
             "image": product.image,
             "note": turn.ranked.get(product.id, ""),
+            "compared_with": turn.compared.get(product.id, ""),
             "safety_texts": self.shop.safety_texts(product),
         }
 

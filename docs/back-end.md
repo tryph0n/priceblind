@@ -24,8 +24,8 @@ def lines_to_show(conversation, question):
         return [shop.labels["error"], shop.contact]
     lines = [answer["text"]]  # advice, checked, sometimes with the real price at the end
     for product in answer["products"]:  # it also has: id, link, image
-        lines += [product["note"], product["title"], product["price"]]  # note: "Cheapest of 2: grinder"
-        lines += [product["availability"], product["versions_in_stock"]]
+        lines += [product["note"], product["title"], product["price"]]  # note: "Cheapest of the 2 products compared"
+        lines += [product["availability"], product["versions_in_stock"], product["compared_with"]]
         for safety in product["safety_texts"]:
             lines += [safety["kind"], safety["text"]]
     lines.append(answer["total"])  # of the products that the customer wants together
@@ -67,6 +67,11 @@ On the page of a product, give its `id` or its `item_group_id` too:
 The `id` of a product in the answer is the one of your catalogue. If you already have a product card in your templates,
 use the `id` and draw your own card: the price then comes straight from your shop, with no delay at all.
 `answer["text"]` can also hold the price of the product, from the catalogue file: when this file is late, the two differ.
+
+`note` and `compared_with` go together: *Cheapest of the 3 products compared*, then *Compared with: “Corded drill”,
+“Cordless drill 18V”*. Both are empty for a product that is not the first of a price ranking. If you draw your own card,
+show the two: without the names, the customer cannot tell what was compared. Your page still works without
+`compared_with`. Write it as text, not as HTML: it holds the names of your catalogue.
 
 Keep the `safety_texts` of each product whole and next to it, and write them as text, not as HTML. `kind` is the
 heading, or "".

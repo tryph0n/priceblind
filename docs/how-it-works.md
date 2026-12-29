@@ -59,8 +59,10 @@ the AI calls its delivery tool. "Can I pay by card?" shows the carriers, and so 
 look the product up again. The program does not know these subjects, and a lost answer is better than a false "yes" on
 delivery.
 
-When a price matters to the answer, the program gives its conclusion and not the figures: *"Cheapest in Coffee
-beans: Old Port blend, beans 250 g"*, *"Each one, bought alone, is within the customer's budget"*.
+When a price matters to the answer, the program gives its conclusion and not the figures: *"Cheapest of the
+products compared, which may not be the whole shop: Old Port blend, beans 250 g"*, *"Each one, bought alone, is within
+the customer's budget"*. It never says "the cheapest of its category": a search can leave a part of the category out.
+It does not say how many products it compared either: the filter lets through each figure that the AI got.
 
 ### The page of a product
 
@@ -108,7 +110,7 @@ and removed if it contains:
 | a discount, something free, even when the AI refuses it | it repeats a sentence of your own text word for word |
 | a rule on delivery, returns or warranty, or a request for a postcode | it repeats a sentence of your own text word for word: the program shows your lines on the subject itself |
 | "see below", when nothing is below | never |
-| a price comparison | it is about the product that the program itself found to be the cheapest or the most expensive |
+| a price comparison | it is about the product that the program itself found to be the cheapest or the most expensive of those it compared. "The cheapest of the shop" about this product gets through: the card says how many products were compared, and which ones |
 | "within your budget" | the program checked it with the real prices |
 
 If nothing is left, the customer reads "Here is what I found" above the products or the lines of your text. With
@@ -160,12 +162,12 @@ The line `contact` of your settings follows. The AI does not read its removed wo
 check gets the question as the AI got it, without the phone numbers that the program recognises, and none of the
 sentences that the program adds: so no price of your catalogue comes with it.
 
-The AI also chooses the words of a search, and the label of the first product can repeat them: "Cheapest of 4: Grinders,
-grinder". The check does not read this label, so the program repeats the search only when you wrote the same words, side
-by side, in the name or the category of this product. "Cordless drill" stays above your "Cordless drill 18V". Above a
-"Nut bar" in "Gluten-free", "nut-free bar" goes and the rest stays: "Cheapest of 2: Gluten-free". There is no label when
-nothing is left to say what was compared. A name can still be read in the wrong place: "Granola with nuts free from
-gluten", with no comma, holds "nut free".
+The check does not read the label above the first product of a price ranking. So this label never repeats the words of
+the search, which the AI chooses: "Cheapest nut-free bar" above a nut bar would be dangerous. It gives the number of
+products and the limits that the program applied: "Cheapest of the 4 products compared (up to 10.00 €, in stock)". Under
+the stock of this product, the customer reads which ones: *Compared with: “Nut bar”, “Oat bar”, “Fig bar”*. These are
+the names of your catalogue, the nearest price first. After about 160 characters, the line ends with "and 12 more". The
+AI does not read it.
 
 **What it costs.** One more call for each answer that still holds words of the AI: about 400 tokens read and one word
 written, or more by a model that thinks first. The customer waits for it. It uses the same model, and the time that the
@@ -263,9 +265,9 @@ another service to run. Combining both would do a little better:
 Four problems mattered more than the engine:
 
 - **"The cheapest grinder" is not a pack of grinder cleaning tablets.** When sorting by price, the program
-  first keeps the category of the best match, and the label says what was compared: "Cheapest of 4: Grinders,
-  grinder, In stock". When a word of the search is not in the name or the category of the first product, there
-  is no label: [one mistake of this
+  first keeps the category of the best match. The label gives no category, because only a part of it may have been
+  compared: "Cheapest of the 4 products compared (in stock)". When a word of the search is not in the name or the
+  category of the first product, there is no label: [one mistake of this
   kind](measurements.md#mistakes-that-reached-the-customer-in-the-blind-version) was recorded before this rule.
 - **A small model picks a wrong category or searches in the wrong language.** If a filter leaves nothing, the
   program widens the search instead of answering "we do not have that".

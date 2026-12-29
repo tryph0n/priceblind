@@ -109,7 +109,10 @@
     const name = make(isWeb(product.link) ? "a" : "b", "", product.title);
     if (name.tagName === "A") name.href = product.link;
     middle.append(name, make("small", "", product.availability));
-    if (product.versions_in_stock) middle.append(make("small", "", product.versions_in_stock));
+    // An answer kept by an older version has no list of the products compared.
+    for (const line of [product.versions_in_stock, product.compared_with]) {
+      if (line) middle.append(make("small", "", line));
+    }
     const price = make("div", /\d/.test(product.price) ? "price" : "price words", product.price);
     row.append(middle, price);
     return row;

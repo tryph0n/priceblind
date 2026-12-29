@@ -96,7 +96,7 @@
   .product { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; padding: .8rem 0; border-top: 1px solid #d5dbe8; }
   .product > div { flex: 1 1 9rem; }
   .product b { display: block; font-weight: 600; line-height: 1.25; }
-  .product small { font-size: 1rem; color: var(--soft); }
+  .product small { display: block; font-size: 1rem; color: var(--soft); }
   .total { max-width: none; margin: 0; padding-top: .7rem; font-weight: 600; text-align: right; border-top: 2px solid var(--ink); }
   .more-questions { display: inline-block; padding-block: .6rem; }
 
@@ -838,6 +838,7 @@
       const name = add(row, "div");
       add(name, "b", "", product.name);
       if (product.stock) add(name, "small", "", product.stock);
+      if (product.compared_with) add(name, "small", "", product.compared_with);
       add(row, "span", "price", product.price);
     }
     if (exchange.total) add(talk, "p", "total", exchange.total);
