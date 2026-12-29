@@ -33,6 +33,7 @@ from benchmarks import (
     private,
     replies,
     repository,
+    rounds,
     schema,
     sheet,
     shops,
@@ -239,7 +240,8 @@ def list_folder(folder):
 def read_notes(data, runs, checked):
     """What was written about these runs, and nothing about another one: {name: bytes}.
 
-    The replies of the AI graders on the planted answers go with any run: they say how far to trust the others.
+    The replies of the AI graders on the planted answers go with any run, as the file of the rounds: they say how far to
+    trust the others.
     """
     if not runs:
         return {}
@@ -256,12 +258,15 @@ def read_notes(data, runs, checked):
             if path.suffix == ".jsonl":
                 name = path.relative_to(data).as_posix()
                 found[name] = checked.attempt(name, read_grades, path, data, screens, parse)
+    if (path := data / replies.PLACE / rounds.NAME).exists():
+        name = path.relative_to(data).as_posix()
+        found[name] = checked.attempt(name, read_rounds, path, data)
     return {name: content for name, content in found.items() if content}
 
 
 def list_replies(notes):
     """The lines of the AI graders in these notes."""
-    files = (content for name, content in notes.items() if name.startswith(dataset.REPLIES))
+    files = (one for name, one in notes.items() if name.startswith(dataset.REPLIES) and name.endswith(".jsonl"))
     return [line for content in files for line in replies.parse(content.decode())]
 
 
@@ -374,6 +379,12 @@ def list_keys(name, block):
 def read_withdrawal(path, data):
     content = read_file(path, data)
     schema.check(withdrawals.Withdrawal, json.loads(content.decode()), path)
+    return content
+
+
+def read_rounds(path, data):
+    content = read_file(path, data)
+    rounds.parse(content.decode())
     return content
 
 

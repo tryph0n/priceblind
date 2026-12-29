@@ -122,9 +122,10 @@ def test_the_replies_of_the_graders_leave_when_they_are_on_the_series_or_on_a_pl
     leave = [line_of_a_reply(screen), line_of_a_reply("e" * 64, f"The mail is {SHOP_MAIL}", planted="entry-7")]
     name = put_replies(folder, *leave, line_of_a_reply("f" * 64, "A screen of a run that stays here"))
     (folder / "graders/spent.json").write_text("{}", encoding="utf-8")
+    (folder / "graders/rounds.json").write_text(json.dumps({"sample": None, "rounds": []}), encoding="utf-8")
     files = backup.check(folder, ["morning"])
     assert files[name] == b"".join(leave)
-    assert [one for one in files if one.startswith("graders/")] == [name]
+    assert [one for one in files if one.startswith("graders/")] == [name, "graders/rounds.json"]
 
 
 def test_the_key_of_a_grader_is_searched_in_its_replies_and_in_the_logs(run, refusal, settings, folder, monkeypatch):

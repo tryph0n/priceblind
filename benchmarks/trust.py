@@ -1,6 +1,7 @@
 """Says how far to trust the two AI graders, from their forms and from the first grades of a person on the sample.
 
-It counts, and `judge_graders` of advice.py applies the limits, which are the table `graders` of advice.toml.
+It counts, and `judge_graders` of advice.py applies the limits, which are the table `graders` of advice.toml. The rounds
+of rounds.py say which planted answers and which sample count.
 """
 
 from benchmarks import advice, figures, replies, sheet

@@ -552,6 +552,11 @@ def test_later_replies_on_the_planted_answers_join_those_of_another_copy_and_ent
     put_replies(folder, later)
     assert send()[0] is None
     assert service.files[name] == first + later
+    for sample in ([["d" * 64, "c" * 64, None]], []):  # the file of the rounds is replaced, not joined
+        content = json.dumps({"sample": sample, "rounds": []})
+        (folder / "graders/rounds.json").write_text(content, encoding="utf-8")
+        assert send()[0] is None
+        assert service.files["graders/rounds.json"] == content.encode()
     assert ask(service.files, "SELECT count(*) FROM {grades}") == [(0,)]
 
 

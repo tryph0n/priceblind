@@ -30,7 +30,8 @@ table has them or their grades. The other files of `runs` and `grades` are those
 copy writes the tables and this page again: a change made here by hand is lost.
 
 The folder `graders` holds each reply of the AI graders, as it came, with the grade read from it. No table has them. A
-line with a name in `planted` is about an answer that was written to test the graders: no tested model gave it.
+line with a name in `planted` is about an answer that was written to test the graders: no tested model gave it. Its file
+`rounds.json` says what this test was, the kind of each planted fault, and if the graders passed.
 """
 
 
@@ -82,9 +83,9 @@ def read_held(folder, name):
 def merge(name, held, content):
     """The file to send in place of the one that the dataset holds. held: its bytes, or none.
 
-    A file of grades has the name of a session or of a day, not of a series: another copy can have sent other lines.
+    A file of lines has the name of a session or of a day, not of a series: another copy can have sent other lines.
     """
-    if not name.startswith((GRADES, REPLIES)):
+    if not name.endswith(".jsonl"):
         return content
     lines = dict.fromkeys([*held.splitlines(), *content.splitlines()])
     return b"".join(line + b"\n" for line in lines)
