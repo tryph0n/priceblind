@@ -40,7 +40,7 @@ class StaticCopy(HTMLParser):
             self.part = "customer"
         elif attrs.get("class") == "slip ai":
             self.part = "ai"
-        elif attrs.get("class") in ("more-questions", "slip program", "comment"):
+        elif attrs.get("class") in ("more-questions", "back", "slip program", "comment"):
             self.part = ""
         if tag == "p" and self.part == "ai":
             self.paragraph = []

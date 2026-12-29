@@ -118,34 +118,30 @@
   .pair > .wrap { padding-block: 2.5rem 0; }
   .lead { margin-top: .9rem; font-size: 1.1875rem; }
   .page { margin: 1.5rem -1.25rem 0; }
-  .bar { display: flex; gap: 1.75rem; align-items: center; padding: .6rem 1.25rem; font-size: 1.0625rem; color: #fff; background: var(--shop); }
-  .bar b { margin-right: auto; font: 700 1.5rem/1.1 var(--signs); }
-  .bar span { display: none; }
-  .tab { margin-inline: -1.25rem; padding: .4rem 1.25rem; font-size: 1.25rem; background: var(--shop-tab); }
-  .list { padding: 0 1.25rem .9rem; background: var(--shop-floor); }
-  .list .shelf { display: none; }
-  .items { display: grid; grid-template-columns: 1fr 1fr; gap: .875rem; margin: .9rem 0 0; padding: 0; line-height: 1.3; list-style: none; }
-  .items .picture { display: block; aspect-ratio: 3 / 2; margin-bottom: .5rem; padding: .35rem; background: #fff; border-radius: 10px; }
-  .items .wide { display: none; }
-  .items b { display: block; font-weight: 600; }
-  .fiction { margin-top: .75rem; font-size: 1rem; }
+  .bar { display: flex; flex-wrap: wrap; gap: .1rem 1.75rem; align-items: baseline; justify-content: space-between; padding: .6rem 1.25rem; font-size: 1rem; color: #fff; background: var(--shop); }
+  .bar b { font: 700 1.5rem/1.1 var(--signs); }
+  .tab { margin-inline: -1.25rem; padding: .4rem 1.25rem; font-size: 1.25rem; }
+  .choose { padding-inline: 1.25rem; background: var(--shop-floor); scroll-margin-top: 1rem; }
+  .choose .tab { background: var(--shop-tab); }
   .chat { display: flex; flex-direction: column; padding-inline: 1.25rem; background: #fff; }
   .chat .tab { color: #fff; background: var(--ink); }
+  #talk { scroll-margin-top: 1rem; }
   .chat .box { padding-block: 1rem .5rem; }
-  .more-questions { margin-inline: -1.25rem; border-top: 2px solid var(--ink); }
+  .more-questions { margin-inline: -1.25rem; scroll-margin-top: 3rem; }
   .more-questions button { display: block; width: 100%; min-height: 2.75rem; padding: .5rem 1.25rem; font: inherit; font-size: 1rem; line-height: 1.35; text-align: left; text-decoration: underline; text-underline-offset: .15em; color: inherit; background: none; border: 0; cursor: pointer; }
-  .more-questions button + button { border-top: 1px solid var(--ink); }
+  .more-questions button + button { border-top: 1px solid #a9c4b5; }
   .more-questions button:hover { text-decoration-thickness: 2px; }
-  .more-questions button[aria-pressed="true"] { font-weight: 600; background: var(--slip); }
+  .more-questions button[aria-pressed="true"] { font-weight: 600; text-decoration: none; background: #fff; box-shadow: inset .375rem 0 var(--ink); }
   .more-questions button:focus-visible { outline-offset: -3px; }
   .more-questions noscript p { padding: .7rem 1.25rem; }
 
-  .back { padding-block: 2rem 2.25rem; background: var(--room); border-top: .625rem solid var(--ink); }
-  .back h3 { font-size: clamp(1.875rem, 1.5rem + 1.5vw, 2.625rem); font-weight: 700; }
-  #slips { display: grid; gap: .875rem; margin-top: 1.1rem; }
+  .back { padding: 0 1.25rem 1.25rem; background: var(--room); }
+  .back .tab { color: #fff; background: var(--carbon); }
+  #slips { display: grid; gap: .75rem; margin-top: 1rem; }
+  .again { margin-top: 1rem; }
   .steps { display: grid; gap: .875rem; }
-  .slip, .result { padding: 1.1rem 1.25rem 1.2rem; background: var(--slip); border-bottom: 2px dashed var(--carbon); border-radius: 12px 12px 0 0; }
-  .slip h4, .result h4 { margin-bottom: .55rem; }
+  .slip, .result { padding: .85rem 1.1rem 1rem; font-size: 1.0625rem; line-height: 1.4; background: var(--slip); border-bottom: 2px dashed var(--carbon); border-radius: 12px 12px 0 0; }
+  .slip h4, .result h4 { margin-bottom: .4rem; }
   .slip p + p { margin-top: .45rem; }
   .slip .name { font-weight: 600; }
   .slip p + .given { margin-top: .6rem; }
@@ -220,7 +216,6 @@
     .product .price { justify-self: start; }
   }
   @media (min-width: 37.5em) {
-    .bar span { display: inline; }
     .window { max-width: 32.5rem; }
     .shopfront::after { right: auto; width: 35rem; }
     .product { gap: .9em 1.1em; }
@@ -229,8 +224,8 @@
   @media (min-width: 48em) {
     .three { grid-template-columns: repeat(3, 1fr); }
     .two { grid-template-columns: 1fr 1fr; }
-    #slips { grid-template-columns: 1fr 1.45fr 1fr; gap: 1.5rem; }
-    .slip, .result { padding: 1.4rem 1.5rem; }
+    .page { display: grid; grid-template-columns: 1fr 1.15fr; }
+    .bar, .choose { grid-column: 1 / -1; }
   }
   @media (min-width: 60em) {
     .section { padding-block: 5rem; }
@@ -255,27 +250,16 @@
     .window.dark .drawing { width: 27rem; height: 16rem; color: #5468a8; }
     .pavement { min-height: 6rem; padding-block: 2.25rem; font-size: 1rem; }
 
-    .pair > .wrap { padding-block: 4.25rem 4.5rem; }
+    .pair > .wrap { padding-block: 4.25rem 0; }
     .lead { max-width: 54rem; font-size: 1.3125rem; }
-    .page { display: grid; grid-template: auto 1fr / 55fr 45fr; margin: 2rem 0 0; border: 2px solid var(--shop); border-top: 0; border-radius: 16px; overflow: hidden; }
-    .bar { grid-column: 1 / -1; padding: .85rem 1.75rem; }
-    .bar b { font-size: 1.625rem; }
-    .tab { margin-inline: -1.75rem; padding: .55rem 1.75rem; font-size: 1.375rem; }
-    .list { display: flex; flex-direction: column; padding: 0 1.75rem 1.25rem; }
-    .list .shelf { display: block; margin-top: 1.4rem; font: 600 1.625rem/1.1 var(--signs); }
-    .items { gap: 1.25rem 1.75rem; }
-    .items .picture { padding: .875rem; }
-    .items .wide { display: list-item; }
-    .fiction { margin-top: auto; padding-top: 1.25rem; }
-    .chat { padding-inline: 1.5rem; border: solid var(--ink); border-width: 0 .375rem .375rem; border-bottom-right-radius: 14px; }
-    .chat .tab, .more-questions { margin-inline: -1.5rem; }
-    .chat .tab { padding-inline: 1.5rem; }
-    .chat .box { padding-block: 1.25rem 1rem; }
-    /* Most answers fit in this height, so the questions below them do not move at each click. */
-    #talk { min-height: 15.5rem; }
-    .more-questions { margin-top: auto; }
-    .more-questions button { padding-inline: 1.5rem; }
-    .back { padding-block: 3rem 3.25rem; }
+    .page { grid-template-columns: 27fr 34fr 39fr; margin: 2rem 0 0; border: 2px solid var(--ink); border-radius: 16px; overflow: hidden; }
+    .choose { grid-column: auto; }
+    .bar { padding: .75rem 1.5rem; }
+    .tab { padding-block: .5rem; }
+    .chat { border-right: 2px solid var(--ink); }
+    .chat .box { padding-block: 1.1rem 1rem; }
+    .more-questions button { padding-block: .8rem; }
+    .again { display: none; }
     .path { display: grid; grid-template-columns: repeat(3, 1fr); background: linear-gradient(to right, #fff 33.33%, var(--ink) 33.33% 66.67%, var(--room) 66.67%); }
     .path .customer-step { --from: var(--ink); grid-column: 1; }
     .path .program { --from: var(--room); grid-column: 2; }
@@ -410,22 +394,15 @@
     <div class="wrap">
       <h2 id="demo-title">Et si l’IA invente un prix&nbsp;?</h2>
       <p class="lead">Une IA peut écrire un prix faux. Le programme relit chaque phrase avant votre client, retire celles où il
-      reconnaît un montant, et affiche le prix de votre catalogue. Choisissez une question.</p>
+      reconnaît un montant, et affiche le prix de votre catalogue.</p>
       <div class="page">
-        <div class="bar"><b>Boutique de vélos</b><span aria-hidden="true">Vélos</span><span aria-hidden="true">Accessoires</span><span aria-hidden="true">Atelier</span></div>
-        <div class="list">
-          <h3 class="tab">Votre boutique</h3>
-          <p class="shelf">Vélos et accessoires</p>
-          <ul class="items">
-            <li><span class="picture"><svg class="drawing" aria-hidden="true"><use href="#city-bike"/></svg></span>Vélo de ville électrique <b>1&nbsp;449,00&nbsp;€</b></li>
-            <li><span class="picture"><svg class="drawing" aria-hidden="true"><use href="#trekking-bike"/></svg></span>VTC électrique <b>2&nbsp;199,00&nbsp;€</b></li>
-            <li class="wide"><span class="picture"><svg class="drawing" aria-hidden="true"><use href="#helmet"/></svg></span>Casque urbain taille M <b>69,00&nbsp;€</b></li>
-            <li class="wide"><span class="picture"><svg class="drawing" aria-hidden="true"><use href="#u-lock"/></svg></span>Antivol U 18&nbsp;mm <b>79,00&nbsp;€</b></li>
-          </ul>
-          <p class="fiction">Boutique fictive, réponses enregistrées.</p>
+        <div class="bar"><b>Boutique de vélos</b><span>Boutique fictive, réponses enregistrées.</span></div>
+        <div class="choose">
+          <h3 class="tab">Choisissez une question</h3>
+          <div class="more-questions" id="questions"><noscript><p>Cinq autres échanges sont enregistrés. Activez JavaScript pour les lire.</p></noscript></div>
         </div>
         <div class="chat">
-          <h3 class="tab">Ce que priceblind ajoute</h3>
+          <h3 class="tab">Ce que lit votre client</h3>
           <div class="box">
             <p class="notice">Vous parlez à une IA. N’écrivez pas de données sensibles, comme votre santé. C’est la boutique qui affiche les prix, pas l’IA.</p>
             <div id="talk" aria-live="polite">
@@ -438,38 +415,36 @@
               </div>
             </div>
           </div>
-          <div class="more-questions" id="questions"><noscript><p>Cinq autres échanges sont enregistrés. Activez JavaScript pour les lire.</p></noscript></div>
         </div>
-      </div>
-    </div>
-    <div class="back">
-      <div class="wrap">
-        <h3>Ce que votre client ne voit pas</h3>
-        <div id="slips">
-          <div class="steps">
-            <div class="slip program">
-              <h4>Le programme donne à l’IA</h4>
-              <div class="given">
-                <p class="name">VTC électrique [P1]</p>
-                <p>En stock, avec sa description.</p>
-                <p>Prix&nbsp;: <span class="blind" role="img" aria-label="caché à l’IA"></span></p>
+        <div class="back">
+          <h3 class="tab">Ce qu’il ne voit pas</h3>
+          <div id="slips">
+            <div class="steps">
+              <div class="slip program">
+                <h4>Le programme donne à l’IA</h4>
+                <div class="given">
+                  <p class="name">VTC électrique [P1]</p>
+                  <p>En stock, avec sa description.</p>
+                  <p>Prix&nbsp;: <span class="blind" role="img" aria-label="caché à l’IA"></span></p>
+                </div>
               </div>
             </div>
+            <div class="slip ai">
+              <h4>L’IA écrit</h4>
+              <p><span class="visually-hidden">Phrase retirée&nbsp;: </span><s>Le VTC électrique coûte 149&#8239;€ dans notre catalogue.</s> <span class="reason">Phrase retirée&nbsp;: elle contient un montant.</span></p>
+              <p><span class="visually-hidden">Phrase retirée&nbsp;: </span><s>Aucune remise n’est disponible.</s> <span class="reason">Phrase retirée&nbsp;: la boutique n’a rien écrit de tel.</span></p>
+            </div>
+            <div class="result">
+              <h4>Résultat</h4>
+              <p class="comment">L’IA a inventé 149&nbsp;€ pour un vélo à 2&nbsp;199&nbsp;€. Le programme a retiré la phrase et affiché le vrai prix. Il a aussi retiré la réponse sur la remise, que la boutique n’a pas écrite, et répond lui-même.</p>
+            </div>
           </div>
-          <div class="slip ai">
-            <h4>L’IA écrit</h4>
-            <p><span class="visually-hidden">Phrase retirée&nbsp;: </span><s>Le VTC électrique coûte 149&#8239;€ dans notre catalogue.</s> <span class="reason">Phrase retirée&nbsp;: elle contient un montant.</span></p>
-            <p><span class="visually-hidden">Phrase retirée&nbsp;: </span><s>Aucune remise n’est disponible.</s> <span class="reason">Phrase retirée&nbsp;: la boutique n’a rien écrit de tel.</span></p>
-          </div>
-          <div class="result">
-            <h4>Résultat</h4>
-            <p class="comment">L’IA a inventé 149&nbsp;€ pour un vélo à 2&nbsp;199&nbsp;€. Le programme a retiré la phrase et affiché le vrai prix. Il a aussi retiré la réponse sur la remise, que la boutique n’a pas écrite, et répond lui-même.</p>
-          </div>
+          <p class="again"><a href="#questions">Choisir une autre question</a></p>
         </div>
-        <p class="small-print">La boutique est inventée. Les phrases ont été écrites par de vraies IA, puis enregistrées&nbsp;; les noms des
-        produits et les questions ont été changés ensuite. Les deux prix faux viennent d’un modèle plus petit que la taille minimale que
-        nous conseillons.</p>
       </div>
+      <p class="small-print">Les phrases ont été écrites par de vraies IA, puis enregistrées&nbsp;; les noms des
+      produits et les questions ont été changés ensuite. Les deux prix faux viennent d’un modèle plus petit que la taille
+      minimale conseillée.</p>
     </div>
   </section>
 
@@ -918,8 +893,9 @@
     drawRoom(EXCHANGES[index]);
     buttons.forEach((button, position) => button.setAttribute("aria-pressed", position === index));
     byId("slips").className = "played";
-    // On a phone the answer can be above the screen when its question is clicked: go back up to it.
-    if (byId("talk").getBoundingClientRect().top < 0) byId("talk").scrollIntoView();
+    // On a narrow screen the answer is under the questions: go to it.
+    const under = byId("talk").getBoundingClientRect().top > byId("questions").getBoundingClientRect().bottom;
+    if (under) byId("talk").scrollIntoView();
   }
 
   const buttons = EXCHANGES.map((exchange, index) => {
