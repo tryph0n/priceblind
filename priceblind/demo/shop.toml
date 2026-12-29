@@ -11,7 +11,7 @@ delivers_to = "mainland France"       # shown above your delivery options. Witho
 # max_questions_per_day = 1000        # protects your bill: 1000 also when this line is off
 # site = "https://www.your-shop.com"  # the site that shows the chat box, exactly as in the address bar
 # link_tags = "utm_source=assistant"  # added to product links, so that your analytics can count the sales
-# notice = "It answers from our catalogue."  # replaces "It never sees prices..." after "You are talking to an AI."
+# notice = "It answers from our catalogue."  # replaces "It never sees prices..." after the two fixed sentences
 # log = "questions.jsonl"             # one line per question, needed for `priceblind report`
 
 # Your rules, shown to your customers word for word. Write one rule per line, whole, and name its subject (delivery,

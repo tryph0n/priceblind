@@ -150,7 +150,7 @@ def test_check_shows_what_the_customers_will_be_told(run, tmp_path, capsys):
         "delivery: Van, 0,00\u00a0€, 1-10 days, all postcodes",
         "delivery: Post, 4,35\u00a0€, 3 days, all postcodes",
     ]
-    assert "first sentence of the box: You are talking to an AI." in text
+    assert "notice of the box: You are talking to an AI." in text
     assert "heading of the delivery list: Delivery (abroad: ask the shop first)\n" in text
     assert "info: Free delivery from 60 €. Returns: 30 days. in their box.\n" in text
     assert "contact: Call us. On Monday.\n" in text and "contact is not set" not in text

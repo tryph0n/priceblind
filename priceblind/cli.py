@@ -236,7 +236,7 @@ def check(arguments: argparse.Namespace) -> None:
     print("\nWhat customers are told about your shop. Correct or delete what is not yours in the settings file:")
     print(f"  name: {shop.name}")
     print(f"  language: {shop.settings.get('language', 'en')}")
-    print(f"  first sentence of the box: {shop.labels['notice']}")
+    print(f"  notice of the box: {shop.labels['notice']}")
     if shop.delivery:
         print(f"  heading of the delivery list: {shop.labels['delivery']}")
     for option in shop.delivery:

@@ -219,20 +219,33 @@ def shop_with(tmp_path, line):
     return Shop(tmp_path / "shop.toml")
 
 
+EN = "You are talking to an AI. Do not write sensitive data, such as your health. "
+FR = "Vous parlez à une IA. N’écrivez pas de données sensibles, comme votre santé. "
+
+
 @pytest.mark.parametrize(
     "line, notice",
     [
-        ("", "You are talking to an AI. It never sees prices: the shop writes them."),
+        (
+            "",
+            EN + "It never sees prices: the shop writes them.",
+        ),
         (
             'language = "fr"',
-            "Vous parlez à une IA. Elle ne voit jamais les prix\u00a0: c’est la boutique qui les affiche.",
+            FR + "Elle ne voit jamais les prix\u00a0: c’est la boutique qui les affiche.",
         ),
-        ('language = "fr"\nnotice = "Elle lit notre catalogue."', "Vous parlez à une IA. Elle lit notre catalogue."),
+        (
+            'language = "fr"\nnotice = "Elle lit notre catalogue."',
+            FR + "Elle lit notre catalogue.",
+        ),
         (
             'notice = "Say <b>hi</b>, \\"quoted\\"\\nsecond line"',
-            'You are talking to an AI. Say <b>hi</b>, "quoted" second line',
+            EN + 'Say <b>hi</b>, "quoted" second line',
         ),
-        ('notice = "You are talking to a person."', "You are talking to an AI. You are talking to a person."),
+        (
+            'notice = "You are talking to a person."',
+            EN + "You are talking to a person.",
+        ),
     ],
     ids=[
         "by default",
@@ -242,7 +255,7 @@ def shop_with(tmp_path, line):
         "cannot remove it",
     ],
 )
-def test_the_notice_always_says_that_it_is_an_ai(tmp_path, line, notice):
+def test_the_notice_always_says_that_it_is_an_ai_and_asks_for_no_sensitive_data(tmp_path, line, notice):
     assert shop_with(tmp_path, line).labels["notice"] == notice
 
 

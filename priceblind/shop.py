@@ -64,6 +64,7 @@ LABELS = {
         "busy": "I am still answering your last question. Ask again in a moment.",
         "error": "The assistant is not available right now.",
         "ai": "You are talking to an AI.",  # not a setting: the customer must always read it
+        "sensitive": "Do not write sensitive data, such as your health.",  # not a setting either
         "notice": "It never sees prices: the shop writes them.",  # the rest of the first sentence: `notice` replaces it
         "ask": "Ask about a product",
         "send": "Send",
@@ -121,6 +122,7 @@ LABELS = {
         "busy": "Je réponds encore à votre dernière question. Réessayez dans un instant.",
         "error": "L’assistant est indisponible pour le moment.",
         "ai": "Vous parlez à une IA.",
+        "sensitive": "N’écrivez pas de données sensibles, comme votre santé.",
         "notice": "Elle ne voit jamais les prix\u00a0: c’est la boutique qui les affiche.",
         "ask": "Posez une question",
         "send": "Envoyer",
@@ -301,7 +303,7 @@ class Shop:
         self.labels = {
             **labels,
             "delivery": labels["delivery"].format(place=place),
-            "notice": f"{labels['ai']} {one_line(self.settings.get('notice', labels['notice']))}",
+            "notice": f"{labels['ai']} {labels['sensitive']} {one_line(self.settings.get('notice', labels['notice']))}",
         }
         self.log = self.settings.get("log") and os.path.join(folder, self.settings["log"])
         self.catalog = Catalog(os.path.join(folder, self.settings["catalog"]), self.settings["price_example"])

@@ -85,8 +85,9 @@ that have some. The program does not ask for a country, and shows them all to ev
 `[[delivery]]`, there is no list and no heading, and `check` warns you that `delivers_to` is never shown. If an
 option is for one country only, name the country in `carrier` ("Post, Belgium").
 
-The notice at the top of the box starts with "You are talking to an AI." The program writes these words, and no
-setting removes them. They are followed by "It never sees prices: the shop writes them." If your shop shows no
+The notice at the top of the box starts with two sentences: "You are talking to an AI." and "Do not write sensitive
+data, such as your health." The program writes them, and no setting removes them: the words of a customer go to the
+provider of the model. They are followed by "It never sees prices: the shop writes them." If your shop shows no
 prices, or you want other words, write them in `notice`, for example `notice = "It answers from our catalogue."`.
 The box shows your text as it is, with no formatting. A line break becomes a space. An empty `notice` stops the
 program.
@@ -300,7 +301,7 @@ It prints:
   `delivers_to` without any `[[delivery]]`, or a model without a limit of tokens. `serve` writes them in its log;
 - a dozen prices to compare by hand. This finds systematic mistakes, such as prices without tax. It cannot find
   one wrong price among thousands;
-- what customers will be told about your shop: name, language, first sentence of the box, delivery, `info`,
+- what customers will be told about your shop: name, language, notice of the box, delivery, `info`,
   `contact`. Look for what is left of the demo.
 
 An unknown setting, an incomplete `[[delivery]]` or a number between quotes stops the program at the start, with
@@ -898,7 +899,7 @@ the right names. Write the settings without a section first, above `[model]` and
 | `max_questions_per_day` | `1000` | After this number, the assistant is not available until the next day |
 | `log` | no file | The file that gets one line for each question, for `priceblind report` |
 | `link_tags` | links stay as they are | What is added to the product links, for your analytics: `"utm_source=assistant"` |
-| `notice` | "It never sees prices: the shop writes them." | The words after "You are talking to an AI." at the top of the box |
+| `notice` | "It never sees prices: the shop writes them." | The words after the two fixed sentences ("You are talking to an AI. Do not write sensitive data, such as your health.") at the top of the box |
 | `[model]` `url` | the program stops | The address of the provider of the model |
 | `[model]` `name` | the program stops | The name that the provider gives to the model |
 | `[model]` `key_env` | no key is used | The name of the environment variable that holds your key. Never the key itself |
@@ -918,7 +919,8 @@ This is not legal advice.
 
 - People must know that they are talking to an AI ([since 2 August
   2026](https://commission.europa.eu/news-and-media/news/safer-and-more-transparent-ai-2026-08-02_en)). The
-  box says so at the top, and no setting removes it: do not contradict it in `notice`.
+  box says so at the top, and no setting removes it: do not contradict it in `notice`. The box also asks, in its
+  second sentence, not to write sensitive data such as health, as the [CNIL](https://www.cnil.fr/fr/chatbots-les-conseils-de-la-cnil-pour-respecter-les-droits-des-personnes) asks.
 - E-mails, card numbers, bank account numbers (IBAN) and phone numbers in their most usual French, British, American
   and international formats are hidden before the question goes to the model. Names and addresses are not, nor a number
   written in another way, nor an American phone number without any space or sign ("2125550123"), because many part
