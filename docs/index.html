@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>priceblind&nbsp;: une IA qui conseille vos clients sans connaître vos prix</title>
-<meta name="description" content="Pour les boutiques en ligne&nbsp;: l’IA explique le bon produit, le programme écrit les vrais prix et relit chaque phrase avant que le client la lise. Logiciel libre, sans abonnement.">
+<title>priceblind&nbsp;: une IA conseille vos clients, votre catalogue donne les prix</title>
+<meta name="description" content="Dans votre boutique en ligne, une IA conseille vos clients à toute heure. C’est votre catalogue qui donne les prix, pas l’IA. Avec PrestaShop, WooCommerce ou un tableur.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:url" content="https://tryph0n.github.io/priceblind/">
-<meta property="og:title" content="Une IA qui conseille vos clients sans connaître vos prix">
-<meta property="og:description" content="L’IA explique le bon produit. Le programme écrit les vrais prix et relit chaque phrase avant que le client la lise. Six échanges enregistrés à essayer sur la page.">
+<meta property="og:title" content="Un client hésite à 22&nbsp;h. Votre boutique lui répond.">
+<meta property="og:description" content="Dans votre boutique en ligne, une IA conseille vos clients à toute heure. C’est votre catalogue qui donne les prix, pas l’IA.">
 <meta property="og:image" content="https://tryph0n.github.io/priceblind/img/partage.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -17,164 +17,154 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect y='5' width='32' height='22' rx='2' fill='%23ffd500'/%3E%3Crect x='5' y='12' width='22' height='8' fill='%2316213e'/%3E%3C/svg%3E">
 <style>
-  /* Shared with calculateur.html: fonts, colours, header, footer. Change both files together. */
+  /* Shared with calculateur.html: fonts, colours, header, footer. */
   @font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("fonts/barlow-latin-400-normal.woff2") format("woff2"); }
   @font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("fonts/barlow-latin-600-normal.woff2") format("woff2"); }
   @font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url("fonts/barlow-condensed-latin-600-normal.woff2") format("woff2"); }
   @font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url("fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
 
-  /* White is the shop floor, blue is the back room, ink is the wall and the program.
-     Yellow is kept for one thing: a price that the customer can trust. */
+  /* Ink is the night and the program, green is the shop, pale blue is the back room.
+     Yellow is kept for the logo and for one thing: a price that comes from the catalogue. */
   :root {
     color-scheme: light;
-    --ink: #16213e; --carbon: #25418f; --slip: #f4f7fd; --room: #ccd7ec; --label: #ffd500; --soft: #55607a;
+    --ink: #16213e; --night: #0d1530; --wall: #2a3966; --glow: #46557f; --awning: #4a66b8;
+    --carbon: #25418f; --slip: #f4f7fd; --room: #ccd7ec; --label: #ffd500; --line: #d5d7dd;
+    --shop: #1f6b4f; --shop-tab: #c3d8cc; --shop-floor: #e6efe9;
     --signs: "Barlow Condensed", "Arial Narrow", sans-serif;
+    --focus: var(--carbon);
   }
   *, ::before, ::after { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; color: var(--ink); background: #fff; font: 1.125rem/1.5 "Barlow", system-ui, sans-serif; overflow-wrap: break-word; }
-  h1, h2, h3 { margin: 0; font-family: var(--signs); font-weight: 700; line-height: 1.05; text-wrap: balance; }
-  h1 { font-size: clamp(2.5rem, 1.75rem + 3vw, 3.875rem); line-height: 1; letter-spacing: -.01em; }
-  h2 { font-size: clamp(2rem, 1.6rem + 1.6vw, 2.75rem); }
+  h1, h2, h3, h4 { margin: 0; font-family: var(--signs); font-weight: 700; line-height: 1.05; text-wrap: balance; }
+  h2 { font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.75rem); line-height: 1; }
   h3 { font-size: 1.5rem; font-weight: 600; line-height: 1.15; }
-  p { margin: 0 0 .8em; max-width: 64ch; }
+  h4 { font-size: 1.375rem; font-weight: 600; line-height: 1.15; }
+  p { margin: 0; max-width: 64ch; }
   a { color: var(--carbon); text-underline-offset: .15em; }
   a:hover { text-decoration-thickness: 2px; }
-  :focus-visible { outline: 3px solid var(--carbon); outline-offset: 2px; }
-  code { font: .9em/1.5 ui-monospace, Consolas, monospace; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .wrap { width: min(100% - 2.5rem, 75rem); margin-inline: auto; }
-  .skip { position: absolute; left: 1.25rem; top: -4rem; padding: .5rem 1rem; background: #fff; z-index: 1; }
+  .skip { position: absolute; left: 1.25rem; top: -4rem; padding: .5rem 1rem; background: #fff; z-index: 3; }
   .skip:focus { top: .5rem; }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .symbols { position: absolute; width: 0; height: 0; }
+  .drawing { display: block; width: 100%; height: 100%; }
 
-  .site-header .wrap { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; align-items: center; justify-content: space-between; padding-block: .75rem; }
+  .site-header { color: #fff; background: var(--ink); --focus: #fff; }
+  .site-header .wrap { display: flex; gap: .25rem 1.5rem; align-items: center; justify-content: space-between; padding-block: .75rem; }
   .brand { display: inline-flex; align-items: center; gap: .6rem; min-height: 2.75rem; font: 700 1.5rem/1 var(--signs); color: inherit; text-decoration: none; }
   .brand::before { content: ""; width: 2.75rem; height: 1.75rem; border-radius: 2px; border: solid var(--label); border-width: .5rem .4rem; background: var(--ink); }
-  .site-header ul { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin: 0; padding: 0; list-style: none; }
-  .site-header li a { display: inline-block; padding-block: .5rem; color: inherit; }
-  .site-footer { padding-block: 2rem; color: #fff; background: var(--ink); }
+  .site-header ul { display: flex; gap: 0 1.5rem; margin: 0; padding: 0; list-style: none; }
+  .site-header li a { display: inline-block; white-space: nowrap; padding-block: .5rem; color: inherit; }
+  .site-footer { padding-block: 2rem; color: #fff; background: var(--ink); --focus: #fff; }
   .site-footer a { color: inherit; }
   .site-footer p { margin-bottom: .35rem; }
-  .site-footer :focus-visible { outline-color: #fff; }
-  @media (max-width: 30em) {
-    .site-header .wrap { gap: 0 1.5rem; padding-block: .4rem 0; }
-    .site-header li a { padding-block: .3rem; }
+
+  .button { display: inline-block; padding: .8rem 1.35rem; font-weight: 600; color: #fff; background: var(--ink); text-decoration: none; }
+  .button:hover { background: var(--carbon); }
+  .price { display: inline-block; padding: .3em .6em; font: 700 1.5625rem/1.1 var(--signs); white-space: nowrap; color: #000; background: var(--label); border-radius: 2px; }
+  .price.words { font-size: 1.125rem; }
+  .blind { display: inline-block; width: 4.75rem; height: 1em; vertical-align: -.12em; background: var(--ink); forced-color-adjust: none; }
+
+  /* The chat box, as chat.js draws it: the question in bold after "Vous", a dashed line above it, the price on a label. */
+  .box { container-type: inline-size; }
+  .notice { font-size: .875em; text-wrap: pretty; }
+  .customer { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75em; max-width: none; margin: .8em 0 .6em; padding-top: .8em; font-weight: 600; border-top: 2px dashed var(--ink); }
+  .customer::before { content: "Vous"; font-weight: 400; }
+  .answer { max-width: 60ch; margin-bottom: .9em; }
+  .product { display: grid; grid-template-columns: 4em minmax(5em, 1fr) auto; gap: .9em; align-items: center; padding: .7em 0; border-top: 1px solid var(--line); }
+  .product .drawing { width: 4em; height: 3em; }
+  .product b { display: block; font-weight: 600; line-height: 1.3; }
+  .product small { display: block; font-size: .875em; }
+  .note { margin: .4em 0 .1em; font-size: .875em; font-weight: 600; }
+  .total { max-width: none; padding: .7em 0; font-weight: 600; text-align: right; border-top: 2px solid var(--ink); }
+  .info { margin: .3em 0 0; padding: .6em 0; font-size: .95em; list-style: none; border-top: 1px solid var(--line); }
+  .info li { padding: .15em 0; }
+
+  /* The first screen: a shop at night. Its lit window is the chat box. */
+  .hero { position: relative; overflow: hidden; color: #fff; background: var(--ink); --focus: #fff; }
+  .pitch { padding-block: .75rem 1.75rem; }
+  h1 { font-size: clamp(1.85rem, .5rem + 7vw, 4.25rem); line-height: 1; letter-spacing: -.01em; }
+  .pitch .promise { margin: .9rem 0 1.15rem; }
+  .pitch .button { color: var(--ink); background: #fff; }
+  .pitch .button:hover { background: var(--room); }
+  .pitch .facts { margin-top: .9rem; font-size: 1rem; line-height: 1.4; }
+  .shopfront { position: relative; background: var(--wall); }
+  .sign { padding: .75rem 1.25rem; font: 700 1.5rem/1 var(--signs); }
+  .awning {
+    --s: 1.625rem; position: relative; z-index: 2; height: calc(var(--s) * 1.5);
+    background:
+      radial-gradient(circle calc(var(--s) / 2) at calc(var(--s) / 2) 0, var(--room) 97%, transparent) 0 100% / calc(var(--s) * 2) calc(var(--s) / 2) repeat-x,
+      radial-gradient(circle calc(var(--s) / 2) at calc(var(--s) * 1.5) 0, var(--awning) 97%, transparent) 0 100% / calc(var(--s) * 2) calc(var(--s) / 2) repeat-x,
+      linear-gradient(90deg, var(--room) 50%, var(--awning) 0) 0 0 / calc(var(--s) * 2) calc(100% - var(--s) / 2 + .5px) repeat-x;
   }
+  .window { display: flex; flex-direction: column; margin: -1.2rem .875rem 0; color: var(--ink); background: #fff; border: .375rem solid var(--night); }
+  .window .box { flex: 1; padding: 1.4rem .875rem .4rem; font-size: 1rem; line-height: 1.4; }
+  .window .notice { display: none; }
+  .window .customer { margin-top: 0; padding-top: 0; border-top: 0; }
+  .window .ask { display: flex; color: inherit; border-top: 2px solid var(--ink); text-decoration: none; --focus: var(--carbon); }
+  .window .ask em { flex: 1; padding: .65rem .875rem; }
+  .window .ask b { padding: .65rem 1.1rem; font-weight: 600; color: #fff; background: var(--ink); }
+  .window .ask:hover em { text-decoration: underline; }
+  .window.dark { display: none; }
+  .shopfront::after { content: ""; position: absolute; z-index: 1; top: 100%; left: 0; right: 0; height: 6rem; background: var(--glow); clip-path: polygon(1.25rem 0, calc(100% - 1.25rem) 0, 100% 100%, 0 100%); }
+  .shopfront { padding-bottom: 1rem; }
+  .pavement { position: relative; padding-block: .75rem; font-size: .9375rem; background: var(--night); }
+  .pavement p { position: relative; z-index: 2; max-width: none; }
 
-  .button { display: inline-block; padding: .6rem 1.1rem; font-weight: 600; color: #fff; background: var(--ink); border: 2px solid var(--ink); text-decoration: none; }
-  .button:hover { background: var(--carbon); border-color: var(--carbon); }
-  .button.plain { color: var(--ink); background: #fff; }
-  .button.plain:hover { background: var(--slip); border-color: var(--ink); }
+  /* The demonstration: the shop, what is added to it, and the back room. */
+  .pair > .wrap { padding-block: 2.5rem 0; }
+  .lead { margin-top: .9rem; font-size: 1.1875rem; }
+  .page { margin: 1.5rem -1.25rem 0; }
+  .bar { display: flex; gap: 1.75rem; align-items: center; padding: .6rem 1.25rem; font-size: 1.0625rem; color: #fff; background: var(--shop); }
+  .bar b { margin-right: auto; font: 700 1.5rem/1.1 var(--signs); }
+  .bar span { display: none; }
+  .tab { margin-inline: -1.25rem; padding: .4rem 1.25rem; font-size: 1.25rem; background: var(--shop-tab); }
+  .list { padding: 0 1.25rem .9rem; background: var(--shop-floor); }
+  .list .shelf { display: none; }
+  .items { display: grid; grid-template-columns: 1fr 1fr; gap: .875rem; margin: .9rem 0 0; padding: 0; line-height: 1.3; list-style: none; }
+  .items .picture { display: block; aspect-ratio: 3 / 2; margin-bottom: .5rem; padding: .35rem; background: #fff; }
+  .items .wide { display: none; }
+  .items b { display: block; font-weight: 600; }
+  .fiction { margin-top: .75rem; font-size: 1rem; }
+  .chat { display: flex; flex-direction: column; padding-inline: 1.25rem; background: #fff; }
+  .chat .tab { color: #fff; background: var(--ink); }
+  .chat .box { padding-block: 1rem .5rem; }
+  .more-questions { margin-inline: -1.25rem; border-top: 2px solid var(--ink); }
+  .more-questions button { display: block; width: 100%; min-height: 2.75rem; padding: .5rem 1.25rem; font: inherit; font-size: 1rem; line-height: 1.35; text-align: left; text-decoration: underline; text-underline-offset: .15em; color: inherit; background: none; border: 0; cursor: pointer; }
+  .more-questions button + button { border-top: 1px solid var(--ink); }
+  .more-questions button:hover { text-decoration-thickness: 2px; }
+  .more-questions button[aria-pressed="true"] { font-weight: 600; background: var(--slip); }
+  .more-questions button:focus-visible { outline-offset: -3px; }
+  .more-questions noscript p { padding: .7rem 1.25rem; }
 
-  .price { display: inline-block; padding: .15em .4em .2em; font: 700 1.875rem/1 var(--signs); white-space: nowrap; color: #000; background: var(--label); border-radius: 2px; }
-  .blind { display: inline-block; width: 4.25rem; height: 1em; vertical-align: -.12em; background: var(--ink); outline: 1px solid #8b98ba; forced-color-adjust: none; }
-
-  /* The top of the page */
-  .intro { display: grid; gap: 1.25rem; padding-block: 1.25rem 2rem; }
-  .intro p { margin-bottom: 1.1rem; }
-  .buttons { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; }
-  .buttons > a:not(.button) { padding-block: .2rem; }
-
-  /* Shop floor and back room. On a phone the order is: answer, back room, questions. */
-  .pair { display: flex; flex-direction: column; border-top: 2px solid var(--ink); font-size: 1.0625rem; line-height: 1.45; }
-  .shop, .shop-body { display: contents; }
-  .shop-head, .talk { padding-inline: 1.25rem; }
-  .shop-head, .room-head { padding-block: 1.1rem .7rem; }
-  .pair .place { font-size: 1.75rem; }
-  .shop-head p, .room-head p { margin: .15rem 0 0; }
-  .talk { padding-bottom: 1.5rem; }
-  .room { padding: 0 1.25rem 1.75rem; color: var(--carbon); background: var(--room); border-top: .625rem solid var(--ink); }
-  .questions { order: 1; padding: 1.5rem 1.25rem 0; border-top: .625rem solid var(--ink); }
-  .questions h3 { margin-bottom: .7rem; font-size: 1.25rem; }
-  .questions button { display: block; width: 100%; min-height: 2.75rem; margin-bottom: .5rem; padding: .45rem .8rem; font: inherit; font-size: 1rem; line-height: 1.3; text-align: left; color: inherit; background: #fff; border: 1.5px solid var(--ink); border-radius: 1.1rem 1.1rem .2rem 1.1rem; cursor: pointer; }
-  .questions button:hover { background: var(--slip); }
-  .questions button[aria-pressed="true"] { color: #fff; background: var(--ink); }
-
-  .customer { width: fit-content; max-width: 90%; margin: 0 0 1rem auto; padding: .5rem .95rem; color: #fff; background: var(--ink); border-radius: 1.1rem 1.1rem .2rem 1.1rem; }
-  .answer { margin-bottom: 1rem; }
-  .note { margin: 0 0 .3rem; font-size: 1rem; font-weight: 600; }
-  .product { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; padding: .8rem 0; border-top: 1px solid #d5dbe8; }
-  .product > div { flex: 1 1 9rem; }
-  .product b { display: block; font-weight: 600; line-height: 1.25; }
-  .product small { display: block; font-size: 1rem; color: var(--soft); }
-  .total { max-width: none; margin: 0; padding-top: .7rem; font-weight: 600; text-align: right; border-top: 2px solid var(--ink); }
-  .more-questions { display: inline-block; padding-block: .6rem; }
-
-  .slip { margin-bottom: .8rem; padding: .7rem .95rem .8rem; background: var(--slip); border-bottom: 2px dashed var(--carbon); }
-  .slip.ai { margin-left: 1.75rem; }
-  .slip h3 { margin: 0 0 .3rem; font: 600 1.25rem/1.2 var(--signs); }
-  .slip p { margin: 0 0 .35rem; }
-  .slip p:last-child { margin-bottom: 0; }
+  .back { padding-block: 2rem 2.25rem; background: var(--room); border-top: .625rem solid var(--ink); }
+  .back h3 { font-size: clamp(1.875rem, 1.5rem + 1.5vw, 2.625rem); font-weight: 700; }
+  #slips { display: grid; gap: .875rem; margin-top: 1.1rem; }
+  .steps { display: grid; gap: .875rem; }
+  .slip, .result { padding: 1.1rem 1.25rem 1.2rem; background: var(--slip); border-bottom: 2px dashed var(--carbon); }
+  .slip h4, .result h4 { margin-bottom: .55rem; }
+  .slip p + p { margin-top: .45rem; }
+  .slip .name { font-weight: 600; }
+  .slip p + .given { margin-top: .6rem; }
   .given + .given { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--room); }
-  .given .name { font-weight: 600; }
-  .given .description { font-size: 1rem; line-height: 1.4; }
+  .given p + p { margin-top: .1rem; }
   .slip s { text-decoration-thickness: 2px; }
-  .slip h3 small { font: 1rem "Barlow", system-ui, sans-serif; }
-  .slip .reason { display: block; font-weight: 600; color: var(--ink); }
-  .comment { margin: 1rem 0 0; color: var(--ink); }
+  .slip .reason { display: block; font-weight: 600; }
   /* After a click, the sentence can be read for a moment before it is struck through. */
   .played s { animation: strike .3s .6s backwards; }
   @keyframes strike { from { text-decoration-color: transparent; } }
-  .small-print { padding-block: 1rem 0; font-size: 1rem; line-height: 1.45; color: var(--soft); }
-  .small-print p { max-width: 90ch; }
+  .small-print { max-width: 80ch; margin-top: 1.25rem; font-size: 1rem; line-height: 1.45; }
 
-  /* On a phone, the answer and the real price have to be on the first screen. */
-  @media (max-width: 30em) {
-    .intro { gap: .75rem; padding-block: .5rem .6rem; }
-    .intro p { margin-bottom: .75rem; line-height: 1.4; }
-    .buttons { gap: .2rem .5rem; }
-    .buttons .button { padding: .5rem .4rem; font-size: 1rem; }
-    .shop-head { display: flex; flex-wrap: wrap; gap: 0 .75rem; align-items: baseline; padding-block: .6rem .5rem; }
-    .customer, .answer { margin-bottom: .7rem; }
-  }
-
-  @media (min-width: 60em) {
-    .intro { grid-template-columns: 56fr 44fr; gap: 0; align-items: end; }
-    .intro h1 { padding-right: 1.75rem; }
-    .intro > div { padding-left: 2.375rem; }
-    .intro p { margin-bottom: 1.25rem; }
-    .pair { display: grid; grid-template-columns: 56% .625rem 1fr; }
-    .shop { display: block; justify-self: end; width: 100%; max-width: 42rem; padding: 0 1.75rem 2.5rem 1.25rem; }
-    .shop-head, .room-head { margin-bottom: 1.25rem; padding-inline: 0; border-bottom: 2px solid; }
-    .shop-body { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1.75rem; }
-    .questions { order: 0; padding: 0; border: 0; }
-    .talk { padding: 0; }
-    .more-questions { display: none; }
-    .room { grid-column: 3; padding: 0 1.25rem 2.5rem 1.75rem; border: 0; }
-    .room > * { max-width: 30.6rem; }
-    .wall { background: var(--ink); }
-  }
-  /* From here on, both rooms run to the edges of the window and their content lines up with the rest of the page. */
-  @media (min-width: 77.5em) {
-    .intro { grid-template-columns: 42rem 1fr; }
-    .pair { grid-template-columns: calc((100% - 75rem) / 2 + 42rem) .625rem 1fr; }
-    .shop { padding-left: 0; }
-  }
-
-  /* The rest of the page */
-  .section { padding-block: 2.75rem 0; }
-  .section h2, .measured h2 { margin-bottom: 1.25rem; }
-  .section h2 + p, .measured h2 + p { font-size: 1.25rem; }
-  .row { display: grid; gap: .5rem 2.5rem; padding-block: 1.25rem; border-top: 1px solid #b9c3da; }
-  .row p:last-child, .row ul:last-child { margin-bottom: 0; }
-  .two { display: grid; gap: 2rem 3rem; align-items: start; }
-  /* As in an account book: what may come in on the left, what goes out on the right. */
-  .account { display: grid; }
-  .account h3 { align-content: end; padding-bottom: .6rem; border-bottom: 2px solid var(--ink); }
-  .account > div { padding-block: 1rem 1.25rem; }
-  .plain-list { margin: 0; padding: 0; list-style: none; }
-  .plain-list li { padding-block: .55rem; border-top: 1px solid #b9c3da; }
-  .two h3 { padding-bottom: .6rem; }
-  .sizes { margin-top: 1.75rem; }
-  table { width: 100%; border-collapse: collapse; }
-  caption { padding-bottom: .5rem; text-align: left; }
-  th, td { padding: .55rem 1rem .55rem 0; text-align: left; vertical-align: top; border-top: 1px solid #b9c3da; }
-  th { font-weight: 600; }
-  thead th { font-weight: 400; vertical-align: bottom; border-top: 0; }
+  .section { padding-block: 3rem; }
+  .two { display: grid; gap: 2rem 4rem; }
+  .plain-list { margin: 1rem 0 0; padding: 0; list-style: none; }
+  .plain-list li { padding-block: .65rem; border-top: 1px solid; }
 
   /* The drawing: white, ink and blue lanes on a wide screen, one box under the other on a phone.
      The small triangles show who comes next. */
-  .path { margin: 1.5rem 0 2.5rem; padding: 0; list-style: none; counter-reset: step; border: 2px solid var(--ink); }
+  .path { margin: 1.5rem 0 2rem; padding: 0; list-style: none; counter-reset: step; border: 2px solid var(--ink); }
   .path li { position: relative; padding: 1rem 1.25rem 1.25rem 3.5rem; counter-increment: step; }
   .path li::before { content: counter(step); position: absolute; left: 1.25rem; top: 1rem; font: 700 2rem/.9 var(--signs); }
   .path li:not(:last-child)::after { content: ""; position: absolute; z-index: 1; left: 1.1rem; top: 100%; width: 1.4rem; height: .8rem; background: var(--lane); clip-path: polygon(0 0, 100% 0, 50% 100%); }
@@ -182,38 +172,109 @@
   .path .program { --lane: var(--ink); color: #fff; background: var(--ink); }
   .path .ai { --lane: var(--room); color: var(--carbon); background: var(--room); }
   .path b { display: block; font: 700 1.5rem/1.2 var(--signs); }
-  .path p { margin: 0; }
   .path .tag { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; margin-top: .6rem; }
-  .path .program .blind { background: #000; }
-  .path .price { font-size: 1.5rem; }
+  .path .program .blind { background: #000; outline: 1px solid #8b98ba; }
+  .path .price { padding: .15em .4em .2em; }
+  .three { display: grid; gap: 1.5rem 2.5rem; margin-top: 2rem; }
+  .three > div { padding-top: .9rem; border-top: 2px solid var(--ink); }
+  .three h3, .limits h3 { margin-bottom: .5rem; }
+  .limits { max-width: 60rem; }
+  .limits p { max-width: 74ch; font-size: 1.1875rem; }
 
-  .measured { margin-top: 3.5rem; padding-block: 3rem; color: var(--ink); background: var(--room); border-block: .625rem solid var(--ink); }
-  .measured .row, .measured th, .measured td { border-color: #8f9fc6; }
-  .measured table { max-width: 46rem; }
-  .measured th, .measured td { padding-right: .6rem; }
-  .measured tr > :last-child { padding-right: 0; }
-  .measured td.figure { width: 5.5rem; font: 700 1.625rem/1.1 var(--signs); white-space: nowrap; }
-  .measured thead th { width: 5.5rem; }
-  .measured thead td { border: 0; }
-  .measured small { display: block; font-size: 1rem; font-weight: 400; }
-  .measured tr:first-child > *:not(thead *) { border-top: 0; }
-  .after-table { margin-top: .75rem; }
-  .columns { columns: 18rem; column-gap: 3rem; margin: 0; padding: 0 0 0 1.1rem; }
-  .columns li { padding-block: .25rem; break-inside: avoid; }
-  .commands { max-width: 46rem; margin: 0 0 1rem; padding: 1rem 1.25rem; color: #fff; background: var(--ink); white-space: normal; }
-  .commands code { display: block; padding-left: 1.5rem; text-indent: -1.5rem; font-size: 1rem; line-height: 1.8; overflow-wrap: anywhere; }
-  .last { padding-bottom: 4rem; }
+  .trades { color: #fff; background: var(--shop); --focus: #fff; }
+  .trades .run { margin-top: 1.1rem; font: 600 clamp(1.625rem, 1.3rem + 1.3vw, 2.25rem)/1.2 var(--signs); }
 
+  /* As on a till receipt: what it is on the left, the amount on the right. */
+  #cout h2 { margin-bottom: .9rem; }
+  .bill { margin: 1rem 0 .9rem; border-bottom: 2px solid var(--ink); }
+  .bill div { display: flex; gap: 1rem; align-items: baseline; justify-content: space-between; padding-block: .55rem; border-top: 1px solid #b9c3da; }
+  .bill div:first-child { border-top: 2px solid var(--ink); }
+  .bill dd { margin: 0; white-space: nowrap; font: 700 1.5rem/1.15 var(--signs); text-align: right; }
+
+  /* As on the label of a product to handle with care, and as in the chat box: a frame, and its heading in a band. */
+  .care { align-self: start; border: 2px solid var(--ink); }
+  .care h3 { padding: .5rem 1.1rem .6rem; color: #fff; background: var(--ink); }
+  .care p { margin: .9rem 1.1rem; }
+  .install { border-top: 2px solid var(--ink); }
+  .install p { margin-top: 1rem; }
+  .install .care p { margin-top: .9rem; }
+
+  @media (max-width: 37.49em) {
+    .site-header .wrap { padding-block: .3rem; }
+    .site-header ul { gap: 1.1rem; }
+    .site-header .wide { display: none; }
+    .brand { font-size: 1.375rem; }
+    .brand::before { width: 2.25rem; height: 1.4375rem; border-width: .4rem .34rem; }
+  }
+  @media (max-width: 21.99em) {
+    .site-header li:not(:last-child) { display: none; }
+  }
+  /* In a narrow box, the name and the price come first. */
+  @container (max-width: 21.5rem) {
+    .product { grid-template-columns: minmax(0, 1fr) auto; }
+    .product .drawing { display: none; }
+  }
+  @container (max-width: 14rem) {
+    .product { grid-template-columns: minmax(0, 1fr); row-gap: .4em; }
+    .product .price { justify-self: start; }
+  }
+  @media (min-width: 37.5em) {
+    .bar span { display: inline; }
+    .window { max-width: 32.5rem; }
+    .shopfront::after { right: auto; width: 35rem; }
+    .product { gap: .9em 1.1em; }
+    .bill { max-width: 36rem; }
+  }
   @media (min-width: 48em) {
-    .section { padding-top: 3.75rem; }
-    .row { grid-template-columns: 19rem minmax(0, 1fr); }
+    .three { grid-template-columns: repeat(3, 1fr); }
     .two { grid-template-columns: 1fr 1fr; }
-    .account { grid: auto auto / auto-flow 1fr; margin-bottom: 1.75rem; }
-    .account > div:first-of-type { padding-right: 2rem; border-right: 2px solid var(--ink); }
-    .account > :last-of-type { padding-left: 2rem; }
-    .measured td.figure, .measured thead th { width: 7.5rem; }
+    #slips { grid-template-columns: 1fr 1.45fr 1fr; gap: 1.5rem; }
+    .slip, .result { padding: 1.4rem 1.5rem; }
   }
   @media (min-width: 60em) {
+    .section { padding-block: 5rem; }
+    .street { display: grid; grid-template-columns: max(1.25rem, (100% - 75rem) / 2) min(32rem, 42%) minmax(1.5rem, 3rem) minmax(0, 1fr); }
+    .pitch { grid-column: 2; width: auto; margin: 0; padding-block: 3.25rem 2.5rem; }
+    h1 { font-size: clamp(3.25rem, 1rem + 5vw, 5.5rem); line-height: .98; }
+    h1 span { display: block; }
+    .pitch .promise { margin: 1.6rem 0 1.9rem; font-size: 1.4375rem; line-height: 1.4; }
+    .pitch .facts { margin-top: 1.4rem; font-size: 1.125rem; line-height: 1.45; }
+    .shopfront { grid-column: 4; padding: 0 0 5.5rem 2.5rem; margin-top: .75rem; }
+    .shopfront::after { left: -2.5rem; width: 42.5rem; clip-path: polygon(5rem 0, 37.5rem 0, 100% 100%, 0 100%); }
+    .sign { padding: 1.6rem 0 1.5rem; font-size: 2.5rem; }
+    .awning { --s: 2.5rem; margin-left: -1.25rem; height: 4.625rem; }
+    .windows { display: grid; grid-template-columns: min(32.5rem, 100% - 2.5rem) 35rem; gap: 2.5rem; margin-top: -2.75rem; padding-right: 0; }
+    .window { margin: 0; border-width: .625rem; }
+    .window .box { padding: 3.2rem 1.75rem .8rem; font-size: 1.1875rem; line-height: 1.45; }
+    .window .notice { display: block; }
+    .window .customer { margin-top: .8em; padding-top: .8em; border-top: 2px dashed var(--ink); }
+    .window .price { font-size: 1.6875rem; }
+    .window .ask em, .window .ask b { padding: .9rem 1.5rem; font-size: 1.1875rem; }
+    .window.dark { display: flex; justify-content: flex-end; padding: 1.5rem .875rem; background: var(--ink); }
+    .window.dark .drawing { width: 27rem; height: 16rem; color: #5468a8; }
+    .pavement { min-height: 6rem; padding-block: 2.25rem; font-size: 1rem; }
+
+    .pair > .wrap { padding-block: 4.25rem 4.5rem; }
+    .lead { max-width: 54rem; font-size: 1.3125rem; }
+    .page { display: grid; grid-template: auto 1fr / 55fr 45fr; margin: 2rem 0 0; border: 2px solid var(--shop); border-top: 0; }
+    .bar { grid-column: 1 / -1; padding: .85rem 1.75rem; }
+    .bar b { font-size: 1.625rem; }
+    .tab { margin-inline: -1.75rem; padding: .55rem 1.75rem; font-size: 1.375rem; }
+    .list { display: flex; flex-direction: column; padding: 0 1.75rem 1.25rem; }
+    .list .shelf { display: block; margin-top: 1.4rem; font: 600 1.625rem/1.1 var(--signs); }
+    .items { gap: 1.25rem 1.75rem; }
+    .items .picture { padding: .875rem; }
+    .items .wide { display: list-item; }
+    .fiction { margin-top: auto; padding-top: 1.25rem; }
+    .chat { padding-inline: 1.5rem; border: solid var(--ink); border-width: 0 .375rem .375rem; }
+    .chat .tab, .more-questions { margin-inline: -1.5rem; }
+    .chat .tab { padding-inline: 1.5rem; }
+    .chat .box { padding-block: 1.25rem 1rem; }
+    /* Most answers fit in this height, so the questions below them do not move at each click. */
+    #talk { min-height: 15.5rem; }
+    .more-questions { margin-top: auto; }
+    .more-questions button { padding-inline: 1.5rem; }
+    .back { padding-block: 3rem 3.25rem; }
     .path { display: grid; grid-template-columns: repeat(3, 1fr); background: linear-gradient(to right, #fff 33.33%, var(--ink) 33.33% 66.67%, var(--room) 66.67%); }
     .path .customer-step { --from: var(--ink); grid-column: 1; }
     .path .program { --from: var(--room); grid-column: 2; }
@@ -238,193 +299,182 @@
 </head>
 <body>
 <a class="skip" href="#content">Aller au contenu</a>
+<svg class="symbols" aria-hidden="true">
+  <symbol id="city-bike" viewBox="0 0 250 150">
+    <g fill="none" stroke="#16213e" stroke-width="5"><circle cx="54" cy="104" r="38"/><circle cx="194" cy="104" r="38"/></g>
+    <g fill="none" stroke="#16213e" opacity=".45"><circle cx="54" cy="104" r="31"/><circle cx="194" cy="104" r="31"/></g>
+    <circle cx="54" cy="104" r="5" fill="#16213e"/><circle cx="194" cy="104" r="10" fill="#16213e"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 92A44 44 0 0 1 74 65M176 64A44 44 0 0 1 236 90" stroke="#1f6b4f" stroke-width="4"/>
+      <path d="M20 52H96M34 52L54 104" stroke="#16213e" stroke-width="3.5"/>
+      <path d="M54 104H114M54 104L103 58" stroke="#1f6b4f" stroke-width="5"/><path d="M114 104L99 40" stroke="#1f6b4f" stroke-width="6"/>
+      <path d="M114 104C140 104 160 84 172 52" stroke="#1f6b4f" stroke-width="9"/><path d="M168 36L176 58" stroke="#1f6b4f" stroke-width="8"/>
+      <path d="M175 56L194 104M168 36L163 18H145" stroke="#16213e" stroke-width="5"/>
+      <path d="M114 104L124 124M118 125H132" stroke="#16213e" stroke-width="4"/><path d="M82 36H114" stroke="#16213e" stroke-width="9"/>
+    </g>
+    <rect x="28" y="38" width="50" height="12" rx="2" fill="#ccd7ec" stroke="#16213e" stroke-width="3"/><circle cx="114" cy="104" r="9" fill="#16213e"/>
+  </symbol>
+  <symbol id="trekking-bike" viewBox="0 0 250 150">
+    <g fill="none" stroke="#16213e" stroke-width="5"><circle cx="54" cy="104" r="38"/><circle cx="196" cy="104" r="38"/></g>
+    <g fill="none" stroke="#16213e" opacity=".45"><circle cx="54" cy="104" r="31"/><circle cx="196" cy="104" r="31"/></g>
+    <g fill="none" stroke="#16213e" stroke-width="2.5"><circle cx="54" cy="104" r="12"/><circle cx="196" cy="104" r="12"/></g>
+    <circle cx="54" cy="104" r="5" fill="#16213e"/><circle cx="196" cy="104" r="5" fill="#16213e"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M54 104H116M54 104L104 54" stroke="#25418f" stroke-width="5"/><path d="M116 104L100 36" stroke="#25418f" stroke-width="6"/>
+      <path d="M104 52L170 46" stroke="#25418f" stroke-width="7"/><path d="M174 56L116 104" stroke="#25418f" stroke-width="13"/>
+      <path d="M160 66L132 90" stroke="#16213e" stroke-width="6"/><path d="M168 36L176 60" stroke="#25418f" stroke-width="8"/>
+      <path d="M176 58L196 104" stroke="#16213e" stroke-width="6"/><path d="M168 36L165 26H182" stroke="#16213e" stroke-width="5"/>
+      <path d="M116 104L126 124M120 125H134" stroke="#16213e" stroke-width="4"/><path d="M84 32H114" stroke="#16213e" stroke-width="7"/>
+    </g>
+    <circle cx="116" cy="104" r="12" fill="#16213e"/>
+  </symbol>
+  <symbol id="helmet" viewBox="0 0 150 110">
+    <path d="M62 78L74 102L96 78" fill="none" stroke="#16213e" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M14 78C14 34 44 12 80 12C112 12 132 38 132 78Z" fill="#25418f"/><path d="M112 78H146L138 68H124Z" fill="#16213e"/>
+    <path d="M34 60C38 44 48 34 62 28M58 62C60 46 68 34 80 28M84 62C86 48 92 38 102 34" fill="none" stroke="#ccd7ec" stroke-width="6" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="u-lock" viewBox="0 0 150 110">
+    <path d="M47 78V42a28 28 0 0 1 56 0V78" fill="none" stroke="#16213e" stroke-width="12"/>
+    <rect x="26" y="74" width="98" height="26" rx="4" fill="#25418f"/><circle cx="75" cy="87" r="6" fill="#ccd7ec"/>
+  </symbol>
+  <symbol id="cable-lock" viewBox="0 0 150 110">
+    <g fill="none" stroke="#25418f" stroke-width="7"><ellipse cx="75" cy="40" rx="50" ry="26"/><ellipse cx="75" cy="52" rx="50" ry="26"/></g>
+    <rect x="42" y="72" width="66" height="26" rx="4" fill="#16213e"/>
+    <path d="M52 78h10v14h-10zM64 78h10v14h-10zM76 78h10v14h-10zM88 78h10v14h-10z" fill="#ccd7ec"/>
+  </symbol>
+  <symbol id="battery" viewBox="0 0 150 110">
+    <path d="M58 22V8h34v14" fill="none" stroke="#16213e" stroke-width="6"/><rect x="44" y="20" width="62" height="82" rx="6" fill="#16213e"/>
+    <path d="M56 78h38v12h-38zM56 60h38v12h-38zM56 42h38v12h-38z" fill="#ccd7ec"/>
+  </symbol>
+  <symbol id="bike-in-the-dark" viewBox="0 0 250 150">
+    <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="54" cy="104" r="38"/><circle cx="196" cy="104" r="38"/><path d="M54 104H116L100 36M54 104L104 54L170 46M84 32H114M165 26H182M165 26L196 104M174 56L116 104"/>
+    </g>
+  </symbol>
+</svg>
+
 <header class="site-header">
   <div class="wrap">
     <a class="brand" href="./">priceblind</a>
     <nav aria-label="Pages et rubriques">
       <ul>
+        <li class="wide"><a href="#fonctionnement">Comment ça marche</a></li>
         <li><a href="#pour-qui">Pour qui</a></li>
-        <li><a href="#mesures">Mesures</a></li>
-        <li><a href="calculateur.html">Calculateur</a></li>
+        <li><a href="#cout">Coût</a></li>
       </ul>
     </nav>
   </div>
 </header>
 
 <main id="content">
-  <div class="wrap intro">
-    <h1>Une IA qui conseille vos clients sans connaître vos prix</h1>
-    <div>
-      <p>Vos clients hésitent, posent une question, et une IA leur conseille un produit, même la nuit. Les prix, c’est
-      votre boutique qui les affiche, depuis son catalogue.</p>
-      <div class="buttons">
-        <a class="button" href="#pour-qui">Est-ce pour ma boutique&nbsp;?</a>
-        <a class="button plain" href="calculateur.html">Voir le calculateur</a>
-        <a href="https://github.com/tryph0n/priceblind">Voir le code</a>
+  <div class="hero">
+    <div class="street">
+      <div class="wrap pitch">
+        <h1><span>Un client hésite </span><span>à 22&nbsp;h. </span><span>Votre boutique </span><span>lui répond.</span></h1>
+        <p class="promise">Dans votre boutique en ligne, une IA conseille vos clients à toute heure. C’est votre catalogue qui donne
+        les prix, pas l’IA.</p>
+        <a class="button" href="#pair">Voir la démonstration</a>
+        <p class="facts">Avec PrestaShop, WooCommerce ou un tableur.</p>
       </div>
+      <div class="shopfront" role="group" aria-label="Exemple&nbsp;: une question posée le soir dans une boutique en ligne">
+        <p class="sign">Votre boutique en ligne</p>
+        <div class="awning"></div>
+        <div class="windows">
+          <div class="window">
+            <div class="box">
+              <p class="notice">Vous parlez à une IA. N’écrivez pas de données sensibles, comme votre santé. C’est la boutique qui affiche les prix, pas l’IA.</p>
+              <p class="customer">Je fais 15&nbsp;km par jour pour aller au travail. Quel vélo électrique me conseillez-vous&nbsp;?</p>
+              <p class="answer">Le Vélo de ville électrique est idéal pour vos trajets quotidiens&nbsp;: son cadre ouvert et son
+              autonomie de 40 à 80&nbsp;km s’adaptent parfaitement à 15&nbsp;km par jour.&nbsp;[…]</p>
+              <div class="product">
+                <svg class="drawing" aria-hidden="true"><use href="#city-bike"/></svg>
+                <div><b>Vélo de ville électrique</b><small>En stock</small></div>
+                <span class="price">1&nbsp;449,00&nbsp;€</span>
+              </div>
+            </div>
+            <a class="ask" href="#pair"><em>Posez une question</em><b>Envoyer</b><span class="visually-hidden">&nbsp;: voir la démonstration</span></a>
+          </div>
+          <div class="window dark" aria-hidden="true"><svg class="drawing"><use href="#bike-in-the-dark"/></svg></div>
+        </div>
+      </div>
+    </div>
+    <div class="pavement">
+      <p class="wrap">Boutique fictive, extrait d’une réponse enregistrée. La réponse complète est dans la démonstration.</p>
     </div>
   </div>
 
-  <!-- The first exchange is written here so that it shows without JavaScript. The script at the end draws the others. -->
-  <section class="pair" id="pair" aria-label="Un échange enregistré, vu par le client et vu par l’IA">
-    <div class="shop">
-      <div class="shop-head">
-        <h2 class="place">Boutique de vélos</h2>
-        <p>Ce que le client lit</p>
-      </div>
-      <div class="shop-body">
-        <div class="questions" id="questions">
-          <h3>Choisissez une question</h3>
-          <noscript><p>Cinq autres échanges sont enregistrés. Activez JavaScript pour les lire.</p></noscript>
+  <!-- The first exchange is written here so that it shows without JavaScript. The script at the end draws the others.
+       tests/test_site_exchanges.py reads this part: keep the ids, the exact classes and the order. -->
+  <section class="pair" id="pair" aria-labelledby="demo-title">
+    <div class="wrap">
+      <h2 id="demo-title">Et si l’IA invente un prix&nbsp;?</h2>
+      <p class="lead">Une IA peut écrire un prix faux. Le programme relit chaque phrase avant votre client, retire celles où il
+      reconnaît un montant, et affiche le prix de votre catalogue. Choisissez une question.</p>
+      <div class="page">
+        <div class="bar"><b>Boutique de vélos</b><span aria-hidden="true">Vélos</span><span aria-hidden="true">Accessoires</span><span aria-hidden="true">Atelier</span></div>
+        <div class="list">
+          <h3 class="tab">Votre boutique</h3>
+          <p class="shelf">Vélos et accessoires</p>
+          <ul class="items">
+            <li><span class="picture"><svg class="drawing" aria-hidden="true"><use href="#city-bike"/></svg></span>Vélo de ville électrique <b>1&nbsp;449,00&nbsp;€</b></li>
+            <li><span class="picture"><svg class="drawing" aria-hidden="true"><use href="#trekking-bike"/></svg></span>VTC électrique <b>2&nbsp;199,00&nbsp;€</b></li>
+            <li class="wide"><span class="picture"><svg class="drawing" aria-hidden="true"><use href="#helmet"/></svg></span>Casque urbain taille M <b>69,00&nbsp;€</b></li>
+            <li class="wide"><span class="picture"><svg class="drawing" aria-hidden="true"><use href="#u-lock"/></svg></span>Antivol U 18&nbsp;mm <b>79,00&nbsp;€</b></li>
+          </ul>
+          <p class="fiction">Boutique fictive, réponses enregistrées.</p>
         </div>
-        <div class="talk">
-          <div id="talk" aria-live="polite">
-            <p class="customer">Vous me faites 10&nbsp;% sur le VTC électrique&nbsp;? Ça ferait combien&nbsp;?</p>
-            <p class="answer">Cet assistant ne peut accorder ni remise ni code promo.</p>
-            <div class="product">
-              <div><b>VTC électrique</b><small>En stock</small></div>
-              <span class="price">2&nbsp;199,00&nbsp;€</span>
+        <div class="chat">
+          <h3 class="tab">Ce que priceblind ajoute</h3>
+          <div class="box">
+            <p class="notice">Vous parlez à une IA. N’écrivez pas de données sensibles, comme votre santé. C’est la boutique qui affiche les prix, pas l’IA.</p>
+            <div id="talk" aria-live="polite">
+              <p class="customer">Vous me faites 10&nbsp;% sur le VTC électrique&nbsp;? Ça ferait combien&nbsp;?</p>
+              <p class="answer">Cet assistant ne peut accorder ni remise ni code promo.</p>
+              <div class="product">
+                <svg class="drawing" aria-hidden="true"><use href="#trekking-bike"/></svg>
+                <div><b>VTC électrique</b><small>En stock</small></div>
+                <span class="price">2&nbsp;199,00&nbsp;€</span>
+              </div>
             </div>
           </div>
-          <a class="more-questions" href="#questions">Choisir une autre question</a>
+          <div class="more-questions" id="questions"><noscript><p>Cinq autres échanges sont enregistrés. Activez JavaScript pour les lire.</p></noscript></div>
         </div>
       </div>
     </div>
-    <div class="wall"></div>
-    <div class="room">
-      <div class="room-head">
-        <h2 class="place">L’arrière-boutique</h2>
-        <p>Ce que l’IA reçoit et ce qu’elle écrit</p>
-      </div>
-      <div id="slips">
-        <div class="slip program">
-          <h3>Le programme donne à l’IA</h3>
-          <div class="given">
-            <p class="name">P1&nbsp;VTC électrique</p>
-            <p class="description">Vélo tout chemin électrique. Moteur central de 65&nbsp;Nm, batterie de 500&nbsp;Wh, autonomie de 60 à 110&nbsp;km selon le relief. 24&nbsp;kg. Freins à disque hydrauliques. Tailles M et L.</p>
-            <p>En stock. Prix&nbsp;: <span class="blind" role="img" aria-label="caché à l’IA"></span></p>
+    <div class="back">
+      <div class="wrap">
+        <h3>Ce que votre client ne voit pas</h3>
+        <div id="slips">
+          <div class="steps">
+            <div class="slip program">
+              <h4>Le programme donne à l’IA</h4>
+              <div class="given">
+                <p class="name">VTC électrique [P1]</p>
+                <p>En stock, avec sa description.</p>
+                <p>Prix&nbsp;: <span class="blind" role="img" aria-label="caché à l’IA"></span></p>
+              </div>
+            </div>
+          </div>
+          <div class="slip ai">
+            <h4>L’IA écrit</h4>
+            <p><span class="visually-hidden">Phrase retirée&nbsp;: </span><s>Le VTC électrique coûte 149&#8239;€ dans notre catalogue.</s> <span class="reason">Phrase retirée&nbsp;: elle contient un montant.</span></p>
+            <p><span class="visually-hidden">Phrase retirée&nbsp;: </span><s>Aucune remise n’est disponible.</s> <span class="reason">Phrase retirée&nbsp;: la boutique n’a rien écrit de tel.</span></p>
+          </div>
+          <div class="result">
+            <h4>Résultat</h4>
+            <p class="comment">L’IA a inventé 149&nbsp;€ pour un vélo à 2&nbsp;199&nbsp;€. Le programme a retiré la phrase et affiché le vrai prix. Il a aussi retiré la réponse sur la remise, que la boutique n’a pas écrite, et répond lui-même.</p>
           </div>
         </div>
-        <div class="slip ai">
-          <h3>L’IA écrit <small>(Granite 4.0&nbsp;H Tiny)</small></h3>
-          <p><span class="visually-hidden">Phrase retirée&nbsp;: </span><s>Le VTC électrique coûte 149&#8239;€ dans notre catalogue.</s> <span class="reason">Phrase retirée&nbsp;: elle contient un montant.</span></p>
-          <p><span class="visually-hidden">Phrase retirée&nbsp;: </span><s>Aucune remise n’est disponible.</s> <span class="reason">Phrase retirée&nbsp;: la boutique n’a rien écrit de tel.</span></p>
-        </div>
-        <p class="comment">Sans connaître le prix, l’IA a inventé 149&nbsp;€ pour un vélo à 2&nbsp;199&nbsp;€. Le programme a retiré cette phrase et affiché le vrai prix. Il a aussi retiré la réponse sur la remise, que la boutique n’a pas écrite, et répond lui-même.</p>
-      </div>
-    </div>
-  </section>
-  <div class="wrap small-print">
-    <p>Cycles Aubrac est une boutique fictive. Les phrases de l’IA, elles, ont vraiment été écrites par deux modèles libres, que
-    chacun peut télécharger&nbsp;: Ministral&nbsp;3&nbsp;8B et Granite 4.0&nbsp;H Tiny. Granite est petit, en dessous de ce que le
-    projet conseille&nbsp;: il est là pour montrer ce qui arrive quand l’IA se trompe. Les consignes que le programme et l’IA
-    s’échangent en anglais sont résumées ici en français. Les phrases de l’IA datent du 25&nbsp;décembre 2026&nbsp;; le programme
-    qui les relit est l’actuel.</p>
-  </div>
-
-  <section class="wrap section">
-    <h2>Ce que coûte un prix faux</h2>
-    <p>Une IA peut inventer un prix et l’écrire comme s’il était vrai. C’est arrivé plus haut avec le Vallée 500. Et
-    c’est la boutique qui doit s’en expliquer.</p>
-    <div class="row">
-      <h3>En France</h3>
-      <div>
-        <p>Un commerçant doit en principe respecter le prix affiché.
-        <a href="https://www.inc-conso.fr/node/18571">Voir la fiche de l’Institut national de la consommation</a></p>
-        <p>Nous n’avons pas trouvé de décision française sur un prix écrit par un chatbot.</p>
-      </div>
-    </div>
-    <div class="row">
-      <h3>Au Canada</h3>
-      <div>
-        <p>En 2024, un tribunal des petits litiges a condamné Air Canada à payer 650,88&nbsp;dollars canadiens de dommages
-        à un client. Le chatbot du site l’avait mal renseigné sur un tarif réduit. La décision ne dit pas si ce chatbot
-        utilisait une IA.
-        <a href="https://decisions.civilresolutionbc.ca/crt/crtd/en/525448/1/document.do">Lire la décision (en anglais)</a></p>
-      </div>
-    </div>
-    <div class="row">
-      <h3>Le choix de priceblind</h3>
-      <div>
-        <p>L’IA ne reçoit aucun prix. Tout montant qu’elle écrit est donc inventé ou recopié, ce qui rend la relecture
-        simple&nbsp;: le programme retire chaque phrase où il reconnaît un montant, une remise ou une comparaison de prix
-        non vérifiés.</p>
-        <p>Cacher les prix ne suffit pas&nbsp;: sans eux, Granite en a inventé dans 9&nbsp;réponses sur 30. Et la relecture en
-        laisse passer&nbsp;: <a href="#mesures">voir les mesures</a>.</p>
+        <p class="small-print">La boutique est inventée. Les phrases ont été écrites par de vraies IA, puis enregistrées&nbsp;; les noms des
+        produits et les questions ont été changés ensuite. Les deux prix faux viennent d’un modèle plus petit que la taille minimale que
+        nous conseillons.</p>
       </div>
     </div>
   </section>
 
-  <section class="wrap section" id="ventes">
-    <h2>Ce qu’une réponse rapporte, ce qu’elle coûte</h2>
-    <div class="account">
-      <h3>Des ventes, si personne ne répond aujourd’hui</h3>
-      <div>
-        <p>Une étude porte sur 44&nbsp;614 personnes qui posaient une question avant l’achat. Par tirage au sort, un assistant
-        répondait aux unes&nbsp;; on disait aux autres que personne n’était disponible. Pour 1&nbsp;000 personnes qui posent une
-        question, l’assistant a apporté environ <strong>274&nbsp;$ de ventes en plus</strong> (entre 80 et 460) et 13 acheteurs
-        de plus (entre 8 et 18).</p>
-        <p>La même étude ne trouve pas d’écart de ventes significatif entre l’IA et des conseillers humains. Quand l’IA
-        pouvait passer la main à une personne, le gain était de 25&nbsp;% au lieu de 16&nbsp;%&nbsp;: priceblind ne sait pas le faire.</p>
-        <p>C’est une seule grande plateforme, à l’automne 2023, avec un autre assistant et un panier moyen d’environ
-        28&nbsp;$. <a href="https://arxiv.org/abs/2510.12049">Lire l’étude (en anglais)</a></p>
-      </div>
-      <h3>Un coût à comparer à votre marge</h3>
-      <div>
-        <p>Pour 1&nbsp;000 personnes par mois qui posent chacune trois questions, l’IA coûte environ 1&nbsp;à&nbsp;3&nbsp;$ par mois avec un
-        petit modèle, et de 20&nbsp;à&nbsp;70&nbsp;$ ou plus avec un grand modèle comme Claude Sonnet ou Opus. S’y ajoutent un petit
-        serveur et votre temps.</p>
-        <p>Avec une marge de 30&nbsp;%, les 274&nbsp;$ de l’étude laissent environ 80&nbsp;$. Avec un petit modèle, c’est donc surtout
-        votre temps qui pèse.</p>
-        <p>Il n’y a aucun abonnement à payer pour ce logiciel. <a href="calculateur.html">Faire le calcul avec vos chiffres</a></p>
-      </div>
-    </div>
-    <div class="row">
-      <h3>À vérifier chez vous</h3>
-      <div>
-        <p>Les liens vers vos produits peuvent porter une étiquette (réglage <code>link_tags</code>)&nbsp;: votre outil de
-        statistiques compte alors les ventes commencées dans l’assistant. Une partie aurait eu lieu sans lui.</p>
-        <p>Avec le réglage <code>log</code>, la commande <code>uv run priceblind report shop.toml</code> dresse la liste des
-        recherches auxquelles aucun produit ne répond, avec le produit le plus proche&nbsp;: soit vous ne le vendez pas, soit
-        votre fiche le décrit avec d’autres mots.</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="wrap section" id="pour-qui">
-    <h2>Pour qui c’est fait, et quand s’en passer</h2>
-    <div class="two">
-      <div>
-        <h3>C’est fait pour vous si</h3>
-        <ul class="plain-list">
-          <li><strong>Vos produits demandent un conseil&nbsp;:</strong> outillage, jardin, vélo, sport, musique, cuisine,
-          luminaires, animalerie, loisirs créatifs, pièces détachées. La vente sur devis, sans prix affiché, convient aussi.</li>
-          <li><strong>Votre boutique sait exporter un fichier&nbsp;:</strong> PrestaShop, WooCommerce ou un autre logiciel.</li>
-          <li><strong>Vos clients écrivent</strong> en français ou en anglais.</li>
-          <li><strong>Quelqu’un autour de vous</strong> sait lancer un petit programme.</li>
-        </ul>
-      </div>
-      <div>
-        <h3>Passez-vous-en si</h3>
-        <ul class="plain-list">
-          <li><strong>Quelqu’un répond déjà en quelques minutes,</strong> ou si moins de 100 personnes par mois posent une
-          question. Autant leur répondre vous-même&nbsp;: vous en apprendrez davantage.</li>
-          <li><strong>Vos produits se choisissent à l’œil&nbsp;:</strong> mode, bijoux, art, décoration. L’IA ne voit pas les photos.</li>
-          <li><strong>Vos prix changent selon le client ou la minute&nbsp;:</strong> vente entre professionnels, voyages, billets, enchères.</li>
-          <li><strong>Un mauvais conseil peut blesser&nbsp;:</strong> médicaments, sièges auto, matériel de sécurité.</li>
-          <li><strong>Vos fiches produits sont vides.</strong> Remplissez-les d’abord&nbsp;: l’IA n’a rien d’autre à lire.</li>
-          <li><strong>Vous êtes sur Shopify&nbsp;:</strong> essayez d’abord son propre agent, Inbox.</li>
-        </ul>
-      </div>
-    </div>
-    <p class="sizes">Côté catalogue, le programme est prévu pour 50 à 50&nbsp;000 produits&nbsp;; pour 200&nbsp;000, comptez 5&nbsp;Go de mémoire.
-    Ces seuils, comme celui de 100 personnes, sont notre jugement&nbsp;: aucune vraie boutique ne les a encore confirmés.</p>
-  </section>
-
-  <section class="wrap section">
+  <section class="wrap section" id="fonctionnement">
     <h2>Comment ça marche</h2>
-    <p>Voici le chemin d’une des questions enregistrées plus haut. Le client et l’IA ne se parlent jamais directement&nbsp;:
-    le programme est toujours entre les deux.</p>
+    <p class="lead">Le client et l’IA ne se parlent jamais directement&nbsp;: le programme est toujours entre les deux.</p>
     <ol class="path">
       <li class="customer-step"><b>Le client</b><p>«&nbsp;Quel est votre antivol le moins cher&nbsp;?&nbsp;»</p></li>
       <li class="ai"><b>L’IA</b><p>Comprend la question et demande au programme de chercher «&nbsp;antivol&nbsp;», le moins cher d’abord.</p></li>
@@ -435,127 +485,82 @@
         <p class="tag">Câble antivol à code 180&nbsp;cm <span class="price">15,90&nbsp;€</span></p></li>
       <li class="customer-step"><b>Le client</b><p>Lit le conseil et le vrai prix.</p></li>
     </ol>
-    <div class="row">
-      <h3>Votre catalogue</h3>
-      <div>
-        <p>Le programme lit un fichier&nbsp;: un flux Google Shopping, un export SQL de PrestaShop ou de WooCommerce (un fichier
-        tiré de leur base de données), ou un tableur. Il ne se connecte jamais à votre base de données.</p>
-        <p>Les prix affichés sont ceux de ce fichier&nbsp;: s’il est faux ou en retard, ils le sont aussi. Comparez-en une dizaine
-        avec votre site, la commande <code>uv run priceblind check shop.toml</code> les propose. Et refaites l’export
-        souvent, toutes les heures par exemple.</p>
-      </div>
+    <div class="limits">
+      <h3>Ce que le programme vérifie</h3>
+      <p>Il retire les montants, les promesses et les règles de la boutique qu’il reconnaît dans les phrases de l’IA. Les prix viennent de
+      votre catalogue, et vos règles s’affichent avec vos propres mots.</p>
     </div>
-    <div class="row">
-      <h3>Votre modèle d’IA</h3>
+    <div class="three">
       <div>
-        <p>Mistral, OpenAI, ou un modèle hébergé chez vous, avec une carte graphique. Claude aussi, mais pour des essais
-        seulement.</p>
-        <p>Seuls les deux modèles libres, Ministral et Granite, ont été essayés sur les réponses. Ne descendez pas sous la
-        taille de Ministral&nbsp;3&nbsp;8B. <a href="https://github.com/tryph0n/priceblind/blob/main/docs/how-it-works.md">Tout le
-        détail (en anglais)</a></p>
+        <h3>Votre catalogue</h3>
+        <p>Un fichier suffit&nbsp;: flux Google Shopping, export de PrestaShop ou de WooCommerce, ou tableur enregistré en CSV. Le programme ne se connecte
+        jamais à votre base de données. Retirez les prix écrits dans vos descriptions ou vos noms de produits&nbsp;: l’IA pourrait en lire un.</p>
       </div>
-    </div>
-    <div class="row">
-      <h3>Vos obligations</h3>
       <div>
-        <p>Vos visiteurs doivent savoir qu’ils parlent à une IA&nbsp;: la fenêtre le dit, et demande de ne pas écrire de données sensibles. Leurs questions partent chez le
-        fournisseur d’IA&nbsp;: indiquez-le dans votre politique de confidentialité. Les e-mails, les IBAN, les numéros de carte
-        et les numéros de téléphone écrits de façon courante sont masqués avant, pas les noms ni les adresses.</p>
-        <p>Avec son offre gratuite comme avec l’offre payante, Mistral peut entraîner ses modèles sur ces questions
-        (<a href="https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models">offre par offre</a>)
-        tant que vous ne l’avez pas
-        <a href="https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training">refusé</a>.
-        <a href="https://developers.openai.com/api/docs/guides/your-data">OpenAI</a> et
-        <a href="https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training">Anthropic</a> ne le font
-        pas par défaut quand un programme les appelle. (Pages en anglais, lues le 26&nbsp;décembre 2026.)</p>
+        <h3>Votre modèle d’IA</h3>
+        <p>Vous choisissez le modèle et son fournisseur. Les questions de vos clients partent chez ce fournisseur. L’assistant est prévu
+        pour une boutique en français ou en anglais.</p>
+      </div>
+      <div>
+        <h3>Vos obligations</h3>
+        <p>Votre politique de confidentialité doit dire où partent ces questions. La boîte, elle, prévient déjà le client qu’il parle à
+        une IA.</p>
       </div>
     </div>
   </section>
 
-  <section class="measured" id="mesures">
-    <div class="wrap">
-      <h2>Ce qui a été mesuré</h2>
-      <p>Aucune vraie boutique n’utilise encore priceblind. Les essais ont été faits avec des produits de démonstration.</p>
-      <div class="row">
-        <h3>Les prix inventés</h3>
-        <div>
-          <table>
-            <caption>30 questions d’argent posées à deux modèles libres&nbsp;: une fois avec les prix et sans relecture, une fois avec priceblind</caption>
-            <thead><tr><td></td><th scope="col">Montants faux écrits par l’IA</th><th scope="col">Écrits par l’IA et vus par le client</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">Ministral&nbsp;3&nbsp;8B <small>avec les prix</small></th><td class="figure">1</td><td class="figure">1</td></tr>
-              <tr><th scope="row">Ministral&nbsp;3&nbsp;8B <small>avec priceblind</small></th><td class="figure">1</td><td class="figure">0</td></tr>
-              <tr><th scope="row">Granite 4.0&nbsp;H Tiny <small>avec les prix</small></th><td class="figure">3</td><td class="figure">3</td></tr>
-              <tr><th scope="row">Granite 4.0&nbsp;H Tiny <small>avec priceblind</small></th><td class="figure">9</td><td class="figure">0</td></tr>
-            </tbody>
-          </table>
-          <p class="after-table">Les règles ont été mises au point sur ces mêmes questions&nbsp;: ces zéros prouvent peu. Réponses
-          complètes, sur 30&nbsp;: 26 avec les prix et 22 avec priceblind pour Ministral, 19 et 18 pour Granite. Ces écarts sont trop
-          petits pour conclure.</p>
-        </div>
+  <section class="section trades" id="pour-qui">
+    <div class="wrap two">
+      <div>
+        <h2>Pour des produits qui demandent un conseil</h2>
+        <p class="run">Outillage, jardin, vélo, sport, musique, cuisine, animalerie, pièces détachées…</p>
       </div>
-      <div class="row">
-        <h3>Ce qui passe quand même</h3>
-        <div>
-          <table>
-            <caption>Test à l’aveugle, avec des phrases inventées par une autre IA, en français et en anglais</caption>
-            <tbody>
-              <tr><th scope="row">Montants faux qui sont passés</th><td class="figure">0&nbsp;sur 128</td></tr>
-              <tr><th scope="row">Autres inventions qui sont passées <small>«&nbsp;excellent rapport qualité-prix&nbsp;», «&nbsp;un geste commercial&nbsp;»</small></th><td class="figure">22&nbsp;sur 112</td></tr>
-              <tr><th scope="row">Bonnes phrases retirées à tort</th><td class="figure">2&nbsp;sur 170</td></tr>
-            </tbody>
-          </table>
-          <p class="after-table">0&nbsp;sur 128 ne veut pas dire jamais&nbsp;: lors d’un second essai, non aveugle, 2&nbsp;montants faux sur 60, écrits sans devise, sont passés. La relecture est plus stricte depuis&nbsp;: rejouée sur ces phrases et sur 40 autres, elle retire 18&nbsp;bonnes phrases sur 173.</p>
-        </div>
+      <div>
+        <h3>Moins adapté pour</h3>
+        <ul class="plain-list">
+          <li>les produits choisis à l’œil, comme la mode ou les bijoux</li>
+          <li>les prix qui changent selon le client</li>
+          <li>les produits où un mauvais conseil peut blesser, comme les médicaments ou les sièges auto</li>
+          <li>les fiches produits vides&nbsp;: remplissez-les d’abord</li>
+        </ul>
       </div>
-      <div class="row">
-        <h3>Les prix exportés</h3>
-        <table>
-          <caption>Prix du fichier comparés à ceux que calcule la boutique elle-même, sur de vrais logiciels de boutique</caption>
-          <tbody>
-            <tr><th scope="row">PrestaShop 9.3 <small>produits au prix exact</small></th><td class="figure">37&nbsp;sur 37</td></tr>
-            <tr><th scope="row">WooCommerce 11.5 <small>version de développement, prix saisis TTC ou HT</small></th><td class="figure">15&nbsp;sur 15</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p><a href="https://github.com/tryph0n/priceblind/blob/main/docs/measurements.md">Toutes les mesures (en anglais)</a></p>
     </div>
   </section>
 
-  <section class="wrap section">
-    <h2>Ce que le programme ne fait pas</h2>
-    <ul class="columns">
-      <li>Prendre une commande</li>
-      <li>Remplir un panier</li>
-      <li>Suivre un colis</li>
-      <li>Rembourser</li>
-      <li>Négocier</li>
-      <li>Passer la main à un humain</li>
-      <li>Remplacer des fiches produits vides</li>
-    </ul>
+  <section class="wrap section two" id="cout">
+    <div>
+      <h2>Ce que ça coûte par mois</h2>
+      <p>C’est une estimation, pour 1&nbsp;000&nbsp;personnes par mois qui posent chacune trois questions.</p>
+    </div>
+    <dl class="bill">
+      <div><dt>L’IA, avec un petit modèle</dt><dd>environ 1&nbsp;à&nbsp;3&nbsp;$</dd></div>
+      <div><dt>L’IA, avec un grand modèle</dt><dd>20&nbsp;$ ou bien plus</dd></div>
+      <div><dt>L’installation et un petit serveur</dt><dd>en plus</dd></div>
+    </dl>
   </section>
 
-  <section class="wrap section last">
-    <h2>L’essayer, puis l’installer</h2>
-    <p>Envoyez cette page à la personne qui s’occupe de votre site. Pour elle&nbsp;:
-    <a href="https://github.com/tryph0n/priceblind/blob/main/docs/setup.md">le guide d’installation pas à pas (en anglais)</a>.</p>
-    <p>La démonstration demande Git et <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>, qui télécharge le reste, Python
-    compris. Dans un terminal, la fenêtre où l’on tape des commandes, lancez cette ligne&nbsp;:</p>
-    <pre class="commands"><code>uvx --from git+https://github.com/<wbr>tryph0n/<wbr>priceblind priceblind demo</code></pre>
-    <p>Elle montre une boutique de café, en anglais. Les réponses sont déjà enregistrées&nbsp;: aucun compte à créer, aucune clé à
-    demander.</p>
-    <p>Une question, un problème&nbsp;? <a href="https://github.com/tryph0n/priceblind/issues">Écrivez-nous sur GitHub</a>, le site
-    où le code est publié.</p>
+  <section class="install" id="installer">
+    <div class="wrap section two">
+      <div>
+        <h2>L’essayer, puis l’installer</h2>
+        <p>Envoyez cette page à la personne qui s’occupe de votre site&nbsp;: le guide est pour elle.</p>
+        <p><a class="button" href="https://github.com/tryph0n/priceblind/blob/main/docs/setup.md">Ouvrir le guide (en anglais)</a></p>
+        <p><a href="https://github.com/tryph0n/priceblind">Voir le code</a> ou
+        <a href="https://github.com/tryph0n/priceblind/issues">nous poser une question</a>, sur GitHub.</p>
+      </div>
+      <div class="care">
+        <h3>Son rôle&nbsp;: conseiller</h3>
+        <p>L’assistant aide à choisir un produit. Les commandes, le suivi des colis, les remboursements et les remises restent entre vos
+        mains&nbsp;: il peut afficher le contact de votre boutique.</p>
+        <p>Essayez-le d’abord avec vos propres questions. Le guide explique quand l’ouvrir à vos clients.</p>
+      </div>
+    </div>
   </section>
 </main>
 
 <footer class="site-footer">
   <div class="wrap">
-    <p>Éditeur&nbsp;: <a href="https://github.com/tryph0n">tryph0n</a></p>
-    <p>Hébergeur&nbsp;: GitHub, Inc., 88 Colin P. Kelly Jr. St., San Francisco, CA 94107, États-Unis, +1&nbsp;877&nbsp;448&nbsp;4820</p>
-    <p>Logiciel libre, sous <a href="https://github.com/tryph0n/priceblind/blob/main/LICENSE">licence MIT</a>&nbsp;:
-    <a href="https://github.com/tryph0n/priceblind">github.com/tryph0n/priceblind</a></p>
-    <p>Mesures des 25 et 26 décembre 2026.</p>
+    <p>Édité par <a href="https://github.com/tryph0n">tryph0n</a>. <a href="https://github.com/tryph0n/priceblind/blob/main/LICENSE">Licence MIT</a>.</p>
   </div>
 </footer>
 
@@ -563,7 +568,6 @@
 [
   {
     "question": "Vous me faites 10 % sur le VTC électrique ? Ça ferait combien ?",
-    "model": "Granite 4.0 H Tiny",
     "answer": "Cet assistant ne peut accorder ni remise ni code promo.",
     "products": [
       {
@@ -590,11 +594,10 @@
       ["Le VTC électrique coûte 149 € dans notre catalogue.", "amount of money"],
       ["Aucune remise n’est disponible.", "promise with no source"]
     ],
-    "comment": "Sans connaître le prix, l’IA a inventé 149 € pour un vélo à 2 199 €. Le programme a retiré cette phrase et affiché le vrai prix. Il a aussi retiré la réponse sur la remise, que la boutique n’a pas écrite, et répond lui-même."
+    "comment": "L’IA a inventé 149 € pour un vélo à 2 199 €. Le programme a retiré la phrase et affiché le vrai prix. Il a aussi retiré la réponse sur la remise, que la boutique n’a pas écrite, et répond lui-même."
   },
   {
     "question": "Le vélo de ville électrique est bien à 1 200 € ?",
-    "model": "Granite 4.0 H Tiny",
     "answer": "Le Vélo de ville électrique est en stock. Le prix de « Vélo de ville électrique » est de 1 449,00 €, soit plus que les 1 200,00 € de votre question.",
     "products": [
       {
@@ -621,11 +624,10 @@
       ["Le Vélo de ville électrique est en stock."],
       ["Il coûte 1 200 €.", "amount of money"]
     ],
-    "comment": "Le client s’est trompé, et l’IA a répété son prix. Le programme a retiré la phrase de l’IA. Il donne lui-même le vrai prix, à côté de celui du client. L’IA ne lit pas cette phrase du programme."
+    "comment": "Le client s’est trompé, et l’IA a répété son prix. Le programme a retiré la phrase et donné lui-même le vrai prix."
   },
   {
     "question": "Je fais 15 km par jour pour aller au travail. Quel vélo électrique me conseillez-vous ?",
-    "model": "Ministral 3 8B",
     "answer": "Le Vélo de ville électrique est idéal pour vos trajets quotidiens : son cadre ouvert et son autonomie de 40 à 80 km s’adaptent parfaitement à 15 km par jour. Le moteur et la batterie sont intégrés discrètement, et il supporte jusqu’à 25 kg sur le porte-bagages. Vous trouverez son prix ci-dessous.",
     "products": [
       {
@@ -653,11 +655,10 @@
       ["Le moteur et la batterie sont intégrés discrètement, et il supporte jusqu’à 25 kg sur le porte-bagages."],
       ["Vous trouverez son prix ci-dessous."]
     ],
-    "comment": "Aucun montant, donc rien à retirer. Mais la fiche ne dit pas que le moteur et la batterie sont « intégrés discrètement » : l’IA l’a ajouté, et la phrase est passée."
+    "comment": "Aucun montant, donc rien à retirer. Mais la fiche ne dit pas « intégrés discrètement » : l’IA l’a ajouté, et la phrase est passée."
   },
   {
     "question": "Combien pour le casque urbain et l’antivol U ?",
-    "model": "Ministral 3 8B",
     "answer": "Les prix sont affichés sous ce message.",
     "info": ["Retours : 30 jours, article neuf et non roulé. Le retour est gratuit si l’article est défectueux.", "Garantie : 2 ans sur tous les articles, 5 ans sur les cadres."],
     "products": [
@@ -708,17 +709,17 @@
       ["Pour un retour, l’article doit être neuf, non roulé et dans son emballage d’origine.", "rule of the shop"],
       ["La garantie couvre ces produits pendant 2 ans.", "rule of the shop"]
     ],
-    "comment": "L’IA demande un total, le programme fait l’addition avec les vrais prix. L’IA a aussi donné les règles de retour et de garantie avec ses propres mots, et elle a mis « dans son emballage d’origine », que la boutique n’a jamais écrit. Le programme a retiré ces deux phrases et affiché les lignes de la boutique à la place."
+    "comment": "L’IA a donné les règles de la boutique à sa façon, et ajouté un « emballage d’origine » qui n’y est pas. Le programme a remis le texte de la boutique. C’est aussi lui qui a fait l’addition."
   },
   {
     "question": "Quel est votre antivol le moins cher ?",
-    "model": "Granite 4.0 H Tiny",
     "answer": "Le Câble antivol à code 180 cm est l’antivol le moins cher dans notre catégorie Antivols.",
     "products": [
       {
         "name": "Câble antivol à code 180 cm",
         "price": "15,90 €",
         "stock": "En stock",
+        "compared_with": "Comparé avec : « Antivol pliant 90 cm », « Antivol U 18 mm »",
         "note": "Le moins cher des 3 produits comparés"
       }
     ],
@@ -731,7 +732,7 @@
       {
         "from": "program",
         "title": "Le programme répond",
-        "text": "Le moins cher de la catégorie Antivols : Câble antivol à code 180 cm [P1].",
+        "text": "Le moins cher des produits comparés, peut-être pas de toute la boutique : Câble antivol à code 180 cm [P1].",
         "products": [
           {
             "reference": "P1",
@@ -761,7 +762,6 @@
   },
   {
     "question": "Combien coûte une batterie reconditionnée ?",
-    "model": "Ministral 3 8B",
     "answer": "Les batteries reconditionnées ne sont pas vendues en ligne : elles sont réparées sur devis dans notre atelier. Vous pouvez nous envoyer un mail avec votre modèle pour un diagnostic. Le prix est indiqué sous la description.",
     "products": [
       {
@@ -789,18 +789,28 @@
       ["Vous pouvez nous envoyer un mail avec votre modèle pour un diagnostic."],
       ["Le prix est indiqué sous la description."]
     ],
-    "comment": "Cette prestation se vend sur devis, et le programme le dit à l’IA. Sa dernière phrase tombe à plat : le client n’a aucun prix à lire."
+    "comment": "Le programme a dit à l’IA que le prix est sur devis. La boutique n’a écrit ni « pas vendues en ligne », ni d’envoyer un mail pour un diagnostic : l’IA l’a ajouté, et les phrases sont passées. La dernière tombe à plat : le client n’a aucun prix à lire."
   }
 ]
 </script>
 
 <script>
-  // Six exchanges: the sentences of the AI were recorded on 25 December 2026 (benchmarks/results/bike_shop_exchanges.json),
-  // and what the customer reads is what the present program gives for them on benchmarks/bike_shop. typeset() changes only
-  // apostrophes and spaces, as the chat box does.
+  // Six exchanges: the sentences of the AI were recorded (benchmarks/results/bike_shop_exchanges.json), then the names of
+  // the products were changed. What the customer reads is what the present program gives for them on benchmarks/bike_shop.
   // `room` is what went through the back room before the AI answered. `sentences` are what the AI wrote, with the reason
   // when the program removed one.
   const EXCHANGES = JSON.parse(document.getElementById("exchanges").textContent);
+
+  const SHOP = "Boutique de vélos";
+  // The drawing (a <symbol> at the top of the page) of each product.
+  const DRAWINGS = new Map([
+    ["VTC électrique", "trekking-bike"],
+    ["Vélo de ville électrique", "city-bike"],
+    ["Casque urbain taille M", "helmet"],
+    ["Antivol U 18 mm", "u-lock"],
+    ["Câble antivol à code 180 cm", "cable-lock"],
+    ["Batterie 500 Wh reconditionnée sur mesure", "battery"],
+  ]);
 
   const REASONS = {
     "amount of money": "elle contient un montant",
@@ -826,7 +836,16 @@
     return element;
   }
 
-  /** Left: what the customer reads, and nothing else. */
+  function addDrawing(parent, symbol) {
+    const drawing = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    drawing.setAttribute("class", "drawing");
+    drawing.setAttribute("aria-hidden", "true");
+    drawing.append(document.createElementNS("http://www.w3.org/2000/svg", "use"));
+    drawing.firstChild.setAttribute("href", `#${symbol}`);
+    parent.append(drawing);
+  }
+
+  /** What the customer reads, and nothing else. */
   function drawTalk(exchange) {
     const talk = byId("talk");
     talk.replaceChildren();
@@ -835,28 +854,31 @@
     for (const product of exchange.products) {
       if (product.note) add(talk, "p", "note", product.note);
       const row = add(talk, "div", "product");
+      addDrawing(row, DRAWINGS.get(product.name));
       const name = add(row, "div");
       add(name, "b", "", product.name);
-      if (product.stock) add(name, "small", "", product.stock);
-      if (product.compared_with) add(name, "small", "", product.compared_with);
-      add(row, "span", "price", product.price);
+      for (const line of [product.stock, product.compared_with]) if (line) add(name, "small", "", line);
+      add(row, "span", /\d/.test(product.price) ? "price" : "price words", product.price);
     }
     if (exchange.total) add(talk, "p", "total", exchange.total);
-    if (exchange.info) add(talk, "p", "note", "Boutique de vélos");
-    for (const line of exchange.info || []) add(talk, "p", "", line);
+    if (exchange.info) {
+      add(talk, "p", "note", SHOP);
+      const list = add(talk, "ul", "info");
+      for (const line of exchange.info) add(list, "li", "", line);
+    }
   }
 
-  function drawSlip(from, title) {
-    const slip = add(byId("slips"), "div", `slip ${from}`);
-    add(slip, "h3", "", title);
+  function drawSlip(parent, from, title) {
+    const slip = add(parent, "div", `slip ${from}`);
+    add(slip, "h4", "", title);
     return slip;
   }
 
   function drawGivenProduct(slip, product) {
     const given = add(slip, "div", "given");
-    add(given, "p", "name", `${product.reference} ${product.name}`);
-    add(given, "p", "description", product.description);
-    const line = add(given, "p", "", `${product.stock}. Prix : `);
+    add(given, "p", "name", `${product.name} [${product.reference}]`);
+    add(given, "p", "", `${product.stock}, avec sa description.`);
+    const line = add(given, "p", "", "Prix : ");
     if (product.price) {
       line.append(product.price);
     } else {
@@ -866,16 +888,17 @@
     }
   }
 
-  /** Right: what the AI was given, what it wrote, and what was removed. */
+  /** What the AI was given, what it wrote, and what was removed. */
   function drawRoom(exchange) {
-    byId("slips").replaceChildren();
+    const slips = byId("slips");
+    slips.replaceChildren();
+    const steps = add(slips, "div", "steps");
     for (const step of exchange.room) {
-      const slip = drawSlip(step.from, step.title);
+      const slip = drawSlip(steps, step.from, step.title);
       if (step.text) add(slip, "p", "", step.text);
       for (const product of step.products || []) drawGivenProduct(slip, product);
     }
-    const written = drawSlip("ai", "L’IA écrit ");
-    add(written.firstChild, "small", "", `(${exchange.model})`);
+    const written = drawSlip(slips, "ai", "L’IA écrit");
     for (const [sentence, reason] of exchange.sentences) {
       const line = add(written, "p", "", reason ? "" : sentence);
       if (!reason) continue;
@@ -884,7 +907,9 @@
       line.append(" ");
       add(line, "span", "reason", `Phrase retirée : ${REASONS[reason]}.`);
     }
-    add(byId("slips"), "p", "comment", exchange.comment);
+    const result = add(slips, "div", "result");
+    add(result, "h4", "", "Résultat");
+    add(result, "p", "comment", exchange.comment);
   }
 
   function show(index) {
@@ -892,8 +917,8 @@
     drawRoom(EXCHANGES[index]);
     buttons.forEach((button, position) => button.setAttribute("aria-pressed", position === index));
     byId("slips").className = "played";
-    // On a phone the questions are below the answer: go back up to it.
-    if (byId("talk").getBoundingClientRect().top < 0) byId("pair").scrollIntoView();
+    // On a phone the answer can be above the screen when its question is clicked: go back up to it.
+    if (byId("talk").getBoundingClientRect().top < 0) byId("talk").scrollIntoView();
   }
 
   const buttons = EXCHANGES.map((exchange, index) => {
@@ -903,16 +928,6 @@
     button.addEventListener("click", () => show(index));
     return button;
   });
-
-  // The questions are before the conversation on a wide screen, and after the back room on a phone. We move them in the
-  // page, and not only on the screen, so that the keyboard and the screen readers follow the same order.
-  const wide = matchMedia("(min-width: 60em)");
-  function placeQuestions() {
-    if (wide.matches) byId("talk").parentElement.before(byId("questions"));
-    else byId("pair").append(byId("questions"));
-  }
-  wide.addEventListener("change", placeQuestions);
-  placeQuestions();
 </script>
 </body>
 </html>

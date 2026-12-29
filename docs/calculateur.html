@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Out of the search engines and without a link from the front page until a model has a result. -->
+<meta name="robots" content="noindex">
 <title>Calculer le coût de priceblind</title>
 <meta name="description" content="Tapez le nombre de personnes qui posent une question et votre marge&nbsp;: la page donne le coût par mois et le nombre de commandes qui le paient.">
 <meta property="og:type" content="website">
@@ -17,7 +19,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect y='5' width='32' height='22' rx='2' fill='%23ffd500'/%3E%3Crect x='5' y='12' width='22' height='8' fill='%2316213e'/%3E%3C/svg%3E">
 <style>
-  /* Shared with index.html: fonts, colours, header, footer. Change both files together. */
+  /* Shared with index.html: fonts, colours, header, footer. Change the files together. */
   @font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("fonts/barlow-latin-400-normal.woff2") format("woff2"); }
   @font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("fonts/barlow-latin-600-normal.woff2") format("woff2"); }
   @font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url("fonts/barlow-condensed-latin-600-normal.woff2") format("woff2"); }
@@ -123,7 +125,6 @@
     <nav aria-label="Pages et rubriques">
       <ul>
         <li><a href="./#pour-qui">Pour qui</a></li>
-        <li><a href="./#mesures">Mesures</a></li>
         <li><a href="calculateur.html" aria-current="page">Calculateur</a></li>
       </ul>
     </nav>
@@ -163,7 +164,7 @@
         <div><dt>Commandes en plus pour les payer</dt><dd id="orders"></dd></div>
         <div><dt>Acheteurs en plus, dans le cas favorable d’une étude</dt><dd id="buyers"></dd></div>
       </dl>
-      <p>Votre temps n’est pas compté, et c’est souvent le plus cher. <a href="./#ventes">D’où vient le chiffre de l’étude</a></p>
+      <p>Votre temps n’est pas compté, et c’est souvent le plus cher. <a href="https://arxiv.org/abs/2510.12049">D’où vient le chiffre de l’étude (en anglais)</a></p>
     </div>
   </form>
 
@@ -212,10 +213,7 @@
 
 <footer class="site-footer">
   <div class="wrap">
-    <p>Éditeur&nbsp;: <a href="https://github.com/tryph0n">tryph0n</a></p>
-    <p>Hébergeur&nbsp;: GitHub, Inc., 88 Colin P. Kelly Jr. St., San Francisco, CA 94107, États-Unis, +1&nbsp;877&nbsp;448&nbsp;4820</p>
-    <p>Logiciel libre, sous <a href="https://github.com/tryph0n/priceblind/blob/main/LICENSE">licence MIT</a>&nbsp;:
-    <a href="https://github.com/tryph0n/priceblind">github.com/tryph0n/priceblind</a></p>
+    <p>Édité par <a href="https://github.com/tryph0n">tryph0n</a>. <a href="https://github.com/tryph0n/priceblind/blob/main/LICENSE">Licence MIT</a>.</p>
   </div>
 </footer>
 
