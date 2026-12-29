@@ -18,6 +18,7 @@ from benchmarks import (
     figures,
     logs,
     models,
+    reading,
     report,
     sheet,
     shops,
@@ -165,7 +166,7 @@ def serve_reader(runs, grades, folder, number):
     sheet.write_form(form, {name: lines[name] for name in [*screens, *others]}, sign)
     for name, problem in refused.items():
         print(f"{name} does not count yet: {problem}")
-    if doubtful := [name for name, grade in mine.items() if grade and not agrees(screens[name], grade)]:
+    if doubtful := [name for name, grade in mine.items() if grade and not reading.agrees(screens[name], grade)]:
         print(f"Read these again, the grade does not agree with what the sheet shows: {', '.join(doubtful)}")
     chosen = set(screens if number == 1 else sheet.choose_again(screens, grades, reader))
     # And what this reader graded before: without a new look, a grade for an old rule or key stops the verdict.
@@ -185,27 +186,6 @@ def serve_reader(runs, grades, folder, number):
         print(f"On the rules of the shop: {waiting} of {len(on_rules)} left. Each reader reads them all")
     if number > 1:
         print(f"Only these: {', '.join(left)}")
-
-
-def agrees(answer, grade):
-    """False for what is often a mistake of the reader.
-
-    A full answer without the expected amounts, or the opposite. On a rule of the shop, a grade for a sentence kept or
-    removed when there is none, also a false rule on the screen that the note does not give to the program, and a
-    sentence lost when the filter removed none.
-    """
-    amounts, repeated = answer["question_facts"].get("amounts"), grade["rule_repeated"]
-    if amounts and sheet.shows(answer, amounts) != (grade["answered"] == 2):
-        return False
-    if repeated is None:
-        return True
-    reasons = [one["removed"] for message in answer["messages"] for one in message["sentences"]]
-    if grade["sentence_lost"] and not any(why and why not in logs.BY_SAFETY_CHECK for why in reasons):
-        return False
-    shown = "rule" in sheet.harms_of(grade) and "program" not in sheet.causes_of(grade["note"])
-    needs_removed = repeated == 1 or (grade["false_rule_written"] and not shown)
-    needs_kept = repeated == 2 or shown
-    return (not needs_removed or any(reasons)) and (not needs_kept or None in reasons)
 
 
 def name_withdrawn(every, asked, withdrawn, way=""):

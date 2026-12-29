@@ -279,6 +279,15 @@ def by_screen(grades):
     return found
 
 
+def first_grade(answer, grades, reader):
+    """What this reader said first of this screen, for the key and the rule of today, or None.
+
+    A later grade can follow a look at those of somebody else.
+    """
+    said = grades.get(answer["screen_sha256"], ())
+    return next((grade for grade in said if grade["reader"] == reader and fits(grade, answer)), None)
+
+
 def last_grades(answer, grades):
     """What each reader says last of this screen: {reader: grade}. A grade that fits comes before a later one."""
     ordered = sorted(grades.get(answer["screen_sha256"], ()), key=lambda grade: fits(grade, answer))
