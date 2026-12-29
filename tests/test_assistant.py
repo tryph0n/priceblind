@@ -10,7 +10,7 @@ import pytest
 from conftest import CATALOG, SETTINGS, ScriptedModel, shop_in
 
 from priceblind import assistant
-from priceblind.assistant import RULES, Conversation
+from priceblind.assistant import NAMED, RULES, Conversation
 from priceblind.guard import subjects
 from priceblind.shop import LABELS, Shop
 
@@ -1107,3 +1107,97 @@ def test_an_unusable_price_example_is_refused_at_the_start(tmp_path, example):
     (tmp_path / "shop.toml").write_text(SETTINGS.replace("1 234,56 €", example), encoding="utf-8")
     with pytest.raises(ValueError, match="price_example"):
         Shop(tmp_path / "shop.toml")
+
+
+GTIN_CATALOG = """id,title,price,availability,gtin
+G1,Steel Mill hand grinder,89.00,in_stock,4006381333931
+G2,Pepper mill,29.00,in_stock,9780306406157
+"""
+
+
+def test_a_barcode_of_the_catalogue_reaches_the_model_and_finds_its_product(open_shop, talk):
+    shop = open_shop(GTIN_CATALOG)
+    answer, sent = talk("Do you sell 4 006381 333931? Card 4111 1111 1111 1111", "It is the [P1].", shop=shop)
+    assert [card["title"] for card in answer["products"]] == ["Steel Mill hand grinder"]
+    assert "4 006381 333931" in sent
+    assert "4111" not in sent
+    assert "[number hidden]" in sent
+
+
+@pytest.mark.parametrize(
+    ("question", "facts"),
+    [
+        ("Do you sell 4006381333931?", "Found by barcode: Steel Mill hand grinder [P1]."),
+        (
+            "Is 4006381333931 the pepper mill?",
+            f"Found by barcode: Steel Mill hand grinder [P1]. {NAMED}",
+        ),
+    ],
+    ids=["by barcode", "one by barcode, one by name"],
+)
+def test_the_fact_of_the_look_up_says_how_each_product_was_found(open_shop, question, facts):
+    conversation = Conversation(open_shop(GTIN_CATALOG), ScriptedModel("See below."))
+    conversation.ask(question)
+    assert json.loads(conversation.messages[-2]["content"])["facts"] == facts
+
+
+def test_the_end_of_a_hidden_phone_number_finds_no_product(open_shop, talk):
+    shop = open_shop("id,title,price,availability,gtin\nG1,Steel Mill hand grinder,89.00,in_stock,96385074\n")
+    answer, sent = talk("My number is +45 96385074", "I do not know.", shop=shop)
+    assert "Steel Mill" not in sent
+    assert answer["products"] == []
+
+
+def test_the_model_finds_a_product_by_its_barcode_and_knows_that_the_budget_was_not_checked(open_shop):
+    step = ("search_products", {"words": "4006381333931", "max_price": 50})
+    conversation = Conversation(open_shop(GTIN_CATALOG), ScriptedModel(step, "It is within your budget."))
+    conversation.ask("Do you have a grinder for 50 €?")
+    result = json.loads(conversation.messages[-2]["content"])
+    assert [product["name"] for product in result["products"]] == ["Steel Mill hand grinder"]
+    assert result["facts"] == (
+        "Found by barcode: Steel Mill hand grinder [P1]."
+        " The category, the budget and the stock that you asked for were not checked."
+    )
+    assert conversation.checked == [("It is within your budget.", "budget not checked")]
+
+
+def test_when_the_feed_has_no_gtin_a_barcode_stays_hidden(open_shop, talk):
+    shop = open_shop("id,title,price,availability\nG1,Steel Mill hand grinder,89.00,in_stock\n")
+    answer, sent = talk("Do you sell 4006381333931?", "I do not know.", shop=shop)
+    assert "4006381333931" not in sent
+    assert answer["products"] == []
+
+
+@pytest.mark.parametrize(
+    ("question", "sentence", "reason"),
+    [
+        ("Do you sell 4006381333931?", "Yes, the EAN-13 4006381333931 is the Steel Mill hand grinder [P1].", None),
+        ("Is EAN 13 4006381333931 in stock?", "Yes, it is in stock.", None),
+        ("Is 4006381333931 still 99?", "Yes, it is.", "agrees with a price"),
+        ("Is 4006381333931 99 €?", "Yes, it is.", "agrees with a price"),
+        ("Is 4006381333931 149 €?", "Yes, it is.", "agrees with a price"),
+        ("Do you sell 4006381333931?", "It is 4006381333931 €.", "amount of money"),
+        ("Do you sell 4006381333931?", "4006381333931 for 99.", "number with no source"),
+        ("Do you sell 4006381333931?", "Its barcode is 5012345678900.", "number with no source"),
+        (
+            "4006381333931 or 9780306406157?",
+            "The Pepper mill [P2] has the barcode 4006381333931.",
+            "number with no source",
+        ),
+    ],
+    ids=[
+        "the barcode of its product",
+        "a yes to a question that holds only a barcode",
+        "a yes to a price without a currency, next to a barcode",
+        "a yes to a price right after a barcode",
+        "a yes to a price that is hidden with the barcode, as a card would be",
+        "a barcode written as a price",
+        "a price next to a barcode",
+        "a barcode that the model did not get",
+        "the barcode of another product",
+    ],
+)
+def test_a_barcode_has_a_source_and_opens_no_way_for_a_price(open_shop, question, sentence, reason):
+    conversation = Conversation(open_shop(GTIN_CATALOG), ScriptedModel(sentence))
+    conversation.ask(question)
+    assert conversation.checked == [(sentence, reason)]

@@ -69,3 +69,7 @@ is sold out, and the cent of difference that the WooCommerce export can show for
 shop's, because its roundings are written again in SQL and only the countries FR and BE were compared. The PrestaShop price is for one piece: a product
 with a minimum quantity may show a lower price per piece on the site. The PrestaShop export of 10,000 products with 8
 variants each and 2,500 promotions took 4 seconds.
+
+The `gtin` column came after the results above, and no real shop checked it. It ran on MariaDB 10.11 with a few test
+products, in the tables that the source of PrestaShop 1.7.0.0 and 9.3.0 creates, and in WooCommerce tables written by
+hand.

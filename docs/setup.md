@@ -160,6 +160,9 @@ mysql --batch --default-character-set=utf8mb4 YOUR_DATABASE < prestashop.sql > c
 - The file reads products, prices, taxes and stock status. No customer, no order, no purchase price.
 - It exports no safety text. The program reads them in a column that you add: [Warnings and safety
   information](#warnings-and-safety-information).
+- It exports the barcode of each product (`gtin`), and not those of its sizes and colours. WooCommerce has this field
+  since version 9.2: with an older one, the column is empty. This column was not tried on a real shop: compare a few
+  barcodes with your products.
 - It exports the prices of the moment. If a sale ends at noon, the old price goes on until the next export:
   run it every hour rather than every night.
 
@@ -211,6 +214,7 @@ line break, otherwise it is refused, because the export may have been cut. If yo
 | `availability` | advised | `in_stock`, `out_of_stock`, `preorder`, `backorder`. Empty counts as in stock, any other word does not |
 | `link`, `image_link` | advised | web addresses |
 | `item_group_id` | for variants | the same value for all sizes and colours of one product. Under one that is sold out, the customer reads [which others are in stock](how-it-works.md#a-version-that-is-sold-out) |
+| `gtin` | no | `4006381333931`. The barcode (EAN, UPC, ISBN-13): 8, 12, 13 or 14 digits with a right check digit ([GS1 General Specifications](https://www.gs1.org/standards/barcodes-epcrfid-id-keys/gs1-general-specifications), sections 2.1 and 7.9). A customer who types it, with spaces, hyphens or zeros at the front, gets this product, and the number reaches the model. An ISBN of 10 characters is not read. An empty `gtin` is ignored. One that is not a number or has no right check digit is ignored too, with a warning in the log. Each version can have its own; two products with the same one are both found |
 | `price_is_from` | no | `yes` if `price` is the lowest of several |
 | `consumer_notice` | for a product with a warning | `safety_warning:"Flammable. Keep away from heat."`, or the text alone. Several columns can have this name: see [Warnings and safety information](#warnings-and-safety-information) |
 | `brand`, `mpn`, `color`, `size`, `material` | no | they can be searched |
@@ -220,12 +224,12 @@ other column is ignored: your purchase price can stay in the file, the program d
 
 A text with the separator or a line break needs quotes around it, and a quote inside it is written twice, as a
 spreadsheet does ([RFC 4180](https://www.rfc-editor.org/rfc/rfc4180#section-2)). When a closing quote is missing, the
-text can go on into the next products, with their purchase prices. The whole file is then refused, with the number of the
-line. The program recognises the next product by a price with decimals or a currency, a stock status such as `in_stock`,
-or an address that starts with `https://`, with no space before them. When the last product that is joined has none of
-these, there is no error. So write `89.00` or `89 EUR` rather than `89`, and fill `availability` and `link`. A right text
-that ends with a table of prices or of numbers with decimals, with no space after the separators, can be refused too:
-add a line break at the end of this text.
+text can go on into the next products, with their purchase prices. The whole file is then refused, with the number of
+the line. The program recognises the next product by a price with decimals or a currency, a stock status such as
+`in_stock`, or an address that starts with `https://`, with no space before them. When the last product that is joined
+has none of these, there is no error. So write `89.00` or `89 EUR` rather than `89`, and fill `availability` and `link`.
+A right text that ends with a table of prices or of numbers with decimals, with no space after the separators, can be
+refused too: add a line break at the end of this text.
 
 **The usual traps of a home-made export.** [`check`](#then-compare-with-your-site) finds some of them only:
 
@@ -449,7 +453,8 @@ sudo install -o priceblind -m 644 shop.toml catalog.csv /home/priceblind/app/   
 ```
 
 With an SQL file, copy the access to the database too: `sudo install -o priceblind -m 600 ~/.my.cnf /home/priceblind/`.
-If the database is on another machine, write its address after `host` in this copy: `sudo nano /home/priceblind/.my.cnf`.
+If the database is on another machine, write its address after `host` in this copy:
+`sudo nano /home/priceblind/.my.cnf`.
 
 Then write the key in a file that only the administrator can read, on one line: `MISTRAL_API_KEY=` followed by the key.
 
@@ -556,12 +561,12 @@ On the page of a product, add the id of this product, so that "Is this one quiet
 <div id="priceblind" data-product="42"></div>
 ```
 
-- The id is the `id` of your catalogue file, or its `item_group_id` when one page shows all the versions. Prefer the `id`
-  when the page knows which version the customer looks at: with the `item_group_id`, the assistant starts from the first
-  version in stock, or the first one when none is.
-- Your page template writes it, not you by hand: `data-product` must change with the page. It is optional, and an id that
-  is not in your catalogue, or is longer than 100 characters, changes nothing. The customer gets no error, and neither
-  do you: ask "What is this product?" on one page to check it.
+- The id is the `id` of your catalogue file, or its `item_group_id` when one page shows all the versions. Prefer the
+  `id` when the page knows which version the customer looks at: with the `item_group_id`, the assistant starts from the
+  first version in stock, or the first one when none is.
+- Your page template writes it, not you by hand: `data-product` must change with the page. It is optional, and an id
+  that is not in your catalogue, or is longer than 100 characters, changes nothing. The customer gets no error, and
+  neither do you: ask "What is this product?" on one page to check it.
 - With each question, the box sends your server the question, the number of the conversation and this id. It sends no
   address, title or text of the page. The browser adds its own headers, as to any request: the box asks it to give the
   address of your site there, and not the one of the page.
@@ -584,9 +589,9 @@ Write these lines in the style sheet of your theme, with your own values, and le
 - **Colours:** take two solid colours that are easy to read together, because each one is also written on the other. The
   usual rule is [a contrast of at least 4.5 to 1](https://www.w3.org/TR/WCAG22/#contrast-minimum). The price stays
   black on yellow, in a narrow font.
-- **Height:** the box starts at 384 pixels and grows with the conversation, up to 640 pixels, or 80 % of the height of the
-  window when that is less. Then the conversation scrolls inside. With `min-height: 500px`, it starts at 500 pixels and
-  grows in the same way. With `height: 500px`, it always has this height, and never less than 384 pixels.
+- **Height:** the box starts at 384 pixels and grows with the conversation, up to 640 pixels, or 80 % of the height of
+  the window when that is less. Then the conversation scrolls inside. With `min-height: 500px`, it starts at 500 pixels
+  and grows in the same way. With `height: 500px`, it always has this height, and never less than 384 pixels.
 
 ### PrestaShop or WordPress
 
@@ -657,11 +662,11 @@ add_action( 'wp_footer', function () {
 } );
 ```
 
-- The id is the number of the product in your shop, as in the [two SQL files](#prestashop-or-woocommerce-without-a-feed).
-  It stays the same when the customer chooses a size or a colour. If your catalogue comes from a feed, look in it first:
-  the `id` or the `item_group_id` must be this number alone. If it is `shop_42`, write `shop_%d` in place of
-  `%d` in the file. Then ask "What is this product?" on one page. If the assistant does not describe this product,
-  the id is wrong: no error says it.
+- The id is the number of the product in your shop, as in the [two SQL
+  files](#prestashop-or-woocommerce-without-a-feed). It stays the same when the customer chooses a size or a colour. If
+  your catalogue comes from a feed, look in it first: the `id` or the `item_group_id` must be this number alone. If it
+  is `shop_42`, write `shop_%d` in place of `%d` in the file. Then ask "What is this product?" on one page. If the
+  assistant does not describe this product, the id is wrong: no error says it.
 - If your shop keeps ready-made pages in a cache, empty it once after this change.
 - Tried on 28 December 2026 on test shops: PrestaShop 9.2.2 (themes Hummingbird and Classic) and 8.2.9 (Classic),
   WordPress 7.2.0 with WooCommerce 11.4.1 (themes Ipsum and Storefront). Not tried: several shops or
@@ -920,14 +925,19 @@ This is not legal advice.
 - People must know that they are talking to an AI ([since 2 August
   2026](https://commission.europa.eu/news-and-media/news/safer-and-more-transparent-ai-2026-08-02_en)). The
   box says so at the top, and no setting removes it: do not contradict it in `notice`. The box also asks, in its
-  second sentence, not to write sensitive data such as health, as the [CNIL](https://www.cnil.fr/fr/chatbots-les-conseils-de-la-cnil-pour-respecter-les-droits-des-personnes) asks.
+  second sentence, not to write sensitive data such as health, as the
+  [CNIL](https://www.cnil.fr/fr/chatbots-les-conseils-de-la-cnil-pour-respecter-les-droits-des-personnes) asks.
 - E-mails, card numbers, bank account numbers (IBAN) and phone numbers in their most usual French, British, American
   and international formats are hidden before the question goes to the model. Names and addresses are not, nor a number
   written in another way, nor an American phone number without any space or sign ("2125550123"), because many part
-  numbers have ten digits too. A part number that looks like one of the hidden numbers is hidden too, and so is a bar
-  code of 13 digits (EAN, ISBN), which looks like a card number: the program then finds the product only when its name
-  holds this number and the question holds another word of the name. Mention the assistant and your model provider in
-  your privacy policy.
+  numbers have ten digits too. A part number that looks like one of the hidden numbers is hidden too.
+- A barcode of 13 digits (EAN, ISBN) is hidden like a card number, unless it is the
+  [`gtin`](#1-give-it-your-catalogue) of a product of your catalogue: then it goes to the model, and the program finds
+  the product. When other digits stand next to it, it can stay hidden. A card or phone number with the same digits as
+  one of your barcodes, also with one or two more digits typed apart, would pass too; this is very rare. With no `gtin`
+  in the file, each barcode stays hidden. The answer of the model is not hidden: a sentence that writes a number that no
+  result holds is removed, except the barcode of the product that it speaks of.
+- Mention the assistant and your model provider in your privacy policy.
 - With `data-product`, your server also learns on which product page each question is asked. The model provider gets the
   name, the category, the description and the stock of this product with the question, the name and the stock of its
   other versions, and not its id. Your `log` holds the products shown, and not the page.
@@ -942,11 +952,12 @@ This is not legal advice.
   question and no answer to a disk. Only the [`log`](#4-measure-what-it-brings) is a file, with the words of the
   searches.
 - Mistral may train its models on these questions, with its free plan and with the paid one, until you opt out
-  ([by plan](https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models),
-  [how to opt out](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training)).
-  By default, [OpenAI](https://developers.openai.com/api/docs/guides/your-data) and
-  [Anthropic](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training) do not train on
-  what goes through their API; OpenAI keeps it for up to 30 days to look for abuse. (Pages read on 26 December
-  2026.)
+  ([by
+  plan](https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models),
+  [how to opt
+  out](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training)). By
+  default, [OpenAI](https://developers.openai.com/api/docs/guides/your-data) and
+  [Anthropic](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training) do not train on what
+  goes through their API; OpenAI keeps it for up to 30 days to look for abuse. (Pages read on 26 December 2026.)
 - You remain responsible for what your site displays, including the prices of the catalogue file. In France,
   for instance, a shop [must in principle honour the price it displays](https://www.inc-conso.fr/node/18571).

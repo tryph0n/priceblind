@@ -44,6 +44,7 @@ foreach (Db::getInstance()->executeS('SELECT id_product FROM ' . _DB_PREFIX_ . '
         'variants' => $prices,  // not compared, useful to understand a difference
         'availability' => $availability,
         'reference' => (string) $product->reference,
+        'gtin' => (string) $product->ean13,
         'image' => $cover ? 'img/p/' . (new Image($cover['id_image']))->getExistingImgPath() . '.jpg' : '',
     ];
 }

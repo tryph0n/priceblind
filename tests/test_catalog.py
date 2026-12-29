@@ -641,6 +641,12 @@ def test_a_file_that_lost_safety_texts_is_logged_with_both_counts(tmp_path, capl
     assert "1 product(s) with a safety text, the previous file had 2" in caplog.text
 
 
+def test_a_gtin_that_is_no_barcode_is_logged_with_the_first_value(tmp_path, caplog):
+    rows = "1,Cup,4006381333931\n2,Mug,\n3,Pan,3.01762E+12\n4,Pot,4006381333932\n"
+    Catalog(write(tmp_path, "a.csv", "id,title,gtin\n" + rows))
+    assert "2 product(s) with a gtin that is no barcode, so it is ignored (first: 3, '3.01762E+12')" in caplog.text
+
+
 def test_each_cause_of_left_out_lines_is_logged_with_its_count(tmp_path, caplog):
     good = [f"{i},Cup {i},10" for i in range(100)]
     bad = ["200,Mug,oops", "SKU(1),Mug,nope", "202,Mug", "1,Cup again,10"]

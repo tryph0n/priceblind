@@ -26,6 +26,7 @@ from typing import Any, NamedTuple
 from xml.sax.saxutils import quoteattr
 
 from priceblind.addresses import without_addresses
+from priceblind.barcode import find_barcodes, normal_form
 from priceblind.safety import SAFETY_COLUMN, SafetyText, as_valid_csv, read_safety_texts
 from priceblind.visible import visible
 
@@ -44,6 +45,7 @@ COLUMNS = (
     "link",
     "image_link",
     "item_group_id",
+    "gtin",
     *DETAILS,
     SAFETY_COLUMN,
 )
@@ -104,6 +106,8 @@ class Product:
     currencies: set[str]  # as written in the file
     safety_texts: list[SafetyText]  # for the customer only: neither the search nor the AI reads them
     has_empty_safety_text: bool  # a type and no text: the text was lost before this file
+    gtin: str  # the barcode as `barcode.normal_form` writes it, "" when the file gives none or one that is no GTIN
+    bad_gtin: str  # the `gtin` of the file when it is no barcode: no number, a length or a check digit that no GTIN has
 
     @functools.cached_property  # a total reads the names of the whole shop
     def name(self) -> str:
@@ -443,6 +447,8 @@ def to_product(row: dict[str, Any], number: int) -> Product:
         currencies=set(re.findall(CURRENCY, row.get("price", "") + row.get("sale_price", ""))),
         safety_texts=[one for one in safety_texts if one.text],
         has_empty_safety_text=any(not one.text for one in safety_texts),
+        gtin=(gtin := normal_form(row.get("gtin", ""))),
+        bad_gtin="" if gtin else row.get("gtin", ""),
     )
 
 
@@ -521,6 +527,7 @@ class Catalog:
         self.loading = threading.Lock()  # one thread loads the new file, the others go on with the previous one
         self.modified: float | None = None
         self.products: dict[str, Product] = {}
+        self.barcodes: dict[str, list[Product]] = {}  # the normal form of each `gtin` -> its products
         self.last_error = ""
         self.refresh()
 
@@ -569,10 +576,25 @@ class Catalog:
                 before,
                 SAFETY_COLUMN,
             )
+        bad_gtins = [product for product in products.values() if product.bad_gtin]
+        if bad_gtins:
+            log.warning(
+                "%s: %d product(s) with a gtin that is no barcode, so it is ignored (first: %s, %r). "
+                "A GTIN has 8, 12, 13 or 14 digits and a right check digit",
+                self.path,
+                len(bad_gtins),
+                bad_gtins[0].id,
+                bad_gtins[0].bad_gtin[:40],
+            )
         index = make_index(products.values())
+        barcodes: dict[str, list[Product]] = {}
+        for product in products.values():
+            if product.gtin:
+                barcodes.setdefault(product.gtin, []).append(product)
         group_sizes = Counter(p.group for p in products.values())
         with self.lock:
             self.products, self.problems, self.columns, self.index = products, problems, columns, index
+            self.barcodes = barcodes
             self.group_sizes, self.loaded, self.last_error = group_sizes, modified, ""
 
     def age_in_hours(self) -> float:
@@ -658,6 +680,18 @@ class Catalog:
         for product in products:
             one_per_group.setdefault(product.group, product)
         return list(one_per_group.values()), exact
+
+    def with_barcode(self, text: str) -> list[Product]:
+        """The products whose `gtin` is written in the text, each version by its own barcode, in the order of the text.
+
+        Only the numbers of this catalogue count. A barcode that two products share gives both: the file says they are
+        the same item, and the program does not choose. A barcode of a version gives this version, not the first one
+        of its group.
+        """
+        self.refresh()
+        barcodes = self.barcodes
+        found = {product.id: product for _, _, key in find_barcodes(text, barcodes) for product in barcodes[key]}
+        return list(found.values())
 
     def named_in(self, text: str) -> list[Product]:
         """Products that the text names: three words of the title, or two if one of them is rare in the shop.

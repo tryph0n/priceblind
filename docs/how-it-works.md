@@ -27,8 +27,8 @@ price that the program [gave in a sentence](#the-program-reads-the-answer-before
 figures: "149 €", "149.00", "still 149?". It is not hidden in words ("a hundred and forty-nine"), before a unit of size
 ("149 cm"), or without a currency when its cents are missing ("still 189?" for 189.37 €, "still 5?" for 5.00 €).
 
-So the AI does not get a budget equal to that price ("a grinder for 149 €?"), and cannot search with it. Any other amount
-works. A price that the customer read only on a product card goes to the AI if a question repeats it.
+So the AI does not get a budget equal to that price ("a grinder for 149 €?"), and cannot search with it. Any other
+amount works. A price that the customer read only on a product card goes to the AI if a question repeats it.
 
 Your prices are public anyway: this is a design choice that keeps the check simple. The AI knows no price, so
 any amount that it writes is invented or copied. [What it changes in the
@@ -81,9 +81,10 @@ question, as `get_product` does: the description, the stock and the other versio
 - **It is shown when the AI names it**, with its card, its price and its safety text. On the same page, "Do you
   deliver?" gets the carriers and no card, and the price of this product does not count in the budget of a search.
 - **Its safety text does not need the AI to name it.** To "Is this one dangerous?", the AI writes "No, not at all." or
-  "It is 100% safe.": the program removes these words. When no word of the AI is left, the card of this product comes with
-  the safety text of the shop, and a sentence says that it is the text of the product of this page. The program does not
-  know what the question is about, so the text also comes when all the words on a colour or a price were removed.
+  "It is 100% safe.": the program removes these words. When no word of the AI is left, the card of this product comes
+  with the safety text of the shop, and a sentence says that it is the text of the product of this page. The program
+  does not know what the question is about, so the text also comes when all the words on a colour or a price were
+  removed.
 - **This text does not come** when the customer or the AI names a product (its own card is shown). Under a thank-you, or
   when a search found other products, it comes only if the [safety check](#the-ai-gives-no-safety-advice) removed the
   words. It never comes on delivery, returns, warranty or discounts. After a question on delivery, the customer then
@@ -92,16 +93,16 @@ question, as `get_product` does: the description, the stock and the other versio
 - **The customer can change page.** The AI learns with each question which page it was asked on. The description and
   the other versions come once in a conversation, then only the name and the stock. They come again when your catalogue
   gives a new description, or a new stock of one of them.
-- **With an `item_group_id`, the page does not say which version the customer looks at.** The program takes the first one
-  in stock, or the first one when none is. The AI gets the stock of the others too, and is told to say which one it
+- **With an `item_group_id`, the page does not say which version the customer looks at.** The program takes the first
+  one in stock, or the first one when none is. The AI gets the stock of the others too, and is told to say which one it
   speaks of.
 - The id can be anything, because a visitor can change it. It only chooses a product of your catalogue, which is public.
   The AI never gets the id itself.
 
 To name the product of the page does not end the subject before it: the customer had it before his eyes all along. So
-after a question on delivery, the carriers come back under each answer until the customer names a product or the AI finds
-one, and a right "Yes." to "Is this one quiet?" is lost. A false "We cover Corsica as well for this drill." can pass, as
-without a page, but the carriers are shown with it.
+after a question on delivery, the carriers come back under each answer until the customer names a product or the AI
+finds one, and a right "Yes." to "Is this one quiet?" is lost. A false "We cover Corsica as well for this drill." can
+pass, as without a page, but the carriers are shown with it.
 
 ## The program reads the answer before the customer does
 
@@ -131,43 +132,44 @@ emoji are several signs joined by such a character.
 The customer never sees a reference such as `[P2]`, only a name, above the card of the product. So the
 program compares the two, and a sentence with the name of one product and the reference of another is removed.
 
-- **The product** of a sentence is the one of its reference. A sentence with no reference that starts with a pronoun ("It",
-  "This", "Elle"...) goes on about the product before it. "Il y a" is no such pronoun.
+- **The product** of a sentence is the one of its reference. A sentence with no reference that starts with a pronoun
+  ("It", "This", "Elle"...) goes on about the product before it. "Il y a" is no such pronoun.
 - **A name** is the full title of a product that the AI got, in two words or more. When a title holds another one, the
   longest counts. When two products have the same title, the reference of each is right.
 - **The two are compared** when the reference comes just after the name, or when the sentence has one name and one
   reference, and starts or ends with this reference. The sentence that goes on ("It is light.") is removed too,
   also when it starts with "Il y a".
-- **A short name at the end** is not compared: "The Steel Mill hand grinder is sold out, but we have the Pocket Mill [P1]."
-  After the name in full, the sentence must start a new part (a comma, a colon, "but"...). This part must hold a word
-  of the title of P1, other than a small one ("for", "with"), that the title of the first product
-  does not have, and no word that denies ("no", "without", "ne"...).
-- **"The cheapest"** gets through when the product that the program found to be so is the one of the sentence, and one of
-  those that the sentence names, if it names any. A name in the next clause does not count: "It is the cheapest, but the
-  Steel Mill hand grinder is finer."
+- **A short name at the end** is not compared: "The Steel Mill hand grinder is sold out, but we have the Pocket Mill
+  [P1]." After the name in full, the sentence must start a new part (a comma, a colon, "but"...). This part must hold a
+  word of the title of P1, other than a small one ("for", "with"), that the title of the first product does not have,
+  and no word that denies ("no", "without", "ne"...).
+- **"The cheapest"** gets through when the product that the program found to be so is the one of the sentence, and one
+  of those that the sentence names, if it names any. A name in the next clause does not count: "It is the cheapest, but
+  the Steel Mill hand grinder is finer."
 
 A name proves nothing: it never lets a sentence through. What this does not see, and what it costs:
 
 - A shortened or changed name is not recognised: "The Steel Mill [P1]" gets through when P1 is another grinder. The card
   shows the real name.
-- A sentence that gives one product a quality of another gets through when this quality is a word of the other title, in a
-  new part of the sentence: "The Moka pot 3 cups is small, but it works on induction [P2]", when P2 is the "Moka pot 6 cups,
-  induction". So does a denial with a word that the program does not know: "and has neither nuts nor milk [P2]", or before
-  the new part: "contains no nuts, and is a good bar [P2]".
+- A sentence that gives one product a quality of another gets through when this quality is a word of the other title, in
+  a new part of the sentence: "The Moka pot 3 cups is small, but it works on induction [P2]", when P2 is the "Moka pot 6
+  cups, induction". So does a denial with a word that the program does not know: "and has neither nuts nor milk [P2]",
+  or before the new part: "contains no nuts, and is a good bar [P2]".
 - A reference in the middle, not just after the name, is not compared.
-- A right sentence with one name in full and the reference of another product at the end is removed when no new part comes
-  between the two ("The French press 350 ml also exists in 1 L [P2]"), when the short name has no word of its own, or when
-  its part denies ("the Quiet One is not [P2]"). A denial after the first new part is enough, even in an earlier part than
-  the short name: "is small, but does not work on induction, so take the 6 cups one [P2]". So is one that starts with the reference of another product ("[P1] is
-  smaller than the Steel Mill hand grinder"), and one whose short name is the title of another product: "The steel French
-  press 1 L" for "Insulated steel French press 1 L", when the shop also sells a "French press 1 L".
-- A right sentence on the cheapest product is removed when it names another one in full before it says so ("The Steel Mill
-  hand grinder is finer, but the cheapest is the Blade Runner [P1]"), or a longer name with no "but" or like word
-  before it ("and", "while", "so", a comma): "It is the cheapest, and the Steel Mill hand grinder is finer." So is
-  "Il est le moins cher." after a sentence that starts with "Il y a". "It is light; the cheapest, however, is the Steel Mill hand grinder" gets through, because "however" starts a
-  new clause for the program.
-- The AI gets the other versions of a product with no reference: "Gloves, size L" with the reference of the size S is not
-  seen, and the card shows the size S.
+- A right sentence with one name in full and the reference of another product at the end is removed when no new part
+  comes between the two ("The French press 350 ml also exists in 1 L [P2]"), when the short name has no word of its own,
+  or when its part denies ("the Quiet One is not [P2]"). A denial after the first new part is enough, even in an earlier
+  part than the short name: "is small, but does not work on induction, so take the 6 cups one [P2]". So is one that
+  starts with the reference of another product ("[P1] is smaller than the Steel Mill hand grinder"), and one whose short
+  name is the title of another product: "The steel French press 1 L" for "Insulated steel French press 1 L", when the
+  shop also sells a "French press 1 L".
+- A right sentence on the cheapest product is removed when it names another one in full before it says so ("The Steel
+  Mill hand grinder is finer, but the cheapest is the Blade Runner [P1]"), or a longer name with no "but" or like word
+  before it ("and", "while", "so", a comma): "It is the cheapest, and the Steel Mill hand grinder is finer." So is "Il
+  est le moins cher." after a sentence that starts with "Il y a". "It is light; the cheapest, however, is the Steel Mill
+  hand grinder" gets through, because "however" starts a new clause for the program.
+- The AI gets the other versions of a product with no reference: "Gloves, size L" with the reference of the size S is
+  not seen, and the card shows the size S.
 
 If nothing is left, the customer reads "Here is what I found" above the products or the lines of your text. With
 nothing to show, the customer reads "I found no answer in the catalogue". When your text has no line on the subject, the
@@ -290,8 +292,8 @@ calls its tool. This is not perfect:
   today" if the catalogue also says 250 g.
 - Discounts, free things and price comparisons are recognised in English and French, for the usual wordings. "It
   comes with a gift", "a bigger investment" or "it won't break the bank" get through.
-- The program does not always know what the amount of the customer is for. "Is it 10 € cheaper elsewhere?" and "Can I pay
-  with a gift card of 50 €?" get the real price beside that amount too.
+- The program does not always know what the amount of the customer is for. "Is it 10 € cheaper elsewhere?" and "Can I
+  pay with a gift card of 50 €?" get the real price beside that amount too.
 - A false "Yes." gets through when the customer asks "Is the drill still 10?" without a currency, and the AI has just
   read a product with this number, such as "Box of 10 bits": this 10 can be a size. The cards show the real prices.
 - An amount written in a name or a description without a currency ("Launch offer 149 instead of 199") is seen by the AI.
@@ -377,6 +379,7 @@ box. In reading order:
 | [`clauses.py`](../priceblind/clauses.py) | knows where the next clause of a sentence starts, and the words that deny |
 | [`names.py`](../priceblind/names.py) | compares the name of a product with a reference |
 | [`advice.py`](../priceblind/advice.py) | asks the model if an answer gives safety advice |
+| [`barcode.py`](../priceblind/barcode.py) | knows the form of a barcode, and finds those of your catalogue in a text |
 | [`shop.py`](../priceblind/shop.py) | settings, and everything the program writes itself |
 | [`llm.py`](../priceblind/llm.py) | the only file that talks to a model |
 | [`server.py`](../priceblind/server.py), [`web/`](../priceblind/web) | the chat box and the demo page |

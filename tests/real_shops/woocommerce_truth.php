@@ -54,6 +54,7 @@ foreach ($ids as $id) {
         'price_is_from' => $from,
         'availability' => ['instock' => 'in_stock', 'onbackorder' => 'backorder', 'outofstock' => 'out_of_stock'][$p->get_stock_status()],
         'reference' => (string) $p->get_sku(),
+        'gtin' => (string) $p->get_global_unique_id(),
         'image' => $file ? 'wp-content/uploads/' . $file : '',
         'type' => $p->get_type(),
     ];

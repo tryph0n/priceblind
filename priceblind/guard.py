@@ -6,13 +6,14 @@ Coming back: each sentence is checked, and removed when it says something the pr
 
 import re
 import unicodedata
-from collections.abc import Set
+from collections.abc import Container, Set
 from decimal import Decimal
 
 from priceblind.addresses import unknown_in
+from priceblind.barcode import hide_but_barcodes, without_barcodes
 from priceblind.clauses import NEGATION, NEXT_CLAUSE
 from priceblind.names import CITED, Names
-from priceblind.visible import MISLEADING, as_written, visible
+from priceblind.visible import MISLEADING, SPACE, as_written, visible
 
 
 def any_of(*phrases: str) -> re.Pattern[str]:
@@ -20,7 +21,6 @@ def any_of(*phrases: str) -> re.Pattern[str]:
     return re.compile(r"(?<![\w-])(?:" + "|".join(phrases) + r")(?!\w)", re.IGNORECASE)
 
 
-SPACE = r"[^\S\n]"  # of any kind: a price is written with spaces that never break a line
 NUMBER = rf"\d+(?:(?:[.,]|{SPACE})\d+)*"
 CURRENCY = (
     r"(?:€|\$|£|(?<![^\W\d])"
@@ -44,6 +44,8 @@ BIG_NUMBER = (
 # "149 €", "€149", "149-199 €", "149,- €"
 WITH_CURRENCY = rf"{CURRENCY}\s*{NUMBER}|(?:{NUMBER}(?:-|–| to | and | à | et ))?{NUMBER}(?:[.,][-–—]+)?\s*{CURRENCY}"
 AMOUNT = re.compile(rf"{WITH_CURRENCY}|{COST}\s*{NUMBER}", re.IGNORECASE)  # and "costs 149"
+# "4006381333931 149 €": the whole is hidden, as a card would be, and the customer gave a price all the same.
+HIDDEN_AMOUNT = re.compile(rf"\[number hidden\]\s*{CURRENCY}|{CURRENCY}\s*\[number hidden\]", re.IGNORECASE)
 # To judge a sentence of the AI: "two hundred euros", "it costs ninety-nine", "around sixty, I think"
 MONEY = re.compile(
     rf"\[price|{CURRENCY}"
@@ -362,10 +364,16 @@ PERSONAL = [
 ]
 
 
-def hide_personal(text: str) -> str:
-    for pattern, label in PERSONAL:
+def hide_personal(text: str, barcodes: Container[str] = frozenset()) -> str:
+    """Blank out e-mails, bank accounts, cards and phone numbers.
+
+    barcodes: `Catalog.barcodes`, the normal forms (`barcode.normal_form`) of the `gtin` of the products. A number
+    passes only when it is one of these, and not a part of a longer number (`barcode.find_barcodes`): an e-mail and
+    an IBAN are hidden before, so a barcode never shields a part of them. Without a catalogue, no number passes.
+    """
+    for pattern, label in PERSONAL[:2]:
         text = pattern.sub(label, text)
-    return text
+    return hide_but_barcodes(text, barcodes, PERSONAL[2:])
 
 
 def hide_amounts(text: str, *known_prices: Decimal | None) -> str:
@@ -550,6 +558,7 @@ class Guard:
     readable    where an address of the answer may come from: the settings that a customer reads (`Shop.readable`) and
                 the titles of the products that the AI got and of their versions
     titles      the title of each product that the AI got: {"P1": "Old drill"}
+    barcodes    the normal form of the barcode of each product that the AI got and that has one
     """
 
     def __init__(
@@ -566,6 +575,7 @@ class Guard:
         answered: set[str],
         readable: str,
         titles: dict[str, str],
+        barcodes: dict[str, str],
     ) -> None:
         shop_text = visible(shop_text)
         self.references, self.ranked, self.affordable, self.all_affordable = (
@@ -579,16 +589,19 @@ class Guard:
         self.asked, self.goes_on, self.answered = asked, goes_on, answered
         self.given = f"{shop_text} {given}"
         self.readable = visible(readable)
-        self.names = Names(titles)
+        self.names, self.barcodes = Names(titles), barcodes
         self.given_words = f" {plain(self.given)} "
         self.known_numbers = numbers(self.without_references(self.given))
         self.known_percentages = percentages(self.given)
         questions = [" ".join(question.split()) for question in questions]  # the spaces of any kind
         last = questions[-1]
-        # "Is it 99 €?" or "still 99?", but not "3 drills" or "we are 6".
-        others = {n for n in numbers(MEASURE.sub("", self.without_references(last))) if n >= 10 or n % 1}
+        # "Is it 99 €?" or "still 99?", but not "3 drills", "we are 6" or the barcode of a product.
+        figures = without_barcodes(self.without_references(last), set(barcodes.values()))
+        others = {n for n in numbers(MEASURE.sub("", figures)) if n >= 10 or n % 1}
         # When every product found was checked against a budget, the amount was that budget.
-        self.price_to_confirm = not all_affordable and (AMOUNT.search(last) or others - self.known_numbers)
+        self.price_to_confirm = not all_affordable and (
+            AMOUNT.search(last) or HIDDEN_AMOUNT.search(last) or others - self.known_numbers
+        )
         self.customer_measures = {measure.lower() for measure in MEASURE.findall(hide_amounts("\n".join(questions)))}
 
     def without_references(self, text: str) -> str:
@@ -633,7 +646,9 @@ class Guard:
             return None
         if MONEY.search(sentence):
             return "amount of money"
-        return self.wrong_figure(sentence) or self.wrong_claim(sentence, about, ranked)
+        # A barcode has a source only for its own product.
+        own = {code for reference, code in self.barcodes.items() if not about or reference in about}
+        return self.wrong_figure(without_barcodes(sentence, own)) or self.wrong_claim(sentence, about, ranked)
 
     def wrong_figure(self, sentence: str) -> str | None:
         if not percentages(sentence) <= self.known_percentages:

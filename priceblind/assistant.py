@@ -264,7 +264,8 @@ class Conversation:
     def _answer(self, question: str, product: str) -> dict[str, Any]:
         started, turn = time.time(), Turn(llm.deadline(self.shop.model))
         question = visible(question)
-        self.questions.append(hide_personal(question))
+        self.shop.catalog.refresh()
+        self.questions.append(hide_personal(question, self.shop.catalog.barcodes))
         self.add({"role": "user", "content": hide_told(self.questions[-1], self.told)})
         self.look_up_page(product, turn)
         self.look_up_named_products(question, turn)
@@ -296,15 +297,26 @@ class Conversation:
         return message
 
     def look_up_named_products(self, question: str, turn: Turn) -> None:
-        """Save the AI a search when the customer names a product."""
-        named = self.shop.catalog.named_in(question)
+        """Save the AI a search when the customer names a product or gives its barcode.
+
+        A barcode is read in the question as the AI gets it: the end of a hidden phone number finds no product.
+        """
+        catalog = self.shop.catalog
+        by_barcode = {product.id: product for product in catalog.with_barcode(self.questions[-1])}
+        named = list({**by_barcode, **{product.id: product for product in catalog.named_in(question)}}.values())[:3]
         if not named:
             return
         turn.products += named
         turn.is_named = True
-        facts = " ".join([NAMED, *self.nothing_was_excluded()])
+        by_name = [NAMED] if any(product.id not in by_barcode for product in named) else []
+        with_barcode = self.have_the_barcode([product for product in named if product.id in by_barcode])
+        facts = " ".join([*with_barcode, *by_name, *self.nothing_was_excluded()])
         result = {"facts": facts, "products": self.for_ai(named, 300)}
         self.add_look_up(LOOK_UP, "search_products", {"words": title_for_ai(named[0])}, result)
+
+    def have_the_barcode(self, products: list[Product]) -> list[str]:
+        """The fact for the products found by a barcode: `NAMED` is false for them."""
+        return [f"Found by barcode: {', '.join(map(self.name, products))}."] if products else []
 
     def look_up_page(self, product_id: str, turn: Turn) -> None:
         """Tell the AI which product the customer has before his eyes, at each question: he can change page.
@@ -369,6 +381,8 @@ class Conversation:
         in_stock: bool = False,
         order: str = "best_match",
     ) -> dict[str, Any]:
+        if by_barcode := self.shop.catalog.with_barcode(words):
+            return self.found_by_barcode(turn, words, by_barcode[:RESULTS], bool(category or max_price or in_stock))
         asked = Search(words, category, float(max_price) if max_price else None, in_stock, order)
         found, exact, asked.order = self.find_products(asked)
         turn.searches.append({"words": words or category, "found": len(found) if exact else 0})
@@ -395,6 +409,15 @@ class Conversation:
             facts += self.check_budget(turn, asked, shown)
             facts += self.name_the_first(turn, asked, found) if exact else []
         return {"facts": " ".join(facts), "products": self.for_ai(shown, 300)}
+
+    def found_by_barcode(self, turn: Turn, words: str, found: list[Product], has_limits: bool) -> dict[str, Any]:
+        """The barcode says which product it is, so the other limits of the search leave none out."""
+        turn.searches.append({"words": words, "found": len(found)})
+        turn.products += found
+        facts = self.have_the_barcode(found)
+        if has_limits:
+            facts.append("The category, the budget and the stock that you asked for were not checked.")
+        return {"facts": " ".join(facts), "products": self.for_ai(found, 300)}
 
     def nothing_was_excluded(self, words: str = "") -> list[str]:
         """The fact for "chocolate without nuts", in the question or in the words of the search.
@@ -615,6 +638,11 @@ class Conversation:
             self.answered(),
             self.readable(),
             {reference: title_for_ai(catalog[i]) for reference, i in self.references.items() if i in catalog},
+            {
+                reference: catalog[i].gtin
+                for reference, i in self.references.items()
+                if i in catalog and catalog[i].gtin
+            },
         ).check(text)
         if turn.contact:  # "How do I reach you?" after a question on delivery does not ask for the carriers again
             self.asked = named

@@ -84,11 +84,11 @@ A clean test does not prove that there is no danger: with 20 questions about saf
 
 - The [British consumer
   authority](https://www.gov.uk/government/publications/complying-with-consumer-law-when-using-ai-agents/complying-with-consumer-law-when-using-ai-agents):
-  *"you are responsible for what an AI agent does in the same way you are responsible for what an employee
-  does"*.
-- A [German court](https://www.verbraucherzentrale.nrw/media/34043/download?file=OLG%20Hamm%20vom%2012.05.2026%20I-4%20UKl%203_25.pdf)
-  (OLG Hamm, 12 May 2026, I-4 UKl 3/25) held a company responsible for what its chatbot said (judgment in
-  German). The case was about false medical titles, not prices.
+  *"you are responsible for what an AI agent does in the same way you are responsible for what an employee does"*.
+- A [German
+  court](https://www.verbraucherzentrale.nrw/media/34043/download?file=OLG%20Hamm%20vom%2012.05.2026%20I-4%20UKl%203_25.pdf)
+  (OLG Hamm, 12 May 2026, I-4 UKl 3/25) held a company responsible for what its chatbot said (judgment in German). The
+  case was about false medical titles, not prices.
 - [European law](https://publications.europa.eu/resource/celex/32005L0029) (Directive 2005/29/EC, article 6):
   false information on a price or on the customer's rights is misleading when it is likely to change what the
   customer decides.

@@ -7,6 +7,8 @@ written: some emoji are several signs joined by such a character, and would fall
 import re
 from collections.abc import Callable
 
+SPACE = r"[^\S\n]"  # of any kind: a price is written with spaces that never break a line
+
 # The characters that show nothing: Default_Ignorable_Code_Point of Unicode 18.0, which Python does not give
 # (https://www.unicode.org/Public/18.0.0/ucd/DerivedCoreProperties.txt).
 INVISIBLE = (

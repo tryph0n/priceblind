@@ -58,15 +58,16 @@ they can hold a false price or unsafe advice. Ask one question at a time in a co
 messages.
 
 The limits (questions per day, length, number of conversations) and the hour after which a conversation is
-forgotten belong to `serve`: here, they are yours to add. So are the sentences that say it is an AI and ask for no sensitive data: show
-`shop.labels["notice"]` before the first question.
+forgotten belong to `serve`: here, they are yours to add. So are the sentences that say it is an AI and ask for no
+sensitive data: show `shop.labels["notice"]` before the first question.
 
 On the page of a product, give its `id` or its `item_group_id` too:
 `conversation.ask("Is this one quiet?", product="42")`.
 
 The `id` of a product in the answer is the one of your catalogue. If you already have a product card in your templates,
 use the `id` and draw your own card: the price then comes straight from your shop, with no delay at all.
-`answer["text"]` can also hold the price of the product, from the catalogue file: when this file is late, the two differ.
+`answer["text"]` can also hold the price of the product, from the catalogue file: when this file is late, the two
+differ.
 
 `note` and `compared_with` go together: *Cheapest of the 3 products compared*, then *Compared with: “Corded drill”,
 “Cordless drill 18V”*. Both are empty for a product that is not the first of a price ranking. If you draw your own card,
