@@ -45,6 +45,10 @@ for line in lines_to_show(conversation, "Which grinder for espresso?"):
 **Show every part of the answer.** The AI states no delivery cost, no total and no rule of your shop: a customer who
 reads only `text` misses them.
 
+**The lines of the program are in the language of the question**, English or French, and `answer["language"]` gives it:
+"en" or "fr". Your own words stay as you wrote them. Take the headings from `answer["headings"]`: `shop.labels` keeps
+the language of the shop.
+
 **`ask` raises an error when the model does not answer:** a `TimeoutError` after the `timeout` of `[model]`, or another
 one when the provider refuses or sends a broken answer. Catch them all, as above: the customer then reads a sentence and
 how to reach you. Log the type of the error and not its text, which can hold words of the provider. The failed question

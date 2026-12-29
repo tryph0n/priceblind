@@ -17,7 +17,8 @@ This copy holds the settings of the demo shop. Go through all of it before you s
 
 - `name`, `catalog`, `price_example`, `delivers_to`, `info`: yours.
 - `contact`: off in the demo. Turn it on, with your own phone, address or link.
-- `language`: `"en"` or `"fr"`, for the words that the program writes itself.
+- `language`: `"en"` or `"fr"`, the language of your shop. The program writes the words of the box in it. In an
+  answer, [its lines follow the question](how-it-works.md#the-language-of-the-answer).
 - `[[delivery]]`: customers see these costs as they are. Replace the three blocks of the demo, or delete them.
 - `max_age_hours`: off in the demo. [Turn it on](#keep-it-fresh).
 
@@ -81,9 +82,10 @@ but most false promises and price comparisons get through.
 Under each answer on delivery, the customer reads all your `[[delivery]]` options, with the `postcodes` of those
 that have some. The program does not ask for a country, and shows them all to everybody. Say where you deliver in
 `delivers_to`, for example "mainland France" or "France, Belgium and Luxembourg": the list then has the heading
-"Delivery (mainland France)". Without it, the heading is "Delivery (abroad: ask the shop first)". Without any
-`[[delivery]]`, there is no list and no heading, and `check` warns you that `delivers_to` is never shown. If an
-option is for one country only, name the country in `carrier` ("Post, Belgium").
+"Delivery (mainland France)", or "Livraison (mainland France)" after a question in French. Without it, the heading is
+"Delivery (abroad: ask the shop first)". Without any `[[delivery]]`, there is no list and no heading, and `check` warns
+you that `delivers_to` is never shown. If an option is for one country only, name the country in `carrier` ("Post,
+Belgium").
 
 The notice at the top of the box starts with two sentences: "You are talking to an AI." and "Do not write sensitive
 data, such as your health." The program writes them, and no setting removes them: the words of a customer go to the
@@ -898,7 +900,7 @@ the right names. Write the settings without a section first, above `[model]` and
 | `name` | the program stops | The name of your shop, for the AI and above your own lines in the chat box |
 | `catalog` | the program stops | Your product file: `.csv`, `.tsv`, `.txt` or `.xml`. The path starts at the folder of `shop.toml` |
 | `price_example` | the program stops | The price 1234.56 as your site writes it, VAT included: `"1 234,56 €"` |
-| `language` | `"en"` | The language of the words that the program writes itself: `"en"` or `"fr"` |
+| `language` | `"en"` | The language of your shop, `"en"` or `"fr"`: that of the box, and of an answer when the question is not clearly in one of the two |
 | `info` | no rules | Your rules, one on each line. The AI reads them, and your customers read them word for word |
 | `contact` | no line | How to reach you, in one line. Your customers read it, the AI does not |
 | `delivers_to` | "abroad: ask the shop first" | Where you deliver: the heading of your delivery options |

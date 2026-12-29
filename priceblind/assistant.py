@@ -41,6 +41,7 @@ from priceblind.guard import (
     subjects,
     written_sentences,
 )
+from priceblind.language import language_of
 from priceblind.names import CITED
 from priceblind.shop import Shop
 from priceblind.visible import remove, visible
@@ -225,6 +226,7 @@ class Conversation:
 
     def __init__(self, shop: Shop, ask: Model = llm.ask) -> None:
         self.shop, self.ask_model = shop, ask
+        self.writer = shop  # the same shop in the language of the question: it writes all that the customer reads
         self.tools = [*TOOLS, GET_CONTACT] if shop.contact else TOOLS
         self.references: dict[str, str] = {}  # "P1" -> product id
         self.pages: dict[str, dict[str, Any]] = {}  # product id -> all that the AI read of it for a page
@@ -260,13 +262,13 @@ class Conversation:
                 as none: the catalogue can be older than the page.
         """
         before, asked = len(self.messages), len(self.questions)
-        references, pages = dict(self.references), dict(self.pages)
+        references, pages, writer = dict(self.references), dict(self.pages), self.writer
         self.checked, self.safety_check = [], []
         try:
             return self._answer(question, product)
         except Exception:  # forget this question only: the customer can ask it again and go on
             del self.messages[before:], self.questions[asked:]
-            self.references, self.pages = references, pages
+            self.references, self.pages, self.writer = references, pages, writer
             raise
 
     def _answer(self, question: str, product: str) -> dict[str, Any]:
@@ -277,6 +279,7 @@ class Conversation:
         self.add({"role": "user", "content": hide_told(self.questions[-1], self.told)})
         self.look_up_page(product, turn)
         self.look_up_named_products(question, turn)
+        self.choose_language(turn)
         text = ""
         for _ in range(MAX_STEPS):
             message = self.call_model(self.messages, self.tools, turn)
@@ -296,6 +299,15 @@ class Conversation:
         answer = self.finish(text, turn)
         self.write_log(answer, turn, time.time() - started)
         return answer
+
+    def choose_language(self, turn: Turn) -> None:
+        """Write in the language of the question or, when it is not clear, go on in the one of the question before.
+
+        Before the first search of the AI, which writes the label of a ranking.
+        """
+        language = language_of(self.questions[-1], " ".join(product.title for product in turn.products))
+        if language:
+            self.writer = self.shop.speaking(language)
 
     def call_model(self, messages: list[Message], tools: list[dict[str, Any]], turn: Turn) -> Message:
         """One call, in the time that the others left. Its tokens count for this question."""
@@ -512,8 +524,8 @@ class Conversation:
         first, others = products[0].id, products[1:]
         turn.order[first] = asked.order
         if others:
-            turn.compared[first] = self.shop.compared_with(others)
-            turn.ranked[first] = self.shop.ranking_label(asked.order, len(products), asked.max_price, in_stock)
+            turn.compared[first] = self.writer.compared_with(others)
+            turn.ranked[first] = self.writer.ranking_label(asked.order, len(products), asked.max_price, in_stock)
 
     def name(self, product: Product) -> str:
         return f"{title_for_ai(product)} [{self.reference(product)}]"
@@ -570,6 +582,7 @@ class Conversation:
 
     def delivery(self, turn: Turn) -> list[dict[str, Any]] | str:
         turn.delivery = True
+        # In the language of the shop, like its rules: the filter compares the words of the AI with this result.
         return [
             {"carrier": o["carrier"], "days": self.shop.delay(o["days"])} for o in self.shop.delivery
         ] or "no delivery information, contact the shop"
@@ -698,10 +711,10 @@ class Conversation:
         something_shown = bool(info or delivery or other_is_shown)
         on_safety = ""
         if advice_is_possible:
-            on_safety = self.shop.labels["safety_of_page"] if only_page else self.no_advice(shown, cited)
+            on_safety = self.writer.labels["safety_of_page"] if only_page else self.no_advice(shown, cited)
         elif only_page:  # the question can be on anything: "Is it blue?"
             is_found = something_shown or not turn.searches
-            on_safety = f"{self.shop.labels['found' if is_found else 'nothing']} {self.shop.labels['text_of_page']}"
+            on_safety = f"{self.writer.labels['found' if is_found else 'nothing']} {self.writer.labels['text_of_page']}"
         something_left = bool(text or info or delivery or price or on_safety)
         own_answers = self.own_answers(checked, named, something_left)
         text = "\n".join(filter(None, [text, *own_answers, on_safety]))
@@ -712,20 +725,21 @@ class Conversation:
         return {
             # The price after the AI, which often says "I cannot confirm a price, it is shown below".
             "text": "\n".join(filter(None, [self.without_references(text), price]))
-            or self.shop.labels["found" if something_shown else "nothing"],
+            or self.writer.labels["found" if something_shown else "nothing"],
             "products": cards,
             "delivery": [
                 {
-                    "carrier": self.shop.carrier_label(option),
+                    "carrier": self.writer.carrier_label(option),
                     "cost": self.shop.write_price(option["cost"]),
-                    "days": self.shop.delay(option["days"]),
+                    "days": self.writer.delay(option["days"]),
                 }
                 for option in delivery
             ],
             "total": total,
             "info": info,
             "contact": contact if needs_contact else "",
-            "headings": self.shop.headings,
+            "headings": self.writer.headings,
+            "language": self.writer.language,  # of all but the words of the merchant
         }
 
     def check_safety(self, kept: list[str], turn: Turn) -> str | None:
@@ -762,10 +776,10 @@ class Conversation:
     def no_advice(self, shown: list[Product], cited: list[str]) -> str:
         """The sentence in place of the words of the AI. It never says that there is no danger, nor what to do."""
         if any(product.safety_texts for product in shown):
-            return self.shop.labels["safety_is_below"]
+            return self.writer.labels["safety_is_below"]
         # The first products found are not always those that the customer speaks of: then nothing is said on them.
         about_these = any(product.id in cited for product in shown)
-        return self.shop.labels["no_safety_text" if about_these else "no_advice"]
+        return self.writer.labels["no_safety_text" if about_these else "no_advice"]
 
     def readable(self) -> str:
         """Where an address of the answer may come from: the settings that a customer reads, the titles of the products
@@ -819,7 +833,7 @@ class Conversation:
 
         kept: the sentences of the AI that the customer reads.
         """
-        if self.shop.labels["no_rule"] in own_answers or self.does_not_know(kept, shown, price):
+        if self.writer.labels["no_rule"] in own_answers or self.does_not_know(kept, shown, price):
             return True
         copied = any(is_written(said, [self.shop.info]) for said in kept)  # a rule that the AI wrote word for word
         if something_shown or copied:
@@ -871,9 +885,9 @@ class Conversation:
         removed = {subject for said, why in checked if why for subject in self.spoken_of(said, why)}
         answered = self.answered()
         if "discount" in (named | removed) - answered:
-            return [self.shop.labels["discount"]]
+            return [self.writer.labels["discount"]]
         if removed & self.asked - answered or (not something_left and removed - answered):
-            return [self.shop.labels["no_rule"]]
+            return [self.writer.labels["no_rule"]]
         return []
 
     def price_answer(self, product: Product, card: dict[str, Any]) -> str:
@@ -885,7 +899,7 @@ class Conversation:
         price = product.price
         if self.asked or price is None or card["price"] != self.shop.write_price(price):
             return ""
-        answer = self.shop.price_answer(product, price, self.questions[-1])
+        answer = self.writer.price_answer(product, price, self.questions[-1])
         if answer:
             self.told.add(price)
         return answer
@@ -898,14 +912,14 @@ class Conversation:
         return {
             "id": product.id,
             "title": product.title,
-            "price": self.shop.price_label(product),
-            "availability": self.shop.labels[product.availability],
-            "versions_in_stock": self.shop.versions_in_stock(product),
+            "price": self.writer.price_label(product),
+            "availability": self.writer.labels[product.availability],
+            "versions_in_stock": self.writer.versions_in_stock(product),
             "link": self.shop.link(product),
             "image": product.image,
             "note": turn.ranked.get(product.id, ""),
             "compared_with": turn.compared.get(product.id, ""),
-            "safety_texts": self.shop.safety_texts(product),
+            "safety_texts": self.writer.safety_texts(product),
         }
 
     def write_log(self, answer: dict[str, Any], turn: Turn, seconds: float) -> None:

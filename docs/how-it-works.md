@@ -272,6 +272,23 @@ calls its tool. This is not perfect:
   and "I cannot confirm that it is quiet." for the price, and the customer gets no line. "I do not know its noise
   level." gives it.
 
+### The language of the answer
+
+The program writes a part of each answer: the stock, "Cheapest of the 3 products compared", the total, the delays, the
+headings. These lines are in the language of the question, English or French. The program counts the usual words of
+each language in the question, without the names of your products: "Is the Moulin des Alpes quiet?" is in English. A
+French word that Italian, Spanish or another close language uses too, such as "le" or "sur", does not count. Nor does
+a word that the other language borrows, such as "the" ("thé" without its accent), "hi-fi" or "sous vide".
+
+When a question does not tell ("OK?", "Quel délai ?", only the name of a product), the answer stays in the language of
+the question before. For a first question, it is `language` in your settings. After a question in another language, the
+AI answers in English. These lines are then in English too, or they keep the language of the question before or of your
+settings.
+
+Your own words are never translated: your rules, `contact`, `delivers_to`, the names of your carriers and products,
+and your safety texts. The form of the prices does not change either. The fixed words of the box (its notice, its
+buttons) and the message when the assistant is not available keep `language`.
+
 ### What is certain and what is not
 
 **Certain, because it does not depend on the AI**

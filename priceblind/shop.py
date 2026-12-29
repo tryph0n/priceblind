@@ -1,5 +1,6 @@
 """A shop: its settings file, its catalogue, and the words the program writes itself."""
 
+import copy
 import itertools
 import os
 import re
@@ -298,16 +299,32 @@ class Shop:
         for option in self.delivery:
             if isinstance(option["days"], str):  # the same text for the customer and for the AI
                 option["days"] = "-".join(map(str, day_numbers(option["days"])))
-        labels = LABELS[self.settings.get("language", "en")]
+        self.language = self.settings.get("language", "en")
+        self.labels = self.labels_in(self.language)
+        self.log = self.settings.get("log") and os.path.join(folder, self.settings["log"])
+        self.catalog = Catalog(os.path.join(folder, self.settings["catalog"]), self.settings["price_example"])
+        self.write_price(0)  # stop now rather than in front of a customer if price_example cannot be used
+
+    def labels_in(self, language: str) -> dict[str, str]:
+        """The words of the program in this language. Those of the merchant inside them stay as he wrote them."""
+        labels = LABELS[language]
         place = self.settings.get("delivers_to", "").strip() or labels["any_place"]
-        self.labels = {
+        return {
             **labels,
             "delivery": labels["delivery"].format(place=place),
             "notice": f"{labels['ai']} {labels['sensitive']} {one_line(self.settings.get('notice', labels['notice']))}",
         }
-        self.log = self.settings.get("log") and os.path.join(folder, self.settings["log"])
-        self.catalog = Catalog(os.path.join(folder, self.settings["catalog"]), self.settings["price_example"])
-        self.write_price(0)  # stop now rather than in front of a customer if price_example cannot be used
+
+    def speaking(self, language: str) -> "Shop":
+        """The same shop, with the same catalogue, whose lines are in this language.
+
+        One shop serves all the conversations at the same time, so its own labels never change for a question.
+        """
+        if language == self.language:
+            return self
+        other = copy.copy(self)
+        other.language, other.labels = language, self.labels_in(language)
+        return other
 
     @property
     def readable(self) -> str:

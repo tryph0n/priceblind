@@ -3,7 +3,7 @@
 
 name = "Tamper & Kettle"
 catalog = "catalog.csv"               # .csv, .tsv, .txt or .xml, next to this file
-language = "en"                       # words written by the program: "en" or "fr"
+language = "en"                       # "en" or "fr": the box, and an answer when the question does not tell
 price_example = "1,234.56 €"          # how a price looks on your site: "1 234,56 €", "€1,234.56"...
 delivers_to = "mainland France"       # shown above your delivery options. Without it: "abroad: ask the shop first"
 

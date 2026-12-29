@@ -235,7 +235,7 @@ def check(arguments: argparse.Namespace) -> None:
         print(f"  {shop.price_label(product):>12}  {product.title}  {product.link}")
     print("\nWhat customers are told about your shop. Correct or delete what is not yours in the settings file:")
     print(f"  name: {shop.name}")
-    print(f"  language: {shop.settings.get('language', 'en')}")
+    print(f"  language: {shop.language}")
     print(f"  notice of the box: {shop.labels['notice']}")
     if shop.delivery:
         print(f"  heading of the delivery list: {shop.labels['delivery']}")
