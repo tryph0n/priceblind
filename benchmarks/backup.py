@@ -259,7 +259,8 @@ def read_notes(data, runs, checked):
             if path.suffix == ".jsonl":
                 name = path.relative_to(data).as_posix()
                 found[name] = checked.attempt(name, read_grades, path, data, screens, parse)
-    for file, parse in ((rounds.NAME, rounds.parse), (final.DRAWN, final.parse_drawn)):
+    lists = [(file, final.parse_hashes) for file in (final.DRAWN, final.LOOKED)]
+    for file, parse in ((rounds.NAME, rounds.parse), *lists):
         if (path := data / replies.PLACE / file).exists():
             name = path.relative_to(data).as_posix()
             found[name] = checked.attempt(name, read_parsed, path, data, parse)

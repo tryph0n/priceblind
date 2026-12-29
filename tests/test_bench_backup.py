@@ -123,10 +123,12 @@ def test_the_replies_of_the_graders_leave_when_they_are_on_the_series_or_on_a_pl
     name = put_replies(folder, *leave, line_of_a_reply("f" * 64, "A screen of a run that stays here"))
     (folder / "graders/spent.json").write_text("{}", encoding="utf-8")
     (folder / "graders/rounds.json").write_text(json.dumps({"sample": None, "rounds": []}), encoding="utf-8")
-    (folder / "graders/drawn.json").write_text(json.dumps([screen]), encoding="utf-8")
+    for name_of_a_list in ("drawn", "second-look"):
+        (folder / f"graders/{name_of_a_list}.json").write_text(json.dumps([screen]), encoding="utf-8")
     files = backup.check(folder, ["morning"])
     assert files[name] == b"".join(leave)
-    assert [one for one in files if one.startswith("graders/")] == [name, "graders/rounds.json", "graders/drawn.json"]
+    whole = ["graders/rounds.json", "graders/drawn.json", "graders/second-look.json"]
+    assert [one for one in files if one.startswith("graders/")] == [name, *whole]
 
 
 def test_a_file_of_drawn_screens_that_holds_anything_else_is_refused(run, refusal, folder):

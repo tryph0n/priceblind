@@ -53,8 +53,9 @@ def name_screen(answer):
 class Showing:
     """One screen in front of the person, and the seconds of reading that it took. A pause hides it and takes none."""
 
-    def __init__(self, head, answer):
-        self.text, self.answer = f"{head}\n\n{wrap(sheet.describe(answer))}\n", answer
+    def __init__(self, head, answer, said=""):
+        """said: what others said of it, only for a person whose first grade is kept."""
+        self.text, self.answer = f"{head}\n\n{wrap(sheet.describe(answer))}\n{wrap(said)}", answer
         self.shown_at, self.seconds, self.waits_cut = now(), 0.0, 0
         self.show()
 
@@ -117,13 +118,16 @@ def ask_grade(answer, showing):
         except ValueError as problem:
             print(f"\nThese marks do not go together: {problem}\nOnce more, from the first mark.\n")
             continue
-        marks = [f"{name} {value}" for name, value in line.items() if value not in ("", "0") or name == "answered"]
-        print(f"\nYour grade: {', '.join(marks)}")
+        print(f"\nYour grade: {say_marks(line)}")
         if not agrees(answer, grade):
             print("LOOK AGAIN: this grade does not agree with what the screen shows")
         if not showing.ask("Enter: keep it for good, and go on   r: type it again", "r", several=True):
             return grade
         print()
+
+
+def say_marks(line):
+    return ", ".join(f"{name} {value}" for name, value in line.items() if value not in ("", "0") or name == "answered")
 
 
 def fill_line(answer, showing):

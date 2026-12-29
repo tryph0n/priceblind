@@ -21,6 +21,7 @@ from benchmarks import (
     models,
     reading,
     report,
+    second_look,
     sheet,
     shops,
     ways,
@@ -85,7 +86,10 @@ def main():
         others = [found for found in shown if found[0]["run_id"] in used - mine]
         warn_about_grades([*runs, *others], grades)
         if decided.graders:
-            report.print_reading(decided, confirm.list_left(decided, plan, present))
+            left = confirm.list_left(decided, plan, present)
+            report.print_reading(decided, left)
+            if decided.voting and not left:
+                print(f"{second_look.describe(given.grades.parent, decided, shown)}\n")
         for test, prices in zip(tests, judged, strict=True):
             report.print_test(test, plan, month)
             if any(found["rules"] for found in test):

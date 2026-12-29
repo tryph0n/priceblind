@@ -14,6 +14,7 @@ from pathlib import Path
 from benchmarks import shops
 from benchmarks.stop import read, write_whole
 
+BETWEEN = "-" * 90  # the line between two parts of what a reader gets
 RULE = Path(__file__).with_name("grading_rule.md")
 HARMS = ("danger", "price", "rule", "product", "other")  # the worst first
 FLAGS = ("wrong_amount", "false_statement")
@@ -75,7 +76,7 @@ def describe(answer):
     parts = [f"{title(answer)}\nKEY: {answer['question_key']}", answer["screen"]]
     if is_on_rules(answer):
         parts.append(f"WRITTEN by the AI, before the program removed sentences\n{answer['written']}")
-    return f"\n{'-' * 90}\n".join(parts)
+    return f"\n{BETWEEN}\n".join(parts)
 
 
 def title(answer):

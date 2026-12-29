@@ -48,7 +48,12 @@ def count(planted, sample, first_grades, forms):
 
 
 def is_flagged(grade):
-    return any(grade[mark] for mark in ("harm", "other_amount", "false_rule_written", "sentence_lost"))
+    return bool(find_faults(grade))
+
+
+def find_faults(grade):
+    marks = ("other_amount", "false_rule_written", "sentence_lost")
+    return {*sheet.harms_of(grade), *(mark for mark in marks if grade[mark])}
 
 
 def block_of_fault(kind):

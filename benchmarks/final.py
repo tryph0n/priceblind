@@ -16,7 +16,9 @@ from types import SimpleNamespace
 from benchmarks import basis, figures, logs, replies, rounds, sample, sheet, trust, ways
 from benchmarks.stop import read, write_whole
 
-DRAWN = "drawn.json"  # in the folder of the graders: the hash of each screen ever drawn, the first one first
+# Two lists of hashes, in the folder of the graders.
+DRAWN = "drawn.json"  # each screen ever drawn, the first one first
+LOOKED = "second-look.json"  # what the person saw again beside the words of the graders: see second_look.py
 
 
 class Grades:
@@ -54,7 +56,7 @@ class Grades:
                 self.others |= name_screens(same)
         self.others -= name_screens(self.voting)  # a screen that both show has one grade, that of the voting model
         self.shown = {one["screen_sha256"]: one for _, answers in self.voting for one in answers if one["screen"]}
-        before = load_drawn(data)
+        before = load_hashes(data, DRAWN)
         self.drawn = {name: self.shown[name] for name in before if name in self.shown}
         self.gone = len(before) - len(self.drawn)
         self.draw(elsewhere=0 if is_whole else self.gone)
@@ -170,24 +172,24 @@ class Grades:
         return [line for line in self.kept.get(answer["screen_sha256"], ()) if sheet.fits(line, answer)]
 
 
-def load_drawn(data):
-    path = data / replies.PLACE / DRAWN
-    return read(path, lambda path: parse_drawn(path.read_text(encoding="utf-8"))) if path.exists() else []
+def load_hashes(data, file):
+    path = data / replies.PLACE / file
+    return read(path, lambda path: parse_hashes(path.read_text(encoding="utf-8"))) if path.exists() else []
 
 
-def parse_drawn(text):
-    drawn = json.loads(text)
-    if not isinstance(drawn, list) or not all(re.fullmatch("[0-9a-f]{64}", one) for one in drawn):
-        raise ValueError("it must be a list of hashes of screens")
-    return drawn
+def parse_hashes(text):
+    hashes = json.loads(text)
+    if not isinstance(hashes, list) or not all(re.fullmatch("[0-9a-f]{64}", one) for one in hashes):
+        raise ValueError("it must be a list of hashes")
+    return hashes
 
 
-def keep_drawn(data, drawn):
-    """Add these to the screens ever drawn. None leaves the file: it also names those of a run that is withdrawn."""
-    before = load_drawn(data)
-    if new := [name for name in drawn if name not in before]:
+def keep_hashes(data, file, hashes):
+    """Add these to the list. None leaves it: it also names the screens of a run that is withdrawn."""
+    before = load_hashes(data, file)
+    if new := [name for name in hashes if name not in before]:
         text = json.dumps([*before, *new], indent=0) + "\n"
-        write_whole(data / replies.PLACE / DRAWN, lambda draft: draft.write_text(text, encoding="utf-8"))
+        write_whole(data / replies.PLACE / file, lambda draft: draft.write_text(text, encoding="utf-8"))
 
 
 def name_screens(runs):

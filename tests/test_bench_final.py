@@ -186,7 +186,7 @@ def draw(tmp_path):
     def write(*said, unflagged=2, faults_open=1, flagged=(), without=(), before=(), **options):
         forms = [(one, [RIGHT, FALSE_PRICE if one["screen"] in flagged else RIGHT]) for one in answers]
         keep_graders(tmp_path, forms, PASSED_ALL)
-        final.keep_drawn(tmp_path, [name * 32 for name in before])
+        final.keep_hashes(tmp_path, final.DRAWN, [name * 32 for name in before])
         rule = PLAN["graders"] | {"unflagged": unflagged, "faults_open": faults_open}
         lines = [
             sheet.sign({"question_key": "", "screen_sha256": name * 32} | grade, "reader-1", "") for name, grade in said

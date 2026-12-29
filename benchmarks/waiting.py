@@ -41,6 +41,19 @@ def read_command():
 
 def load(given):
     """The screens that this person still has to read, by code, in the order in which they read them."""
+    grades, _, left = load_grades(given)
+    if not given.take_the_rest and grades.has_forms_to_ask():
+        raise Stop(
+            "The graders have not read all their screens. Go on with benchmarks.graders, or add --take-the-rest to read"
+            " these screens in their place"
+        )
+    final.keep_hashes(given.data, final.DRAWN, grades.drawn)
+    # Only those that are left: a list that began at a place after 1 would say that the sample is a part of it.
+    return {name: left[name] for name in sorted(left, key=lambda name: hashlib.sha256(name.encode()).hexdigest())}
+
+
+def load_grades(given):
+    """The grades that count, the runs that they are about, and the screens that still wait for the person, by code."""
     plan, _ = basis.load_plan()
     if "graders" not in plan:
         raise Stop(f"{basis.RULES} has no table first_test.graders: it says whose answers the graders read")
@@ -56,15 +69,7 @@ def load(given):
         raise Stop("No list: no run of a voting model is about the shop that the graders read. Put this shop back")
     if left_out := [found for found in grades.voting if found[0]["run_id"] not in named]:
         raise Stop(f"The list needs each run of the voting models: give {', '.join(basis.name_series(left_out))} too")
-    if not given.take_the_rest and grades.has_forms_to_ask():
-        raise Stop(
-            "The graders have not read all their screens. Go on with benchmarks.graders, or add --take-the-rest to read"
-            " these screens in their place"
-        )
-    final.keep_drawn(given.data, grades.drawn)
-    # Only those that are left: a list that began at a place after 1 would say that the sample is a part of it.
-    left = confirm.list_left(grades, plan, present)
-    return {name: left[name] for name in sorted(left, key=lambda name: hashlib.sha256(name.encode()).hexdigest())}
+    return grades, runs, confirm.list_left(grades, plan, present)
 
 
 if __name__ == "__main__":
