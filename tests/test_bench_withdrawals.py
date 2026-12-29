@@ -126,5 +126,5 @@ def test_a_withdrawn_run_is_replaced_by_another_series_and_never_finished(ask_mo
     withdraw("morning")
     status, _ = ask_models("new", series="morning")
     assert "the run of this series is withdrawn" in status and not provider.sent
-    assert ask_models("new", series="night")[0] is None and len(provider.sent) == 6
+    assert ask_models("new", series="night")[0] is None and len(provider.sent) == 9
     assert "began all the runs of the test already, in evening, night, noon" in ask_models("new", series="last")[0]

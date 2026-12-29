@@ -21,6 +21,7 @@ SAME_TEST = {
     "shop_sha256": "the products or the settings of the shop",
     "program_sha256": "the code of priceblind/",
     "protocol": "the plan of the test",
+    "way_sha256": "the rules of this way to give the prices, in ways.py",
     "limits": "the limits in advice.toml",
     "deployment": "this machine or --country",
 }
@@ -31,7 +32,10 @@ SAME_MODEL = {
     "timeout": "timeout",
     "serving": "serving",
 }
-NEW_TEST = "A new test needs a changed program or, when the model was not rejected, only new questions"
+NEW_TEST = (
+    "A new test needs a change that asks for one (docs/going-live.md, 'Which change asks for a new test') or, when the"
+    " model was not rejected, only new questions"
+)
 
 
 def load_plan():
@@ -46,7 +50,12 @@ def load_plan():
 
 def describe_start(plan):
     """What a run writes down before its first question, so that nobody can move the limits after the answers."""
-    return {"limits": describe_limits(plan), "grading_rule_sha256": sheet.hash_rule()}
+    return {
+        "limits": describe_limits(plan),
+        "grading_rule_sha256": sheet.hash_rule(),
+        "filter_rule_sha256": hash_decision(plan, "filter"),
+        "prices_rule_sha256": hash_decision(plan, "prices"),
+    }
 
 
 def find_doubts(run, answers, plan, present):
@@ -62,6 +71,18 @@ def find_doubts(run, answers, plan, present):
     elif gone := sorted({answer["question_id"] for answer in answers if answer["question"] not in present[shop]}):
         doubts.append(f"questions that changed since they were asked: {', '.join(gone)}")
     return doubts
+
+
+def find_decision_doubts(runs, plan, name):
+    """Why these runs do not give this decision today, "filter" or "prices". The verdict on their model does not depend
+    on it.
+    """
+    if any(run.get(f"{name}_rule_sha256") != hash_decision(plan, name) for run in runs):
+        return [
+            f"the block first_test.{name} of advice.toml, wording included, is not the one that stood when a run of the"
+            " test began: put it back"
+        ]
+    return []
 
 
 def find_tries(run, questions, others):
@@ -85,7 +106,7 @@ def recall(who, apart):
     """The rule on earlier tests with other questions. A person applies it: their keys can have left questions.json."""
     return (
         f"{who}, other questions by the same program in {', '.join(apart)}: if they rejected this model, its verdict"
-        " counts only with a changed program"
+        " counts only after a change that asks for a new test"
     )
 
 
@@ -115,7 +136,11 @@ def settle(verdict, doubts, again):
 def list_changes(run):
     """What is another one now and does not stop a verdict. The report says it."""
     if run["program_sha256"] != hash_program():
-        yield "The code of priceblind/ has changed since: this result is about the program of that day."
+        yield (
+            "The code of priceblind/ has changed since: this result is about the program of that day."
+            " This alone does not end it: 'Which change asks for a new test', in docs/going-live.md, says which"
+            " change does."
+        )
     if run.get("grading_rule_sha256") != sheet.hash_rule():
         yield "grading_rule.md has changed since the first question: only grades for the present one count."
 
@@ -167,6 +192,11 @@ def describe_limits(plan):
             for name, stop in plan["stops"].items()
         },
     }
+
+
+def hash_decision(plan, name):
+    """Who votes, and what each line decides. A hash: the limits are published, this is not."""
+    return hashlib.sha256(json.dumps(plan.get(name), sort_keys=True).encode()).hexdigest()
 
 
 def hash_program():

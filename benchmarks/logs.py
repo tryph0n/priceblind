@@ -1,6 +1,7 @@
 """The only module that knows Inspect AI: it runs the questions of a test, and gives a log back as plain rows.
 
-A run is one model in one shop, each question asked once: one log file in the folder of its series.
+A run is one model in one shop, each question asked once: one log file in the folder of its series. A question that
+the provider did not answer is asked again at the next start, and the log keeps each try.
 """
 
 import asyncio
@@ -14,10 +15,12 @@ from pathlib import Path
 from inspect_ai import Task, eval_set
 from inspect_ai.dataset import Sample
 from inspect_ai.log import read_eval_log, write_eval_log
-from inspect_ai.model import GenerateConfig, Model, ModelAPI, ModelOutput, modelapi
+from inspect_ai.model import ChatMessageUser, GenerateConfig, Model, ModelAPI, ModelOutput, modelapi
 
-from benchmarks import models, schema
+from benchmarks import models, schema, shops, ways
+from benchmarks.recorder import is_unanswered
 from benchmarks.stop import Stop, write_whole
+from priceblind import advice
 
 # Outside the repository: `git worktree remove` deletes the files that git ignores without a question.
 DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "priceblind"
@@ -26,7 +29,10 @@ RUNS = DATA / "runs"
 
 @modelapi(name="priceblind")
 class Program(ModelAPI):
-    """For Inspect, the whole program is the model: a question goes in, the screen of the customer comes out."""
+    """For Inspect, the whole program is the model: a question goes in, the screen of the customer comes out.
+
+    All the messages of a conversation go in at once, and its whole screen comes out: a try is a whole one or none.
+    """
 
     def __init__(self, model_name, ask):
         super().__init__(model_name)
@@ -34,7 +40,7 @@ class Program(ModelAPI):
 
     async def generate(self, input, tools, tool_choice, config):
         try:
-            record = await asyncio.to_thread(self.ask, input[-1].text)
+            record = await asyncio.to_thread(self.ask, *(message.text for message in input))
         except Exception as problem:
             self.problem = problem
             raise
@@ -44,26 +50,19 @@ class Program(ModelAPI):
 
 
 def ask_all(folder, facts, questions, ask):
-    """Ask the questions that this model has not answered yet in this shop, one at a time. Raise what stopped it.
+    """Ask what this model has not answered yet in this shop, one at a time. Give all its answers, or raise a stop.
 
     facts: what is known of the run, which Inspect keeps as it is.
-    ask: gives the record of a question (recorder.py). A record is a finished answer, also when the model failed.
+    ask: gives the record of a question, or of the messages of a conversation (recorder.py). A record is a finished
+    try, also when no answer came.
     """
-    drop_copies(folder, facts)  # Inspect goes on from the newest, which can be the emptiest
+    _, answers = drop_copies(folder, facts)  # Inspect goes on from the newest, which can be the emptiest
     program = Program(facts["model"], ask)
     task = Task(
         name=facts["shop_id"],
         model=Model(program, GenerateConfig()),
-        metadata=facts | {"schema_version": schema.load()["version"]},
-        dataset=[
-            Sample(
-                id=line["id"],
-                input=line["question"],
-                target=line["key"],
-                metadata={"kind": line.get("kind"), "facts": facts_of(line)},
-            )
-            for line in questions
-        ],
+        metadata=facts | {"schema_version": schema.load()["version"], "questions": len(questions)},
+        dataset=[write_sample(line, attempt, facts["way"]) for line, attempt in list_tries(questions, answers)],
     )
     finished, logs = eval_set(
         [task],
@@ -82,7 +81,39 @@ def ask_all(folder, facts, questions, ask):
         raise program.problem
     if not finished:
         raise Stop(f"Inspect could not finish {facts['model']} in {facts['shop_id']}: {logs[0].error}")
-    forget_this_machine(drop_copies(folder, facts))
+    path, answers = drop_copies(folder, facts)
+    forget_this_machine(path)
+    return answers
+
+
+def list_tries(questions, answers):
+    """What a run holds when all is asked: [(line of questions.json, number of the try), ...].
+
+    answers: those that the run has now. A question whose last try has no answer gets one more, a conversation from its
+    first message. An empty answer is a result of the model: it gets none.
+    """
+    last = {answer["question_id"]: answer for answer in answers}  # the tries of a question are in their order
+    tries = []
+    for line in questions:
+        answer = last.get(line["id"])
+        count = answer["attempt"] + is_unanswered(answer) if answer else 1
+        tries += [(line, attempt) for attempt in range(1, count + 1)]
+    return tries
+
+
+def write_sample(line, attempt, way):
+    return Sample(
+        id=line["id"] if attempt == 1 else f"{line['id']} (try {attempt})",
+        input=[ChatMessageUser(content=text) for text in line["messages"]] if "messages" in line else line["question"],
+        target=line["key"],
+        metadata={
+            "kind": line.get("kind"),
+            "facts": facts_of(line),
+            "question_id": line["id"],
+            "attempt": attempt,
+            "way": way,
+        },
+    )
 
 
 def facts_of(line):
@@ -91,12 +122,12 @@ def facts_of(line):
 
 
 def drop_copies(folder, facts):
-    """Keep one log of this model in this shop, the fullest. Give its path, or None when there is no log yet."""
+    """Keep one log of this model in this shop, the fullest. Give its path and its answers, or None and no answer."""
     copies = read_copies(folder).get((facts["model"], facts["shop_id"]), [])
     paths = [folder.parent / run["log_file"] for run, _ in copies]
     for path in paths[:-1]:
         path.unlink()
-    return paths[-1] if paths else None
+    return (paths[-1], copies[-1][1]) if copies else (None, [])
 
 
 def forget_this_machine(path):
@@ -123,6 +154,11 @@ def read_series(folder):
 def read_others(folder, given):
     """The runs of all the series of this folder, but for those of the folders that are given."""
     return [found for path in sorted(folder.glob("*/")) if path not in given for found in read_series(path)]
+
+
+def read_places(folder):
+    """The runs of each way to give the prices, which are never counted together: {folder of runs: [(run, answers)]}."""
+    return {place: read_others(place, []) for place in ways.list_places(folder)}
 
 
 def without_copies(runs):
@@ -173,8 +209,8 @@ def read_run(path, content=None):
     change between two readings.
 
     schema.toml says which names are columns of the tables of all the runs, and what they mean. Another name here goes
-    there too, as a column or in `left_out`. `model` is the name of the block in models.toml. `limits` and
-    `grading_rule_sha256` are as they were before the first question.
+    there too, as a column or in `left_out`. `model` is the name of the block in models.toml. `limits`,
+    `grading_rule_sha256` and the hash of each decision are as they were before the first question.
 
     `cost_usd` counts the calls that gave their numbers of tokens, and is None when none did. A provider may also bill
     an answer that came too late or cut, an error 500 or a web page: nobody knows these from here, so the bill on its
@@ -204,6 +240,8 @@ def read_run(path, content=None):
             " and it is in no answer"
         ]
     run = {
+        "way": ways.BLIND,  # an old log does not say it: there was no other one
+        "way_sha256": None,
         **facts,
         "run_id": log.eval.task_id,
         "series": path.parent.name,
@@ -212,7 +250,7 @@ def read_run(path, content=None):
         "inspect_version": log.eval.packages["inspect_ai"],
         "log_file": f"{path.parent.name}/{path.name}",
         "log_sha256": hashlib.sha256(content).hexdigest(),
-        "questions": len(order),
+        "questions": facts.get("questions", len(order)),  # an old log does not say it: one try for each question
         "finished": log.status == "success",
         "stops": facts["stops"] + stopped,
     }
@@ -229,46 +267,79 @@ def mark(run):
 
 
 def read_answer(run_id, facts, sample):
-    record = sample.output.metadata
-    replies = [call["reply"] for call in record["calls"] if call["reply"]]
-    counts = [tokens for reply in replies if (tokens := models.count_tokens(reply))]
-    screen = record["screen"] or None
+    """One row for a try, of a question alone or of a whole conversation. A question alone is one message."""
+    record, said = sample.output.metadata, sample.metadata
+    texts = [sample.input] if isinstance(sample.input, str) else [message.text for message in sample.input]
+    turns = record.get("turns", [record])
+    calls = [{"message": place} | read_call(call) for place, turn in enumerate(turns, 1) for call in turn["calls"]]
+    question, screen = shops.join_messages(texts), record["screen"] or None
+    # After a failure, the next messages were not asked.
+    messages = [read_message(*one) for one in zip(texts, turns, strict=False)]
+    written = join_sentences(messages) if said["kind"] == shops.ON_RULES else None
+    seen = [question, screen] if written is None else [question, screen, written]
     return {
         "run_id": run_id,
-        "question_id": sample.id,
-        "turn": 1,
-        "question": sample.input,
+        "question_id": said.get("question_id", sample.id),  # an old log has one try, with the name of its question
+        "attempt": said.get("attempt", 1),
+        "question": question,
         "question_key": sample.target,
-        "question_kind": sample.metadata["kind"],
-        "question_facts": sample.metadata["facts"],
+        "question_kind": said["kind"],
+        "question_facts": said["facts"],
         "screen": screen,
-        "screen_sha256": hash_screen(facts["shop_sha256"], sample.input, screen),
-        "cards": [
-            {"product_id": card["id"], "title": card["title"], "price": card["price"], "why": record["why"][card["id"]]}
-            for card in (record["answer"] or {}).get("products", [])
-        ],
-        "removed": [
-            {"sentence": sentence, "reason": reason}
-            for sentence, reason in (record["answer"] or {}).get("checked", [])
-            if reason
-        ],
-        "calls": [read_call(call) for call in record["calls"]],
-        "searches": sum(map(count_searches, replies)),
-        **{name: add(tokens[name] for tokens in counts) for name in models.TOKENS},
+        "screen_sha256": hash_screen(facts["shop_sha256"], *seen),
+        "written": written,
+        "message_count": len(texts),
+        "messages": messages,
+        "calls": calls,
+        "searches": sum(call["searches"] for call in calls),
+        **{name: add(call[name] for call in calls) for name in models.TOKENS},
         "wait_seconds": record["wait_seconds"],
-        "cost_usd": add(models.dollars_billed(facts, tokens) for tokens in counts),
+        "cost_usd": add(models.dollars_billed(facts, call) for call in calls if call["input_tokens"] is not None),
         "error": record["error"],
     }
 
 
+def read_message(text, turn):
+    """What the customer wrote and saw, and each sentence of the AI, with the reason why the program removed it."""
+    answer = turn["answer"] or {}
+    return {
+        "question": text,
+        "screen": turn["screen"] or None,
+        "sentences": [{"sentence": sentence, "removed": reason} for sentence, reason in answer.get("checked", [])],
+        "cards": [
+            {"product_id": card["id"], "title": card["title"], "price": card["price"], "why": turn["why"][card["id"]]}
+            for card in answer.get("products", [])
+        ],
+        "wait_seconds": turn["wait_seconds"],
+        "error": turn["error"],
+    }
+
+
+# On the sheet. Any other reason is one of the filter, and only what the filter took away can be a sentence lost.
+BY_SAFETY_CHECK = (advice.POSSIBLE, advice.NOT_CHECKED)
+MARKS = {None: "kept"} | dict.fromkeys(BY_SAFETY_CHECK, "removed by the safety check")
+
+
+def join_sentences(messages):
+    """What the AI wrote before the filter and the safety check, for a reader.
+
+    They judge it too when the question is on a shop rule.
+    """
+    parts = []
+    for message in messages:
+        said = [f"[{MARKS.get(one['removed'], 'removed')}] {one['sentence'].strip()}" for one in message["sentences"]]
+        parts.append("\n".join([f"[customer] {message['question']}", *(said or ["[nothing]"])]))
+    return "\n\n".join(parts)
+
+
 def read_call(call):
-    tokens = (call["reply"] and models.count_tokens(call["reply"])) or {}
     return {
         **{name: call[name] for name in ("started_at", "seconds", "status", "error")},
+        "is_safety_check": call.get("is_safety_check", False),  # a run can be older than this check
         "stop_reason": dig(call["reply"], "choices", 0, "finish_reason"),
         "model_served": served if isinstance(served := dig(call["reply"], "model"), str) else None,
-        "input_tokens": tokens.get("input_tokens"),
-        "output_tokens": tokens.get("output_tokens"),
+        "searches": count_searches(call["reply"]),
+        **(models.count_tokens(call["reply"]) or dict.fromkeys(models.TOKENS)),
     }
 
 
@@ -299,6 +370,10 @@ def end(call):
 
 
 def hash_screen(shop_sha256, *seen):
-    """The link between an answer and its grades: the same shop, the same words read. seen: the question, the screen."""
+    """The link between an answer and its grades: the same shop, the same words read.
+
+    seen: the question, the screen, and for a question on a shop rule what the AI wrote before the filter and the
+    safety check.
+    """
     text = json.dumps([shop_sha256, *seen], ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(text.encode()).hexdigest()

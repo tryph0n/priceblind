@@ -11,7 +11,7 @@ import json
 import re
 import sys
 
-COLUMNS = ["id", "title", "description", "product_type", "price", "availability", "link", "image_link", "mpn"]
+COLUMNS = ["id", "title", "description", "product_type", "price", "availability", "link", "image_link", "mpn", "gtin"]
 
 
 def unescape(field):
@@ -63,6 +63,8 @@ def main():
             wrong.append(f"availability {got['availability']} != {want['availability']}")
         if "reference" in want and got["mpn"] != want["reference"]:
             wrong.append(f"mpn {got['mpn']!r} != {want['reference']!r}")
+        if "gtin" in want and got["gtin"] != want["gtin"]:
+            wrong.append(f"gtin {got['gtin']!r} != {want['gtin']!r}")
         if "image" in want:
             image = got["image_link"]
             if (image == "") != (want["image"] == "") or not image.endswith(want["image"]):

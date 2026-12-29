@@ -24,9 +24,6 @@ def titles(result):
     return [product.title for product in result[0]]
 
 
-# --- Reading ---
-
-
 def test_google_xml_feed(tmp_path):
     [product] = products(
         write(
@@ -220,7 +217,7 @@ def test_a_product_with_several_prices(tmp_path, shop):
     assert shop.price_label(product) == "From 12,50\u00a0€"
     shop.catalog.products[product.id] = product
     conversation = Conversation(shop, None)
-    assert "no single public price" in conversation.add_up(Turn(), conversation.reference(product))
+    assert "no single public price" in conversation.add_up(Turn(end=0), conversation.reference(product))
 
 
 @pytest.mark.parametrize(
@@ -349,6 +346,12 @@ def test_a_few_bad_lines_are_left_out_and_reported(tmp_path, bad_line):
     assert len(kept) == 20 and len(problems) == 1
 
 
+def test_a_title_that_shows_nothing_is_refused_as_a_missing_one(tmp_path):
+    good = [f"{i},Cup {i},10" for i in range(20)]
+    _, problems, _ = load(write(tmp_path, "a.csv", "\n".join(["id,title,price", *good, "20,<b>\u200b</b>,5", ""])))
+    assert problems == ["product 21 (20): 'id' and 'title' are required"]
+
+
 def test_a_cut_line_is_left_out_also_when_its_safety_text_is_missing(tmp_path):
     good = [f"{i},Cup {i},Hot," for i in range(20)]
     kept, problems, _ = load(
@@ -379,7 +382,7 @@ def test_an_interrupted_export_is_refused(tmp_path, name, separator):
         ("a.xml", "<products><product><id>1</id></product></products>", "a.xml: no product found.* <item> or <entry>"),
         (
             "a.csv",
-            'id\ttitle\tprice\n5\t"Retro mug\t12.00\n6\tMonitor 19"\t189.00\n',
+            'id\ttitle\tprice\n5\t"Retro mug\t12\n6\tMonitor 19"\t189\n',
             "a.csv: a tab inside a value, a quote may be missing",
         ),
         ("a.csv", 'id,title\n1,Cup\n2,"Mug\n3,Pot\n4,"Pan"\n', "a.csv, line 3: .* a quote is written twice"),
@@ -400,6 +403,63 @@ def test_an_interrupted_export_is_refused(tmp_path, name, separator):
 def test_a_file_that_cannot_be_trusted_is_refused_with_the_reason(tmp_path, name, text, message):
     with pytest.raises(ValueError, match=message):
         load(write(tmp_path, name, text))
+
+
+@pytest.mark.parametrize(
+    "header, lines, column",
+    [
+        (
+            "id,title,price,description,cost",
+            ['1,Pan,10.00,"Nice, pan,7.77', '2,Pot,20.00,Lid 12",8.88'],
+            "description",
+        ),
+        (
+            "id,title,price,consumer_notice,cost",
+            ['1,Pan,10 EUR,"prop65:Do not use,7.77', '2,Pot,20 EUR,Lid 12",8.88'],
+            "consumer_notice",
+        ),
+        (
+            "id,title,price,consumer_notice,cost",
+            ['1,Pan,10.5,"hazard:""Do not use"",7.77', '2,Pot,20.5,Lid 12",8.88'],
+            "consumer_notice",
+        ),
+        (
+            "id;title;description;cost;sale price",
+            ['1;Pan;"Nice pan;7;1 299,00', "2;Cup;Small;8;1 399,00", '3;Pot;Lid 12";9;'],
+            "description",
+        ),
+        ("id,title,availability,description", ['1,Pan,In stock,"Nice pan', '2,Pot,In stock,Lid 12"'], "description"),
+        ("id,title,description,link", ['1,Pan,"Nice pan,https://a.example/1', '2,Pot,Lid 12",'], "description"),
+    ],
+    ids=["description", "safety text", "unknown safety type", "price after the text", "stock", "address"],
+)
+def test_a_lost_closing_quote_that_joins_two_products_is_refused(tmp_path, header, lines, column):
+    path = write(tmp_path, "a.csv", "\n".join([header, *lines, ""]))
+    with pytest.raises(
+        ValueError, match=f"a.csv, line 2: the value of '{column}' seems to hold the start of another product"
+    ):
+        load(path)
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "Steel, light.\nLid of 12 cm, glass.",
+        "Size,S,M,L\nChest,90,95,100",
+        "From 10.00 to 20.00, as you like\nBox, lid, 12.50, bag, spoon",
+        "Ref,Size,Price\n7,30 cm,12.50,new\n",
+    ],
+    ids=[
+        "words",
+        "a table with as many commas as the columns",
+        "a price with other commas",
+        "a table of prices with a line break at its end",
+    ],
+)
+def test_a_description_of_several_lines_is_kept_whole(tmp_path, description):
+    text = f'id,title,price,description,cost\n1,Pan,10.00,"{description}",7.77\n2,Pot,20.00,Lid,8.88\n'
+    pan, pot = products(write(tmp_path, "a.csv", text))
+    assert (pan.description, pot.title) == (" ".join(description.split()), "Pot")
 
 
 @pytest.mark.parametrize(
@@ -581,6 +641,12 @@ def test_a_file_that_lost_safety_texts_is_logged_with_both_counts(tmp_path, capl
     assert "1 product(s) with a safety text, the previous file had 2" in caplog.text
 
 
+def test_a_gtin_that_is_no_barcode_is_logged_with_the_first_value(tmp_path, caplog):
+    rows = "1,Cup,4006381333931\n2,Mug,\n3,Pan,3.01762E+12\n4,Pot,4006381333932\n"
+    Catalog(write(tmp_path, "a.csv", "id,title,gtin\n" + rows))
+    assert "2 product(s) with a gtin that is no barcode, so it is ignored (first: 3, '3.01762E+12')" in caplog.text
+
+
 def test_each_cause_of_left_out_lines_is_logged_with_its_count(tmp_path, caplog):
     good = [f"{i},Cup {i},10" for i in range(100)]
     bad = ["200,Mug,oops", "SKU(1),Mug,nope", "202,Mug", "1,Cup again,10"]
@@ -633,9 +699,6 @@ def test_a_new_file_does_not_block_the_searches(tmp_path, monkeypatch):
     finish.set()
     first.join()
     assert titles(shop_catalog.search("mug")) == ["Mug"]
-
-
-# --- Searching ---
 
 
 def test_the_cheapest_drill_is_not_a_box_of_bits(shop):
@@ -698,6 +761,29 @@ def test_the_category_counts_even_when_some_words_are_unknown(shop):
     assert [p.category for p in result] == ["Drills"] * 3 and not exact
 
 
+@pytest.mark.parametrize(
+    "given, found",
+    [("2", "2"), ("g", "3"), ("sold out", "4"), ("6", "6"), ("7", None), ("", None)],
+    ids=[
+        "an id",
+        "a group: a version that can be bought",
+        "a group that is sold out",
+        "an id that is also a group",
+        "unknown",
+        "empty",
+    ],
+)
+def test_the_product_of_a_page_is_found_by_its_id_or_its_group(tmp_path, given, found):
+    text = (
+        "id,title,availability,item_group_id\n"
+        "1,Gloves S,out_of_stock,g\n2,Gloves M,out_of_stock,g\n3,Gloves L,in_stock,g\n"
+        "4,Hat S,out_of_stock,sold out\n5,Hat M,out_of_stock,sold out\n"
+        "8,Scarf S,in_stock,6\n6,Scarf M,out_of_stock,6\n"
+    )
+    product = Catalog(write(tmp_path, "a.csv", text)).on_page(given)
+    assert (product and product.id) == found
+
+
 def test_products_named_in_a_sentence(shop):
     assert [p.id for p in shop.catalog.named_in("How much is the cordless 18v drill?")] == ["A1"]
     assert shop.catalog.named_in("Which drill do you suggest?") == []
@@ -732,3 +818,25 @@ def test_words_that_match_nothing_are_reported(shop):
 )
 def test_the_signs_of_the_search_language_count_for_nothing(shop, typed, understood):
     assert shop.catalog.search(typed) == shop.catalog.search(understood)
+
+
+@pytest.mark.parametrize(
+    "question, found",
+    [
+        ("Is this one quiet?", []),
+        ("Is this one electric?", []),
+        ("Is the Quiet One loud?", ["Quiet One electric grinder"]),
+        ("Is this one touch-sensitive?", []),
+        ("Is the One Touch opener loud?", ["One Touch opener"]),
+    ],
+    ids=[
+        "a pronoun",
+        "a pronoun before a word of the title",
+        "a name that ends with one",
+        "a pronoun before the word of a title that starts with one",
+        "a name that starts with one, by its other words",
+    ],
+)
+def test_one_of_this_one_is_not_the_name_of_a_product(tmp_path, question, found):
+    catalog = Catalog(write(tmp_path, "a.csv", "id,title\n1,Quiet One electric grinder\n2,One Touch opener\n"))
+    assert [p.title for p in catalog.named_in(question)] == found

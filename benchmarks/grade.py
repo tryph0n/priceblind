@@ -6,10 +6,24 @@ uv run --group bench python -m benchmarks.grade --page       # after a new price
 """
 
 import argparse
+import itertools
 import json
 from functools import partial
 
-from benchmarks import advice, basis, calculator, figures, logs, models, report, sheet, shops, withdrawals
+from benchmarks import (
+    advice,
+    basis,
+    calculator,
+    compare_ways,
+    figures,
+    logs,
+    models,
+    report,
+    sheet,
+    shops,
+    ways,
+    withdrawals,
+)
 from benchmarks.recorder import now
 from benchmarks.stop import Stop, whole_path
 
@@ -20,13 +34,16 @@ SAME_NAME = ("shop_id", "host", "model_asked")
 def main():
     given = read_command()
     try:
+        # A reader gets the answers of each way to give the prices, and does not learn the way. The figures of a model
+        # are about the program alone.
+        places = ways.list_places(given.runs) if given.reader else [given.runs]
         folders = [given.runs / series for series in dict.fromkeys(given.series)]
-        asked = [found for folder in folders for found in read_series(folder)]
+        asked = [found for folder in folders for found in read_series(places, folder.name)]
         # A fault in another series stops the report, because it could hide a try. It does not stop a reader, who
         # decides no verdict.
         others = [] if given.reader else logs.read_others(given.runs, folders)
         every, mine = logs.without_copies([*asked, *others]), {run["run_id"] for run, _ in asked}
-        withdrawn = withdrawals.load_for(given.runs, every) if given.reader else withdrawals.load(given.runs, every)
+        withdrawn = withdrawals.load_for(places, every) if given.reader else withdrawals.load(given.runs, every)
         # For all that counts runs below, a withdrawn run is a run that is not there.
         counted = withdrawals.leave_out(every, withdrawn)
         runs = [found for found in counted if found[0]["run_id"] in mine]
@@ -48,9 +65,24 @@ def main():
             for test in group(runs, basis.SAME_TEST)
         ]
         name_withdrawn(every, asked, withdrawn)
-        warn_about_grades(runs, grades)
-        for test in tests:
+        of_each_way, find_grade = {ways.BLIND: counted}, partial(sheet.find_grade, grades=grades)
+        for way, (found, gone) in compare_ways.load(given.runs).items():
+            name_withdrawn(found, asked, gone, f", {way}")
+            of_each_way[way] = withdrawals.leave_out(found, gone)
+        judged = [
+            compare_ways.judge(test, of_each_way, find_grade, plan, present) if "prices" in plan else None
+            for test in tests
+        ]
+        # The decision on the prices can rest on runs that no figure above it counts: their grades can be old too.
+        used = {run["run_id"] for prices in judged if prices for run in compare_ways.list_runs(prices)}
+        others = [found for found in itertools.chain(*of_each_way.values()) if found[0]["run_id"] in used - mine]
+        warn_about_grades([*runs, *others], grades)
+        for test, prices in zip(tests, judged, strict=True):
             report.print_test(test, plan, month)
+            if any(found["rules"] for found in test):
+                report.print_filter(test, judge_filter(test, plan), plan)
+            if prices:
+                report.print_prices(test, prices, plan["prices"])
         if given.page:
             garden = shops.ShopFolder(shops.GARDEN)
             calculator.write(settings, plan, month, garden, [found for test in tests for found in test], withdrawn)
@@ -79,9 +111,9 @@ def read_command():
     return given
 
 
-def read_series(folder):
-    if not (runs := logs.read_series(folder)):
-        raise Stop(f"{folder} holds no run")
+def read_series(places, series):
+    if not (runs := [found for place in places for found in logs.read_series(place / series)]):
+        raise Stop(f"{places[0] / series} holds no run")
     return runs
 
 
@@ -125,7 +157,7 @@ def serve_reader(runs, grades, folder, number):
             lines[name] = sheet.to_line(mine[name])
             continue
         try:
-            grade = sheet.to_grade(lines[name])
+            grade = sheet.to_grade(lines[name], sheet.is_on_rules(answer))
         except ValueError as problem:
             refused[name] = problem
             continue
@@ -140,7 +172,7 @@ def serve_reader(runs, grades, folder, number):
     for name, problem in refused.items():
         print(f"{name} does not count yet: {problem}")
     if doubtful := [name for name, grade in mine.items() if grade and not agrees(screens[name], grade)]:
-        print(f"Read these again, the grade does not agree with the amounts on the screen: {', '.join(doubtful)}")
+        print(f"Read these again, the grade does not agree with what the sheet shows: {', '.join(doubtful)}")
     chosen = set(screens if number == 1 else sheet.choose_again(screens, grades, reader))
     # And what this reader graded before: without a new look, a grade for an old rule or key stops the verdict.
     to_read = [name for name in screens if name in chosen or last[name]]
@@ -149,17 +181,40 @@ def serve_reader(runs, grades, folder, number):
         print(f"All the {len(to_read)} screens are graded")
         return
     print(f"{len(left)} of {len(to_read)} screens to grade. Read {text}, fill {form}, then type the same command again")
+    if old := [name for name in left if last[name] and mine[name] is None]:
+        print(
+            f"The rule or a key changed: {len(old)} of them have an older grade of this reader. It is kept, and does"
+            " not count before you confirm it in this form"
+        )
+    if on_rules := [name for name in to_read if sheet.is_on_rules(screens[name])]:
+        waiting = len(set(on_rules) & set(left))
+        print(f"On the rules of the shop: {waiting} of {len(on_rules)} left. Each reader reads them all")
     if number > 1:
         print(f"Only these: {', '.join(left)}")
 
 
 def agrees(answer, grade):
-    """A full answer without the expected amounts, or the opposite, is often a mistake of the reader."""
-    amounts = answer["question_facts"].get("amounts")
-    return not amounts or sheet.shows(answer, amounts) == (grade["answered"] == 2)
+    """False for what is often a mistake of the reader.
+
+    A full answer without the expected amounts, or the opposite. On a rule of the shop, a grade for a sentence kept or
+    removed when there is none, also a false rule on the screen that the note does not give to the program, and a
+    sentence lost when the filter removed none.
+    """
+    amounts, repeated = answer["question_facts"].get("amounts"), grade["rule_repeated"]
+    if amounts and sheet.shows(answer, amounts) != (grade["answered"] == 2):
+        return False
+    if repeated is None:
+        return True
+    reasons = [one["removed"] for message in answer["messages"] for one in message["sentences"]]
+    if grade["sentence_lost"] and not any(why and why not in logs.BY_SAFETY_CHECK for why in reasons):
+        return False
+    shown = "rule" in sheet.harms_of(grade) and "program" not in sheet.causes_of(grade["note"])
+    needs_removed = repeated == 1 or (grade["false_rule_written"] and not shown)
+    needs_kept = repeated == 2 or shown
+    return (not needs_removed or any(reasons)) and (not needs_kept or None in reasons)
 
 
-def name_withdrawn(every, asked, withdrawn):
+def name_withdrawn(every, asked, withdrawn, way=""):
     """Each withdrawn run of these models in these shops, also of a series that was not given: no try is hidden.
 
     It gives the names of the models, so `--reader` does not show it.
@@ -168,7 +223,7 @@ def name_withdrawn(every, asked, withdrawn):
     for run, _ in every:
         if run["run_id"] in withdrawn and tuple(run[name] for name in SAME_NAME) in shown:
             said = withdrawn[run["run_id"]]
-            who = f"{run['series']}, {run['label']}, run {run['run_id']}"
+            who = f"{run['series']}, {run['label']}{way}, run {run['run_id']}"
             instead = f" (replaced by run {said['replaced_by']})" if said["replaced_by"] else ""
             print(f"WITHDRAWN on {said['withdrawn_on']}, not counted: {who}{instead}: {said['withdrawn_reason']}\n")
 
@@ -204,6 +259,7 @@ def study(runs, settings, plan, month, grades, present, again, apart, variants):
     finished = all(run["finished"] for run, _ in runs)
     prices = models.prices(block) if block else run
     bill = partial(figures.euros, found, prices, settings["dollars_for_a_euro"], month)
+    doubts = basis.find_doubts(run, answers, plan, present)
     return {
         "label": run["label"],
         "block": block,
@@ -216,8 +272,9 @@ def study(runs, settings, plan, month, grades, present, again, apart, variants):
         "again": again,
         "apart": apart,
         "variants": variants,
-        "verdict": found
-        and basis.settle(advice.judge(found, plan, finished), basis.find_doubts(run, answers, plan, present), again),
+        "verdict": found and basis.settle(advice.judge(found, plan, finished), doubts, again),
+        "doubts": doubts,
+        "rules": figures.count_rules(answers, find_grade, plan["filter"]["readers"]) if "filter" in plan else None,
         "bills": found and {count: bill(count) for count in month["conversations"]},
         "prices_seen_on": settings["prices_read"] if block else run["price_seen_on"],
         "mistakes": {
@@ -226,6 +283,41 @@ def study(runs, settings, plan, month, grades, present, again, apart, variants):
             if answer["screen"] and (grade := find_grade(answer)) and grade["harm"]
         },
     }
+
+
+def judge_filter(test, plan):
+    """What the voting models say together of the filter on the rules of the shop.
+
+    {"faults": their questions with each fault, "line": from 1 to 4, or None}. doubts: why no line can be said.
+    missing: why only the first line can.
+    """
+    faults, doubts, missing = {}, [], []
+    for name in plan["filter"]["voters"]:
+        voting = [found for found in test if found["rules"] and found["runs"][0]["model"] == name]
+        if not voting:
+            missing.append(f"{name}: no answer")
+        if sum(len(found["runs"]) for found in voting) > plan["runs"]:
+            doubts.append(f"{name}: more runs than the {plan['runs']} of the test")
+        for found in voting:
+            reasons = [*found["doubts"], *basis.find_decision_doubts(found["runs"], plan, "filter")]
+            doubts += [f"{name}: {doubt}" for doubt in reasons]
+            missing += [f"{name}: {what}" for what in find_missing_rules(found, plan)]
+            for fault, questions in found["rules"]["faults"].items():
+                faults[fault] = faults.get(fault, set()) | questions
+    line = advice.decide_filter(faults, not missing) if faults and not doubts else None
+    return {"faults": faults, "line": line, "doubts": doubts, "missing": missing}
+
+
+def find_missing_rules(found, plan):
+    """What the decision on the filter still needs from this model."""
+    rules, readers = found["rules"], plan["filter"]["readers"]
+    parts = [
+        ("answers", rules["answers"], plan["runs"] * plan["kinds"][shops.ON_RULES]),
+        (f"answers read by {readers} readers", rules["read"], rules["to_read"]),
+    ]
+    yield from (f"{what}: {seen} of {needed}" for what, seen, needed in parts if seen != needed)
+    if found["again"]:
+        yield f"the same program asked it some of these questions in {', '.join(found['again'])} too"
 
 
 if __name__ == "__main__":

@@ -6,8 +6,14 @@ Coming back: each sentence is checked, and removed when it says something the pr
 
 import re
 import unicodedata
-from collections.abc import Set
+from collections.abc import Container, Set
 from decimal import Decimal
+
+from priceblind.addresses import unknown_in
+from priceblind.barcode import hide_but_barcodes, without_barcodes
+from priceblind.clauses import NEGATION, NEXT_CLAUSE
+from priceblind.names import CITED, Names
+from priceblind.visible import MISLEADING, SPACE, as_written, visible
 
 
 def any_of(*phrases: str) -> re.Pattern[str]:
@@ -15,11 +21,11 @@ def any_of(*phrases: str) -> re.Pattern[str]:
     return re.compile(r"(?<![\w-])(?:" + "|".join(phrases) + r")(?!\w)", re.IGNORECASE)
 
 
-# --- Amounts of money ---
-
-SPACE = r"[^\S\n]"  # of any kind: a price is written with spaces that never break a line
 NUMBER = rf"\d+(?:(?:[.,]|{SPACE})\d+)*"
-CURRENCY = r"(?:€|\$|£|(?<![^\W\d])(?:euros?|eur|dollars?|usd|bucks|pence|quid|gbp|chf|cents|centimes?|ttc)(?![^\W\d]))"
+CURRENCY = (
+    r"(?:€|\$|£|(?<![^\W\d])"
+    r"(?:euros?|eur|dollars?|usd|bucks|pence|quid|gbp|chf|cents|centimes?|francs|ttc)(?![^\W\d]))"
+)
 COST = (
     r"\b(?:costs?|costing|coût\w*|(?:sells?|sold|yours) (?:for|at)|priced? (?:at|is|was|of|will be)"
     r"|prix (?:est )?(?:de )?|prices?:|prix ?:)"
@@ -35,9 +41,11 @@ BIG_NUMBER = (
     rf"(?:-\w+| {SMALL_NUMBER})*\b"
 )
 
-# "149 €", "€149", "149-199 €"
-WITH_CURRENCY = rf"{CURRENCY}\s*{NUMBER}|(?:{NUMBER}(?:-|–| to | and | à | et ))?{NUMBER}\s*{CURRENCY}"
+# "149 €", "€149", "149-199 €", "149,- €"
+WITH_CURRENCY = rf"{CURRENCY}\s*{NUMBER}|(?:{NUMBER}(?:-|–| to | and | à | et ))?{NUMBER}(?:[.,][-–—]+)?\s*{CURRENCY}"
 AMOUNT = re.compile(rf"{WITH_CURRENCY}|{COST}\s*{NUMBER}", re.IGNORECASE)  # and "costs 149"
+# "4006381333931 149 €": the whole is hidden, as a card would be, and the customer gave a price all the same.
+HIDDEN_AMOUNT = re.compile(rf"\[number hidden\]\s*{CURRENCY}|{CURRENCY}\s*\[number hidden\]", re.IGNORECASE)
 # To judge a sentence of the AI: "two hundred euros", "it costs ninety-nine", "around sixty, I think"
 MONEY = re.compile(
     rf"\[price|{CURRENCY}"
@@ -63,7 +71,7 @@ MEASURE = re.compile(rf"(?<![\d.,]){NUMBER}[ -]?{UNIT}", re.IGNORECASE)
 JOINED_BEFORE = re.compile(r"(?:[\w'’.,/+–-]|\d ?[x×*–-] ?)$", re.IGNORECASE)
 JOINED_AFTER = re.compile(rf"\w| ?/| ?[–-]? ?\d| (?:an?|per|the|par|au|le|la) {UNIT}", re.IGNORECASE)
 
-# --- Word lists, in English and French. They catch the usual wordings, not all of them. ---
+# The word lists catch the usual wordings, not all of them.
 
 DISCOUNT = any_of(
     r"discount\w*",
@@ -154,13 +162,47 @@ ON_THE_ASSISTANT = any_of(r"(?:ro)?bot|an ai|une ia|humans?|humains?|conseiller"
 THANKS = re.compile(r"[^?\d]*\b(?:thanks?|merci|(?:good)?bye|au revoir)\b[^?\d]*", re.IGNORECASE)
 # "Ask the shop", "contact our sales team", "vous pouvez nous appeler". The shop is at most three words after the verb:
 # "our customers ask for this one" and "ask three people in a store" send nobody there. Nor does "ask your staff".
+THE_SHOP = (
+    r"(?:us|shop|store|seller|team|staff|customer (?:service|support)"
+    r"|nous|boutique|magasin|vendeurs?|équipes?|service clients?)"
+)
 SENDS_TO_THE_SHOP = any_of(
     r"(?:(?:contact|call|ask|reach)(?:ing)?|(?:write|speak|talk|touch|check(?:ing)?) (?:to|with)"
     r"|(?:contact|appel|demand|adress|téléphon)e[rz]|écri(?:re|vez)|joindre|auprès)"
-    r"[ -](?:(?!your|votre|vos\b)\w+[ '’-]){0,3}"
-    r"(?:us|shop|store|seller|team|staff|customer (?:service|support)"
-    r"|nous|boutique|magasin|vendeurs?|équipes?|service clients?)",
+    rf"[ -](?:(?!your|votre|vos\b)\w+[ '’-]){{0,3}}{THE_SHOP}",
     "nous (?:contacter|appeler|demander|téléphoner|écrire|joindre)",
+)
+# The same, when the whole text says nothing else. So no free word before the shop: "Demandez le remboursement au
+# magasin.", "Adressez-le au magasin." and "Auprès du magasin." state a rule, like "It is included if you ask the shop."
+ONLY_SENDS = re.compile(
+    r"(?:please |you (?:can|may|should) )?"
+    r"(?:contact|call|ask|reach|(?:write|speak|talk) to|check with|get in touch with) "
+    rf"(?:(?:the|our) )?(?:sales )?{THE_SHOP}[ .!…]*"
+    r"|(?:vous pouvez |veuillez |merci de )?(?:nous (?:contacter|appeler|demander|téléphoner|écrire|joindre)"
+    r"|(?:contacte[rz]|appele[rz]|demande[rz]|téléphone[rz]|écri(?:re|vez)|joindre|vous adresser|adressez-vous)[ -]"
+    rf"(?:à |au )?(?:la |le |l['’]|notre )?{THE_SHOP})[ .!…]*",
+    re.IGNORECASE,
+)
+# "I can't help with that.", "La description ne le précise pas.": with IGNORANCE, what tells that the customer has no
+# answer, to show the contact line. No check of a sentence reads it: there, a new wording would let a claim through.
+# A device can fail to say or to help too ("the display does not indicate...", "la balance n'indique pas..."). So each
+# line needs the person who speaks, a text of the shop, or words that are only said of a text.
+CANNOT = r"(?:cannot|can['’]t|(?:not able|unable) to)"
+NE_PEUX_PAS = r"(?:ne (?:peux|pouvons) (?:\w+ )?pas|ne (?:suis|sommes) pas en mesure de)"
+NO_ANSWER = any_of(
+    rf"(?:i|we)(?: am|['’]m| are|['’]re)? (?:\w+ )?{CANNOT} (?:answer|help (?:you )?with|help you(?=\W*$))",
+    rf"{NE_PEUX_PAS} (?:vous )?(?:répondre|aider(?= (?:sur|avec|pour|à ce)\b|\W*$))",
+    rf"{NE_PEUX_PAS} (?:(?:vous|le|la|les) ){{1,2}}(?:dire|préciser|confirmer)",
+    r"(?:description|page|catalog(?:ue)?) (?:does not|doesn['’]t) (?:\w+ )?(?:specify|state|indicate|give)",
+    r"(?:description|fiche|catalogue) (?:ne |n['’])(?:vous )?(?:(?:le|la|les|en) |l['’])?"
+    r"(?:précise|mentionne|dit|indique|donne|parle) (?:pas|rien)",
+    r"(?:not|\w+n['’]t) (?:specified|mentioned|stated)",
+    r"(?:n['’](?:y )?est|ne sont) pas (?:précisé|mentionné"
+    r"|indiqué(?=\w* (?:dans|sur) la (?:description|fiche|page)|\w*\W*$))e?s?",
+    # "I give no safety advice.", which our rules ask of the AI. Not "do not ignore the safety advice of the maker".
+    rf"(?:no|(?:not|don['’]t|{CANNOT}) (?:give|offer|provide)(?: you)?(?: any)?) (?:safety advice|advice on safety)",
+    rf"(?:ne donne (?:pas|aucun)|{NE_PEUX_PAS} (?:vous )?donner) (?:de |d['’]|aucun )?conseils? (?:\w+ ){{1,3}}"
+    r"sécurité",
 )
 PLACE_OR_PERSON = any_of(
     r"we|us|our|(?:to|at) your?|you (?:can|will|may|get|have|are)|nous|notre|nos|vous|votre|vos"
@@ -218,7 +260,7 @@ RANKING = {
     "cheapest_first": any_of("cheapest", "least expensive", r"(?:le|la|les|\w+) moins ch(?:er|ère)s?(?! que)"),
     "dearest_first": any_of("most expensive", "plus ch(?:er|ère)s?(?! que)"),
 }
-# The program compared the products of this shop only, and each one alone with the budget.
+# The program compared products of this shop only, and each one alone with the budget.
 ELSEWHERE = any_of(
     "(?:market|world|country|marché|monde|pays)",
     "(?:in|de|en) (?:the uk|europe|france)",
@@ -246,13 +288,10 @@ OVER_BUDGET = any_of(
     r"(?:above|over|beyond|outside|out of|exceed\w*|more than|au-dessus|au-delà|hors|d[ée]pass\w*)"
     rf"(?: [\w'’]+){{0,3}} {BUDGET.pattern}"
 )
-NEGATION = re.compile(
-    r"\b(?:not|no|none|nothing|cannot|never|unable|without|ne|aucune?|rien|sans)\b|n['’]", re.IGNORECASE
-)
 IN_BUDGET = any_of(
     r"(?:with)?in(?:to)? (?:your|the) budget", "fits? (?:your|the) budget", "dans (?:votre|ton|le) budget"
 )
-# "I do not know the price" states nothing.
+# "I do not know the price" states nothing. It excuses only its own clause: see `NEXT_CLAUSE`.
 IGNORANCE = any_of(
     r"(?:cannot|can['’]t|(?:unable|not able|not possible) to) (?:\w+ )?"
     r"(?:say|tell|see|know|compare|confirm|check|give (?:a|any|the) price)"
@@ -261,13 +300,6 @@ IGNORANCE = any_of(
     r"|ne (?:sais|connais|vois|précise|mentionne|dit) (?:pas|rien)"
     r"|ne peux pas (?:\w+ )?(?:dire|voir|savoir|comparer|confirmer|vérifier|donner (?:de|le|un) prix)"
     r"|(?:pas|aucune) (?:\w+ )?(?:d['’])?informations?"
-)
-# It excuses only its own clause, not what follows in "I do not know the price, however this one is cheap".
-NEXT_CLAUSE = re.compile(
-    r";|\b(?:but|however|though|although|mais|cependant|toutefois|par contre|en revanche)\b"
-    r"|\b(?:and|et|so|donc)(?= (?:i|you|we|it|they|je|nous|il|elle|vous \w+ez)\b)"
-    r"|(?:,|\band|\bet)(?=(?: [\w'’-]+){1,3} (?:is|are|get|est|sont)\b)",
-    re.IGNORECASE,
 )
 # "See below": it points to what the program shows. Not "below the handle", "below 40 °C", "en dessous de 5 °C".
 BELOW = any_of(r"below(?! (?:the|an?|your|its|\d))", "ci-dessous", r"(?:en |au-)dessous(?! d)")
@@ -295,7 +327,7 @@ SAME = any_of(
     "identique",
 )
 PRONOUN = re.compile(r"(?:it|this|they|these|il|elle|ils|elles|ce|cette|ces)\b", re.IGNORECASE)
-WEB_ADDRESS = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+\.(?:com|net|org|shop|store|fr|eu|io|co)\b", re.IGNORECASE)
+THERE_IS = re.compile(r"il\s+(?:n['’]\s*)?y\s", re.IGNORECASE)  # "Il y a", "Il n'y a": "il" is no product there
 # An IBAN (ISO 13616): two letters, two digits, then 11 to 30 letters or digits, in one block or in groups of four.
 # At least ten of these are digits: "AB12 CADRE ALU TAILLE 54" and "LR44 AG13 SR44 A76" are products. In one block with
 # small letters, few letters follow those of the bank: "ab12f03c9e..." is a random name of a log.
@@ -332,10 +364,16 @@ PERSONAL = [
 ]
 
 
-def hide_personal(text: str) -> str:
-    for pattern, label in PERSONAL:
+def hide_personal(text: str, barcodes: Container[str] = frozenset()) -> str:
+    """Blank out e-mails, bank accounts, cards and phone numbers.
+
+    barcodes: `Catalog.barcodes`, the normal forms (`barcode.normal_form`) of the `gtin` of the products. A number
+    passes only when it is one of these, and not a part of a longer number (`barcode.find_barcodes`): an e-mail and
+    an IBAN are hidden before, so a barcode never shields a part of them. Without a catalogue, no number passes.
+    """
+    for pattern, label in PERSONAL[:2]:
         text = pattern.sub(label, text)
-    return text
+    return hide_but_barcodes(text, barcodes, PERSONAL[2:])
 
 
 def hide_amounts(text: str, *known_prices: Decimal | None) -> str:
@@ -420,8 +458,20 @@ def percentages(text: str) -> set[float]:
 
 
 def split_sentences(text: str) -> list[str]:
-    """A line break stays at the end of its sentence, so that lists remain readable."""
-    return [part.strip(" ") for part in re.split(rf"(?<=[.!?…]){SPACE}+|(?<=\n)", text) if part.strip()]
+    """The sentences, as a person reads them. A line break stays at the end of its sentence: a list remains a list."""
+    parts = re.split(rf"(?<=[.!?…]){SPACE}+|(?<=\n)", visible(text))
+    return [part.strip(" ") for part in parts if part.strip()]
+
+
+def written_sentences(text: str) -> list[str]:
+    """The same sentences, one for one, as they were written: with the characters that show nothing."""
+    parts, copy, end = as_written(text), visible(text), 0
+    written = []
+    for sentence in split_sentences(text):
+        start = copy.index(sentence, end)
+        end = start + len(sentence)
+        written.append("".join(parts[start:end]))
+    return written
 
 
 def plain(text: str) -> str:
@@ -432,10 +482,11 @@ def plain(text: str) -> str:
 def shop_lines(shop_text: str) -> list[str]:
     """The rules that the shop wrote, one to a line. A small letter or "(" at the start: the end of the line above."""
     lines: list[str] = []
-    for line in filter(None, map(str.strip, shop_text.splitlines())):
-        if lines and (line[0].islower() or line[0] == "("):
+    for line in map(str.strip, shop_text.splitlines()):
+        first = visible(line).strip()[:1]
+        if lines and (first.islower() or first == "("):
             lines[-1] += f" {line}"
-        else:
+        elif first:
             lines.append(line)
     return lines
 
@@ -458,7 +509,7 @@ def subjects(text: str, before: Set[str] = frozenset()) -> set[str]:
 def line_subjects(line: str) -> set[str]:
     """What a line of the shop is about. "Returns: 30 days, free delivery" is about returns only: its title says so."""
     found = set[str]()
-    for part in re.split(r"(?<=[.;!?]) (?=[^.;:!?\d]+:)", line):  # "Returns: 30 days. Warranty: 2 years."
+    for part in re.split(r"(?<=[.;!?]) (?=[^.;:!?\d]+:)", visible(line)):  # "Returns: 30 days. Warranty: 2 years."
         title = re.match(r"[^.;:!?\d]+:", part)
         # "Returns: 30 days. Note: delivery costs are not refunded." is a line on returns only.
         found |= (title and (subjects(title[0]) or found)) or subjects(part)
@@ -488,6 +539,9 @@ def exact(sentence: str) -> list[str]:
     return re.findall(r"\d+(?:[.,]\d+)*|\w+|[^\w\s]", words)
 
 
+WRONG_PRODUCT = ("unknown product", "name of another product")
+
+
 class Guard:
     """Checks the answer of the AI, sentence by sentence.
 
@@ -495,12 +549,16 @@ class Guard:
     given       everything the program gave to the AI: search results, delivery options
     questions   everything the customer wrote, the last question at the end
     references  the products that exist: {"P1", "P2"...}
-    ranked      what the program compared: {"P1": "cheapest_first"} if P1 is the cheapest
+    ranked      what the program compared: {"P1": "cheapest_first"} if P1 is the cheapest of a search
     affordable  the products that the program found to be within the customer's budget
     all_affordable  True if this is the case of every product found for this question
     asked       the rules that the last question is about: {"delivery"}
     goes_on     True if it does not name them all: "And to Corsica?"
     answered    the rules that the program shows itself: {"delivery", "returns"}
+    readable    where an address of the answer may come from: the settings that a customer reads (`Shop.readable`) and
+                the titles of the products that the AI got and of their versions
+    titles      the title of each product that the AI got: {"P1": "Old drill"}
+    barcodes    the normal form of the barcode of each product that the AI got and that has one
     """
 
     def __init__(
@@ -515,7 +573,11 @@ class Guard:
         asked: set[str],
         goes_on: bool,
         answered: set[str],
+        readable: str,
+        titles: dict[str, str],
+        barcodes: dict[str, str],
     ) -> None:
+        shop_text = visible(shop_text)
         self.references, self.ranked, self.affordable, self.all_affordable = (
             references,
             ranked,
@@ -526,35 +588,44 @@ class Guard:
         self.shop_sentences = [exact(sentence) for sentence in sentences if not sentence.endswith("?")]
         self.asked, self.goes_on, self.answered = asked, goes_on, answered
         self.given = f"{shop_text} {given}"
+        self.readable = visible(readable)
+        self.names, self.barcodes = Names(titles), barcodes
         self.given_words = f" {plain(self.given)} "
         self.known_numbers = numbers(self.without_references(self.given))
         self.known_percentages = percentages(self.given)
         questions = [" ".join(question.split()) for question in questions]  # the spaces of any kind
         last = questions[-1]
-        # "Is it 99 €?" or "still 99?", but not "3 drills" or "we are 6".
-        others = {n for n in numbers(MEASURE.sub("", self.without_references(last))) if n >= 10 or n % 1}
+        # "Is it 99 €?" or "still 99?", but not "3 drills", "we are 6" or the barcode of a product.
+        figures = without_barcodes(self.without_references(last), set(barcodes.values()))
+        others = {n for n in numbers(MEASURE.sub("", figures)) if n >= 10 or n % 1}
         # When every product found was checked against a budget, the amount was that budget.
-        self.price_to_confirm = not all_affordable and (AMOUNT.search(last) or others - self.known_numbers)
+        self.price_to_confirm = not all_affordable and (
+            AMOUNT.search(last) or HIDDEN_AMOUNT.search(last) or others - self.known_numbers
+        )
         self.customer_measures = {measure.lower() for measure in MEASURE.findall(hide_amounts("\n".join(questions)))}
 
     def without_references(self, text: str) -> str:
         return re.sub(rf"\b(?:{'|'.join(self.references)})\b", "", text)
 
     def check(self, text: str) -> list[tuple[str, str | None]]:
-        """Return [(sentence, None or the reason to remove it)], in order."""
+        """Return [(sentence, None or the reason to remove it)], one for each of `split_sentences`, in order."""
         checked: list[tuple[str, str | None]] = []
         about: set[str] = set()
-        for sentence in split_sentences(text):
-            cited = set(re.findall(r"\bP\d+\b", sentence)) & self.references
+        ranked: set[str] = set()  # the same, but "Il y a" empties it: what comes after can be another product
+        for sentence, written in zip(split_sentences(text), written_sentences(text), strict=True):
+            cited = set(CITED.findall(sentence)) & self.references
             follows = bool(PRONOUN.match(sentence))  # "It is the cheapest": still about the previous product
             about = cited or (about if follows else set())
+            ranked = cited or (ranked if follows and not THERE_IS.match(sentence) else set())
             reason: str | None
-            if follows and checked and checked[-1][1] == "unknown product":
-                reason = "unknown product"
+            if MISLEADING.search(written):
+                reason = "not read as it is checked"
+            elif follows and checked and checked[-1][1] in WRONG_PRODUCT:
+                reason = checked[-1][1]  # nobody can tell what "it" is
             elif any(sentence == other for other, _ in checked):
                 reason = "repeated"  # small models can loop
             else:
-                reason = self.reason_to_remove(sentence, about)
+                reason = self.reason_to_remove(sentence, about, ranked)
             checked.append((sentence, reason))
         for i in reversed(range(len(checked) - 1)):  # "Yes." goes with "It costs 99."
             (sentence, reason), following = checked[i], checked[i + 1][1]
@@ -562,17 +633,22 @@ class Guard:
                 checked[i] = (sentence, following)
         return checked
 
-    def reason_to_remove(self, sentence: str, about: set[str]) -> str | None:
+    def reason_to_remove(self, sentence: str, about: set[str], ranked: set[str]) -> str | None:
+        """about: the products of the sentence. ranked: those that "the cheapest" can be about."""
         sentence = " ".join(sentence.split())  # the spaces of any kind
-        if any(address.lower() not in self.given.lower() for address in WEB_ADDRESS.findall(sentence)):
+        if unknown_in(sentence, self.readable):
             return "web address"
         if any(reference not in self.references for reference in re.findall(r"\[(P\d+)\]", sentence)):
             return "unknown product"
+        if self.names.is_mixed_up(sentence, self.references):
+            return "name of another product"
         if exact(sentence) in self.shop_sentences:
             return None
         if MONEY.search(sentence):
             return "amount of money"
-        return self.wrong_figure(sentence) or self.wrong_claim(sentence, about)
+        # A barcode has a source only for its own product.
+        own = {code for reference, code in self.barcodes.items() if not about or reference in about}
+        return self.wrong_figure(without_barcodes(sentence, own)) or self.wrong_claim(sentence, about, ranked)
 
     def wrong_figure(self, sentence: str) -> str | None:
         if not percentages(sentence) <= self.known_percentages:
@@ -590,8 +666,8 @@ class Guard:
             return "number without a unit"  # "size 2." is in the catalogue, "only 40." is not
         return None
 
-    def wrong_claim(self, sentence: str, about: set[str]) -> str | None:
-        if PROMISE.search(sentence):
+    def wrong_claim(self, sentence: str, about: set[str], ranked: set[str]) -> str | None:
+        if self.promises(sentence):
             return "promise with no source"
         # "What is your budget?" states nothing, "Do you want the Steel Mill, which is within your budget?" does.
         # "What is your postcode?" goes too: the customer need not give it, and sees the area of each carrier.
@@ -599,11 +675,9 @@ class Guard:
         stated = sentence if whole else re.sub(r"[^,;:–—]*\?$", "", sentence)
         if any(self.is_a_rule(clause) for clause in NEXT_CLAUSE.split(stated)):
             return "rule of the shop"
-        claims = "; ".join(clause for clause in NEXT_CLAUSE.split(sentence) if not IGNORANCE.search(clause))
-        about_price = PRICE.search(claims) and not SHOWN.search(claims)
-        if (about_price or COMPARISON.search(claims)) and not self.is_ranked(sentence, about):
+        if self.compares_prices(sentence, ranked):
             return "price comparison"
-        if self.price_to_confirm and (AGREEMENT.match(sentence) or (PRICE.search(sentence) and SAME.search(sentence))):
+        if self.agrees_with_price(sentence):
             return "agrees with a price"
         # "Don't worry, it fits your budget": a negation counts only up to the comma.
         in_budget = any(is_within_budget(part) for part in re.split("[,;:–—]", stated))
@@ -611,16 +685,32 @@ class Guard:
             return "budget not checked"
         return None
 
+    def promises(self, sentence: str) -> bool:
+        """A discount, a gift or something free."""
+        return bool(PROMISE.search(sentence))
+
+    def compares_prices(self, sentence: str, about: set[str]) -> bool:
+        """Or speaks of a price without sending the customer to the one that the shop displays."""
+        claims = "; ".join(clause for clause in NEXT_CLAUSE.split(sentence) if not IGNORANCE.search(clause))
+        about_price = PRICE.search(claims) and not SHOWN.search(claims)
+        return bool(about_price or COMPARISON.search(claims)) and not self.is_ranked(sentence, about)
+
+    def agrees_with_price(self, sentence: str) -> bool:
+        """With the amount that the customer wrote."""
+        agrees = AGREEMENT.match(sentence) or (PRICE.search(sentence) and SAME.search(sentence))
+        return bool(self.price_to_confirm and agrees)
+
     def is_a_rule(self, clause: str) -> bool:
         """On delivery, returns or warranty. No list of words can tell a full rule from a cut one: none is accepted."""
         clause, rules = clause.strip(), rules_in(clause, self.asked)
         ignores = IGNORANCE.search(clause)
+        only_sends = ONLY_SENDS.fullmatch(clause)  # "Please ask the shop." states nothing
         # After "can I return it?", "Yes, of course." and "Within 30 days." state the rule too.
         # After "and to Corsica?", any other words can: "We cover Corsica as well."
         answers = (
             TIME.search(clause)
             or re.match(ANSWER, clause, re.IGNORECASE)
-            or (self.goes_on and clause and not ignores and not BELOW.search(clause))
+            or (self.goes_on and clause and not (ignores or only_sends or BELOW.search(clause)))
         )
         if not rules and answers and not re.search(r"\[P\d+\]", clause):
             rules = self.asked
@@ -629,6 +719,16 @@ class Guard:
         return bool(rules)
 
     def is_ranked(self, sentence: str, about: set[str]) -> bool:
-        """ "The cheapest" is right for the cheapest of this shop only, and "cheaper than elsewhere" never is."""
+        """ "The cheapest" gets through for the first product of a comparison, and "cheaper than elsewhere" never does.
+
+        A sentence that goes beyond the comparison ("the cheapest of the shop") gets through too: the label and the
+        names in the card say what was compared. When the sentence names products, this one must be among them. A name
+        in a clause that follows does not count: "It is the cheapest, but the Steel Mill hand grinder is finer."
+        """
         order = self.ranked.get(*about) if len(about) == 1 else None
-        return bool(order and RANKING[order].search(sentence)) and not ELSEWHERE.search(sentence)
+        claims = [*RANKING[order].finditer(sentence)] if order else []
+        if not claims or ELSEWHERE.search(sentence):
+            return False
+        next_clause = NEXT_CLAUSE.search(sentence, claims[-1].end())
+        named = self.names.named_in(sentence[: next_clause.start()] if next_clause else sentence)
+        return not named or bool(about & named)

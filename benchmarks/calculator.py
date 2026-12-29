@@ -130,7 +130,10 @@ def why_not(found, asked, tried, garden):
         return "it has no public price, and a machine of yours is not free"
     rejected = tried and tried["broken"]
     if rejected and found["verdict"]["passed"] and basis.is_second_try(tried["rests_on"], found["rests_on"]):
-        return "this model was rejected with this program in other runs: a second try needs a changed program"
+        return (
+            "this model was rejected with this program in other runs:"
+            " a second try needs a change that asks for a new test"
+        )
     return None
 
 

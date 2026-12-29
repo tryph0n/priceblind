@@ -1,0 +1,19 @@
+name = "Papeterie Lavandin"
+catalog = "catalog.csv"
+language = "fr"
+price_example = "1 234,56 €"
+info = """
+Retours : 30 jours, article non utilisé, dans son emballage.
+Boutique : 12 rue des Halles, Tours, ouverte du lundi au samedi de 10 h à 19 h. Les commandes en ligne sont ouvertes tous les jours.
+Commandes, factures, réclamations : bonjour@example.com. L’assistant ne voit pas les commandes.
+"""
+
+[[delivery]]
+carrier = "Point relais"
+cost = 3.90
+days = 3
+
+[[delivery]]
+carrier = "Livraison à domicile"
+cost = 6.90
+days = 2

@@ -110,12 +110,15 @@ def test_the_customer_reads_the_safety_text_and_the_ai_only_that_there_is_one(op
     assert "Flammable" not in sent
 
 
-def test_nothing_is_said_on_a_product_without_a_safety_text(open_shop, talk):
+def test_the_ai_is_not_told_that_a_product_has_no_safety_text(open_shop):
     shop = open_shop("id,title,price,consumer_notice\n1,Wood glue,5.00,\n")
-    answer, sent = talk("A glue?", ("search_products", {"words": "glue"}), "Take the Wood glue [P1].", shop=shop)
+    model = ScriptedModel(("search_products", {"words": "glue"}), "Take the Wood glue [P1].")
+    conversation = Conversation(shop, model)
+    answer = conversation.ask("A glue?")
     assert answer["text"] == "Take the Wood glue."
     assert answer["products"][0]["safety_texts"] == []
-    assert "Wood glue" in sent and "safety" not in sent.lower()
+    given = str(conversation.messages[1:])  # without our rules, which name the subject
+    assert "Wood glue" in given and "safety" not in given.lower()
 
 
 def test_a_safety_text_has_the_heading_of_the_shop_for_a_known_type_and_of_the_merchant_for_another(open_shop):

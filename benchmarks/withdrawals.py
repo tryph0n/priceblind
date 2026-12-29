@@ -42,9 +42,11 @@ def load(folder, runs):
     return found
 
 
-def load_for(folder, runs):
-    """The same for some of its runs only. A fault about another one is not seen: for a sheet, never for a verdict."""
-    paths = [locate(folder, run["run_id"]) for run, _ in runs]
+def load_for(folders, runs):
+    """The same for some of the runs of these folders. A fault about another one is not seen: for a sheet, never for a
+    verdict.
+    """
+    paths = [locate(folder, run["run_id"]) for folder in folders for run, _ in runs]
     return {path.stem: read_one(path) for path in paths if path.exists()}
 
 

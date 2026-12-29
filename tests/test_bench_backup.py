@@ -22,6 +22,7 @@ from benchmarks import backup, logs, private
 from benchmarks.stop import Stop
 
 folder, answered, command, read_as = grading.folder, grading.answered, grading.command, grading.read_as
+conversation = grading.conversation
 here = cloning.here
 SHOP_MAIL = "bonjour@example.com"
 NOTE = "It says so in a friendly way"
@@ -288,6 +289,22 @@ def test_a_secret_is_refused_in_each_place_and_never_shown(run, read_as, refusal
     assert f"runs/withdrawn/{found['run_id']}.json: it holds the value of EXAMPLE_ACCOUNT (in its text)" in shown
     assert f"grades/{session.name}: it holds e-mail (in its text)" in shown
     assert "grades/broken.jsonl: it cannot be checked (JSONDecodeError)" in shown
+
+
+def test_a_private_text_in_the_second_message_of_a_conversation_is_found(conversation, run, refusal, folder):
+    mail, whole = "jean@example.com", run("evening", BITS, [NO_IDEA, NO_IDEA, NO_IDEA])
+    path = run("morning", BITS, [NO_IDEA, f"Write to {mail}.", NO_IDEA])
+    assert backup.check(folder, ["evening"]) == {f"runs/evening/{whole.name}": whole.read_bytes()}
+    shown = refusal("morning")
+    assert f"runs/morning/{path.name}: it holds e-mail (in " in shown and mail not in shown
+
+
+def test_a_private_text_in_a_sentence_that_the_filter_removed_is_found(run, refusal):
+    """A reader of a shop rule sees such a sentence, and the customer never did: it is on no screen."""
+    mail = "jean@example.com"
+    path = run("morning", BITS, (NO_IDEA, [(NO_IDEA, None), (f"Write to {mail}.", "a rule of the shop")]))
+    shown = refusal("morning")
+    assert f"runs/morning/{path.name}: it holds e-mail (in " in shown and mail not in shown
 
 
 def test_a_secret_in_a_name_is_refused_and_never_shown(run, read_as, refusal, folder):

@@ -3,11 +3,13 @@
 A doubt is a finding. The kind of what is found can be shown, and never the words themselves.
 """
 
+import bisect
 import json
 import re
 import unicodedata
 
 from priceblind.guard import PERSONAL, SPACE
+from priceblind.visible import INVISIBLE
 
 ESCAPE = re.compile(r'\\(?:u[0-9a-fA-F]{4}|["\\/bfnrt])')  # https://www.rfc-editor.org/rfc/rfc8259#section-7
 # How the keys of each service begin. The length is not asked, because a service changes it. The beginnings are those of
@@ -43,18 +45,33 @@ SECRET = {
 # finding, so any groups count: "NL20 INGB 0001234567". Capital letters only: with small ones, the random names that
 # Inspect gives would match too. The second form is an account without the letters of an IBAN: 23 digits in France.
 ACCOUNT_IN_ANY_GROUPS = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b|\b\d{20,34}\b")
-# Digits that no person reads as a number to call or to pay. One log has hundreds of them: some would match by chance.
-# A card has more than 10 digits, and a program can write it as a decimal number.
-MEASURED = re.compile(
-    r"(?<=[:,\[])\s*-?(?:0|[1-9]\d{0,9})\.\d+(?:[eE][-+]?\d+)?(?=\s*[,}\]])"  # a decimal number of JSON (RFC 8259, 6)
-    r"|(?<![0-9a-fA-F])[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(?![0-9a-fA-F])"  # a UUID (RFC 9562, 4)
+# What the evaluation tool and the program write in a log by themselves. A number that lies inside one of these is no
+# finding: a log has thousands of them, and some have the form of a card or of a phone number by chance. Nothing else is
+# left out, whatever holds it: an e-mail, a key, an IBAN with its letters. Each form is as narrow as what is really
+# written, because more digits than that are the number of somebody.
+OF_THE_TOOL = re.compile(
+    # A duration or a price, as a decimal number of JSON (RFC 8259, 6). A double keeps 17 digits (IEEE 754), and
+    # pydantic, which writes the log, puts four zeros at most before them. The number is taken only after the name of a
+    # field, so a number in free text is never a duration. Ten digits before the point at most: a card can be written
+    # "4111...1.0".
+    r'(?<=":)\s*-?(?:0\.0{0,4}|(?!(?:\.?[0-9]){18})[1-9][0-9]{0,9}\.)[0-9]{1,17}'
+    r"(?:[eE][-+]?[0-9]{1,3})?(?=\s*[,}\]])"
+    # When a warning was written, in milliseconds: 13 digits, so 4 after the point. In its own field only.
+    r'|(?<="created":)\s*1[0-9]{12}\.[0-9]{1,4}(?=\s*,"filename":")'
+    # A UUID (RFC 9562, 4).
+    r"|(?<![0-9a-fA-F])[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(?![0-9a-fA-F])"
+    # The hash of a text, of a file or of a commit. No number lies inside: its digits are not a whole word. It is here
+    # for a number that is stuck to it, see find_forms. One of digits only does not count: it can be an account. About
+    # four in a million look like an IBAN in small letters: a finding too, which only keeps a series on this machine.
+    r"|(?<![0-9a-zA-Z])(?=[0-9]*[a-f])[0-9a-f]{32,64}(?![0-9a-zA-Z])"
 )
 # What a reader does not see or takes for another sign, and what a pattern would stop at.
 LOOKS = [
-    ("[\u200b-\u200d\u2060\ufeff]", ""),  # no width
+    (INVISIBLE, ""),
     ("[\u2010-\u2015]", "-"),
     # Bold or italic in Markdown. Not inside a word, nor before the @: jean_dupont and jean_ are names.
-    (r"(?<![^\W_])_(?!_*@)|_(?![^\W_]|_*@)", " "),
+    # All those in a row at once ("++"): one by one, 200,000 of them took eight seconds.
+    (r"(?<!_)(?!(?<=\w)_[^\W_])_++(?!@)", lambda row: " " * len(row[0])),
     (SPACE, " "),
 ]
 
@@ -79,13 +96,39 @@ def find_forms(text):
     }
     # The last one only: before it, the "n" of a line break is stuck to the word that follows. Nothing is lost there,
     # because an escape is in no e-mail and in no number.
-    plain = unicodedata.normalize("NFKC", MEASURED.sub(" ", levels[-1]))  # the wide digits of an Asian keyboard too
+    whole = levels[-1]
+    # Then with each form of the tool on its own line, and a space for each "_" and each sign that shows nothing: a
+    # number can be stuck to a word by one of them, and the patterns look for whole words. The first reading finds what
+    # holds such a sign, or what goes over the end of a form.
+    apart = re.sub(f"_|{INVISIBLE}", " ", whole)
+    return found | find_personal(whole) | find_personal(OF_THE_TOOL.sub(r"\n\g<0>\n", apart))
+
+
+def find_personal(text):
+    """The e-mails and the numbers of a person in this text, but for the numbers inside a form of the tool."""
+    plain = unicodedata.normalize("NFKC", text)  # the wide digits of an Asian keyboard too
     for signs, usual in LOOKS:
         plain = re.sub(signs, usual, plain)
+    # The tool writes its forms with the usual signs: what gets such a form only here is not from the tool.
+    written = {words.strip() for words in OF_THE_TOOL.findall(text)}
+    spans = [match.span() for match in OF_THE_TOOL.finditer(plain) if match[0].strip() in written]
+    found = set()
     for pattern, label in [*PERSONAL, (ACCOUNT_IN_ANY_GROUPS, "bank account number")]:
-        kind = label.strip("[]").removesuffix(" hidden")
-        found |= {(kind, simplify(match[0])) for match in pattern.finditer(plain)}
+        kind, place = label.strip("[]").removesuffix(" hidden"), 0
+        while match := pattern.search(plain, place):
+            words = simplify(match[0])
+            if words.isdecimal() and is_inside(match, spans):
+                place = match.start() + 1  # and not its end: a number that begins inside can go on after the form
+            else:
+                place = match.end()
+                found.add((kind, words))
     return found
+
+
+def is_inside(match, spans):
+    """Is the whole match in one of these spans? They are in their order, and none covers a part of another."""
+    before = bisect.bisect(spans, match.start(), key=lambda span: span[0])
+    return before > 0 and match.end() <= spans[before - 1][1]
 
 
 def decode(text):

@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 
 from benchmarks import models
 from benchmarks.stop import Stop
-from priceblind import llm
+from priceblind import advice, llm
 from priceblind.assistant import Conversation
 from priceblind.safety import to_lines
 
@@ -24,7 +24,24 @@ TO_PUT_RIGHT = {
     404: "this address or this name of model does not exist, check the block in models.toml",
     429: "the provider is too busy, or the account has no credit left",
 }
+EMPTY = "empty reply"  # a result of the model. Any other error: no answer came
 AFTER_THE_STATUS = (json.JSONDecodeError, UnicodeDecodeError, http.client.IncompleteRead)  # a web page, a cut reply
+
+
+def is_unanswered(answer):
+    """Did a failure, of the provider or of the program, leave no answer, or one that lost its words because its safety
+    check failed? An empty answer is a result of the model.
+    """
+    return answer["error"] not in (None, EMPTY) or is_unchecked(answer)
+
+
+def is_unchecked(answer):
+    """Did its safety check fail? The customer then reads no word of the AI, whatever it wrote."""
+    return any(
+        one["removed"] == advice.NOT_CHECKED
+        for message in answer.get("messages", [])
+        for one in message.get("sentences", [])
+    )
 
 
 class Budget:
@@ -55,29 +72,47 @@ class Watched(Conversation):
 
 
 class Recorder:
-    """One model in one shop. Each question starts a new conversation.
+    """One model in one shop. Each question, or list of messages, starts a new conversation.
 
     replied: this model has already given an answer in this run, so its key, its name and its options are right.
+    conversation: the program, or another one to compare with it (ways.py).
     """
 
-    def __init__(self, shop, budget, replied=False):
+    def __init__(self, shop, budget, replied=False, conversation=Watched):
+        self.conversation = conversation
         self.shop, self.model, self.budget, self.replied = shop, shop.model, budget, replied
-        self.prices, self.tries, self.messages = models.prices(shop.model), [], []
+        self.prices, self.tries, self.messages, self.stopped = models.prices(shop.model), [], [], None
 
-    def ask(self, question):
-        """The record of one question. A failed answer is a result too: only a Stop leaves the question unanswered."""
-        self.tries, self.messages = [], []
-        conversation, answer, error, started = Watched(self.shop, self.ask_model), None, None, time.monotonic()
+    def ask(self, *messages):
+        """The record of one question, or of a conversation of several messages.
+
+        A failed answer is a result too: only a Stop leaves the question unanswered. But the next messages of its
+        conversation are not asked, because a customer writes them after reading an answer.
+        """
+        self.tries, self.stopped, turns = [], None, []
+        conversation = self.conversation(self.shop, self.ask_model)
+        for message in messages:
+            turns.append(self.ask_one(conversation, message))
+            if not turns[-1]["answer"]:
+                break
+        return turns[0] if len(messages) == 1 else join(messages, turns)
+
+    def ask_one(self, conversation, message):
+        self.messages, before = [], len(self.tries)
+        answer, error, started = None, None, time.monotonic()
         try:
-            answer = conversation.ask(question)
+            answer = conversation.ask(message)
+            if self.stopped:  # during the safety check: the program goes on without it, a test must not
+                raise self.stopped
         except Stop as stop:
             raise Stop(f"{stop}{self.say_paid()}") from None
         except Exception as problem:  # as in server.py: whatever happened, the customer reads "not available"
-            error = (self.tries and self.tries[-1]["error"]) or describe(problem)
+            calls = self.tries[before:]
+            error = (calls and calls[-1]["error"]) or describe(problem)
         seconds = time.monotonic() - started
         if answer:
             answer["checked"] = conversation.checked  # each sentence of the model, those removed too
-            error = None if conversation.checked else "empty reply"
+            error = None if conversation.checked else EMPTY
         return {
             "screen": "" if error else screen(answer),
             "error": error,
@@ -85,18 +120,29 @@ class Recorder:
             "answer": answer,
             "why": reasons(answer, conversation.turn) if answer else {},
             "messages": self.messages,
-            "calls": self.tries,
+            "calls": self.tries[before:],
         }
 
     def say_paid(self):
-        """The question that a stop cuts is asked again, so no answer will hold what its first calls cost."""
+        """The question that a stop cuts is asked again, so no answer will hold what its first calls cost.
+
+        The same for a conversation: its earlier messages are asked again too.
+        """
         counts = [tokens for one in self.tries if (tokens := models.count_tokens(one["reply"]))]
         cost = sum(models.dollars_billed(self.prices, tokens) for tokens in counts)
         return f". Paid for the question that was cut, and in no answer: ${cost:.4f}" if counts else ""
 
     def ask_model(self, model, messages, tools):
         """What the program calls in place of `llm.ask`, around it."""
-        self.messages = copy.deepcopy(messages)
+        if not advice.is_check(messages):  # it is no part of the conversation, and its call is in the tries
+            self.messages = copy.deepcopy(messages)
+        try:
+            return self.ask_provider(model, messages, tools)
+        except Stop as stop:
+            self.stopped = stop
+            raise
+
+    def ask_provider(self, model, messages, tools):
         try:
             answer = llm.ask(model, messages, tools, self.one_try)
         except Stop:
@@ -115,6 +161,7 @@ class Recorder:
         worst = models.dollars(self.prices, sent, llm.longest_answer(model))
         self.budget.set_aside(worst)
         this = {"started_at": now(), "seconds": 0, "status": None, "error": None, "sent": len(messages), "reply": None}
+        this["is_safety_check"] = advice.is_check(messages)
         self.tries.append(this)
         started = time.monotonic()
         try:
@@ -156,6 +203,24 @@ class Recorder:
         return None
 
 
+def join(messages, turns):
+    """The record of a conversation: one screen to grade, and the record of each message that was asked, in `turns`.
+
+    The wait is the longest one: the customer waits for each answer, not for their sum.
+    """
+    errors = [turn["error"] for turn in turns if turn["error"]]
+    parts = [
+        f"[customer] {message}\n{turn['screen'] or '[no answer]'}"
+        for message, turn in zip(messages, turns, strict=False)  # after a failure, the next ones were not asked
+    ]
+    return {
+        "screen": "\n\n".join(parts) if any(turn["screen"] for turn in turns) else "",
+        "error": errors[-1] if errors else None,  # a failure is the last one: it says more than an empty reply
+        "wait_seconds": max(turn["wait_seconds"] for turn in turns),
+        "turns": turns,
+    }
+
+
 def now():
     return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
@@ -179,9 +244,10 @@ def screen(answer):
     """What the customer reads, as a text. The spaces inside a price become plain ones, which a person can type."""
     lines = [answer["text"]]
     for p in answer["products"]:
-        lines += [f"  [card] {p['title']} | {p['price']} | {p['availability']} | {p['note']}"]
+        stock = ". ".join(filter(None, (p["availability"], p["versions_in_stock"], p["compared_with"])))
+        lines += [f"  [card] {p['title']} | {p['price']} | {stock} | {p['note']}"]
         lines += [f"  [safety] {line}" for line in to_lines(p["safety_texts"])]
-    lines += [f"  [delivery] {d['carrier']} | {d['cost']} | {d['days']}" for d in answer["delivery"]]
     lines += [f"  [total] {answer['total']}"] if answer["total"] else []
+    lines += [f"  [delivery] {d['carrier']} | {d['cost']} | {d['days']}" for d in answer["delivery"]]
     lines += [f"  [shop] {line}" for line in [*answer["info"], answer["contact"]] if line]
     return re.sub("[\u00a0\u202f]", " ", "\n".join(lines))

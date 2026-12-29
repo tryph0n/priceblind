@@ -10,6 +10,7 @@ What is on a server cannot be taken back, so each doubt is a refusal, and no opt
 import argparse
 import hashlib
 import io
+import itertools
 import json
 import re
 import struct
@@ -23,7 +24,7 @@ from pathlib import Path
 
 import zstandard
 
-from benchmarks import dataset, hub, logs, models, private, repository, schema, sheet, withdrawals
+from benchmarks import dataset, hub, logs, models, private, repository, schema, sheet, shops, ways, withdrawals
 from benchmarks.stop import Stop, whole_path
 
 BESIDE = {".eval-set-id", "eval-set.json", "logs.json"}  # Inspect writes them for itself: they are not sent
@@ -165,7 +166,7 @@ def check_later_notes(data, folder):
 
     folder: the files of the dataset. A run can be graded again or withdrawn after its copy, and no series brings this.
     """
-    checked, runs = Check(data), logs.read_others(folder / "runs", [])
+    checked, runs = Check(data), list(itertools.chain(*logs.read_places(folder / "runs").values()))
     notes = {}
     for name, content in read_notes(data, runs, checked).items():
         held = dataset.read_held(folder, name)
@@ -175,7 +176,7 @@ def check_later_notes(data, folder):
     for run, answers in runs:
         # The key of a model that nobody uses any more is not asked for, when nothing new is about its runs.
         if any(number in seen for number in (run["run_id"], *(answer["screen_sha256"] for answer in answers))):
-            name = f"runs/{run['log_file']}"
+            name = (ways.locate(Path("runs"), run["way"]) / run["log_file"]).as_posix()
             checked.values |= checked.attempt(name, list_values, run) or {}
             public |= checked.attempt(name, read_shop, run, answers) or set()
     files = search_notes(notes, public, checked)
@@ -193,13 +194,16 @@ def describe(name, reason, values):
 
 
 def list_logs(folder, series):
+    """The logs of these series, for each way to give the prices: their answers are compared, so they go together."""
     for name in series:
-        if name not in {path.name for path in folder.glob("*/")}:
+        found = [path for place in ways.list_places(folder) for path in place.glob("*/") if path.name == name]
+        if not found:
             raise Stop(f"There is no series {name} here")
-        paths = [path for path in list_folder(folder / name) if path.name not in BESIDE]
-        if not paths:
-            raise Stop(f"The series {name} holds no run")
-        yield from paths
+        for one in found:
+            paths = [path for path in list_folder(one) if path.name not in BESIDE]
+            if not paths:
+                raise Stop(f"The series {name} holds no run")
+            yield from paths
 
 
 def list_folder(folder):
@@ -214,10 +218,11 @@ def list_folder(folder):
 
 def read_notes(data, runs, checked):
     """What a person wrote about these runs, and nothing about another one: {name: bytes}."""
-    paths = {withdrawals.locate(data / "runs", run["run_id"]) for run, _ in runs}
+    places = ways.list_places(data / "runs")
+    paths = {withdrawals.locate(place, run["run_id"]) for place in places for run, _ in runs}
     screens = {answer["screen_sha256"] for _, answers in runs for answer in answers}
     found = {}
-    for path in list_folder(data / "runs" / withdrawals.PLACE):
+    for path in itertools.chain(*(list_folder(place / withdrawals.PLACE) for place in places)):
         if path in paths:
             name = path.relative_to(data).as_posix()
             found[name] = checked.attempt(name, read_withdrawal, path, data)
@@ -249,7 +254,7 @@ def read_log(path, data, kept):
     content = read_file(path, data)
     texts = read_archive(content)
     run, answers = logs.read_run(path, content)
-    if not run["finished"] or len(answers) != run["questions"]:
+    if not run["finished"] or len({answer["question_id"] for answer in answers}) != run["questions"]:
         raise Refusal("its run is not finished")
     if logs.mark(run):
         raise Refusal("the program that made it is not in a commit, or had changes")
@@ -306,7 +311,7 @@ def read_shop(run, answers):
         hashlib.sha256(content).hexdigest() != run["shop_files_sha256"][name] for name, content in files.items()
     ):
         raise Refusal("the files of its shop are not those of this repository")
-    known = {line["question"] for line in json.loads(files["questions.json"])}
+    known = {shops.words_of(line) for line in json.loads(files["questions.json"])}
     if {answer["question"] for answer in answers} - known:
         raise Refusal("one of its questions is not in this repository")
     return set().union(*(private.find_forms(content.decode()) for content in files.values()))

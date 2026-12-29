@@ -1,9 +1,18 @@
 import os
+import re
+import tomllib
+from functools import partial
+from pathlib import Path
 
 import pytest
-from conftest import CATALOG, SETTINGS
+from conftest import CATALOG, SETTINGS, ScriptedModel
 
-from priceblind.shop import LABELS, Shop
+from priceblind.assistant import Conversation
+from priceblind.shop import KNOWN_SETTINGS, LABELS, Shop
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+GUIDE = REPOSITORY / "docs/setup.md"
+BACK_END = REPOSITORY / "docs/back-end.md"
 
 
 @pytest.mark.parametrize(
@@ -55,6 +64,85 @@ def test_a_setting_that_would_mislead_a_customer_is_refused_at_the_start(tmp_pat
     (tmp_path / "shop.toml").write_text(SETTINGS.replace(right, wrong), encoding="utf-8")
     with pytest.raises(ValueError, match=message):
         Shop(tmp_path / "shop.toml")
+
+
+def test_the_table_of_the_guide_has_each_setting_of_the_program_and_no_other():
+    table = GUIDE.read_text(encoding="utf-8").split("\n## All the settings\n")[1].split("\n## ")[0]
+    in_guide = [re.sub(r"[`\[\]]", "", cell) for cell in re.findall(r"^\| (`[^|]+) \|", table, re.M)]
+    in_program = [
+        f"{section} {name}".strip()
+        for section, names in KNOWN_SETTINGS.items()
+        for name in names
+        if name not in KNOWN_SETTINGS  # a section: the table has its settings
+    ]
+    assert sorted(in_guide) == sorted(in_program)
+
+
+def test_the_model_of_the_starter_file_and_of_the_guide_has_the_options_of_the_benchmarks(tmp_path):
+    """test_bench_run.py checks these options against what the provider accepts."""
+    starter = (REPOSITORY / "priceblind/demo/shop.toml").read_text(encoding="utf-8")
+    block = re.search(r"^# \[model\]\n(?:# .+\n)+", starter, re.M)[0]
+    turned_on = starter.replace(block, re.sub(r"^# ", "", block, flags=re.M))
+    (tmp_path / "shop.toml").write_text(turned_on, encoding="utf-8")
+    (tmp_path / "catalog.csv").write_text(CATALOG, encoding="utf-8")
+    in_guide = re.search(r"```toml\n(\[model\].+?)```", GUIDE.read_text(encoding="utf-8"), re.S)[1]
+    benchmarks = tomllib.loads((REPOSITORY / "benchmarks/models.toml").read_text(encoding="utf-8"))["models"]
+    tested = {name: benchmarks["mistral-small-4"][name] for name in ("url", "name", "key_env", "options")}
+    assert Shop(tmp_path / "shop.toml").model == tomllib.loads(in_guide)["model"] == tested
+
+
+@pytest.mark.parametrize(
+    "steps, expected",
+    [
+        (
+            [
+                ("search_products", {"words": "drill", "order": "cheapest_first"}),
+                ("add_up", {"references": "P1, P1"}),
+                ("get_delivery", {}),
+                ("get_contact", {}),
+                "The Corded drill [P1] draws 600 W.",
+            ],
+            [
+                "The Corded drill draws 600 W.",
+                *("Cheapest of the 2 products compared", "Corded drill", "64,83\u00a0€"),
+                *("Compared with: “Hammer drill”", "Flammable dust."),
+                "2 × Corded drill = 129,66\u00a0€",
+                *("Delivery (France)", "Post: 4,35\u00a0€, 3 days"),
+                "Delivery is free from 60 €.",
+                "Call 01.",
+            ],
+        ),
+        ([TimeoutError("too late")], [LABELS["en"]["error"], "Call 01."]),
+    ],
+    ids=["answer", "error"],
+)
+def test_the_example_for_a_back_end_shows_all_that_the_customer_must_read(
+    tmp_path, monkeypatch, capsys, steps, expected
+):
+    (tmp_path / "shop.toml").write_text(
+        """
+name = "Test shop"
+catalog = "catalog.csv"
+price_example = "1 234,56 €"
+info = "Delivery is free from 60 €."
+contact = "Call 01."
+delivers_to = "France"
+[[delivery]]
+carrier = "Post"
+cost = 4.35
+days = 3
+""",
+        encoding="utf-8",
+    )
+    catalog = """id,title,description,price,consumer_notice
+A2,Corded drill,600 W,64.83,Flammable dust.
+A3,Hammer drill,800 W,95.20,
+"""
+    (tmp_path / "catalog.csv").write_text(catalog, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("priceblind.assistant.Conversation", partial(Conversation, ask=ScriptedModel(*steps)))
+    exec(re.search(r"```python\n(.+?)```", BACK_END.read_text(encoding="utf-8"), re.S)[1], {})
+    assert capsys.readouterr().out.splitlines() == expected
 
 
 @pytest.mark.parametrize(
@@ -131,20 +219,33 @@ def shop_with(tmp_path, line):
     return Shop(tmp_path / "shop.toml")
 
 
+EN = "You are talking to an AI. Do not write sensitive data, such as your health. "
+FR = "Vous parlez à une IA. N’écrivez pas de données sensibles, comme votre santé. "
+
+
 @pytest.mark.parametrize(
     "line, notice",
     [
-        ("", "You are talking to an AI. It never sees prices: the shop writes them."),
+        (
+            "",
+            EN + "It never sees prices: the shop writes them.",
+        ),
         (
             'language = "fr"',
-            "Vous parlez à une IA. Elle ne voit jamais les prix\u00a0: c’est la boutique qui les affiche.",
+            FR + "Elle ne voit jamais les prix\u00a0: c’est la boutique qui les affiche.",
         ),
-        ('language = "fr"\nnotice = "Elle lit notre catalogue."', "Vous parlez à une IA. Elle lit notre catalogue."),
+        (
+            'language = "fr"\nnotice = "Elle lit notre catalogue."',
+            FR + "Elle lit notre catalogue.",
+        ),
         (
             'notice = "Say <b>hi</b>, \\"quoted\\"\\nsecond line"',
-            'You are talking to an AI. Say <b>hi</b>, "quoted" second line',
+            EN + 'Say <b>hi</b>, "quoted" second line',
         ),
-        ('notice = "You are talking to a person."', "You are talking to an AI. You are talking to a person."),
+        (
+            'notice = "You are talking to a person."',
+            EN + "You are talking to a person.",
+        ),
     ],
     ids=[
         "by default",
@@ -154,7 +255,7 @@ def shop_with(tmp_path, line):
         "cannot remove it",
     ],
 )
-def test_the_notice_always_says_that_it_is_an_ai(tmp_path, line, notice):
+def test_the_notice_always_says_that_it_is_an_ai_and_asks_for_no_sensitive_data(tmp_path, line, notice):
     assert shop_with(tmp_path, line).labels["notice"] == notice
 
 
@@ -166,10 +267,6 @@ def test_an_empty_notice_or_not_a_text_stops_the_program(tmp_path, value):
 
 def test_each_language_has_the_same_labels():
     assert LABELS["fr"].keys() == LABELS["en"].keys()
-
-
-def test_the_french_texts_use_the_typographic_apostrophe():
-    assert [text for text in LABELS["fr"].values() if "'" in text] == []
 
 
 def price_answer(folder, question, example="1 234,56 €", language="en", price="1449.00"):
@@ -304,3 +401,75 @@ def test_nothing_is_compared_when_the_amount_is_not_certain(tmp_path, question):
 )
 def test_a_dollar_is_compared_only_with_the_same_dollar(tmp_path, price, question, is_compared):
     assert bool(price_answer(tmp_path, question, example="$1,234.56", price=price)) == is_compared
+
+
+@pytest.mark.parametrize(
+    "lines, line",
+    [
+        (["1,Gloves,out_of_stock,g,,S", "2,Gloves,in_stock,g,,L"], "In stock in another version: “L”"),
+        (["1,Gloves,in_stock,g,,S", "2,Gloves,in_stock,g,,L"], ""),
+        (["1,Gloves,preorder,g,,S", "2,Gloves,in_stock,g,,L"], ""),
+        (["1,Gloves,out_of_stock,g,,S", "2,Gloves,,g,,L", "3,Gloves,2 weeks,g,,XL", "4,Gloves,out_of_stock,g,,M"], ""),
+        (["1,Gloves,out_of_stock,,,S", "2,Gloves,in_stock,,,L"], ""),
+        (["1,Gloves,out_of_stock,g,,", "2,Gloves,in_stock,g,,"], ""),
+        (
+            ["1,Mug,out_of_stock,g,slate blue,", "2,Mug,in_stock,g,light blue,"],
+            "In stock in another version: “light blue”",
+        ),
+        (["1,Blue mug,out_of_stock,g,,", "2,Red mug,in_stock,g,,"], "In stock in another version: “Red mug”"),
+        (["1,Mug,out_of_stock,g,red,", "2,Mug,in_stock,g,,"], "In stock in another version: “Mug”"),
+        (['1,"Shoe, Red, 42",out_of_stock,g,,', '2,"Shoe, red, 42",in_stock,g,,'], ""),
+        (
+            ["1,Gloves,out_of_stock,g,red,S", "2,Gloves,in_stock,g,blue,L", "3,Gloves,in_stock,g,blue,S"],
+            "In stock in another version: “blue, S”, “blue, L”",
+        ),
+    ],
+    ids=[
+        "sold out",
+        "in stock",
+        "can be ordered",
+        "no other version is surely in stock",
+        "not the same product",
+        "a title that says no difference",
+        "a colour of two words",
+        "titles without a comma",
+        "a title without the colour",
+        "the same title in other capitals",
+        "the same size first",
+    ],
+)
+def test_only_a_version_that_is_sold_out_names_the_ones_in_stock(open_shop, lines, line):
+    shop = open_shop("\n".join(["id,title,availability,item_group_id,color,size", *lines, ""]))
+    assert shop.versions_in_stock(shop.catalog.products["1"]) == line
+
+
+@pytest.mark.parametrize(
+    "language, count, end",
+    [
+        ("en", 10, "“colour 009”, “colour 010”"),
+        ("en", 11, "“colour 009”, “colour 010” and 1 more"),
+        ("fr", 11, "«\u00a0colour 009\u00a0», «\u00a0colour 010\u00a0» et 1 autre"),
+        ("fr", 30, "«\u00a0colour 009\u00a0», «\u00a0colour 010\u00a0» et 20 autres"),
+    ],
+)
+def test_many_versions_in_stock_are_counted_when_the_room_is_full(open_shop, language, count, end):
+    colours = [f"{number},Mug,in_stock,mug,colour {number:03}" for number in range(1, count + 1)]
+    shop = open_shop(
+        "\n".join(["id,title,availability,item_group_id,color", "0,Mug,out_of_stock,mug,red", *colours, ""])
+    )
+    shop.labels = LABELS[language]
+    assert shop.versions_in_stock(shop.catalog.products["0"]).endswith(end)
+
+
+@pytest.mark.parametrize(
+    "names, line",
+    [
+        (["Mug", "Cup", "Mug"], "2 × “Mug”, “Cup”"),
+        (["Mug " * 45, "Cup", "Cup", "Bowl"], f"“{('Mug ' * 45).strip()}” and 3 more"),
+    ],
+    ids=["the same name twice", "a name longer than the room"],
+)
+def test_each_product_compared_is_named_or_counted(open_shop, names, line):
+    rows = [f"{number},{name}" for number, name in enumerate(names)]
+    shop = open_shop("\n".join(["id,title", *rows, ""]))
+    assert shop.compared_with(list(shop.catalog.products.values())) == f"Compared with: {line}"

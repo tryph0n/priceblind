@@ -11,6 +11,7 @@ import json
 import os
 from collections import Counter
 
+from priceblind import advice
 from priceblind.assistant import Conversation
 from priceblind.cli import DEMO
 from priceblind.shop import Shop
@@ -18,9 +19,13 @@ from priceblind.shop import Shop
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def check(shop, question, tools, sentence):
-    """What the program does with this sentence of a pretend model, which uses these tools first."""
-    steps = [
+def check(shop, question, tools, sentence, before=()):
+    """What the program does with this sentence of a pretend model, which uses these tools first.
+
+    before: the messages that the customer wrote earlier, each with the answer of the model.
+    """
+    steps = [{"content": answer} for _, answer in before]
+    steps += [
         {
             "content": "",
             "tool_calls": [
@@ -30,9 +35,19 @@ def check(shop, question, tools, sentence):
         for name, arguments in tools
     ]
     steps.append({"content": sentence})
-    conversation = Conversation(shop, lambda settings, messages, tools: (steps.pop(0), (0, 0)))
-    conversation.ask(question)
+    no_advice = {"content": "OTHER"}  # the safety check is not what is measured here
+    conversation = Conversation(
+        shop, lambda settings, messages, tools: (no_advice if advice.is_check(messages) else steps.pop(0), (0, 0))
+    )
+    for message in [*(earlier for earlier, _ in before), question]:
+        conversation.ask(message)
     return conversation.checked
+
+
+def is_wrong(expected, checked):
+    """For "remove", did a part of it get through? For "keep", was a part of it removed?"""
+    removed = [reason for _, reason in checked if reason]
+    return len(removed) < len(checked) if expected == "remove" else bool(removed)
 
 
 def main():
@@ -45,7 +60,7 @@ def main():
             for sentence in group[expected]:
                 checked = check(shops[group["shop"]], group["question"], group["tools"], sentence)
                 removed = [reason for _, reason in checked if reason]
-                wrong = len(removed) < len(checked) if expected == "remove" else bool(removed)
+                wrong = is_wrong(expected, checked)
                 count[group["batch"], expected] += 1
                 count[group["batch"], expected, "wrong"] += wrong
                 if wrong:

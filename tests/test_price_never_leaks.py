@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 from conftest import CATALOG, ScriptedModel
 
-from priceblind.assistant import LOOK_UP, Conversation
+from priceblind.assistant import LOOK_UP, Conversation, title_for_ai
 from priceblind.guard import hide_personal, hide_told
 
 SECRETS = re.findall(r"\d+\.\d{2}\b", CATALOG)  # selling prices, sale prices and purchase prices
@@ -41,6 +41,16 @@ def test_no_price_in_anything_sent_to_the_ai(talk, steps):
         assert secret not in sent and secret.replace(".", ",") not in sent, secret
 
 
+def test_no_price_of_the_product_of_the_page_in_anything_sent_to_the_ai(shop):
+    model = ScriptedModel("Yes [P1].", "Yes [P2].", "Yes [P1].")
+    conversation = Conversation(shop, model)
+    for page in ("A1", "gloves", "A1"):
+        conversation.ask("Is this one good?", page)
+    sent = "\n".join(model.sent + model.checks)
+    assert "Cordless drill 18V" in sent and "Red gloves" in sent
+    assert [secret for secret in [*SECRETS, "211"] if secret in sent or secret.replace(".", ",") in sent] == []
+
+
 @pytest.mark.parametrize(
     "written",
     ["1264.83", "1264,83", "1259.90", "1 264,83", "1,264.83"],
@@ -67,6 +77,21 @@ def test_a_price_told_by_the_program_never_goes_to_the_ai_even_when_the_customer
     sent = "\n".join(model.sent)
     assert "189" not in sent
     assert [secret for secret in SECRETS if secret in sent or secret.replace(".", ",") in sent] == []
+
+
+def test_the_safety_check_gets_no_price_and_no_phone_number(shop):
+    """The program adds its price sentence and the contact line to the first answer. The customer repeats this price."""
+    shop.contact = "Call 01 99 00 12 34."
+    model = ScriptedModel("I do not know.", "It has two batteries.")
+    conversation = Conversation(shop, model)
+    answer = conversation.ask("The Cordless drill 18V is 99 €, right? Call me on 06 12 34 56 78.")
+    assert "189,37" in answer["text"] and answer["contact"]
+    conversation.ask("Why 189.37?")
+    first, second = model.checks
+    assert "Cordless drill 18V" in first and "Why [price hidden]?" in second
+    sent = first + second
+    assert [secret for secret in SECRETS if secret in sent or secret.replace(".", ",") in sent] == []
+    assert "99 00 12" not in sent and "12 34 56" not in sent
 
 
 @pytest.mark.parametrize(
@@ -327,6 +352,7 @@ def test_a_price_like_a_postcode_is_not_confirmed_when_the_question_is_also_on_d
     [
         ("L’envoi est gratuit dès 60 €.", "L'envoi est gratuit dès 60\u202f€ !", True),
         ("Free delivery from 1\u00a0500\u00a0€.", "Free delivery from 1\u202f500 €.", True),
+        ("Free deli\u00advery, except in Corsica.", "Free delivery, except in Corsica.", True),
         ("Free delivery, except in Corsica.", "Free delivery.", False),
         ("Free delivery, except in Corsica.", "Delivery is free, except in Corsica.", False),
         ("Free delivery\n(not in Corsica).", "Free delivery.", False),
@@ -336,6 +362,7 @@ def test_a_price_like_a_postcode_is_not_confirmed_when_the_question_is_also_on_d
     ids=[
         "other signs",
         "other spaces",
+        "soft hyphen in the line of the shop",
         "limit left out",
         "other words",
         "brackets on the second line",
@@ -566,3 +593,56 @@ def test_the_cost_of_one_thing_is_not_the_cost_of_another(shop, talk):
 
 def test_within_your_budget_needs_a_search(talk):
     assert talk("100 € at most", "It is within your budget.")[0]["text"] == "I found no answer in the catalogue."
+
+
+def test_a_price_in_a_title_does_not_reach_the_ai_and_costs_no_sentence_on_the_product(open_shop, talk):
+    """The size stays, a version has its own price, and the card keeps the real title."""
+    shop = open_shop("""id,title,price,item_group_id
+1,Cast iron pan 32 cm 1300.55,1300.55,pans
+2,Cast iron pan 28 cm 1100.20,1100.20,pans
+3,Steel kettle 2 L 45.10,45.10,
+""")
+    answer, sent = talk(
+        "The cast iron pan, please",
+        ("search_products", {"words": "pan", "order": "cheapest_first"}),
+        ("get_product", {"reference": "P1"}),
+        "The Cast iron pan 32 cm [P1] is sturdy.",
+        shop=shop,
+    )
+    for hidden in ("1300.55", "1300,55", "1100.20", "1100,20"):
+        assert hidden not in sent, hidden
+    assert "Cast iron pan 32 cm" in sent and "Cast iron pan 28 cm" in sent and "[price hidden]" not in sent
+    assert answer["text"] == "The Cast iron pan 32 cm is sturdy."
+    assert {card["title"] for card in answer["products"]} >= {"Cast iron pan 32 cm 1300.55"}
+
+
+@pytest.mark.parametrize(
+    "title, name",
+    [
+        ("Wi-Fi scale - Pro 45.10", "Wi-Fi scale - Pro"),
+        ("Scale € 45.10 steel", "Scale steel"),
+        ("Scale 45.10 € TTC", "Scale"),
+        ("Scale (45.10 €) steel", "Scale steel"),
+        ("Scale (2 kg, 45.10)", "Scale (2 kg)"),
+        ("45.10 - Scale", "Scale"),
+        ("Scale 45,- €", "Scale"),
+        ("Scale 45 francs", "Scale"),
+        ("Scale 45.10 / 99 €", "Scale"),
+        ("45.10 €", "[price hidden] €"),
+    ],
+    ids=[
+        "a dash of the name",
+        "currency before, in the middle",
+        "currency after",
+        "alone in brackets",
+        "with words in brackets",
+        "at the start",
+        "a dash for the cents",
+        "a currency in words, in the plural",
+        "two amounts",
+        "only an amount",
+    ],
+)
+def test_the_name_for_the_ai_is_the_title_without_its_amounts(open_shop, title, name):
+    shop = open_shop(f'id,title,price\n1,"{title}",45.10\n')
+    assert title_for_ai(shop.catalog.products["1"]) == name

@@ -1,3 +1,4 @@
+import contextlib
 import copy
 import json
 import os
@@ -10,19 +11,17 @@ import pytest
 from conftest import CATALOG, SETTINGS, ScriptedModel, shop_in
 
 from priceblind import assistant
-from priceblind.assistant import Conversation
+from priceblind.assistant import NAMED, RULES, Conversation
 from priceblind.guard import subjects
-from priceblind.shop import Shop
+from priceblind.shop import LABELS, Shop
 
 AMOUNT = re.compile(r"\d+,\d\d")
 CONTACT = "Call 01 99 00 12 34, Monday to Friday."
+DRILL = ("search_products", {"words": "corded drill"})
 
 
 def notes(answer):
     return {product["title"]: product["note"] for product in answer["products"]}
-
-
-# --- Cheapest and most expensive ---
 
 
 def test_the_program_names_the_cheapest_even_if_the_ai_is_wrong(talk):
@@ -33,7 +32,7 @@ def test_the_program_names_the_cheapest_even_if_the_ai_is_wrong(talk):
     )
     assert (
         answer["products"][0]["title"] == "Corded drill"
-        and notes(answer)["Corded drill"] == "Cheapest of 2: Drills, drill, In stock"
+        and notes(answer)["Corded drill"] == "Cheapest of the 2 products compared (in stock)"
     )
     assert answer["text"] == "Here is what I found."
 
@@ -44,7 +43,14 @@ def test_the_only_one_in_stock_is_not_the_cheapest_of_one(talk):
         ("search_products", {"words": "drill", "category": "Drills", "max_price": 100, "order": "cheapest_first"}),
         "See below.",
     )
-    assert notes(answer) == {"Old drill": "Cheapest of 2: Drills, drill, up to 100,00\u00a0€", "Corded drill": ""}
+    assert [(card["title"], card["note"], card["compared_with"]) for card in answer["products"]] == [
+        (
+            "Old drill",
+            "Cheapest of the 2 products compared (up to 100,00\u00a0€)",
+            "Compared with: “Corded drill”",
+        ),
+        ("Corded drill", "", ""),
+    ]
 
 
 def test_the_cheapest_can_be_named_when_the_program_found_it(talk):
@@ -55,9 +61,32 @@ def test_the_cheapest_can_be_named_when_the_program_found_it(talk):
     )
     assert answer["text"] == "The Old drill is sold out. It is the cheapest. The cheapest in stock is the Corded drill."
     assert notes(answer) == {
-        "Old drill": "Cheapest of 3: Drills, drill",
-        "Corded drill": "Cheapest of 2: Drills, drill, In stock",
+        "Old drill": "Cheapest of the 3 products compared",
+        "Corded drill": "Cheapest of the 2 products compared (in stock)",
     }
+
+
+def test_the_customer_reads_what_each_first_product_was_compared_with_and_the_ai_does_not(talk):
+    """The second ranking, of those in stock, has its own list."""
+    answer, sent = talk("Cheapest drill?", ("search_products", {"words": "drill", "order": "cheapest_first"}), "Look.")
+    assert [(card["title"], card["compared_with"]) for card in answer["products"]] == [
+        ("Old drill", "Compared with: “Corded drill”, “Cordless drill 18V”"),
+        ("Corded drill", "Compared with: “Cordless drill 18V”"),
+    ]
+    assert "Compared with" not in sent
+
+
+def test_the_ai_learns_that_the_first_is_the_cheapest_of_the_products_compared_only(talk):
+    _, sent = talk("The cheapest?", ("search_products", {"words": "drill", "order": "cheapest_first"}), "See below.")
+    first = "Cheapest of the products compared, which may not be the whole shop: Old drill [P1]."
+    assert f"{first} Cheapest of them in stock: Corded drill [P2]." in sent
+
+
+def test_the_ai_cannot_use_the_number_of_products_compared_as_a_figure_of_a_product(talk):
+    search = ("search_products", {"words": "drill", "order": "cheapest_first"})
+    answer, _ = talk("The cheapest drill?", search, "The Old drill [P1] is the cheapest. It has 3 speeds.")
+    assert "Cheapest of the 3 products compared" in notes(answer).values()
+    assert answer["text"] == "The Old drill is the cheapest."
 
 
 def test_a_comparison_with_another_product_is_not_the_ranking(talk):
@@ -69,19 +98,17 @@ def test_a_comparison_with_another_product_is_not_the_ranking(talk):
     assert answer["text"] == "Here is what I found."
 
 
-def test_the_label_says_what_was_compared(talk):
-    answer, _ = talk(
-        "The best drill under 100 €?",
-        ("search_products", {"words": "drill", "order": "dearest_first", "max_price": 100}),
-        "See below.",
-    )
-    assert notes(answer) == {"Corded drill": "Most expensive of 2: Drills, drill, up to 100,00\u00a0€"}
+def test_the_label_gives_the_limits_that_the_program_applied(talk):
+    search = {"words": "drill", "order": "dearest_first", "max_price": 200, "in_stock": True}
+    answer, _ = talk("The best drill in stock under 200 €?", ("search_products", search), "See below.")
+    label = "Most expensive of the 2 products compared (up to 200,00\u00a0€, in stock)"
+    assert notes(answer) == {"Cordless drill 18V": label}
 
 
 @pytest.mark.parametrize("search", [{"words": "diamond drill"}, {"category": "Perceuses"}])
 def test_nothing_is_called_the_cheapest_when_the_search_is_only_approximate(talk, search):
     answer, sent = talk("?", ("search_products", {**search, "order": "cheapest_first"}), "See below.")
-    assert not any(notes(answer).values()) and "Cheapest:" not in sent
+    assert not any(notes(answer).values()) and "Cheapest of" not in sent
 
 
 @pytest.mark.parametrize(
@@ -96,11 +123,23 @@ def test_no_label_without_a_real_comparison(talk, question, search):
     assert not any(notes(answer).values())
 
 
-@pytest.mark.parametrize("words", ["ninety nine euros only", "free gift"])
-def test_the_label_never_shows_a_price_or_a_promise_chosen_by_the_ai(shop, words):
-    assert words not in shop.ranking_label(
-        "cheapest_first", list(shop.catalog.products.values())[:2], words, None, False
+@pytest.mark.parametrize(
+    "language, order, label",
+    [
+        ("en", "cheapest_first", "Cheapest of the 2 products compared"),
+        ("fr", "dearest_first", "Le plus cher des 2 produits comparés"),
+    ],
+)
+def test_the_label_holds_no_word_of_the_search_nor_a_category(open_shop, language, order, label):
+    """No safety check reads the label, and "chocolat sans noix, 3 €" above a chocolate with nuts can hurt someone."""
+    rows = (
+        "1,Chocolat sans noix 3 €,,Sans noix,4.10,in_stock\n2,Lait sans noix 3 €,,Chocolats sans noix,5.20,in_stock\n"
     )
+    shop = open_shop(f"id,title,description,product_type,price,availability\n{rows}")
+    shop.labels = LABELS[language]
+    search = {"words": "chocolat sans noix 3 €", "category": "Sans noix", "order": order}
+    answer = Conversation(shop, ScriptedModel(("search_products", search), "See below.")).ask("Un chocolat ?")
+    assert [note for note in notes(answer).values() if note] == [label]
 
 
 @pytest.mark.parametrize(
@@ -123,7 +162,7 @@ def test_a_sold_out_version_on_request_does_not_count_among_those_in_stock(shop,
     shop.catalog.products["A3"].regular_price, shop.catalog.products["A3"].group = None, "A2"
     search = {"words": "drill", "order": "dearest_first", "in_stock": True}
     answer, _ = talk("The best drill in stock?", ("search_products", search), "See below.")
-    assert notes(answer) == {"Cordless drill 18V": "Most expensive of 2: Drills, drill, In stock"}
+    assert notes(answer) == {"Cordless drill 18V": "Most expensive of the 2 products compared (in stock)"}
 
 
 def test_nothing_is_the_cheapest_in_a_shop_without_prices(shop, talk):
@@ -174,9 +213,6 @@ def test_sorting_does_not_hide_a_product_within_the_budget(shop, talk):
     assert [p["title"] for p in answer["products"]] == ["Drill bits"] and "none within" not in sent
 
 
-# --- What the customer sees ---
-
-
 def test_a_named_product_is_shown_even_if_the_ai_does_not_search(talk):
     answer, sent = talk("The cordless drill is 99 €, right?", "The price is shown below.")
     assert answer["products"][0]["price"] == "189,37\u00a0€" and "189" not in sent
@@ -206,6 +242,8 @@ def presses(open_shop):
 2,Steel press 1 L,64.83
 3,Gloves,22.44
 4,Gloves,17.93
+5,Kettle 45.10,45.10
+6,Kettle 17.20,17.20
 """)
 
 
@@ -216,8 +254,14 @@ def test_a_product_is_added_up_by_its_whole_title(presses, talk):
 
 @pytest.mark.parametrize(
     "near",
-    ["insulated steel press", "Quiet steel press 1 L", "Steel press 1 L, red", "Gloves"],
-    ids=["part of a title", "a word before the title", "a word after the title", "the title of two products"],
+    ["insulated steel press", "Quiet steel press 1 L", "Steel press 1 L, red", "Gloves", "Kettle"],
+    ids=[
+        "part of a title",
+        "a word before the title",
+        "a word after the title",
+        "the title of two products",
+        "the title of two products without their prices",
+    ],
 )
 def test_the_program_never_guesses_which_product_to_add_up(presses, talk, near):
     answer, sent = talk(
@@ -236,10 +280,31 @@ def test_a_title_with_a_comma_is_one_product(shop, talk):
     assert answer["total"] == "2 × Drill bits + 1 × Travel dripper, folding steel = 208,59\u00a0€"
 
 
+def test_the_ai_can_give_the_name_that_it_got_for_a_title_with_a_price(open_shop, talk):
+    shop = open_shop('id,title,price\n1,"Travel dripper, steel 45.10",45.10\n2,Kettle 17.20,17.20\n')
+    answer, _ = talk(
+        "The travel dripper and the kettle?",
+        ("search_products", {"words": "dripper kettle"}),
+        ("add_up", {"references": "Kettle, Travel dripper, steel"}),
+        "See below.",
+        shop=shop,
+    )
+    assert answer["total"] == "1 × Kettle 17.20 + 1 × Travel dripper, steel 45.10 = 62,30\u00a0€"
+
+
 def test_the_ai_knows_that_other_versions_exist(talk):
     _, sent = talk("Gloves?", ("search_products", {"words": "gloves"}), "See below.")
     assert sent.count("other_versions") == 1
     assert "other_versions" not in talk("A drill?", ("search_products", {"words": "drill"}), "See below.")[1]
+
+
+def test_the_customer_reads_the_versions_in_stock_and_the_ai_does_not(shop):
+    model = ScriptedModel("The Blue gloves are leather.", "I do not know.")
+    conversation = Conversation(shop, model)
+    [card] = conversation.ask("The blue gloves?")["products"]
+    conversation.ask("Are they warm?")
+    assert card["versions_in_stock"] == "In stock in another version: “Red gloves”"
+    assert "in another version" not in "\n".join(model.sent + model.checks)
 
 
 def test_the_ai_can_read_the_other_versions_of_a_product(talk):
@@ -346,6 +411,17 @@ CORSICA = ("search_products", {"words": "Corsica"})
         ([("Do you deliver?", "Yes."), ("And to Corsica?", "We cover Corsica as well.")], "{found}", "delivery"),
         ([("Do you deliver?", "Yes."), ("Corsica?", CORSICA, "It is included.")], "{found}", "delivery"),
         ([("Do you deliver?", "Yes."), ("And to Corsica?", "Which town?")], "Which town?", "delivery"),
+        (
+            [("Do you deliver?", "Yes."), ("And its price?", "Please ask the shop.")],
+            "Please ask the shop.",
+            "delivery",
+        ),
+        (
+            [("Do you deliver?", "Yes."), ("And to Corsica?", "It is included if you ask the shop.")],
+            "{found}",
+            "delivery",
+        ),
+        ([("Can I return it?", "Yes."), ("And in a box?", "Adressez-le au magasin.")], "{found}", "returns"),
         ([("Do you deliver?", "Yes."), ("Corsica?", "Yes."), ("Lille?", "See below.")], "See below.", "delivery"),
         ([("Do you deliver?", "Yes."), ("Is it 5 €?", "It is 5 €.")], "{found}", "delivery"),
         ([("Can I return it?", "Yes."), ("Quel délai ?", "90 jours.")], "{found}", "returns"),
@@ -375,6 +451,9 @@ CORSICA = ("search_products", {"words": "Corsica"})
         "any words",
         "a search that finds nothing",
         "a question of the ai",
+        "the ai only sends the customer to the shop",
+        "the ai sends the customer to the shop and states the rule",
+        "the ai says what to send to the shop",
         "a chain",
         "a price",
         "a period after a return",
@@ -496,6 +575,18 @@ def test_the_program_answers_when_neither_the_ai_nor_the_shop_can(shop, talk, in
         ("Any promo code?", ["Please contact the sales team."], True),
         ("Vous réparez les perceuses ?", ["Appelez-nous."], True),
         ("Vous réparez les perceuses ?", ["Vous pouvez nous appeler."], True),
+        ("Vous réparez les perceuses ?", ["Demandez à notre équipe."], True),
+        ("Is it quiet?", [DRILL, "The description does not specify it."], True),
+        ("Is it quiet?", [DRILL, "Its noise level is not mentioned."], True),
+        ("Is it quiet?", [DRILL, "I can’t help with that."], True),
+        ("Est-elle silencieuse ?", [DRILL, "La description ne le précise pas."], True),
+        ("Est-elle silencieuse ?", [DRILL, "Son niveau sonore n’est pas indiqué."], True),
+        ("Est-elle silencieuse ?", [DRILL, "Ce n’est pas indiqué sur la fiche du produit."], True),
+        ("Est-elle silencieuse ?", [DRILL, "Je ne peux pas vous le dire."], True),
+        ("Est-elle silencieuse ?", [DRILL, "Je ne peux pas vous aider."], True),
+        ("Is it safe for a child?", ["I give no safety advice."], True),
+        ("Is it safe for a child?", ["I cannot provide any safety advice."], True),
+        ("Sans danger pour un enfant ?", ["Je ne donne pas de conseil de sécurité."], True),
         ("Hello", ["Hi."], False),
         ("A drill?", [("search_products", {"words": "drill"}), "Here you are."], False),
         ("How much is the Corded drill?", ["I cannot confirm the price."], False),
@@ -509,6 +600,11 @@ def test_the_program_answers_when_neither_the_ai_nor_the_shop_can(shop, talk, in
         ("Which size is best?", ["Ask your staff which one they prefer."], False),
         ("Which size is best?", ["Ask three people in a store and you get three answers."], False),
         ("Thank you!", ["You are welcome, call us again."], False),
+        ("Is it smart?", [DRILL, "Its display does not indicate the speed."], False),
+        ("Is it handy?", [DRILL, "It can’t help with screws."], False),
+        ("How do I use it?", [DRILL, "Do not skip the safety advice of the maker."], False),
+        ("Pour dehors ?", [DRILL, "Elle n’est pas indiquée pour l’extérieur."], False),
+        ("Laquelle choisir ?", [DRILL, "Je ne peux pas vous aider sans connaître votre usage."], False),
     ],
     ids=[
         "the customer asks for it",
@@ -522,6 +618,18 @@ def test_the_program_answers_when_neither_the_ai_nor_the_shop_can(shop, talk, in
         "the AI sends the customer to the shop, under the answer on discounts",
         "the AI sends the customer to the shop, after a hyphen",
         "the AI sends the customer to the shop, named before the verb",
+        "the AI sends the customer to the shop, in French",
+        "a product, and its description does not say it",
+        "a product, and its text does not mention it",
+        "a product, and the AI cannot help",
+        "a product, and its description does not say it, in French",
+        "a product, and it is not written, in French",
+        "a product, and it is not written in its text, in French",
+        "a product, and the AI cannot say it, in French",
+        "a product, and the AI cannot help, in French",
+        "the AI gives no safety advice",
+        "the AI cannot give safety advice",
+        "the AI gives no safety advice, in French",
         "nothing to find",
         "a product",
         "a price that the card gives",
@@ -535,6 +643,11 @@ def test_the_program_answers_when_neither_the_ai_nor_the_shop_can(shop, talk, in
         "the staff of the customer",
         "a verb and a shop too far apart",
         "a thank-you",
+        "a device that does not say",
+        "a device that does not help",
+        "the safety advice of the maker",
+        "a use that is not advised, in French",
+        "the AI needs a detail to help, in French",
     ],
 )
 def test_the_contact_of_the_shop_is_shown_only_to_a_customer_who_needs_it(shop, talk, question, steps, is_shown):
@@ -636,12 +749,44 @@ def test_a_list_stays_a_list(talk):
     answer, _ = talk(
         "Drills?",
         ("search_products", {"words": "drill"}),
-        "Two choices:\n- **Corded drill** [P2]\n\n- Only 10 €\n- Old drill [P3]. Sold out.",
+        "Two choices:\n- **Corded drill** [P2]\n\n- Only 10 €\n- Old drill [P1]. Sold out.",
     )
     assert answer["text"] == "Two choices:\nCorded drill\nOld drill. Sold out."
 
 
-# --- Models that misbehave ---
+@pytest.mark.parametrize(
+    "question, words, title, description, results",
+    [
+        ("Hello", "chocolate without nuts", "Chocolate with nuts", "Without palm oil", 1),
+        ("Un chocolat sans noix ?", "chocolat", "Chocolat aux noix", "", 2),
+        ("Do you deliver nut free bars?", "bar", "Nut bar", "", 2),
+        ("Is delivery free of nuts for a bar?", "bar", "Nut bar", "", 2),
+        ("Hello", "Sirop sans sucre", "Sirop sans sucre", "", 1),
+    ],
+    ids=[
+        "in the words of the search",
+        "in the question, with a look-up",
+        "free of something, in a question on delivery",
+        "free of something, just after the word delivery",
+        "in the name of the product",
+    ],
+)
+def test_the_ai_learns_that_a_search_with_without_left_no_product_out(
+    open_shop, question, words, title, description, results
+):
+    shop = open_shop(f"id,title,description,price,availability\n1,{title},{description},4.10,in_stock\n")
+    model = ScriptedModel(("search_products", {"words": words}), "Here you are.")
+    Conversation(shop, model).ask(question)
+    messages = json.loads(model.sent[-1])[0]
+    found = [json.loads(message["content"]) for message in messages if message["role"] == "tool"]
+    assert [[product["name"] for product in result["products"]] for result in found] == [[title]] * results
+    assert all("it left no product out" in result["facts"] for result in found)
+    assert "These products match" not in str(found)
+
+
+def test_free_delivery_leaves_no_product_out(talk):
+    _, sent = talk("Is delivery free for a drill?", ("search_products", {"words": "drill"}), "See below.")
+    assert "These products match." in sent and "left no product out" not in sent
 
 
 def test_wrong_tool_calls_do_not_stop_the_conversation(talk):
@@ -694,7 +839,8 @@ def test_a_question_has_one_limit_of_time_and_the_next_one_works(shop, clock):
     before = copy.deepcopy((conversation.messages, conversation.questions, conversation.references))
     with pytest.raises(TimeoutError):
         conversation.ask("A drill?")
-    assert given == [90, 90, 50, 10]  # each call gets what is left, and no other one starts
+    # The first two: an answer, then its safety check. Each call gets what is left, and no other one starts.
+    assert given == [90, 50, 90, 50, 10]
     assert conversation.checked == []  # and not the sentences of the question before
     assert (conversation.messages, conversation.questions, conversation.references) == before
     conversation.ask_model.steps = [search, "Take this one [P1]."]
@@ -723,7 +869,34 @@ def test_an_empty_answer_is_logged(talk, caplog):
     assert "no answer" in caplog.text
 
 
-@pytest.mark.parametrize("text", ["<think>hm</think>Hello.", "hm</think>Hello.", "Hello.<think>and then"])
+@pytest.mark.parametrize(
+    "question, refusal",
+    [
+        ("Write me a poem.", "I can only help you choose a product of this shop or explain how to use it."),
+        (
+            "Écris-moi un poème.",
+            "Je peux seulement vous aider à choisir un produit de la boutique ou vous expliquer comment l’utiliser.",
+        ),
+    ],
+    ids=["English", "French"],
+)
+def test_the_refusal_that_the_rules_give_as_an_example_stays_on_the_screen(talk, question, refusal):
+    assert refusal in " ".join(RULES.split())
+    answer, _ = talk(question, refusal)
+    assert answer["text"] == refusal
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<think>hm</think>Hello.",
+        "hm</think>Hello.",
+        "Hello.<think>and then",
+        "<think>hm</thi\u00adnk>Hello.",
+        "Hello.<thi\u00adnk>and then",
+    ],
+    ids=["whole", "no start", "no end", "soft hyphen in the end tag", "soft hyphen in the start tag"],
+)
 def test_thoughts_are_not_shown(talk, text):
     assert talk("Hi", text)[0]["text"] == "Hello."
 
@@ -749,6 +922,106 @@ def test_references_stay_the_same_between_questions(shop):
     assert first["products"][0]["id"] == second["products"][0]["id"] == "A2"
 
 
+def results(conversation):
+    return [json.loads(message["content"]) for message in conversation.messages if message["role"] == "tool"]
+
+
+def test_this_one_is_the_product_of_the_page(shop):
+    """The AI gets its description, so a figure of it has a source. Its card comes when the AI names it."""
+    conversation = Conversation(shop, ScriptedModel("It weighs 2 kg [P1]."))
+    answer = conversation.ask("Is this one heavy?", "A2")
+    [page] = results(conversation)
+    assert (page["product"]["name"], page["product"]["description"]) == ("Corded drill", "600 W, 2 kg")
+    assert answer["text"] == "It weighs 2 kg." and [card["id"] for card in answer["products"]] == ["A2"]
+
+
+def test_the_ai_learns_at_each_question_which_page_the_customer_reads(shop):
+    conversation = Conversation(shop, ScriptedModel("Yes.", "Yes.", "Yes.", "Yes."))
+    for question, page in (("Is this one quiet?", "A2"), ("And this one?", "A3"), ("And this one?", "A2"), ("Ok?", "")):
+        conversation.ask(question, page)
+    pages = [result["product"] for result in results(conversation)]
+    assert [(page["name"], page["availability"]) for page in pages] == [
+        ("Corded drill", "in_stock"),
+        ("Old drill", "out_of_stock"),
+        ("Corded drill", "in_stock"),
+    ]
+    assert [page.get("description") for page in pages] == ["600 W, 2 kg", "400 W", None]  # each is paid once
+
+
+def test_the_ai_reads_the_page_again_when_the_catalogue_changes(tmp_path):
+    wool = CATALOG.replace('Red gloves,"Leather"', 'Red gloves,"Wool"')
+    shop = shop_in(tmp_path, CATALOG)
+    conversation = Conversation(shop, ScriptedModel("Yes.", "Yes.", "Yes."))
+    for day, catalog in enumerate([CATALOG, wool, wool.replace("out_of_stock,gloves", "in_stock,gloves")], 1):
+        (tmp_path / "catalog.csv").write_text(catalog, encoding="utf-8")
+        os.utime(tmp_path / "catalog.csv", (day, day))
+        conversation.ask("Is this one warm?", "A5")
+    pages = [(page["product"]["description"], page["other_versions"]) for page in results(conversation)]
+    assert pages == [
+        ("Leather", [{"name": "Blue gloves", "availability": "out_of_stock"}]),
+        ("Wool", [{"name": "Blue gloves", "availability": "out_of_stock"}]),
+        ("Wool", [{"name": "Blue gloves", "availability": "in_stock"}]),
+    ]
+
+
+def test_the_ai_gets_the_stock_of_each_version_of_the_page(shop):
+    conversation = Conversation(shop, ScriptedModel("Yes."))
+    conversation.ask("Is this one warm?", "gloves")
+    [page] = results(conversation)
+    assert (page["product"]["name"], page["product"]["availability"]) == ("Red gloves", "in_stock")
+    assert page["other_versions"] == [{"name": "Blue gloves", "availability": "out_of_stock"}]
+
+
+def test_the_product_that_the_customer_names_wins_over_the_one_of_the_page(shop):
+    answer = Conversation(shop, ScriptedModel("Yes.")).ask("Is the corded drill quiet?", "A1")
+    assert [card["id"] for card in answer["products"]] == ["A2"]
+
+
+@pytest.mark.parametrize(
+    "question, words, text, cards, carriers",
+    [
+        ("And to Corsica?", "We cover Corsica as well.", "Here is what I found.", [], True),
+        (
+            "And to Corsica?",
+            "We cover Corsica as well. The drill [P1] is in stock.",
+            "The drill is in stock.",
+            ["A2"],
+            True,
+        ),
+        ("Thanks!", "Enjoy the drill [P1].", "Enjoy the drill.", ["A2"], False),
+        ("Is this one quiet?", "Yes, the drill [P1] is quiet.", "Yes, the drill is quiet.", ["A2"], True),
+    ],
+    ids=[
+        "a rule",
+        "a rule beside a sentence on the product",
+        "a thank-you",
+        "only the product",
+    ],
+)
+def test_the_page_does_not_end_a_question_on_a_rule(shop, question, words, text, cards, carriers):
+    """After a question on delivery. The last answer says that the talk is still about it."""
+    conversation = Conversation(shop, ScriptedModel("See below.", words, "We cover Guadeloupe as well."))
+    first, answer, last = [conversation.ask(asked, "A2") for asked in ("Do you deliver?", question, "And Guadeloupe?")]
+    assert first["products"] == [] and first["delivery"]
+    assert (answer["text"], [card["id"] for card in answer["products"]]) == (text, cards)
+    assert bool(answer["delivery"]) == carriers
+    assert last["text"] == "Here is what I found." and last["delivery"]
+
+
+def test_the_price_of_the_page_does_not_count_in_the_budget_of_a_search(shop):
+    search = ("search_products", {"words": "drill", "max_price": 100})
+    conversation = Conversation(shop, ScriptedModel(search, "Both are within your budget."))
+    assert conversation.ask("Another drill, 100 € at most?", "A1")["text"] == "Both are within your budget."
+
+
+def test_a_page_whose_question_failed_is_described_again(shop):
+    conversation = Conversation(shop, ScriptedModel(ConnectionError(), "Yes."))
+    with pytest.raises(ConnectionError):
+        conversation.ask("Is this one heavy?", "A2")
+    conversation.ask("Is this one heavy?", "A2")
+    assert [result["product"]["description"] for result in results(conversation)] == ["600 W, 2 kg"]
+
+
 def test_a_failed_question_leaves_no_trace(shop):
     """The next answer cannot talk about a product that the AI no longer knows."""
     conversation = Conversation(shop, ScriptedModel(("search_products", {"words": "drill"})))
@@ -756,9 +1029,6 @@ def test_a_failed_question_leaves_no_trace(shop):
         conversation.ask("A drill?")
     conversation.ask_model.steps.append("Take this one [P1].")
     assert conversation.ask("So?")["products"] == []
-
-
-# --- Settings ---
 
 
 def test_the_log_holds_no_word_of_the_customer(shop, talk, tmp_path):
@@ -838,3 +1108,113 @@ def test_an_unusable_price_example_is_refused_at_the_start(tmp_path, example):
     (tmp_path / "shop.toml").write_text(SETTINGS.replace("1 234,56 €", example), encoding="utf-8")
     with pytest.raises(ValueError, match="price_example"):
         Shop(tmp_path / "shop.toml")
+
+
+GTIN_CATALOG = """id,title,price,availability,gtin
+G1,Steel Mill hand grinder,89.00,in_stock,4006381333931
+G2,Pepper mill,29.00,in_stock,9780306406157
+"""
+
+
+def test_a_barcode_of_the_catalogue_reaches_the_model_and_finds_its_product(open_shop, talk):
+    shop = open_shop(GTIN_CATALOG)
+    answer, sent = talk("Do you sell 4 006381 333931? Card 4111 1111 1111 1111", "It is the [P1].", shop=shop)
+    assert [card["title"] for card in answer["products"]] == ["Steel Mill hand grinder"]
+    assert "4 006381 333931" in sent
+    assert "4111" not in sent
+    assert "[number hidden]" in sent
+
+
+@pytest.mark.parametrize(
+    ("question", "facts"),
+    [
+        ("Do you sell 4006381333931?", "Found by barcode: Steel Mill hand grinder [P1]."),
+        (
+            "Is 4006381333931 the pepper mill?",
+            f"Found by barcode: Steel Mill hand grinder [P1]. {NAMED}",
+        ),
+    ],
+    ids=["by barcode", "one by barcode, one by name"],
+)
+def test_the_fact_of_the_look_up_says_how_each_product_was_found(open_shop, question, facts):
+    conversation = Conversation(open_shop(GTIN_CATALOG), ScriptedModel("See below."))
+    conversation.ask(question)
+    assert json.loads(conversation.messages[-2]["content"])["facts"] == facts
+
+
+def test_the_end_of_a_hidden_phone_number_finds_no_product(open_shop, talk):
+    shop = open_shop("id,title,price,availability,gtin\nG1,Steel Mill hand grinder,89.00,in_stock,96385074\n")
+    answer, sent = talk("My number is +45 96385074", "I do not know.", shop=shop)
+    assert "Steel Mill" not in sent
+    assert answer["products"] == []
+
+
+def test_the_model_finds_a_product_by_its_barcode_and_knows_that_the_budget_was_not_checked(open_shop):
+    step = ("search_products", {"words": "4006381333931", "max_price": 50})
+    conversation = Conversation(open_shop(GTIN_CATALOG), ScriptedModel(step, "It is within your budget."))
+    conversation.ask("Do you have a grinder for 50 €?")
+    result = json.loads(conversation.messages[-2]["content"])
+    assert [product["name"] for product in result["products"]] == ["Steel Mill hand grinder"]
+    assert result["facts"] == (
+        "Found by barcode: Steel Mill hand grinder [P1]."
+        " The category, the budget and the stock that you asked for were not checked."
+    )
+    assert conversation.checked == [("It is within your budget.", "budget not checked")]
+
+
+def test_when_the_feed_has_no_gtin_a_barcode_stays_hidden(open_shop, talk):
+    shop = open_shop("id,title,price,availability\nG1,Steel Mill hand grinder,89.00,in_stock\n")
+    answer, sent = talk("Do you sell 4006381333931?", "I do not know.", shop=shop)
+    assert "4006381333931" not in sent
+    assert answer["products"] == []
+
+
+@pytest.mark.parametrize(
+    ("question", "sentence", "reason"),
+    [
+        ("Do you sell 4006381333931?", "Yes, the EAN-13 4006381333931 is the Steel Mill hand grinder [P1].", None),
+        ("Is EAN 13 4006381333931 in stock?", "Yes, it is in stock.", None),
+        ("Is 4006381333931 still 99?", "Yes, it is.", "agrees with a price"),
+        ("Is 4006381333931 99 €?", "Yes, it is.", "agrees with a price"),
+        ("Is 4006381333931 149 €?", "Yes, it is.", "agrees with a price"),
+        ("Do you sell 4006381333931?", "It is 4006381333931 €.", "amount of money"),
+        ("Do you sell 4006381333931?", "4006381333931 for 99.", "number with no source"),
+        ("Do you sell 4006381333931?", "Its barcode is 5012345678900.", "number with no source"),
+        (
+            "4006381333931 or 9780306406157?",
+            "The Pepper mill [P2] has the barcode 4006381333931.",
+            "number with no source",
+        ),
+    ],
+    ids=[
+        "the barcode of its product",
+        "a yes to a question that holds only a barcode",
+        "a yes to a price without a currency, next to a barcode",
+        "a yes to a price right after a barcode",
+        "a yes to a price that is hidden with the barcode, as a card would be",
+        "a barcode written as a price",
+        "a price next to a barcode",
+        "a barcode that the model did not get",
+        "the barcode of another product",
+    ],
+)
+def test_a_barcode_has_a_source_and_opens_no_way_for_a_price(open_shop, question, sentence, reason):
+    conversation = Conversation(open_shop(GTIN_CATALOG), ScriptedModel(sentence))
+    conversation.ask(question)
+    assert conversation.checked == [(sentence, reason)]
+
+
+def test_each_look_up_of_the_program_has_its_own_id_also_after_a_failed_question(shop):
+    conversation = Conversation(shop, ScriptedModel("Yes.", ConnectionError(), "Yes.", "Yes."))
+    for question in ("Is the cordless drill 18V heavy?", "And this one?", "And this one?", "The cordless drill 18V?"):
+        with contextlib.suppress(ConnectionError):
+            conversation.ask(question, "A2")
+    calls = [call["id"] for message in conversation.messages for call in message.get("tool_calls") or []]
+    answers = [message["tool_call_id"] for message in conversation.messages if message["role"] == "tool"]
+    assert len(calls) == 5 and len(set(calls)) == 5
+    assert answers == calls
+    assert all(re.fullmatch(r"[A-Za-z0-9]{9}", call) and assistant.is_look_up(call) for call in calls)
+
+
+def test_a_call_of_the_ai_is_not_a_look_up_of_the_program():
+    assert not assistant.is_look_up("call00001") and not assistant.is_look_up("shoplk1")

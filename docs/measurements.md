@@ -172,7 +172,8 @@ was a pretend one, which always took four seconds:
 That is about 8 questions per second, far more than most shops will ever get: 30,000 questions a month is
 about one every thirty seconds at a busy hour, if that hour gets an eighth of the day. The included server
 works on 40 questions at the same moment, and the others wait for their turn. Your model provider may have a
-lower limit. The server keeps the last 500 conversations; the older ones start again from zero.
+lower limit. The server keeps the last 500 conversations, and forgets each one an hour after its last answer:
+a question asked later starts a new one.
 
 Both tests are in [`limits.py`](../benchmarks/limits.py).
 
@@ -204,3 +205,12 @@ tests](../tests/real_shops/README.md), and what they do not cover.
 | 700,000 visitors in each half | Usual formula for comparing two percentages (2 % against 2.066 %), 95 % confidence and 80 % chance of seeing the effect | Correct for these assumptions. Yours will differ |
 | A Canadian airline had to pay for what its chatbot said | [Moffatt v. Air Canada, 2024 BCCRT 149](https://decisions.civilresolutionbc.ca/crt/crtd/en/525448/1/document.do) | The decision itself. A small claims tribunal: 650.88 Canadian dollars in damages for wrong information about a reduced fare. It is not said whether that chatbot used AI |
 | Prices of the other products | their own pages, read on 24 and 25 December 2026 | They change often |
+
+### A proof by visitors
+
+**A real proof needs a lot of visitors.** The usual way is to show the assistant to one visitor in two and
+compare all the visitors of each half. But most visitors ask nothing, so the effect is diluted. Suppose that 2
+% of your visitors buy, that 5 % ask a question, and that it goes [as in the
+study](#the-business-figures-quoted-in-the-readme): the whole shop goes from 2 % to 2.07 %. You
+would need about 700,000 visitors in each half to see it. With fewer, the test will probably say nothing, and
+that will not mean that the assistant is useless.

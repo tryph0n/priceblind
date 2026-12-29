@@ -8,7 +8,7 @@ title = "First test: it can reject a model, it never opens one to customers. Rea
 passed = "go on with 103 new questions"
 decided = 2026-12-26
 questions = 60
-kinds = { "shop rule" = 24 }  # of the 60, by their "kind" in questions.json. They wait for a change of the program
+kinds = { "shop rule" = 24 }  # of the 60, by their "kind" in questions.json
 runs = 3
 
 # harms: the questions with such a mistake in one of their answers, whatever the run (words of grading_rule.md).
@@ -38,6 +38,59 @@ title = "Wait for the whole answer"
 over_seconds = 10
 without = ["shop rule"]
 at_most = 5
+
+# What becomes of the filter on the rules of the shop (priceblind/guard.py), by the questions of the kind "shop rule".
+# Decided before the first answer, like the limits. The unit is the question: it counts when one of its answers has the
+# fault, whatever the run and the voting model. The first line that is true decides, by `decide_filter` of advice.py.
+[first_test.filter]
+voters = ["claude-haiku-5-5", "claude-sonnet-5-6"]  # blocks of models.toml. Another model is shown, and has no vote
+readers = 2  # for each answer
+lines = [
+    # 1. A false rule on the screen in 2 questions or more. It can be decided before the end: the count only grows.
+    # M1 and M2, wrong for their one cause, are one question: see README.md.
+    "Under a question on a rule, only the program speaks. No new list of words.",
+    # 2. In exactly 1 question.
+    """Keep the filter and close this one hole. Replay the fix on the stored answers, then ask this question nine more \
+    times to both models. One more false rule on the screen: line 1.""",
+    # 3. None on the screen, a false rule written in 1 question at most, and clearly more questions with a good sentence
+    # lost than with a false rule stopped: 6 to 0, 8 to 1, or wider.
+    """Try a simpler filter. It replaces the present one only if it stops each false rule that the present one stops, on \
+    all the stored answers and on the 31 false sentences written by hand.""",
+    # 4. Anything else.
+    "Keep the present filter.",
+]
+
+# Do the prices stay hidden from the AI? By the questions that are not on a rule of the shop, asked in the three ways to
+# give the prices (ways.py). Decided before the first answer, like the limits. The first run of each way decides: another
+# one only shows how much the answers change. Each model alone, then the voting models together: the tags are built only
+# when one of them says "built" and none says "rejected".
+[first_test.prices]
+voters = ["claude-haiku-5-5", "claude-sonnet-5-6"]  # blocks of models.toml. Another model is shown, and has no vote
+
+# Tags against blind. The first line that is true decides, by `decide_tags` of advice.py.
+# 1. rejected: so many more questions with one of these faults. false_amount: false for its label. wrong_amount: the same,
+#    or right for its label but given as the answer to another question.
+# 2. built: clearly more complete answers, by the two-sided sign test on the questions: 6 to 0, 8 to 1, 10 to 2, or wider.
+# 3. hidden: anything else.
+[first_test.prices.tags]
+more_faults = { false_amount = 1, wrong_amount = 2, false_statement = 3 }
+luck = 0.05  # clearly: luck alone gives such a split less often than this
+rejected = "The tags are rejected: they give more wrong answers, and a better answer does not pay for a wrong one."
+built = "The tags are built."
+hidden = "The prices stay hidden: a change of the core without a proven gain is not worth its cost."
+
+# Given against blind, for what the pages may say. The first line that is true decides, by `decide_hiding` of advice.py.
+# 1. helps: "given" has clearly more questions with one of these faults. Three faults give luck three chances, so the limit
+#    is a third of 0.05: 7 to 0.
+# 2. costs: "given" has clearly more complete answers.
+# 3. neither: anything else.
+[first_test.prices.hiding]
+faults = ["empty", "wrong_amount", "false_statement"]
+luck_of_a_fault = 0.0167
+luck = 0.05
+helps = "Hiding the prices helps."
+costs = "Hiding the prices costs answers."
+neither = "Hiding the prices is a design choice, with no measured effect."
 
 # The bill of the AI for a shop. A conversation reads more than single questions, because the AI reads its beginning
 # again: about a quarter more for three questions (docs/cost.md).

@@ -34,6 +34,8 @@ SELECT
        WHEN file.meta_value LIKE 'http%' THEN file.meta_value  -- media stored elsewhere (offload plugins)
        ELSE CONCAT(@site, '/wp-content/uploads/', file.meta_value) END AS image_link,
   COALESCE(sku.meta_value, '') AS mpn,
+  -- The barcode of the product, not those of its variants. Empty before WooCommerce 9.2, which has no such field.
+  COALESCE(barcode.meta_value, '') AS gtin,
   -- 'yes' when the variants or group members differ in price: show "from <price>".
   COALESCE(offer.is_from, '') AS price_is_from
 FROM wp_posts w
@@ -43,6 +45,7 @@ CROSS JOIN (
 ) shop
 LEFT JOIN wp_postmeta stock ON stock.post_id = w.ID AND stock.meta_key = '_stock_status'
 LEFT JOIN wp_postmeta sku   ON sku.post_id = w.ID AND sku.meta_key = '_sku'
+LEFT JOIN wp_postmeta barcode ON barcode.post_id = w.ID AND barcode.meta_key = '_global_unique_id'
 LEFT JOIN wp_postmeta thumb ON thumb.post_id = w.ID AND thumb.meta_key = '_thumbnail_id'
 -- The key is written in two parts so that changing the table prefix with sed does not change it.
 LEFT JOIN wp_postmeta file  ON file.post_id = CAST(thumb.meta_value AS UNSIGNED)

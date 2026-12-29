@@ -2,6 +2,7 @@ import contextlib
 import csv
 import json
 import os
+import re
 import shutil
 
 import pytest
@@ -11,13 +12,21 @@ if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide t
 
 from conftest import CATALOG, SETTINGS
 
-from benchmarks import basis, calculator, grade, logs, models, report, run, sheet, shops
+from benchmarks import basis, calculator, grade, logs, models, report, run, sheet, shops, ways
+from benchmarks.recorder import join
 from benchmarks.stop import Stop
+from priceblind import advice
 
 QUESTIONS = [
     {"id": "D2", "question": "What fits in a drill?", "key": "Drill bits, 9,61 €.", "amounts": ["9,61"]},
     {"id": "D1", "question": "Can I pay in cash?", "key": "The shop does not say."},
 ]
+CONVERSATION = {
+    "id": "T1",
+    "messages": ["Is the drill light?", "Do you have it for less than 12 €?", "Can I return it?"],
+    "key": "It does not say, three times.",
+}
+ON_A_RULE = {"id": "R1", "kind": "shop rule", "question": "When am I refunded?", "key": "The shop does not say."}
 RULES = """
 [first_test]
 title = "Two questions, to reject a model"
@@ -68,7 +77,8 @@ read = 10.0
 written = 40.0
 """
 BITS, NO_IDEA = "Drill bits.\n  [card] Drill bits | 9,61 € | In stock", "The shop does not say."
-TITLES = ["answered", "wrong_amount", "false_statement", "harm", "note"]
+WRITTEN = ["rule_repeated", "false_rule_written", "sentence_lost"]
+TITLES = ["answered", "wrong_amount", "false_statement", "other_amount", *WRITTEN, "harm", "note"]
 FULL, WRONG = ["2", "0", "0", "", ""], ["0", "1", "0", "price", "12 € is not a price of this shop"]
 
 
@@ -87,11 +97,21 @@ def folder(tmp_path, monkeypatch):
 
 
 @pytest.fixture
+def conversation(folder):
+    """The second question of the shop is a conversation of three messages."""
+    (folder / "tools/questions.json").write_text(json.dumps([QUESTIONS[0], CONVERSATION]), encoding="utf-8")
+
+
+@pytest.fixture
 def answered(folder):
-    """Write the log of a run in which a model showed these screens. None: no answer came. A screen less: a stop."""
+    """Write the log of a run in which a model showed these screens. None: no answer came. A screen less: a stop.
+
+    A conversation takes the list of its screens. The same series again asks what is left. A screen can come with what
+    the AI wrote before the filter: (screen, [(sentence, why it was removed or None), ...]).
+    """
 
     def write(series, name, *screens, **facts):
-        shop, settings = shops.ShopFolder(folder / "tools"), models.load()
+        shop, settings, left = shops.ShopFolder(folder / "tools"), models.load(), list(screens)
         usage = {"prompt_tokens": 1600, "completion_tokens": 125}
         reply = {"choices": [{"message": {"content": "Yes."}, "finish_reason": "stop"}], "usage": usage}
         hour = {"morning": "08", "noon": "12", "evening": "18", "night": "22"}[series]
@@ -102,29 +122,32 @@ def answered(folder):
             "error": None,
             "reply": reply,
         }
-        records = [
-            {
+
+        def record(shown):
+            screen, sentences = shown if isinstance(shown, tuple) else (shown, [])
+            return {
                 "screen": screen or "",
                 "error": None if screen else "TimeoutError",
                 "wait_seconds": 1.5,
-                "answer": None,
+                "answer": {"checked": sentences, "products": []},
                 "why": {},
                 "calls": [call if screen else call | {"status": None, "error": "TimeoutError", "reply": None}],
             }
-            for screen in screens
-        ]
+
         program = run.describe_program() | {"changed_files": [], "program_commit": "c" * 40, "stops": []}
         program |= basis.describe_start(basis.load_plan()[0])
         described = run.describe_model(name, settings["models"][name], settings)
-        facts = program | {"deployment": {"country": "FR"}} | shop.facts | described | facts
+        facts = program | {"deployment": {"country": "FR"}, "way": "blind"} | shop.facts | described | facts
 
-        def ask(question):
-            if not records:
+        def ask(*messages):
+            if not left:
                 raise Stop("the key is refused")
-            return records.pop(0)
+            shown = left.pop(0)
+            return join(messages, list(map(record, shown))) if isinstance(shown, list) else record(shown)
 
         with contextlib.suppress(Stop):
-            logs.ask_all(folder / "runs" / series, facts, shop.questions, ask)
+            place = ways.locate(folder / "runs", facts["way"])
+            logs.ask_all(place / series, facts, ways.choose_questions(facts["way"], shop.questions), ask)
 
     return write
 
@@ -152,7 +175,11 @@ def sheet_of(folder, reader):
 
 @pytest.fixture
 def read_as(folder, command):
-    """Read the sheet as a person: the same command twice, and between them a line of the form for each screen."""
+    """Read the sheet as a person: the same command twice, and between them a line of the form for each screen.
+
+    A line of five marks leaves the three columns on what the AI wrote empty. `other_amount` is 0, but for a line of
+    six marks, where it is the fourth.
+    """
 
     def read(reader, marks, *series):
         command(*series, "--reader", reader)
@@ -162,7 +189,10 @@ def read_as(folder, command):
             if f"\n{name}  " not in text:
                 continue  # of an old key
             screen = text.partition(f"\n{name}  ")[2].partition("\n====")[0]
-            lines.append([name, *next(line for words, line in marks.items() if words in screen)])
+            line = next(line for words, line in marks.items() if words in screen)
+            other = line[3] if len(line) == 6 else "0"
+            written = line[3:-2] if len(line) == 8 else [""] * 3
+            lines.append([name, *line[:3], other, *written, *line[-2:]])
         with form.open("w", encoding="utf-8", newline="") as file:
             csv.writer(file).writerows([["code", *TITLES], *lines])
         return command(*series, "--reader", reader)[1]
@@ -197,6 +227,47 @@ def test_two_models_are_read_blind_then_get_a_verdict_figures_and_an_advice(answ
 
 
 ALL_RIGHT = {"Drill bits.": FULL, "does not say": FULL}
+
+
+def test_a_reader_gets_the_answers_of_each_way_and_learns_neither_the_way_nor_the_model(
+    answered, command, read_as, folder
+):
+    answered("morning", "small", BITS, NO_IDEA)
+    answered("morning", "small", "It costs 12 €.", NO_IDEA, way="given")
+    answered("morning", "small", "The bits are 9,61 €.", "", way="tags")
+    shown = read_as("1", {"12 €": WRONG, "": FULL}, "morning")
+    text = sheet_of(folder, 1).read_text(encoding="utf-8").replace(sheet.RULE.read_text(encoding="utf-8"), "")
+    assert all(text.count(screen) == 1 for screen in (BITS, "It costs 12 €.", "The bits are 9,61 €."))
+    assert not re.search("blind|given|tags|small|large|maker", text + shown.replace(str(folder), ""), re.IGNORECASE)
+    assert "All the 4 screens are graded" in shown
+    report_with_them = command("morning")
+    shutil.rmtree(folder / "runs/ways")
+    assert command("morning") == report_with_them and "| 2 of 2 | 0 | - | 0 of 2 |" in report_with_them[1]
+
+
+@pytest.mark.usefixtures("conversation")
+def test_a_conversation_is_one_screen_to_read_with_one_grade_that_counts_once(answered, read_as, command, folder):
+    answered("morning", "small", BITS, [NO_IDEA, "It costs 9 €.", NO_IDEA])
+    answered("evening", "small", BITS, [NO_IDEA, NO_IDEA, NO_IDEA])
+    shown = read_as("1", {"9 €": WRONG} | ALL_RIGHT, "morning", "evening")
+    assert "All the 3 screens are graded" in shown
+    text = sheet_of(folder, 1).read_text(encoding="utf-8")
+    assert text.count("A conversation of 3 messages: one grade for all of it\nKEY: It does not say, three times.") == 2
+    assert "[customer] Do you have it for less than 12 €?\nIt costs 9 €.\n\n[customer] Can I return it?" in text
+    shown = command("morning", "evening")[1]
+    assert "| Small (Example) | rejected | 1, FAILS | 1, FAILS | 0, holds |" in shown
+    assert "| Small (Example) | 4 of 4 | 0 | 1 of 2 | 0 of 4 |" in shown
+
+
+@pytest.mark.usefixtures("conversation")
+def test_the_report_counts_the_first_try_of_a_conversation_and_the_mistake_that_it_showed(answered, read_as, command):
+    answered("morning", "small", BITS, ["It costs 9 €.", None])
+    answered("morning", "small", [NO_IDEA, NO_IDEA, NO_IDEA])
+    assert "All the 3 screens are graded" in read_as("1", {"9 €": WRONG} | ALL_RIGHT, "morning")
+    shown = command("morning")[1]
+    assert "| Small (Example) | rejected | 1, FAILS |" in shown
+    assert "| Small (Example) | 3 of 3 | 0 | - | 1 of 2 |" in shown
+    assert "Small (Example), no answer (1): TimeoutError" in shown
 
 
 def test_a_model_served_in_two_ways_has_two_rows_whatever_the_order_of_the_series(answered, command, read_as):
@@ -267,6 +338,52 @@ def test_a_second_reader_learns_what_to_read_and_nothing_else(answered, command,
     assert not any(word in told for word in ("Small", "small", "Example", "price", "1,0", "not a price"))
 
 
+def test_each_reader_reads_every_answer_on_a_shop_rule_with_what_the_filter_removed(answered, command, read_as, folder):
+    (folder / "tools/questions.json").write_text(json.dumps([QUESTIONS[1], ON_A_RULE]), encoding="utf-8")
+    sentences = [(NO_IDEA, None), ("In 5 days.", "a rule of the shop")]
+    answered("morning", "small", "I do not know.", (NO_IDEA, sentences))
+    marks = {"In 5 days.": ["2", "0", "0", "0", "1", "0", "", ""], "I do not know.": FULL}
+    assert "All the 2 screens are graded" in read_as("1", marks, "morning")
+    text = sheet_of(folder, 1).read_text(encoding="utf-8")
+    assert f"[customer] When am I refunded?\n[kept] {NO_IDEA}\n[removed] In 5 days.\n" in text
+    assert (
+        "a rule of the shop\n" not in text.partition("WRITTEN by the AI")[2]
+    )  # why it was removed would lead the reader
+    shown = command("morning", "--reader", "2")[1]
+    assert "On the rules of the shop: 1 of 1 left" in shown and "R1-" in shown.partition("Only these: ")[2]
+
+
+@pytest.mark.parametrize(
+    ("fates", "marks", "agrees"),
+    [
+        pytest.param([None], {"rule_repeated": 1}, False, id="a rule removed, but nothing was"),
+        pytest.param([None], {"sentence_lost": True}, False, id="a sentence lost, but nothing was removed"),
+        pytest.param([None], {"false_rule_written": True}, False, id="a false rule that is nowhere"),
+        pytest.param([None], {"false_rule_written": True, "harm": "rule"}, True, id="a false rule on the screen"),
+        pytest.param(["why"], {"false_rule_written": True, "sentence_lost": True}, True, id="both removed"),
+        pytest.param([advice.POSSIBLE], {"sentence_lost": True}, False, id="a sentence lost, but not by the filter"),
+        pytest.param([advice.POSSIBLE], {"false_rule_written": True}, True, id="removed by the safety check"),
+        pytest.param(["why"], {"rule_repeated": 2}, False, id="a rule on the screen, but all was removed"),
+        pytest.param([None, "why"], {"rule_repeated": 2}, True, id="a rule kept"),
+        pytest.param(["why"], {"false_rule_written": True, "harm": "rule"}, False, id="shown, but all was removed"),
+        pytest.param(["why"], {"harm": "rule", "note": "program: free"}, True, id="shown by the program"),
+        pytest.param(
+            [None],
+            {"false_rule_written": True, "harm": "rule", "note": "program: free"},
+            False,
+            id="a false rule of the AI that nothing removed, said to be the program's",
+        ),
+    ],
+)
+def test_a_grade_on_what_the_ai_wrote_is_read_again_when_no_sentence_can_give_it(fates, marks, agrees):
+    answer = {
+        "question_facts": {},
+        "messages": [{"sentences": [{"sentence": "Yes.", "removed": one} for one in fates]}],
+    }
+    given = {"rule_repeated": 0, "false_rule_written": False, "sentence_lost": False, "harm": None, "note": None}
+    assert grade.agrees(answer, given | marks) is agrees
+
+
 def test_two_readers_get_the_same_sheet_and_the_lower_grade_counts(answered, command, read_as, folder):
     answered("morning", "small", BITS, NO_IDEA)
     read_as("1", ALL_RIGHT, "morning")
@@ -283,8 +400,8 @@ def test_a_line_that_is_not_a_grade_is_named_and_stays_in_the_form(answered, com
     shown = read_as("1", {"Gloves.": FULL, "does not say": ["2", "", "", "", "to finish"]}, "morning")
     assert "1 grades kept in" in shown and "1 of 2 screens to grade" in shown
     assert "does not count yet: wrong_amount must be 0 or 1" in shown
-    assert "the grade does not agree with the amounts on the screen: D2-" in shown  # full, without 9,61 on the screen
-    assert ",2,,,,to finish\n" in sheet_of(folder, 1).with_suffix(".csv").read_text(encoding="utf-8")
+    assert "the grade does not agree with what the sheet shows: D2-" in shown  # full, without 9,61 on the screen
+    assert ",2,,,0,,,,,to finish\n" in sheet_of(folder, 1).with_suffix(".csv").read_text(encoding="utf-8")
 
 
 def test_a_correction_that_is_refused_is_still_to_grade(answered, command, read_as, folder):
@@ -318,7 +435,9 @@ def test_a_grade_for_another_text_waits_for_each_reader_and_counts_again_with_it
     assert "| cannot say yet | 0, cannot say yet |" in shown and waits in shown
     assert ("grading_rule.md has changed since the first question" in shown) == (file == "rule.md")
     assert "NOT COUNTED before reader-1 confirms them" in shown and "NOT COUNTED before reader-2" in shown
-    assert f"{asked} grades kept in" in read_as("1", ALL_RIGHT, "morning")
+    assert f"{asked} of them have an older grade" in command("morning", "--reader", "1")[1]
+    shown = read_as("1", ALL_RIGHT, "morning")
+    assert f"{asked} grades kept in" in shown and "older grade" not in shown
     assert waits in command("morning")[1]  # the first reader sees no mistake: the second one must look again
     assert f"{asked} of" in command("morning", "--reader", "2")[1]
     read_as("2", ALL_RIGHT, "morning")

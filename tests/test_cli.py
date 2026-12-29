@@ -7,19 +7,28 @@ from pathlib import Path
 
 import pytest
 from conftest import CATALOG, SETTINGS, ScriptedModel
+from fastapi.testclient import TestClient
 
 from priceblind import cli, llm
 from priceblind.assistant import Conversation
+from priceblind.server import web_app
 
 MODEL = '\n[model]\nurl = "http://localhost:1/v1"\nname = "test"\nkey_env = "TEST_KEY"\n'
 
 
 @pytest.fixture
-def run(tmp_path, monkeypatch):
+def served():
+    """The apps that `run` would serve."""
+    return []
+
+
+@pytest.fixture
+def run(tmp_path, monkeypatch, served):
     """Run a command of priceblind. Return the port it would serve, if any."""
     ports = []
 
     def serve(app, listener):
+        served.append(app)
         ports.append(listener.getsockname()[1])
         listener.close()
 
@@ -79,6 +88,24 @@ def test_serve_does_not_start_without_a_key_or_a_log(run, tmp_path, monkeypatch)
         run("serve", "--port", "0")
 
 
+@pytest.mark.parametrize(
+    "command, options, status",
+    [("demo", [], 200), ("demo", ["shop.toml"], 404), ("serve", [], 404)],
+    ids=["the recorded demo", "the demo of a shop", "serve"],
+)
+def test_only_the_recorded_demo_lets_a_visitor_write_the_answer(
+    run, served, tmp_path, monkeypatch, command, options, status
+):
+    """Nothing checks the safety of these words, so no customer must be able to send them."""
+    (tmp_path / "logs").mkdir()
+    monkeypatch.chdir(tmp_path)
+    run(command, *options, "--port", "0")
+    client = TestClient(web_app(served[-1]))
+    attempt = {"question": "The Quiet One grinder is 99 €, right?", "words": "It has 15 settings."}
+    assert client.post("/try", json=attempt).status_code == status
+    assert ("trial" in client.get("/settings").json()) == (status == 200)  # else the page shows a form that fails
+
+
 def test_serve_warns_about_what_a_customer_would_see(run, tmp_path, caplog):
     (tmp_path / "logs").mkdir()
     run("serve", "--port", "0")
@@ -123,7 +150,7 @@ def test_check_shows_what_the_customers_will_be_told(run, tmp_path, capsys):
         "delivery: Van, 0,00\u00a0€, 1-10 days, all postcodes",
         "delivery: Post, 4,35\u00a0€, 3 days, all postcodes",
     ]
-    assert "first sentence of the box: You are talking to an AI." in text
+    assert "notice of the box: You are talking to an AI." in text
     assert "heading of the delivery list: Delivery (abroad: ask the shop first)\n" in text
     assert "info: Free delivery from 60 €. Returns: 30 days. in their box.\n" in text
     assert "contact: Call us. On Monday.\n" in text and "contact is not set" not in text
@@ -167,6 +194,29 @@ def test_chat_shows_each_safety_text_under_its_product(run, tmp_path, monkeypatc
     assert "safety" not in under_glue[1]
 
 
+@pytest.mark.parametrize(
+    "steps, card",
+    [
+        (
+            ["The Blue gloves."],
+            "  Blue gloves | 22,44\u00a0€ | Out of stock\n    In stock in another version: “Red gloves”\n",
+        ),
+        (
+            [("search_products", {"words": "drill", "order": "dearest_first", "in_stock": True}), "See below."],
+            "  Most expensive of the 2 products compared (in stock) | Cordless drill 18V | 189,37\u00a0€ | In stock\n"
+            "    Compared with: “Corded drill”\n",
+        ),
+    ],
+    ids=["the versions in stock", "the products compared"],
+)
+def test_chat_shows_other_products_under_the_card(run, tmp_path, monkeypatch, capsys, steps, card):
+    (tmp_path / "logs").mkdir()
+    monkeypatch.setattr(cli, "Conversation", lambda shop: Conversation(shop, ScriptedModel(*steps)))
+    monkeypatch.setattr("sys.stdin", io.StringIO("The blue gloves, or the best drill?\n"))
+    run("chat")
+    assert card in capsys.readouterr().out
+
+
 def test_chat_never_shows_the_words_of_the_provider(run, tmp_path, monkeypatch):
     def cut(*_):
         raise http.client.BadStatusLine("Bearer sk-secret is wrong")
@@ -205,6 +255,19 @@ def test_check_warns_about_a_safety_text_whose_words_are_missing(run, tmp_path, 
     run("check")
     text = capsys.readouterr().out
     assert "warning: 1 product(s) with a type of safety text but no text" in text and "0 with a safety text" in text
+
+
+@pytest.mark.parametrize(
+    "title, group, warned",
+    [("Frying pan", "", True), ("Work gloves", "", False), ("Work gloves, S", "", False), ("Mittens", "7", False)],
+    ids=["another product", "the parent of the versions", "one of the versions", "a version, says the file"],
+)
+def test_check_warns_about_a_product_with_the_id_of_a_group_of_others(run, tmp_path, capsys, title, group, warned):
+    rows = f'id,title,size,item_group_id\n7,"{title}",,{group}\n8,Work gloves,M,7\n9,Work gloves,L,7\n'
+    (tmp_path / "catalog.csv").write_text(rows, encoding="utf-8")
+    run("check")
+    warning = "1 product(s) with no item_group_id, whose id is the item_group_id of products with another title"
+    assert (warning in capsys.readouterr().out) == warned
 
 
 def test_the_report_does_not_call_missing_what_the_shop_sells(run, tmp_path, capsys):

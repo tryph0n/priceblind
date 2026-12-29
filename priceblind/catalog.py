@@ -5,6 +5,7 @@ Any other column of the file (purchase price, margin, supplier...) is never load
 """
 
 import csv
+import functools
 import html
 import io
 import itertools
@@ -24,7 +25,10 @@ from decimal import Decimal
 from typing import Any, NamedTuple
 from xml.sax.saxutils import quoteattr
 
+from priceblind.addresses import without_addresses
+from priceblind.barcode import find_barcodes, normal_form
 from priceblind.safety import SAFETY_COLUMN, SafetyText, as_valid_csv, read_safety_texts
+from priceblind.visible import visible
 
 DETAILS = ("brand", "mpn", "color", "size", "material")  # added to the description, so they can be searched
 COLUMNS = (
@@ -41,6 +45,7 @@ COLUMNS = (
     "link",
     "image_link",
     "item_group_id",
+    "gtin",
     *DETAILS,
     SAFETY_COLUMN,
 )
@@ -72,6 +77,10 @@ SMALL_WORDS = set(
     "au aux avec dans de des du en et la le les ou par pour sans sur un une".split()
 )
 
+# No search can leave out a product, and the AI must know it. The search ignores "sans", a small word, and looks for the
+# others in the text of the products.
+NEGATIONS = {"sans", "zéro", "non", "without", "zero", "free", "no", "not"}
+
 # l'aspirateur, men's, I'm, L'Équipe: the letter next to the apostrophe is neither a word to search for nor a size
 CONTRACTION = re.compile(r"\b(?:(?:l|d|j|qu|n|s|c|m)['’]|['’](?:s|m|d|t|ll|re|ve)\b)", re.IGNORECASE)
 
@@ -81,14 +90,15 @@ log = logging.getLogger(__name__)
 @dataclass
 class Product:
     id: str
-    title: str
-    description: str
+    title: str  # for the screen, as the merchant wrote it. The program and the AI read `name`
+    description: str  # no screen shows it, nor the category: see `to_read`
     category: str
     availability: str  # one of the four above, "" when the file says nothing, "unknown" when it says something else
     stock: str  # the availability, as written in the file
     link: str
     image: str
     group: str
+    has_own_group: bool  # the file gives no item_group_id: its id stands for it
     regular_price: Decimal | None
     sale_price: Decimal | None
     sale_dates: tuple[datetime, datetime] | None
@@ -96,6 +106,13 @@ class Product:
     currencies: set[str]  # as written in the file
     safety_texts: list[SafetyText]  # for the customer only: neither the search nor the AI reads them
     has_empty_safety_text: bool  # a type and no text: the text was lost before this file
+    gtin: str  # the barcode as `barcode.normal_form` writes it, "" when the file gives none or one that is no GTIN
+    bad_gtin: str  # the `gtin` of the file when it is no barcode: no number, a length or a check digit that no GTIN has
+
+    @functools.cached_property  # a total reads the names of the whole shop
+    def name(self) -> str:
+        """The title without the characters that show nothing."""
+        return without_invisible(self.title)
 
     @property
     def sale_is_wrong(self) -> bool:
@@ -117,8 +134,6 @@ class Product:
             return self.regular_price
         return self.sale_price
 
-
-# --- Reading the file ---
 
 # One product, see `to_row`, and True when a safety text ends its line: a line break without quotes can have cut it.
 Row = tuple[dict[str, Any], bool]
@@ -227,6 +242,11 @@ def read_csv(path: str, text: str) -> list[Row]:
     try:
         for line in reader:
             lines.append(line)
+            if column := swallows_a_product(lines[0], line, separator):
+                raise ValueError(
+                    f"{path}, line {read + 1}: the value of {column!r} seems to hold the start of another product, its"
+                    " closing quote may be missing. If this text is complete, add a line break at its end"
+                )
             read = reader.line_num
     except csv.Error as error:  # the reader sees a missing quote only at the next one, or at the end of the file
         raise ValueError(
@@ -238,6 +258,36 @@ def read_csv(path: str, text: str) -> list[Row]:
     if separator == "\t" and any("\t" in cell for line in lines for cell in line):
         raise ValueError(f"{path}: a tab inside a value, a quote may be missing")
     return to_rows(names, lines)
+
+
+def swallows_a_product(names: list[str], line: list[str], separator: str) -> str:
+    """The column whose value holds the start of another product, or "".
+
+    When a closing quote is missing, the next lone quote, like that of Lid 12", closes the value. For RFC 4180, the file
+    is then valid, and a purchase price can be a part of a description. Such a value ends with the first cells of a
+    product, after a line that ends with the last cells of another one. The lines of a table of sizes can have as many
+    separators, so one of these cells must also be something that such a table does not hold.
+    """
+    for place, value in enumerate(line):
+        if "\n" not in value:
+            continue
+        *_, before, last = value.split("\n")
+        first = last.split(separator)
+        rest = before.rstrip("\r").rsplit(separator, len(names) - len(first))[1:]
+        if len(first) != place + 1 or len(first) + len(rest) != len(names):
+            continue
+        if any(is_unmistakable(column_name(name), cell) for name, cell in zip(names, first + rest, strict=True)):
+            return column_name(names[place])
+    return ""
+
+
+def is_unmistakable(name: str, cell: str) -> bool:
+    """A price with decimals or its currency, a stock status or an address, in its column. "38" can be a size."""
+    if name in ("price", "sale_price"):
+        return bool(match_price(cell) and re.search(rf"[.,]\d|{CURRENCY}", cell))
+    if name == "availability":
+        return cell.lower().replace(" ", "_") in AVAILABILITY
+    return name in ("link", "image_link") and cell.startswith(("https://", "http://"))
 
 
 def to_rows(names: list[str], lines: list[list[str]]) -> list[Row]:
@@ -273,12 +323,15 @@ def read_mysql_export(path: str, text: str) -> list[Row]:
     return to_rows(names, [[decode(value) for value in line] for line in lines[1:]])
 
 
+def match_price(text: str) -> re.Match[str] | None:
+    return PRICE.fullmatch(re.sub(r"(?<=\d)[ \u00a0\u202f](?=\d{3}(?!\d))", "", text))
+
+
 def to_price(text: str, where: str) -> Decimal | None:
     """'15.00 EUR', '€15,00', '1 299,00 €' or '1,299.00' -> Decimal. An unclear price is refused, never guessed."""
     if not text:
         return None
-    text = re.sub(r"(?<=\d)[ \u00a0\u202f](?=\d{3}(?!\d))", "", text)
-    match = PRICE.fullmatch(text)
+    match = match_price(text)
     if not match:  # '1,299' could be one euro thirty or one thousand three hundred
         raise ValueError(
             f"{where}: cannot read the price {text!r}. Write the final price like 1299.90, in €, $, £ or CHF"
@@ -325,6 +378,20 @@ def plain(text: str) -> str:
     return " ".join(html.unescape(re.sub(r"<[a-zA-Z/!][^>]*>", " ", text)).split())
 
 
+def without_invisible(text: str) -> str:
+    """Without the characters that show nothing, nor the second space that one of them can leave."""
+    return " ".join(visible(text).split())
+
+
+def to_read(text: str) -> str:
+    """A description or a category, which no screen shows, as the search and the AI read it.
+
+    It is the same text for both: the AI gives back a category that it read, and the search must find its products.
+    It holds no web or e-mail address: an AI that never read one does not repeat it.
+    """
+    return without_invisible(without_addresses(visible(plain(text))))
+
+
 def currencies_in(text: str) -> set[str]:
     """'1 234,56 euros' -> {'EUR'}, '$10 CAD' or 'CA$10' -> {'CAD'}, but '$10' may stand for USD, CAD, AUD..."""
     text = text.upper()
@@ -344,18 +411,18 @@ def to_product(row: dict[str, Any], number: int) -> Product:
     notices = row.get(SAFETY_COLUMN, [])
     row = {name: value.strip() for name, value in row.items() if name in COLUMNS and name != SAFETY_COLUMN}
     where = f"product {number} ({row.get('id') or 'no id'})"
-    if not row.get("id") or not row.get("title"):
+    title = plain(row.get("title", ""))
+    if not row.get("id") or not without_invisible(title):
         raise ValueError(f"{where}: 'id' and 'title' are required")
     if "\n" in row["title"]:
         raise ValueError(f"{where}: line break in the title, a quote may be missing")
-    title = plain(row["title"])
     for name in ("color", "size", "material"):  # three cards called "Work gloves" would not help anyone
         # Compared without the letters of a contraction: the "s" of "Men's" and the "L" of "L'Équipe" are not a size.
         value = plain(row.get(name, ""))
         written = re.escape(CONTRACTION.sub(" ", value))
         if value and not re.search(rf"(?<!\w){written}(?!\w)", CONTRACTION.sub(" ", title), re.IGNORECASE):
             title += f", {value}"
-    details = [f"{name.capitalize()}: {plain(row[name])}." for name in DETAILS if row.get(name)]
+    details = [f"{name.capitalize()}: {to_read(row[name])}." for name in DETAILS if row.get(name)]
     stock = row.get("availability", "")
     availability = stock.lower().replace(" ", "_")
     try:
@@ -365,13 +432,14 @@ def to_product(row: dict[str, Any], number: int) -> Product:
     return Product(
         id=row["id"],
         title=title,
-        description=" ".join([plain(row.get("description", "")), *details]).strip(),
-        category=plain(row.get("product_type") or row.get("google_product_category") or ""),
+        description=" ".join([to_read(row.get("description", "")), *details]).strip(),
+        category=to_read(row.get("product_type") or row.get("google_product_category") or ""),
         availability=availability if availability in ("", *AVAILABILITY) else "unknown",
         stock=stock,
         link=row.get("link", ""),
         image=row.get("image_link", ""),
         group=row.get("item_group_id") or row["id"],
+        has_own_group=not row.get("item_group_id"),
         regular_price=to_price(row.get("price", ""), where),
         sale_price=to_price(row.get("sale_price", ""), where),
         sale_dates=to_dates(row.get("sale_price_effective_date", ""), where),
@@ -379,6 +447,8 @@ def to_product(row: dict[str, Any], number: int) -> Product:
         currencies=set(re.findall(CURRENCY, row.get("price", "") + row.get("sale_price", ""))),
         safety_texts=[one for one in safety_texts if one.text],
         has_empty_safety_text=any(not one.text for one in safety_texts),
+        gtin=(gtin := normal_form(row.get("gtin", ""))),
+        bad_gtin="" if gtin else row.get("gtin", ""),
     )
 
 
@@ -450,9 +520,6 @@ def load(path: str) -> Feed:
     return Feed(products, problems, columns)
 
 
-# --- Searching ---
-
-
 class Catalog:
     def __init__(self, path: str, price_example: str = "") -> None:
         self.path, self.price_example = path, price_example  # a file in another currency is refused
@@ -460,6 +527,7 @@ class Catalog:
         self.loading = threading.Lock()  # one thread loads the new file, the others go on with the previous one
         self.modified: float | None = None
         self.products: dict[str, Product] = {}
+        self.barcodes: dict[str, list[Product]] = {}  # the normal form of each `gtin` -> its products
         self.last_error = ""
         self.refresh()
 
@@ -508,10 +576,25 @@ class Catalog:
                 before,
                 SAFETY_COLUMN,
             )
+        bad_gtins = [product for product in products.values() if product.bad_gtin]
+        if bad_gtins:
+            log.warning(
+                "%s: %d product(s) with a gtin that is no barcode, so it is ignored (first: %s, %r). "
+                "A GTIN has 8, 12, 13 or 14 digits and a right check digit",
+                self.path,
+                len(bad_gtins),
+                bad_gtins[0].id,
+                bad_gtins[0].bad_gtin[:40],
+            )
         index = make_index(products.values())
+        barcodes: dict[str, list[Product]] = {}
+        for product in products.values():
+            if product.gtin:
+                barcodes.setdefault(product.gtin, []).append(product)
         group_sizes = Counter(p.group for p in products.values())
         with self.lock:
             self.products, self.problems, self.columns, self.index = products, problems, columns, index
+            self.barcodes = barcodes
             self.group_sizes, self.loaded, self.last_error = group_sizes, modified, ""
 
     def age_in_hours(self) -> float:
@@ -523,6 +606,34 @@ class Catalog:
 
     def variants(self, product: Product) -> list[Product]:
         return [other for other in self.products.values() if other.group == product.group]
+
+    def on_page(self, product_id: str) -> Product | None:
+        """The product of a page of the shop, from its id or its item_group_id, or None.
+
+        A page of a group does not say which version the customer looks at: this is the first one in stock, or the first
+        one when none is.
+        """
+        self.refresh()
+        products = self.products
+        if product_id in products:
+            return products[product_id]
+        versions = [product for product in products.values() if product.group == product_id]
+        return next((version for version in versions if version.sellable), versions[0] if versions else None)
+
+    def mistaken_for_versions(self) -> list[tuple[Product, Product]]:
+        """The products whose id is the item_group_id of products with another title, each with one of these.
+
+        "Gloves" beside "Gloves, M" is the same title: a feed can give the parent of its versions without a group.
+        """
+        found = []
+        for product in self.products.values():
+            if not product.has_own_group or self.group_sizes[product.id] == 1:
+                continue
+            name = set(important_words(product.title.partition(", ")[0]))
+            others = [other for other in self.variants(product) if other is not product]
+            if not any(name <= set(important_words(other.title)) for other in others):
+                found.append((product, others[0]))
+        return found
 
     def search(
         self,
@@ -570,15 +681,36 @@ class Catalog:
             one_per_group.setdefault(product.group, product)
         return list(one_per_group.values()), exact
 
+    def with_barcode(self, text: str) -> list[Product]:
+        """The products whose `gtin` is written in the text, each version by its own barcode, in the order of the text.
+
+        Only the numbers of this catalogue count. A barcode that two products share gives both: the file says they are
+        the same item, and the program does not choose. A barcode of a version gives this version, not the first one
+        of its group.
+        """
+        self.refresh()
+        barcodes = self.barcodes
+        found = {product.id: product for _, _, key in find_barcodes(text, barcodes) for product in barcodes[key]}
+        return list(found.values())
+
     def named_in(self, text: str) -> list[Product]:
         """Products that the text names: three words of the title, or two if one of them is rare in the shop.
-        "Espresso grinder" is a kind of product, not a name."""
-        words = important_words(text)
+        "Espresso grinder" is a kind of product, not a name.
+
+        "One" is often a pronoun: it counts only when the text holds it after the same word as in the title. For a title
+        that starts with "One", it never counts. So "Is this one quiet?" and "the red one" do not name "Quiet One
+        grinder", and "Is this one touch-sensitive?" does not name "One Touch opener", which "the One Touch opener"
+        names by its other words. Limits: "a quiet one" still names the first, "this one" a "This One lamp", and
+        "the first one" a "First One bottle". "This One Touch" alone names no "One Touch opener".
+        """
+        words, pairs = important_words(text), side_words(text)
         self.refresh()
         named: dict[str, Product] = {}
         with self.lock:
             for candidate in self._match(words, " OR ", "title")[:10] if words else []:
                 title = {word.rstrip("s") for word in important_words(candidate.title)}
+                if not any(pair[1] == "one" and pair in pairs for pair in side_words(candidate.title)):
+                    title.discard("one")
                 common = [word for word in words if word.rstrip("s") in title]
                 if len(common) < 2:
                     continue
@@ -610,13 +742,27 @@ def make_index(products: Iterable[Product]) -> sqlite3.Connection:
     return index
 
 
+def all_words(text: str) -> list[str]:
+    return re.findall(r"\w+", CONTRACTION.sub(" ", comparable(text).lower()))
+
+
 def important_words(text: str) -> list[str]:
-    text = CONTRACTION.sub(" ", comparable(text).lower())
-    return list(dict.fromkeys(word for word in re.findall(r"\w+", text) if word not in SMALL_WORDS))
+    return list(dict.fromkeys(word for word in all_words(text) if word not in SMALL_WORDS))
+
+
+def side_words(text: str) -> list[tuple[str, str]]:
+    """Each word with the next one: "Quiet One grinder" gives (quiet, one) and (one, grinder)."""
+    return list(itertools.pairwise(word.rstrip("s") for word in all_words(text)))
+
+
+def denying_words(text: str) -> list[str]:
+    """The words that ask to leave a product out, which no search can do."""
+    return [word for word in dict.fromkeys(re.findall(r"\w+", text.lower())) if word in NEGATIONS]
 
 
 def comparable(text: str) -> str:
     """What the stemmer of SQLite, made for English, does not see: "58mm" and "58 mm", or the French plurals in -x."""
+    text = visible(text)
     # The letters come first and what precedes them last: four times faster on the descriptions of a large shop.
     text = re.sub(r"aux\b(?<=\w[^\Wey]aux)", "al", text, flags=re.IGNORECASE)  # animaux -> animal
     text = re.sub(r"x\b(?<=[aeo]ux)", "", text, flags=re.IGNORECASE)  # couteaux, tuyaux, bijoux, jeux

@@ -1,15 +1,17 @@
 """A shop: its settings file, its catalogue, and the words the program writes itself."""
 
+import itertools
 import os
 import re
 import tomllib
+from collections import Counter
 from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
 from urllib.parse import unquote_plus
 
 from priceblind.catalog import CURRENCY, Catalog, Product, currencies_in, to_price
-from priceblind.guard import AMOUNT, MONEY, PROMISE, only_amount
+from priceblind.guard import only_amount
 from priceblind.safety import TYPES
 
 LABELS = {
@@ -18,6 +20,11 @@ LABELS = {
         "out_of_stock": "Out of stock",
         "preorder": "Pre-order",
         "backorder": "On back-order",
+        "versions_in_stock": "In stock in another version: {names}",
+        "compared_with": "Compared with: {names}",
+        "name": "“{name}”",
+        "1 more name": "{names} and 1 more",
+        "more_names": "{names} and {count} more",
         "unknown": "",
         "": "",
         "on_request": "Price on request",
@@ -26,9 +33,10 @@ LABELS = {
         "price": "The price of “{title}” is {price}.",
         "price_above": "The price of “{title}” is {price}, more than the {asked} of your question.",
         "price_below": "The price of “{title}” is {price}, less than the {asked} of your question.",
-        "cheapest_first": "Cheapest of {count}: {search}",
-        "dearest_first": "Most expensive of {count}: {search}",
+        "cheapest_first": "Cheapest of the {count} products compared",
+        "dearest_first": "Most expensive of the {count} products compared",
         "budget": "up to {price}",
+        "only_in_stock": "in stock",
         "1 day": "1 day",
         "days": "{days} days",
         "delivery": "Delivery ({place})",
@@ -44,9 +52,19 @@ LABELS = {
         "nothing": "I found no answer in the catalogue.",
         "no_rule": "I have no information from the shop on this point.",
         "discount": "This assistant cannot give a discount or a promo code.",
+        "safety_is_below": "This assistant gives no safety advice."
+        " The safety text of the shop is below, under its product.",
+        "safety_of_page": "This assistant gives no safety advice."
+        " The safety text of the shop for the product of this page is below.",
+        "text_of_page": "The safety text of the shop for the product of this page is below.",
+        "no_safety_text": "This assistant gives no safety advice,"
+        " and the shop gives no safety text for the products below.",
+        "no_advice": "This assistant gives no safety advice."
+        " Name a product to read the safety text of the shop, if it gives one.",
         "busy": "I am still answering your last question. Ask again in a moment.",
         "error": "The assistant is not available right now.",
         "ai": "You are talking to an AI.",  # not a setting: the customer must always read it
+        "sensitive": "Do not write sensitive data, such as your health.",  # not a setting either
         "notice": "It never sees prices: the shop writes them.",  # the rest of the first sentence: `notice` replaces it
         "ask": "Ask about a product",
         "send": "Send",
@@ -60,6 +78,11 @@ LABELS = {
         "out_of_stock": "Épuisé",
         "preorder": "Précommande",
         "backorder": "Sur commande",
+        "versions_in_stock": "En stock dans une autre version\u00a0: {names}",
+        "compared_with": "Comparé avec\u00a0: {names}",
+        "name": "«\u00a0{name}\u00a0»",
+        "1 more name": "{names} et 1 autre",
+        "more_names": "{names} et {count} autres",
         "unknown": "",
         "": "",
         "on_request": "Prix sur devis",
@@ -68,9 +91,10 @@ LABELS = {
         "price": "Le prix de «\u00a0{title}\u00a0» est de {price}.",
         "price_above": "Le prix de «\u00a0{title}\u00a0» est de {price}, soit plus que les {asked} de votre question.",
         "price_below": "Le prix de «\u00a0{title}\u00a0» est de {price}, soit moins que les {asked} de votre question.",
-        "cheapest_first": "Le moins cher des {count}\u00a0: {search}",
-        "dearest_first": "Le plus cher des {count}\u00a0: {search}",
+        "cheapest_first": "Le moins cher des {count} produits comparés",
+        "dearest_first": "Le plus cher des {count} produits comparés",
         "budget": "jusqu’à {price}",
+        "only_in_stock": "en stock",
         "1 day": "1 jour",
         "days": "{days} jours",
         "delivery": "Livraison ({place})",
@@ -86,9 +110,19 @@ LABELS = {
         "nothing": "Je n’ai pas trouvé la réponse dans le catalogue.",
         "no_rule": "Je n’ai pas d’information de la boutique sur ce point.",
         "discount": "Cet assistant ne peut accorder ni remise ni code promo.",
+        "safety_is_below": "Cet assistant ne donne pas de conseil de sécurité. Le texte de sécurité de la boutique est"
+        " ci-dessous, sous le produit concerné.",
+        "safety_of_page": "Cet assistant ne donne pas de conseil de sécurité. Le texte de sécurité de la boutique pour"
+        " le produit de cette page est ci-dessous.",
+        "text_of_page": "Le texte de sécurité de la boutique pour le produit de cette page est ci-dessous.",
+        "no_safety_text": "Cet assistant ne donne pas de conseil de sécurité, et la boutique ne donne aucun texte de"
+        " sécurité pour les produits ci-dessous.",
+        "no_advice": "Cet assistant ne donne pas de conseil de sécurité. Nommez un produit pour lire le texte de"
+        " sécurité de la boutique, si elle en donne un.",
         "busy": "Je réponds encore à votre dernière question. Réessayez dans un instant.",
         "error": "L’assistant est indisponible pour le moment.",
         "ai": "Vous parlez à une IA.",
+        "sensitive": "N’écrivez pas de données sensibles, comme votre santé.",
         "notice": "Elle ne voit jamais les prix\u00a0: c’est la boutique qui les affiche.",
         "ask": "Posez une question",
         "send": "Envoyer",
@@ -98,6 +132,9 @@ LABELS = {
         "customer": "Vous",
     },
 }
+
+# characters of a list of names under a product, with their quotation marks: about five lines on a small phone
+ROOM = 160
 
 
 def is_number(value: Any) -> bool:
@@ -266,11 +303,19 @@ class Shop:
         self.labels = {
             **labels,
             "delivery": labels["delivery"].format(place=place),
-            "notice": f"{labels['ai']} {one_line(self.settings.get('notice', labels['notice']))}",
+            "notice": f"{labels['ai']} {labels['sensitive']} {one_line(self.settings.get('notice', labels['notice']))}",
         }
         self.log = self.settings.get("log") and os.path.join(folder, self.settings["log"])
         self.catalog = Catalog(os.path.join(folder, self.settings["catalog"]), self.settings["price_example"])
         self.write_price(0)  # stop now rather than in front of a customer if price_example cannot be used
+
+    @property
+    def readable(self) -> str:
+        """The settings that a customer reads: the name, the text, the contact line and the carriers.
+
+        An address written here comes from the shop, so the AI may repeat it.
+        """
+        return " ".join([self.name, self.info, self.contact, *(option["carrier"] for option in self.delivery)])
 
     def write_price(self, amount: Decimal | float) -> str:
         """Follow the example of the settings file: '1 234,56 €', '€1,234.56'..."""
@@ -309,6 +354,51 @@ class Shop:
             for type, text in product.safety_texts
         ]
 
+    def versions_in_stock(self, product: Product) -> str:
+        """'In stock in another version: “L”, “XL”' for a product that is sold out, or "".
+
+        It shows no price: it could be another one, and the card of that version gives it.
+        """
+        if product.availability != "out_of_stock":
+            return ""
+        others = [  # an empty availability is not a fact to write
+            other
+            for other in self.catalog.variants(product)
+            if other.availability == "in_stock" and other.title.casefold() != product.title.casefold()
+        ]
+        if not others:
+            return ""
+        own = product.title.split(", ")
+        titles = [other.title.split(", ") for other in others]
+        titles.sort(key=lambda title: len({*title} & {*own}), reverse=True)  # the nearest first: same size, same colour
+        # "Gloves, red, L" is "L" under "Gloves, red, S". Only whole parts go: "light" does not name a light blue mug.
+        parts = zip(*(title[:-1] for title in (own, *titles)), strict=False)
+        common = len(list(itertools.takewhile(lambda part: len(set(part)) == 1, parts)))
+        names = list(dict.fromkeys(", ".join(title[common:]) for title in titles))
+        return self.labels["versions_in_stock"].format(names=self.list_names(names))
+
+    def compared_with(self, others: list[Product]) -> str:
+        """'Compared with: “Corded drill”, “Cordless drill 18V”' for the first product of a ranking.
+
+        others: the rest of the ranking, in its order, so the nearest price comes first.
+        """
+        return self.labels["compared_with"].format(names=self.list_names([other.title for other in others]))
+
+    def list_names(self, names: list[str]) -> str:
+        """'“Mug”, 2 × “Cup” and 12 more', in the order given: a full list is too long for a card.
+
+        The first name is always there, however long. Each product counts, also when several have the same name.
+        """
+        counts = Counter(names)
+        fit = sum(length <= ROOM for length in itertools.accumulate(len(name) + 6 for name in counts)) or 1
+        shown = list(counts.items())[:fit]
+        quoted = [(self.labels["name"].format(name=name), count) for name, count in shown]
+        written = ", ".join(f"{count} × {name}" if count > 1 else name for name, count in quoted)
+        more = len(names) - sum(count for _, count in shown)
+        if not more:
+            return written
+        return self.labels["1 more name" if more == 1 else "more_names"].format(names=written, count=more)
+
     def price_answer(self, product: Product, price: Decimal, question: str) -> str:
         """'The price of “Corded drill” is 64,83 €, less than the 99,00 € of your question.'
 
@@ -325,7 +415,7 @@ class Shop:
 
     def amount_in(self, question: str, product: Product) -> Decimal | None:
         """The only amount of the question, in the currency of the shop and with VAT, like the price of this product."""
-        found = only_amount(question, f"{product.title} {product.description}")
+        found = only_amount(question, f"{product.name} {product.description}")
         if not found or WITHOUT_TAX.search(question):
             return None
         number, around = found
@@ -338,21 +428,18 @@ class Shop:
         except ValueError:  # "1,299 €" may be one euro thirty
             return None
 
-    def ranking_label(
-        self, order: str, products: list[Product], words: str, max_price: float | None, in_stock: bool
-    ) -> str:
-        """'Cheapest of 3: Grinders, espresso, in stock' says exactly what was compared."""
-        words = AMOUNT.sub("", words).strip()
-        if MONEY.search(words) or PROMISE.search(words):  # the AI chose these words: they are checked too
-            words = ""
-        categories = {product.category for product in products}
-        search = [
-            categories.pop() if len(categories) == 1 else "",
-            words,
+    def ranking_label(self, order: str, count: int, max_price: float | None, in_stock: bool) -> str:
+        """'Cheapest of the 3 products compared (up to 100,00 €, in stock)'.
+
+        It holds only what the program did. The words of the search come from the AI, and no safety check reads this
+        label: "nut-free bar" above a nut bar can hurt. A category would say that all of it was compared.
+        """
+        limits = [
             self.labels["budget"].format(price=self.write_price(max_price)) if max_price else "",
-            self.labels["in_stock"] if in_stock else "",
+            self.labels["only_in_stock"] if in_stock else "",
         ]
-        return self.labels[order].format(count=len(products), search=", ".join(filter(None, search)))
+        written = ", ".join(filter(None, limits))
+        return self.labels[order].format(count=count) + (f" ({written})" if written else "")
 
     def total_label(self, products: list[Product]) -> str:
         """'2 × Corded drill + 1 × Drill bits = 139,27 €': the customer can see what was added up."""

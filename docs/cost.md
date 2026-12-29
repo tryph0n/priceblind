@@ -49,6 +49,12 @@ not used to find the factors.
 The answer itself is short: 80 tokens written. The AI is called 1.7 times per question, because it often asks
 for a search first.
 
+**All these numbers are older than the [safety check](how-it-works.md#the-ai-gives-no-safety-advice),** the dollars at
+the top of this page too. It adds one call per question: about 400 tokens read, and one word written, or more by a model
+that thinks first. For the 3,000 questions above, the reading makes $0.12 a month with Haiku 5.5 and $2.40 with Sonnet
+5.6, about a tenth more. The instructions of the AI are longer too. `priceblind check` counts both: it now gives about
+2,800 for the coffee shop.
+
 ## Model by model
 
 The calculator gives the cost of the models that took [the test](../benchmarks/README.md): the same questions, asked
@@ -79,8 +85,9 @@ Two things make a model cost more than its price says:
 
 **The calculator: from a third less to twice as much.** It supposes three questions per person, a server at
 10 € a month, and the rate of the euro written in [`benchmarks/models.toml`](../benchmarks/models.toml). Your
-categories, your descriptions and your customers are not ours. The test asks single questions: in a conversation of
-three, each question reads about a quarter more, and the bill counts it.
+categories, your descriptions and your customers are not ours. The bill starts from questions asked alone
+and from the first message of the conversations of the test. In a conversation of three, each question reads about a
+quarter more, and the bill counts it.
 
 **With the number given by `check`: about 30 % less to 40 % more.** That is the difference between two sizes
 of the same model on the same questions, because one searches more often than the other.
@@ -90,6 +97,10 @@ come a long text about your shop in `info`, long lists of categories, and questi
 
 Not counted:
 
+- **The product of the page costs more**, when your pages [give its id](setup.md#the-two-lines-of-your-page). For three
+  questions on one page of the demo shop, it adds about 500 tokens to what each question reads, or 1,800 with a
+  description of 3,000 characters, the most that the AI gets: computed with the factors of `check`, not measured. The
+  description of each page is paid again at each later question of the conversation.
 - **Repeated text can be cheaper.** OpenAI charges a tenth for what it has just read, and a quarter more the
   first time. On our conversations, that would halve the price of reading. The bill counts
   everything at the price of a first reading.

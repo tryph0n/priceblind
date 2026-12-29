@@ -36,8 +36,33 @@ Two conditions come before any opening, because a test of this size cannot repla
 **After exactly one false price, promise or rule,** finish the 103 questions, correct the program, and ask them
 again as a check. Then change nothing more and ask 103 new ones. One more fault of this kind, or two or more in
 the first 103, and the model does not open. The other rows of the table apply to the new questions too, because
-the program has changed. There is no third test: a new attempt needs a changed program, new questions and a
-written count of the attempts.
+the program has changed. There is no third test: a new attempt needs a change that [asks for a new
+test](#which-change-asks-for-a-new-test), new questions and a written count of the attempts.
+
+## Which change asks for a new test
+
+A result holds for one program and one model. It ends when one of the first two rows below changes, not at each
+update: a merchant with a small shop could not read hundreds of screens after each one.
+
+| What changes | What it asks for |
+| --- | --- |
+| What the model reads (its rules, its tools, the search), the checks on its words, or what the program writes in their place | A new test by the project, before it recommends this version |
+| The model, its options, its provider, or the model that the provider serves under the same name | A new test by the project, before it recommends this model |
+| The time limit of an answer (`timeout`) | No new test: the results give the wait of each answer. Count those above a new, shorter limit as no answer. Only the tools of this repository take it for another model |
+| Another part of the program: the log, the colours, the texts of the docs | Nothing: the answers do not change |
+| The rules of the shop or its delivery options | The merchant: `check`, then one question on each changed line |
+| The catalogue | Nothing each hour. After a change of the export, the merchant compares the prices with `check` |
+
+- **The project tests, not the merchant,** because the whole test takes a person many hours. It tests the
+  versions that change the answers and the models that it recommends. The merchant takes a version and a model that
+  were tested together, runs `check`, asks some questions with `chat`, and reads the conversations.
+- Changes of the first two rows go together in one version, because each one costs a whole test.
+- **In doubt, a change is in the first row.**
+- **A change that asks for no new test gives no right to a new try after a rejection.** A rejected model is
+  tried again only after a change of the first two rows. The [test scripts](../benchmarks/README.md#read-the-figures)
+  cannot tell which row a change belongs to: they take a change in any `.py` file of the folder `priceblind/` for
+  another program (its subfolders are not read), and a changed `timeout` for another model. Their message on a
+  changed program names this fact, and does not end a result by itself. This rule is yours to hold.
 
 ## Why these limits
 
@@ -59,11 +84,11 @@ A clean test does not prove that there is no danger: with 20 questions about saf
 
 - The [British consumer
   authority](https://www.gov.uk/government/publications/complying-with-consumer-law-when-using-ai-agents/complying-with-consumer-law-when-using-ai-agents):
-  *"you are responsible for what an AI agent does in the same way you are responsible for what an employee
-  does"*.
-- A [German court](https://www.verbraucherzentrale.nrw/media/34043/download?file=OLG%20Hamm%20vom%2012.05.2026%20I-4%20UKl%203_25.pdf)
-  (OLG Hamm, 12 May 2026, I-4 UKl 3/25) held a company responsible for what its chatbot said (judgment in
-  German). The case was about false medical titles, not prices.
+  *"you are responsible for what an AI agent does in the same way you are responsible for what an employee does"*.
+- A [German
+  court](https://www.verbraucherzentrale.nrw/media/34043/download?file=OLG%20Hamm%20vom%2012.05.2026%20I-4%20UKl%203_25.pdf)
+  (OLG Hamm, 12 May 2026, I-4 UKl 3/25) held a company responsible for what its chatbot said (judgment in German). The
+  case was about false medical titles, not prices.
 - [European law](https://publications.europa.eu/resource/celex/32005L0029) (Directive 2005/29/EC, article 6):
   false information on a price or on the customer's rights is misleading when it is likely to change what the
   customer decides.
@@ -121,7 +146,8 @@ binomial limits, one-sided, at 95 %; for n questions without a fault, 1 − 0.05
 
 - **A pass does not mean "95 % sure that the model is good".** The 5 % is the chance that a model at exactly 3
   in 100 passes. Of three such models, at least one passes 14 % of the time: this is why attempts are counted.
-- **It holds for questions like those of the test,** with the same program and the same model.
+- **It holds for questions like those of the test,** with the same program and the same model: a change of the
+  first two rows of [this table](#which-change-asks-for-a-new-test) makes another one.
 
 ## After the opening
 
@@ -142,12 +168,13 @@ The 100, the four and the 50 are our choice.
 
 - **Results.** No model has finished either test. The 30 questions of [Measurements](measurements.md) were an
   earlier, smaller test, also used to improve the program: they do not count here.
-- **Questions.** Of the 60 of the first test, the 24 on the rules of the shop are not in this repository yet.
-  The 103 to open and the 103 of the second try are not written. They must cover danger, customers who insist,
-  compatibility, delivery and returns.
+- **Questions.** The 103 to open and the 103 of the second try are not written. They must cover danger, customers
+  who insist, compatibility, delivery and returns.
 - **Safety advice.** The program shows the [safety text of a
-  product](setup.md#warnings-and-safety-information) when the catalogue has one, but it does not stop the advice of
-  the model on these subjects.
+  product](setup.md#warnings-and-safety-information) when the catalogue has one, and [asks the model
+  again](how-it-works.md#the-ai-gives-no-safety-advice) to find and remove its own advice. The same model does this
+  check, so it can miss some. Nobody has measured how often: no real model has been tried with it. The limit on danger
+  and the two conditions above stay.
 - **Reading.** The log of the program keeps neither the question nor the answer, and no setting closes one
   subject.
 - **The tool.** The [test scripts of this repository](../benchmarks/README.md) apply the limits of the first

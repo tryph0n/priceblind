@@ -15,13 +15,13 @@ SET @site     = 'https://www.example.com';  -- address of the shop, without a fi
 SET @language = 'fr';                       -- language of titles and descriptions (ISO code)
 SET @country  = 'FR';                       -- country of the visitor, decides the VAT rate (ISO code)
 SET @shop     = 1;                          -- shop number (1 unless you run several shops)
-SET @now      = NOW();                      -- the shop's local time, if the database server uses another one
+SET @now      = NOW();                      -- must be the shop's local time: docs/setup.md says how to check it
 
 SELECT
   id, title, description, product_type,
   -- The lowest price that can be ordered now, or the lowest of all when everything is sold out.
   COALESCE(MIN(IF(can_be_ordered, price, NULL)), MIN(price)) AS price,
-  availability, link, image_link, mpn,
+  availability, link, image_link, mpn, gtin,
   -- 'yes' when the variants differ in price: show "from <price>".
   IF(MIN(price) < MAX(price), 'yes', '') AS price_is_from
 FROM (
@@ -45,7 +45,8 @@ SELECT
   x.stock_managed = 0 OR x.variant_quantity > 0 OR x.orders_allowed = 1 AS can_be_ordered,
   x.link,
   x.image_link,
-  x.mpn
+  x.mpn,
+  x.gtin
 FROM (
   SELECT
     p.id_product AS id,
@@ -82,7 +83,8 @@ FROM (
       NULLIF(SUBSTRING(i.id_image, 5, 1), ''), NULLIF(SUBSTRING(i.id_image, 6, 1), ''),
       NULLIF(SUBSTRING(i.id_image, 7, 1), ''), NULLIF(SUBSTRING(i.id_image, 8, 1), '')),
       '/', i.id_image, '.jpg')) AS image_link,
-    COALESCE(p.reference, '') AS mpn
+    COALESCE(p.reference, '') AS mpn,
+    COALESCE(p.ean13, '') AS gtin  -- the barcode of the product, not those of its variants
   FROM ps_product p
   -- The shop's settings, on one line. A value set for this shop wins over the general one.
   CROSS JOIN (
@@ -171,5 +173,5 @@ FROM (
                 WHERE cp.id_product = p.id_product AND (cfg.group_feature = 0 OR cg.id_group = cfg.visitor_group))
 ) x
 ) line
-GROUP BY id, title, description, product_type, availability, link, image_link, mpn
+GROUP BY id, title, description, product_type, availability, link, image_link, mpn, gtin
 ORDER BY id;

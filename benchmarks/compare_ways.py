@@ -1,0 +1,91 @@
+"""The decision on hiding the prices, from the runs of the three ways to give them. Guide: benchmarks/README.md
+
+Nothing here enters the figures of a model, which come from the runs of the program alone.
+"""
+
+from benchmarks import advice, basis, figures, logs, ways, withdrawals
+from benchmarks.shops import ON_RULES
+
+# What the three runs must share, so that they differ by the prices only.
+SAME = [name for name in (*basis.SAME_TEST, *basis.SAME_MODEL) if name != "way_sha256"]
+
+
+def load(folder):
+    """The runs of the two other ways, in all the series: {way: ([(run, answers), ...], the withdrawn ones)}."""
+    found = {}
+    for way in (ways.GIVEN, ways.TAGS):
+        place = ways.locate(folder, way)
+        runs = logs.without_copies(logs.read_others(place, []))
+        found[way] = runs, withdrawals.load(place, runs)
+    return found
+
+
+def judge(test, counted, find_grade, plan, present):
+    """What the models of this test say of hiding the prices. None: no other way was asked to any of them.
+
+    test: what grade.py knows of each model. counted: the runs that count of each way, {way: [(run, answers), ...]}.
+    Return {"models": [see `judge_model`, or None when no other way was asked to this one], "together": the decision on
+    the tags or None, "why_not": [...]}.
+    """
+    judged = [judge_model(found["runs"][0], counted, find_grade, plan, present) for found in test]
+    if not any(judged):
+        return None
+    decisions, why_not, versions = [], [], set()
+    for name in plan["prices"]["voters"]:
+        mine = [model for found, model in zip(test, judged, strict=True) if model and found["runs"][0]["model"] == name]
+        versions |= {model["runs"][ways.TAGS]["way_sha256"] for model in mine if ways.TAGS in model["runs"]}
+        decisions.append(mine[0]["tags"] if len(mine) == 1 else None)
+        if decisions[-1] is None:
+            reasons = {0: "no other way was asked in these series", 1: "no decision yet"}
+            why_not.append(f"{name}: {reasons.get(len(mine), 'asked with more than one set of options')}")
+    if len(versions) > 1:  # two versions of the tags are two ways
+        decisions = [None]
+        why_not.append("ways.py changed between the runs of `tags` of these models")
+    return {"models": judged, "together": advice.decide_tags_together(decisions), "why_not": why_not}
+
+
+def list_runs(judged):
+    """The runs that the decision rests on. judged: from `judge`."""
+    return [run for model in judged["models"] if model for run in model["runs"].values()]
+
+
+def judge_model(run, counted, find_grade, plan, present):
+    """The first run of each way decides: another one, chosen after its result, would prove nothing.
+
+    Return {"runs": {way: run}, "counts": {way: see `count_prices`}, "problems": {way: why it decides nothing},
+    "tags", "hiding": the words of advice.py, or None}.
+    """
+    first = {}
+    for way, runs in counted.items():
+        if same := [found for found in runs if all(found[0].get(name) == run.get(name) for name in SAME)]:
+            first[way] = min(same, key=lambda found: (found[0]["started_at"], found[0]["log_file"]))
+    if first.keys() <= {ways.BLIND}:
+        return None
+    logs.use_present_keys(first.values(), present)
+    counts = {way: figures.count_prices(answers, find_grade) for way, (_, answers) in first.items()}
+    problems = {way: ["no run"] for way in ways.WAYS} | {
+        way: [
+            *basis.find_doubts(*found, plan, present),
+            *basis.find_decision_doubts([found[0]], plan, "prices"),
+            *find_missing(counts[way], plan),
+        ]
+        for way, found in first.items()
+    }
+
+    def decide(way, by, rule):
+        ready = not problems[ways.BLIND] and not problems[way]
+        return by(counts[ways.BLIND], counts[way], plan["prices"][rule]) if ready else None
+
+    return {
+        "runs": {way: first[way][0] for way in ways.WAYS if way in first},
+        "counts": counts,
+        "problems": problems,
+        "tags": decide(ways.TAGS, advice.decide_tags, "tags"),
+        "hiding": decide(ways.GIVEN, advice.decide_hiding, "hiding"),
+    }
+
+
+def find_missing(counts, plan):
+    needed = plan["questions"] - plan.get("kinds", {}).get(ON_RULES, 0)
+    parts = [("answers", counts["answers"], needed), ("answers graded", counts["read"], counts["to_read"])]
+    return [f"{what}: {seen} of {total}" for what, seen, total in parts if seen != total]

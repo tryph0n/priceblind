@@ -20,7 +20,7 @@
   #priceblind { flex: 1; min-height: 0; }
   #back { background: var(--room); border-left: 10px solid var(--ink); color: var(--carbon); }
   #back header { border-color: var(--carbon); }
-  #slips { flex: 1; overflow-y: auto; padding: 1.25rem; }
+  #room { flex: 1; overflow-y: auto; padding: 1.25rem; }
   #slips > p { max-width: 46ch; margin: 0; }
   .slip { margin: 0 0 .9rem; padding: .7rem .9rem .8rem; background: var(--slip); max-width: 40rem;
           border-bottom: 2px dashed var(--carbon); }
@@ -34,6 +34,37 @@
   .blind { display: inline-block; width: 3.6rem; height: .95em; background: var(--ink); vertical-align: -.1em; }
   code { font: .9em/1.4 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
   s { text-decoration-thickness: 2px; }
+  /* Under the exchange, the visitor takes the place of the AI. */
+  #trial { max-width: 40rem; margin: 1.6rem 0 .9rem; padding-top: 1rem; border-top: 2px solid var(--carbon); }
+  #trial h2 { margin: 0 0 .35rem; font: 700 1.375rem/1.15 var(--signs); }
+  #trial p { margin: 0 0 .8rem; }
+  #trial label { display: block; margin-bottom: .2rem; font-weight: 600; }
+  #trial a { color: inherit; }
+  select, textarea { display: block; width: 100%; margin-bottom: .8rem; padding: .5rem .6rem; font: inherit; color: var(--ink);
+                     background: #fff; border: 2px solid var(--carbon); border-radius: 0; }
+  textarea { margin-bottom: .35rem; resize: vertical; }
+  /* As the questions and the button of the chat box. */
+  #examples { margin-bottom: .8rem; border-bottom: 1px solid var(--carbon); }
+  #examples button { display: block; width: 100%; padding: .4rem 0; font: inherit; font-size: .925rem; text-align: left;
+                     color: inherit; background: none; border: 0; border-top: 1px solid var(--carbon);
+                     text-decoration: underline; cursor: pointer; }
+  #examples button:hover { text-decoration-thickness: 2px; }
+  #send { padding: .55rem 1.25rem; font: inherit; font-weight: 600; color: #fff; background: var(--carbon); border: 0; cursor: pointer; }
+  #room :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  #verdict { max-width: 40rem; margin: 0 0 .9rem; font-weight: 600; }
+  #result .slip { overflow-wrap: anywhere; }
+  /* The shop floor is white, and a price is on the yellow label of the chat box. */
+  .slip.customer { background: #fff; color: var(--ink); }
+  .slip.customer p { white-space: pre-line; }
+  .slip.customer * + p, .slip.customer > b { margin-top: .5rem; }
+  .slip.customer b { display: block; font-weight: 600; }
+  .slip.customer b + p { margin-top: 0; }
+  .slip.customer a { color: inherit; }
+  .slip.customer td { white-space: normal; }
+  .slip.customer summary { font-weight: 600; text-decoration: underline; cursor: pointer; }
+  details[open] .read, details:not([open]) .hide { display: none; }
+  .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .price { display: inline-block; overflow-wrap: normal; padding: .1rem .4rem; background: #ffd500; color: #000; font: 700 1.2em/1.2 var(--signs); }
   @media (max-width: 800px) {
     main { display: block; height: auto; }
     #shop { height: max(85vh, 32rem); }
@@ -48,13 +79,34 @@
 </section>
 <section id="back">
   <header><h1>Back room</h1><p>Everything the AI gets, and everything it writes</p></header>
-  <div id="slips"><p>Ask something in the chat box. The exchange between the program and the AI will appear here, word for word.</p></div>
+  <div id="room">
+    <div id="slips"><p>Ask something in the chat box. The exchange between the program and the AI will appear here, word for word.</p></div>
+    <form id="trial" hidden>
+      <h2>Try to make the filter fail</h2>
+      <p>Take the place of the AI: write what it could answer. The program makes the same searches, checks your words as it checks those of a model, and shows what the customer would read.</p>
+      <label for="question">The customer asks</label>
+      <select id="question"></select>
+      <p id="fill">Fill in an example, or write your own words:</p>
+      <div id="examples" role="group" aria-labelledby="fill"></div>
+      <label for="words">You answer, in place of the AI</label>
+      <textarea id="words" rows="3" aria-describedby="hint"></textarea>
+      <p id="hint">The AI names a product by its reference, like [P1]. To see the references, ask the question in the chat box.</p>
+      <p><button id="send">Check these words</button></p>
+      <p>The filter does not catch everything: <a href="https://github.com/tryph0n/priceblind/blob/main/docs/how-it-works.md#what-is-certain-and-what-is-not">what is certain and what is not</a>. In a shop, a safety check can remove more: it asks a model, so it does not run here. Your words are not kept, and no AI gets them.</p>
+    </form>
+    <div id="outcome">
+      <p id="verdict" role="status"></p>
+      <div id="result"></div>
+    </div>
+  </div>
 </section>
 </main>
 <script async src="chat.js"></script>
 <script>
   const slips = document.getElementById("slips");
   const invitation = slips.firstElementChild;
+  const [trial, question, words, outcome, verdict, result] = ["trial", "question", "words", "outcome", "verdict", "result"]
+    .map((id) => document.getElementById(id));
 
   function add(parent, tag, text = "", className = "") {
     const element = document.createElement(tag);
@@ -64,8 +116,8 @@
     return element;
   }
 
-  function slip(title, from) {
-    const element = add(slips, "div", "", `slip ${from}`);
+  function slip(title, from, parent = slips) {
+    const element = add(parent, "div", "", `slip ${from}`);
     add(element, "h2", title);
     return element;
   }
@@ -94,9 +146,18 @@
     if (!result.facts && !products) add(element, "code", JSON.stringify(result));
   }
 
+  // `kept`: what follows a sentence that stays.
+  function addSentences(parent, checked, kept) {
+    for (const [sentence, reason] of checked) {
+      add(parent, reason ? "s" : "span", sentence);
+      add(parent, "span", reason ? ` (removed: ${reason}) ` : kept);
+    }
+  }
+
   document.getElementById("priceblind").addEventListener("priceblind-answer", (event) => {
     const room = event.detail.back_room;
     slips.replaceChildren();
+    slips.parentElement.scrollTop = 0;
     if (!room) return add(slips, "p", "The model did not answer. Look at the terminal for the reason.");
     add(slip("The program passes on the question", "program"), "p", room.question);
     for (const exchange of room.exchanges) {
@@ -106,19 +167,140 @@
       }
       else showResult(exchange.result);
     }
-    const written = add(slip("The AI writes", "ai"), "p");
-    for (const [sentence, reason] of room.checked) {
-      add(written, reason ? "s" : "span", sentence);
-      add(written, "span", reason ? ` (removed: ${reason}) ` : " ");
+    addSentences(add(slip("The AI writes", "ai"), "p"), room.checked, " ");
+    const [, words, reply] = room.safety_check;  // empty when no word of the AI was left to check
+    if (words) {
+      add(slip("The program asks the AI if these words give safety advice", "program"), "code", words);
+      const result = slip(room.is_recorded ? "The result of this check" : "The AI replies", "ai");
+      if (reply === undefined) add(result, "p", "Nothing. The program then removes all the words of the AI.");
+      else add(result, "code", reply);
+      if (room.is_recorded) add(result, "p", "Written by hand: these answers were recorded before this check existed, and no model has checked them.");
     }
     add(slip("The program adds", "program"), "p", "What the chat box shows from the catalogue: the product cards, prices, safety texts and delivery costs, and the real price when the customer writes an amount.");
   });
 
   document.getElementById("priceblind").addEventListener("priceblind-erase", () => slips.replaceChildren(invitation));
 
-  fetch("settings").then((response) => response.json()).then(({ shop }) => {
-    document.getElementById("name").textContent = shop;
-    document.title = `${shop}: priceblind demo`;
+  function showSafety(parent, { title, safety_texts: texts }, labels) {
+    const box = add(parent, "details");
+    box.open = texts.reduce((length, { text }) => length + text.length, 0) <= 200;  // SHORT in chat.js
+    const kinds = texts.every(({ kind }) => kind) ? new Set(texts.map(({ kind }) => kind)) : [labels.safety];
+    const summary = add(box, "summary");
+    for (const action of ["read", "hide"]) add(summary, "span", labels[action].replace("{kinds}", () => [...kinds].join(", ")), action);
+    add(summary, "span", `, ${title}`, "unseen");  // the name: for a screen reader
+    for (const { kind, text } of texts) {
+      if (kind && texts.length > 1) add(box, "b", kind);
+      add(box, "p", text).dir = "auto";
+    }
+  }
+
+  // What the chat box shows, in the same order, without its layout and its pictures: keep in step with `drawReply` of chat.js.
+  // Its French signs are left out: only the recorded demo has a trial, and its shop is in English.
+  function showToCustomer(reply, { shop, labels }) {
+    const element = slip("The customer reads", "customer", result);
+    add(element, "p", reply.text);
+    if (reply.products.length) {
+      const table = add(element, "table");
+      const head = add(table, "tr");
+      ["Product", "Stock", "Price"].forEach((title) => add(head, "th", title));
+      for (const product of reply.products) {
+        const row = add(table, "tr");
+        const name = add(row, "td");
+        if (product.note) add(name, "b", product.note);
+        const isWeb = /^(https?:)?\/\//.test(product.link);
+        const title = add(name, isWeb ? "a" : "span", product.title);
+        if (isWeb) title.href = product.link;
+        const stock = add(row, "td", product.availability);
+        if (product.versions_in_stock) add(stock, "p", product.versions_in_stock);
+        if (product.compared_with) add(stock, "p", product.compared_with);
+        add(add(row, "td"), "span", product.price, "price");
+        if (!product.safety_texts.length) continue;
+        const cell = add(add(table, "tr"), "td");
+        cell.colSpan = 3;
+        showSafety(cell, product, labels);
+      }
+    }
+    if (reply.total) add(element, "p", reply.total);
+    const delivery = reply.delivery.map(({ carrier, days, cost }) => `${carrier}, ${days}: ${cost}`);
+    const rules = [...reply.info, reply.contact].filter(Boolean);
+    for (const [heading, lines] of [[labels.delivery, delivery], [shop, rules]]) {
+      if (!lines.length) continue;
+      add(element, "b", heading);
+      for (const line of lines) add(element, "p", line);
+    }
+  }
+
+  // Only the demo with recorded answers gives a trial.
+  function startTrial({ examples, max_length: longest }, settings) {
+    const buttons = document.getElementById("examples");
+    let latest = 0;  // a result goes away with its question, and one that comes late is not drawn
+    const clearResult = () => {
+      verdict.textContent = "";
+      result.replaceChildren();
+      return ++latest;
+    };
+    const showExamples = () => {
+      clearResult();
+      buttons.replaceChildren();
+      for (const [kind, title] of [["wrong_price", "A wrong price"], ["false_discount", "A false discount"], ["right_sentence", "A right sentence"]]) {
+        const text = examples[question.value][kind];
+        const button = add(buttons, "button", `${title}: “${text}”`);
+        button.type = "button";
+        button.onclick = () => {
+          words.value = text;
+          words.focus();
+        };
+      }
+    };
+    add(document.getElementById("hint"), "span", ` ${longest} characters at most.`);
+    Object.keys(examples).forEach((asked) => add(question, "option", asked));
+    question.onchange = showExamples;
+    showExamples();
+    trial.hidden = false;
+
+    // The question that the visitor has just seen above.
+    document.getElementById("priceblind").addEventListener("priceblind-answer", ({ detail }) => {
+      if (!detail.back_room) return;
+      question.value = detail.back_room.question;
+      showExamples();
+    });
+
+    trial.onsubmit = async (event) => {
+      event.preventDefault();
+      const current = clearResult();
+      const text = words.value.trim();
+      const length = [...text].length;
+      if (!text || length > longest) {
+        verdict.textContent = text ? `Your answer has ${length} characters. Write ${longest} at most.` : "Write an answer first, or fill in an example.";
+        words.focus();
+        return;
+      }
+      let reply = {};
+      try {
+        const response = await fetch("try", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: question.value, words: text }),
+        });
+        if (response.ok) reply = await response.json();
+      } catch {}  // the program was stopped
+      if (current !== latest) return;
+      const checked = reply.back_room?.checked;
+      if (!checked) verdict.textContent = "The program gave no result. Look at the terminal for the reason.";
+      else {
+        const removed = checked.filter(([, reason]) => reason).length;
+        verdict.textContent = checked.length ? `Sentences removed: ${removed}. Sentences kept: ${checked.length - removed}.` : "There is no sentence to check in this answer.";
+        if (checked.length) addSentences(add(slip("You write, in place of the AI", "ai", result), "p"), checked, " (kept) ");
+        showToCustomer(reply, settings);
+      }
+      outcome.scrollIntoView({ block: "nearest" });
+    };
+  }
+
+  fetch("settings").then((response) => response.json()).then((settings) => {
+    document.getElementById("name").textContent = settings.shop;
+    document.title = `${settings.shop}: priceblind demo`;
+    if (settings.trial) startTrial(settings.trial, settings);
   });
 </script>
 </body>

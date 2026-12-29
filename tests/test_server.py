@@ -1,5 +1,6 @@
 import asyncio
 import json
+import threading
 import urllib.error
 from datetime import date
 from types import SimpleNamespace
@@ -9,7 +10,7 @@ from conftest import ScriptedModel
 from fastapi import HTTPException, Request
 from fastapi.testclient import TestClient
 
-from priceblind import server
+from priceblind import advice, server
 from priceblind.assistant import Conversation
 from priceblind.server import App, web_app
 from priceblind.shop import Shop
@@ -57,7 +58,7 @@ def test_a_failing_model_does_not_erase_the_conversation(shop):
     model = ScriptedModel("Hi.", ("search_products", {"words": "drill"}))  # then nothing more to play: an error
     app = App(shop, lambda: Conversation(shop, model))
     first = app.ask("Hello")
-    messages = app.conversations[first["conversation"]][0].messages
+    messages = app.conversations[first["conversation"]].conversation.messages
     before = list(messages)
     assert app.ask("A drill?", first["conversation"])["conversation"] == first["conversation"]
     assert messages == before
@@ -66,19 +67,70 @@ def test_a_failing_model_does_not_erase_the_conversation(shop):
 
 
 def test_a_busy_conversation_answers_at_once(shop):
+    """The visitor asks again at the last moment: when the answer is written, and not yet checked."""
     shop.settings["max_questions_per_day"], shop.contact = 2, "Call us."
     replies = []
 
     def model(settings, messages, tools):
-        if not replies:  # the visitor asks again before the first answer
+        if not advice.is_check(messages):
+            return {"content": "Hi."}, (0, 0)
+        if not replies:
             replies.append(app.ask("Hurry up!", *app.conversations))
-        return {"content": "Hi."}, (0, 0)
+        return {"content": "OTHER"}, (0, 0)
 
     app = App(shop, lambda: Conversation(shop, model))
     first = app.ask("Hello")
     assert first["text"] == "Hi." and replies[0]["text"].startswith("I am still answering")
     assert replies[0]["conversation"] == first["conversation"] and not replies[0]["contact"]  # the answer is coming
     assert app.ask("Again", first["conversation"])["text"] == "Hi."  # free, and only the second question of the day
+
+
+def test_a_conversation_is_forgotten_one_hour_after_its_last_answer(shop):
+    now = [1000.0]
+    app = App(shop, lambda: Conversation(shop, ScriptedModel("Hi.")))
+    app.clock = lambda: now[0]
+    quiet, active = app.ask("Hello")["conversation"], app.ask("Hello")["conversation"]
+    now[0] += server.MAX_AGE - 1
+    app.ask("Still there?", active)  # the hour of this one starts again, though the answer is a failure for the model
+    app.forget_old()
+    assert set(app.conversations) == {quiet, active}
+    now[0] += 1
+    app.forget_old()
+    assert set(app.conversations) == {active}
+    now[0] += server.MAX_AGE
+    app.forget_old()
+    assert not app.conversations
+
+
+def test_the_server_forgets_a_conversation_with_no_new_question(shop, monkeypatch):
+    app = App(shop, lambda: Conversation(shop, ScriptedModel("Hi.")))
+    app.ask("Hello")
+    app.clock = lambda: float("inf")
+    forget_old, cleaned = app.forget_old, threading.Event()
+    monkeypatch.setattr(app, "forget_old", lambda: (forget_old(), cleaned.set()))
+    monkeypatch.setattr(server.time, "sleep", lambda seconds: None)  # the minute between two clean-ups
+    monkeypatch.setattr(server.uvicorn.Server, "run", lambda self, sockets: cleaned.wait(5))
+    server.serve(app, None)
+    assert not app.conversations
+
+
+def test_a_conversation_being_answered_is_not_forgotten(shop):
+    now = [1000.0]
+    seen = []
+
+    def model(settings, messages, tools):
+        now[0] += 2 * server.MAX_AGE  # the answer takes longer than the hour
+        app.forget_old()
+        seen.append(len(app.conversations))
+        return {"content": "Hi."}, (0, 0)
+
+    app = App(shop, lambda: Conversation(shop, model))
+    app.clock = lambda: now[0]
+    first = app.ask("Hello")
+    assert seen[0] == 1 and list(app.conversations) == [first["conversation"]]
+    now[0] += server.MAX_AGE - 1
+    app.forget_old()
+    assert list(app.conversations) == [first["conversation"]]  # the hour starts at the end of the answer
 
 
 def test_the_daily_limit_protects_the_bill_until_the_next_day(shop, monkeypatch):
@@ -126,6 +178,30 @@ def test_the_daily_limit_is_logged_once(shop, caplog):
 )
 def test_nonsense_is_refused(post, body):
     assert post(body)[0] == 400
+
+
+@pytest.mark.parametrize(
+    "sent, found",
+    [
+        ({"product": " A2 "}, True),
+        ({"product": "a" * 100}, True),
+        ({"product": "a" * 101}, False),
+        ({"product": "no such id"}, False),
+        ({"product": 42}, False),
+        ({"product": None}, False),
+        ({}, False),
+    ],
+    ids=["an id", "the longest", "too long", "unknown", "a number", "null", "an old chat box"],
+)
+def test_only_a_good_id_of_the_page_reaches_the_conversation_and_no_id_is_refused(open_shop, caplog, sent, found):
+    caplog.set_level("DEBUG", "priceblind")
+    rows = "".join(f"{i},Corded drill\n" for i in ("A2", "a" * 100, "a" * 101, "42"))
+    shop, model = open_shop(f"id,title\n{rows}"), ScriptedModel("Hello.")
+    app = App(shop, lambda: Conversation(shop, model))
+    response = TestClient(web_app(app)).post("/ask", json={"question": "Is this one heavy?", **sent})
+    assert (response.status_code, response.json()["text"]) == (200, "Hello.")
+    assert ("Corded drill" in model.sent[0]) == found
+    assert str(sent.get("product")).strip() not in model.sent[0] + caplog.text  # words of a stranger
 
 
 def test_a_request_that_is_too_long_is_refused(post):

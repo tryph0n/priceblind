@@ -308,6 +308,20 @@ def test_a_run_that_the_dataset_holds_is_not_sent_again(run, send, service):
     assert status.endswith("\nNothing was sent") and len(service.commits) == 2
 
 
+def test_a_run_that_was_asked_again_after_its_copy_stops_each_copy_and_nothing_says_to_delete(
+    run, send, service, folder
+):
+    """The new log has another name, and another machine can have asked again too: nothing says which log is right."""
+    path = run()
+    send("morning")
+    path.rename(path.with_name(f"2026-06-22T08-00-00-00-00_{path.name.partition('_')[2]}"))
+    for series in (["morning"], []):
+        status, _ = send(*series)
+        assert f"runs/morning/{path.name}\n\nThe dataset holds these files, and this machine does not" in status
+        assert "answers that the other lacks" in status and "must look at both" in status
+        assert "delete" not in status and status.endswith("\nNothing was sent") and len(service.commits) == 2
+
+
 def test_the_same_run_under_another_name_is_refused(run, send, service, folder):
     path = run()
     send("morning")
@@ -504,9 +518,28 @@ def test_with_no_series_only_what_was_written_since_is_sent_and_once(run, read_a
     assert status.endswith("\nNothing was sent") and len(service.commits) == 3
 
 
+def test_the_runs_of_the_other_ways_go_with_their_series_and_enter_no_table(run, read_as, send, service, folder):
+    run()
+    run("morning", "The Quiet One is a grinder.", NO_IDEA, way="given")
+    place = folder / "runs/ways/given"
+    [(given, _)] = logs.read_series(place / "morning")
+    read_as("1", {"": [*FULL[:4], NOTE]}, "morning")
+    put(place / f"withdrawn/{given['run_id']}.json", json.dumps(WITHDRAWAL).encode())
+    assert send("morning")[0] is None
+    log, note = f"runs/ways/given/{given['log_file']}", f"runs/ways/given/withdrawn/{given['run_id']}.json"
+    assert all(service.files[name] == (folder / name).read_bytes() for name in (log, note))
+    said = "SELECT count(DISTINCT run_id), count(*), count(DISTINCT screen_sha256) FROM {answers}"
+    assert ask(service.files, said) == [(1, 2, 2)]
+    assert ask(service.files, "SELECT count(*) FROM {grades}") == [(2,)]
+    put(folder / note, json.dumps(WITHDRAWAL | {"withdrawn_reason": "The wrong options"}).encode())
+    before = service.files
+    assert send()[0] is None
+    assert {name for name, content in service.files.items() if content != before[name]} == {note}
+
+
 def test_with_no_series_a_dataset_without_a_run_gets_no_empty_tables(run, send, service):
     run()
-    assert "The dataset holds no run yet" in send()[0] and len(service.commits) == 1
+    assert "The dataset holds no run of the program yet" in send()[0] and len(service.commits) == 1
 
 
 def test_a_secret_written_since_about_a_run_that_was_sent_stops_the_copy(run, withdraw, send, service):
@@ -535,8 +568,7 @@ def test_a_withdrawal_taken_back_here_stops_the_copy_until_it_is_deleted_there(r
     send("morning")
     (folder / name).unlink()
     status, _ = send()
-    assert f"{name}\n\nThe dataset holds these files, and this machine does not. Get them from" in status
-    assert "or delete them there by hand" in status and len(service.commits) == 2
+    assert f"{name}\n\nThe dataset holds these files, and this machine does not" in status and len(service.commits) == 2
     service.delete(name)
     assert send()[0] is None
     assert ask(service.files, "SELECT count(*), count(withdrawn_on) FROM {runs}") == [(1, 0)]
