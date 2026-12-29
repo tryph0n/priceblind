@@ -13,17 +13,15 @@ LUCK = 0.05  # a difference that luck alone gives more often than this proves no
 NEARLY = 1.2  # two bills this close are the same bill: take the faster model
 
 
-def judge(figures, plan, finished, to_confirm=0):
+def judge(figures, plan, finished, waiting=()):
     """What the test says of a model: {"stops": {name: {"seen": 1, "holds": True}}, "missing": [...], "passed": True}.
 
     True: the limit holds. False: it does not. None: too early to say. A fault that is seen stays seen, so a short test
     can reject a model. Only the whole test can let it go on, and `missing` says what it still needs.
-    to_confirm: how many first answers a person must still read, because the right ones are near their limit. The count
-    of right answers says nothing before.
+    waiting: why the grades can still change, see `why_wait` of confirm.py. The count of right answers says nothing
+    before, but a fault that a person saw does.
     """
-    missing = find_missing(figures, plan, finished)
-    if to_confirm:
-        missing.append(f"first answers to be read by a person, because the count is near its limit: {to_confirm}")
+    missing = [*find_missing(figures, plan, finished), *waiting]
     stops = {}
     for name, stop in plan["stops"].items():
         seen, faults, asked = count_faults(figures, stop)
@@ -31,7 +29,7 @@ def judge(figures, plan, finished, to_confirm=0):
         allowed = stop["at_most"] if "at_most" in stop else size - stop["at_least"]
         # More questions or more runs give more chances to a fault: such a test can only break a limit of zero.
         fits = asked <= size and figures["runs"] <= plan["runs"]
-        rejected = faults > allowed and (fits or allowed == 0) and not (to_confirm and "at_least" in stop)
+        rejected = faults > allowed and (fits or allowed == 0) and not (waiting and "at_least" in stop)
         stops[name] = {"seen": seen, "holds": False if rejected else None if missing else True}
     holds = {stop["holds"] for stop in stops.values()}
     return {"stops": stops, "missing": missing, "passed": False if False in holds else None if missing else True}

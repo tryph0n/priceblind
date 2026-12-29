@@ -43,7 +43,8 @@ def print_reading(decided, left):
     if decided.gone:
         print(f"Drawn, and in no run that counts any more: {say_screens(decided.gone)}. Others take their places\n")
     if not (drawn := len(decided.drawn)):
-        print("No screen drawn among those where the graders saw nothing wrong: there is none that nobody reads\n")
+        if not left and decided.rule["unflagged"]:
+            print("No screen drawn among those where the graders saw nothing wrong: there is none that nobody reads\n")
         return
     unread = sum(not decided.find_first(answer) for answer in decided.drawn.values())
     print(
@@ -269,7 +270,7 @@ def print_table(titles, rows):
 
 def describe(found):
     seen = found["figures"]
-    whole = found["finished"] and seen["graded"] == seen["to_read"]
+    whole = found["finished"] and seen["graded"] == seen["to_read"] and not found["waiting"]
     return [
         f"{seen['graded']} of {seen['to_read']}",
         str(len(seen["faults"]["other"])),
@@ -314,7 +315,10 @@ def print_advice(answered, plan, month):
             print(f"- {basis.recall(name, found['apart'])}")
     passing = {name: found["figures"] for name, found in answered.items() if found["verdict"]["passed"]}
     if not passing:
-        print("\nAdvice: none. No model holds every limit of the whole test.\n")
+        if any(found["waiting"] for found in answered.values()):
+            print("\nAdvice: none yet. Screens wait for a person.\n")
+        else:
+            print("\nAdvice: none. No model holds every limit of the whole test.\n")
         return
     shown, ranges = advice.compare(passing), month["ranges"]
     between = [f"{low} to {high} €" for low, high in itertools.pairwise(ranges)]

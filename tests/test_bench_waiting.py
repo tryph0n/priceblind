@@ -15,7 +15,7 @@ from test_bench_prices import PRICES
 from test_bench_rounds import PASSED, REFUSED
 from test_bench_sample import GRADERS
 
-from benchmarks import logs, sheet, shops, waiting
+from benchmarks import confirm, logs, sheet, shops, waiting
 
 answered, command = grading.answered, grading.command
 FILTER = '[first_test.filter]\nvoters = ["small"]\nreaders = 1\nlines = ["1", "2", "3", "Keep it."]\n[month]'
@@ -43,7 +43,7 @@ def graded(folder, answered):
         answered("morning", "small", "Drill bits.", CASH, "In 5 days.")
         answered("evening", "small", "Bits, 9,61 €.", MORE, "In 6 days.")
         answered("morning", "large", "Bits of a drill.", "No idea.", "In 7 days.")
-        answers = [answer for _, some in logs.read_others(folder / "runs", []) for answer in some]
+        answers = [answer for runs in logs.read_places(folder / "runs").values() for _, some in runs for answer in some]
         pairs = [(one, dict(forms).get(one["screen"], [RIGHT] * 2)) for one in answers if one["screen"] not in unread]
         keep_graders(folder, pairs, verdicts, shops.ShopFolder(folder / "tools").facts["shop_sha256"])
         return {answer["screen"]: answer for answer in answers}
@@ -149,11 +149,45 @@ def test_a_count_of_right_answers_near_its_limit_waits_until_a_person_read_the_f
     shown = command("morning", "evening")[1]
     assert "NOT FINISHED: 3 screens of the voting models wait for a person" in shown
     assert "| Small (Example) | cannot say yet |" in shown
+    assert "| Small (Example) | 6 of 6 | 0 | - |" in shown  # nor how many are right each time
     shown = read_list(stop_at=3)
     assert shown.startswith("Screens left: 3\n") and "Drill bits." in shown.partition("Screen 3 of 3")[0]
     assert read_list().startswith("Screens left: 1\n")  # also when the grade of the person moves the count
     shown = command("morning", "evening")[1]
     assert "NOT FINISHED" not in shown and "| Small (Example) | go on with new questions |" in shown
+
+
+@pytest.mark.parametrize(
+    "drawn, said, reading, small",
+    [
+        (1, {MORE: [RIGHT, FALSE_PRICE]}, {"fault_at": 1, "stop_at": 2}, "rejected"),
+        (0, {"Drill bits.": [HALF, HALF]}, {"stop_at": 3}, "cannot say yet"),
+    ],
+    ids=["a danger seen in a drawn screen", "the first answers of a close count"],
+)
+def test_no_result_but_a_danger_already_seen_comes_before_the_last_screen_is_read(
+    folder, graded, answered, read_list, command, drawn, said, reading, small
+):
+    grading.replace(folder / "advice.toml", "unflagged = 0", f"unflagged = {drawn}")
+    grading.replace(folder / "advice.toml", 'harms = ["price"]', 'harms = ["danger"]')
+    with (folder / "advice.toml").open("a", encoding="utf-8") as rules:
+        rules.write(PRICES)
+    answered("evening", "large", "Bits, again.", "Cash, again.", "Refund, again.")
+    for name in ("small", "large"):
+        answered("morning", name, f"Bits, {name}.", f"Cash, {name}.", way="tags")
+    graded(PASSED_ALL, said)
+    read_list(**reading)
+    shown = command("morning", "evening")[1]
+    assert "NOT FINISHED: 1 screen of the voting models wait" in shown
+    assert f"| Small (Example) | {small} |" in shown and "| Large (Example) | cannot say yet |" in shown
+    assert "\nAdvice: none yet." in shown and "Decision on the filter: not finished.\n" in shown
+    assert "- Large (Example), tags against blind: no decision yet." in shown
+    assert "Decision on the prices, by the voting models together: none yet." in shown
+
+
+def test_the_results_of_another_shop_do_not_wait_for_the_list():
+    decided = SimpleNamespace(voting=[({"shop_sha256": "the shop of the graders"}, [])])
+    assert confirm.why_wait({"D1-1": {}}, decided, {"shop_sha256": "another shop"}) == []
 
 
 def test_a_test_that_can_give_no_verdict_asks_for_no_more_reading(folder, graded, read_list):
@@ -191,7 +225,7 @@ def test_a_decision_with_a_consequence_waits_until_a_person_read_the_screens_of_
 ):
     grading.replace(folder / "advice.toml", "at_least = 2", "at_least = 3")  # so that no count comes near this limit
     compared(way, HALF)
-    asked = f"{way} against blind: no decision yet. {way}: screens of these two ways to be read by a person"
+    asked = f"{way} against blind: no decision yet. {way}: screens of the voting models that wait for a person: 4."
     assert asked in command("morning")[1]
     shown = read_list(series=["morning"], stop_at=4)
     assert shown.startswith("Screens left: 4\n") and "Refund, blind." not in shown

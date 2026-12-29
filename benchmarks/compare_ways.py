@@ -29,7 +29,7 @@ def judge(test, counted, decided, plan, present):
     Return {"models": [see `judge_model`, or None when no other way was asked to this one], "together": the decision on
     the tags or None, "why_not": [...]}.
     """
-    judged = [judge_model(found["runs"][0], counted, decided, plan, present) for found in test]
+    judged = [judge_model(found["runs"][0], counted, decided, plan, present, found["waiting"]) for found in test]
     if not any(judged):
         return None
     decisions, why_not, versions = [], [], set()
@@ -51,9 +51,10 @@ def list_runs(judged):
     return [run for model in judged["models"] if model for run in model["runs"].values()]
 
 
-def judge_model(run, counted, decided, plan, present):
+def judge_model(run, counted, decided, plan, present, waiting=()):
     """The first run of each way decides: another one, chosen after its result, would prove nothing.
 
+    waiting: why no decision can be given yet, see `why_wait` of confirm.py, which needs `to_confirm` first.
     Return {"runs": {way: run}, "counts": {way: see `count_prices`}, "mistakes": {way: see `list_mistakes`},
     "problems": {way: why it decides nothing}, "tags", "hiding": the words of advice.py, or None, "to_confirm": the
     answers that a person must read before a decision that is in `CONFIRMED`}.
@@ -85,11 +86,10 @@ def judge_model(run, counted, decided, plan, present):
         now, then = (by(seen[ways.BLIND], seen[way], plan["prices"][rule]) for seen in (counts, before))
         both = [*first[ways.BLIND][1], *first[way][1]]
         unread = [answer for answer in figures.keep_compared(both) if answer["screen"] and decided.is_unread(answer)]
-        if not unread or not CONFIRMED & {now, then}:
-            return now
-        to_confirm.extend(unread)
-        problems[way].append(f"screens of these two ways to be read by a person before this decision: {len(unread)}")
-        return None
+        if CONFIRMED & {now, then}:
+            to_confirm.extend(unread)
+        problems[way] += waiting
+        return None if waiting else now
 
     return {
         "runs": {way: first[way][0] for way in ways.WAYS if way in first},

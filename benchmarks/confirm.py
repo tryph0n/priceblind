@@ -22,6 +22,16 @@ def list_left(decided, plan, present):
     return {sheet.code(answer): answer for answer in asked}
 
 
+def why_wait(left, decided, run):
+    """Why the test of this run can give no result yet: one reason, or none. left: from `list_left`.
+
+    One screen can change each result of its shop: a fault in it can open the reading of others, whose grades until then
+    are those of the graders. Only what the person saw already can come before the end of the list.
+    """
+    is_same_shop = any(run["shop_sha256"] == found[0]["shop_sha256"] for found in decided.voting)
+    return [f"screens of the voting models that wait for a person: {len(left)}"] if left and is_same_shop else []
+
+
 def list_first_answers(runs, decided, plan, present):
     """The first answers of a model that a person must still read: the count of right ones is near its limit.
 

@@ -75,7 +75,7 @@ def test_46_to_52_right_answers_are_near_the_limit(right, wrong, is_near):
 def test_a_count_that_a_person_must_confirm_rejects_nothing_and_hides_no_other_limit(change, passed):
     faults = AT_THE_LIMITS["faults"] | change.get("faults", {})
     figures = AT_THE_LIMITS | {"first_right": 48, "first_not_right": 12, "faults": faults}
-    found = advice.judge(figures, FIRST_TEST, finished=True, to_confirm=5)
+    found = advice.judge(figures, FIRST_TEST, finished=True, waiting=["5 screens"])
     assert (found["stops"]["right"]["holds"], found["passed"]) == (None, passed)
 
 

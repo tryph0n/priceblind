@@ -69,9 +69,13 @@ def main():
         shown = list(itertools.chain(*of_each_way.values()))
         logs.use_present_keys(shown, present)  # a run that no figure counts can decide what a person must read
         decided = final.Grades(given.grades.parent, plan, shown, grades)
+        left = confirm.list_left(decided, plan, present)  # before any result, because it can change them
         look = partial(study, settings=settings, plan=plan, month=month, decided=decided, present=present)
         tests = [
-            [look(same, **find_others(same, runs, left_out)) for same in basis.group(test, basis.SAME_MODEL)]
+            [
+                look(same, waiting=confirm.why_wait(left, decided, same[0][0]), **find_others(same, runs, left_out))
+                for same in basis.group(test, basis.SAME_MODEL)
+            ]
             for test in basis.group(runs, basis.SAME_TEST)
         ]
         name_withdrawn(every, asked, withdrawn)
@@ -86,7 +90,6 @@ def main():
         others = [found for found in shown if found[0]["run_id"] in used - mine]
         warn_about_grades([*runs, *others], grades)
         if decided.graders:
-            left = confirm.list_left(decided, plan, present)
             report.print_reading(decided, left)
             if decided.voting and not left:
                 print(f"{second_look.describe(given.grades.parent, decided, shown)}\n")
@@ -225,8 +228,11 @@ def warn_about_grades(runs, grades):
         print(f"The readers do not agree, so the lower grade counts, and each mistake: {', '.join(split)}\n")
 
 
-def study(runs, settings, plan, month, decided, present, again, apart, variants):
-    """All that is said of one model in one shop. decided: the grades that count, see `Grades` of final.py."""
+def study(runs, settings, plan, month, decided, present, waiting, again, apart, variants):
+    """All that is said of one model in one shop. decided: the grades that count, see `Grades` of final.py.
+
+    waiting: why no result can be given yet, see `why_wait` of confirm.py.
+    """
     run, answers = runs[-1][0], [answer for _, answers in runs for answer in answers]  # the label of the last run
     block = settings["models"].get(run["model"])
     if block and (block["name"], models.host(block)) != (run["model_asked"], run["host"]):
@@ -236,7 +242,6 @@ def study(runs, settings, plan, month, decided, present, again, apart, variants)
     prices = models.prices(block) if block else run
     bill = partial(figures.euros, found, prices, settings["dollars_for_a_euro"], month)
     doubts = basis.find_doubts(run, answers, plan, present)
-    to_confirm = len(confirm.list_first_answers(runs, decided, plan, present))
     return {
         "label": run["label"],
         "block": block,
@@ -249,7 +254,8 @@ def study(runs, settings, plan, month, decided, present, again, apart, variants)
         "again": again,
         "apart": apart,
         "variants": variants,
-        "verdict": found and basis.settle(advice.judge(found, plan, finished, to_confirm), doubts, again),
+        "waiting": waiting,
+        "verdict": found and basis.settle(advice.judge(found, plan, finished, waiting), doubts, again),
         "doubts": doubts,
         "rules": figures.count_rules(answers, decided.find, plan["filter"]["readers"]) if "filter" in plan else None,
         "bills": found and {count: bill(count) for count in month["conversations"]},
@@ -265,7 +271,7 @@ def judge_filter(test, plan):
     {"faults": their questions with each fault, "line": from 1 to 4, or None}. doubts: why no line can be said.
     missing: why only the first line can.
     """
-    faults, doubts, missing = {}, [], []
+    faults, doubts, missing = {}, [], [*test[0]["waiting"]]
     for name in plan["filter"]["voters"]:
         voting = [found for found in test if found["rules"] and found["runs"][0]["model"] == name]
         if not voting:

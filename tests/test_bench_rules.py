@@ -112,7 +112,7 @@ def seen(model, shown=(), runs=3, **facts):
     """What the report knows of a model that wrote nothing false, but on the questions of `shown`."""
     faults = {fault: set(shown) if fault in ("shown", "written") else set() for fault in report.FAULTS}
     rules = {"answers": 72, "read": 72, "to_read": 72, "faults": faults}
-    return {"runs": [{"model": model} | RULE] * runs, "rules": rules, "doubts": [], "again": []} | facts
+    return {"runs": [{"model": model} | RULE] * runs, "rules": rules, "doubts": [], "again": [], "waiting": []} | facts
 
 
 @pytest.mark.parametrize(
