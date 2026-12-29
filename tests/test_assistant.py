@@ -748,7 +748,7 @@ def test_a_list_stays_a_list(talk):
     answer, _ = talk(
         "Drills?",
         ("search_products", {"words": "drill"}),
-        "Two choices:\n- **Corded drill** [P2]\n\n- Only 10 €\n- Old drill [P3]. Sold out.",
+        "Two choices:\n- **Corded drill** [P2]\n\n- Only 10 €\n- Old drill [P1]. Sold out.",
     )
     assert answer["text"] == "Two choices:\nCorded drill\nOld drill. Sold out."
 

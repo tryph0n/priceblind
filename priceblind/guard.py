@@ -10,6 +10,8 @@ from collections.abc import Set
 from decimal import Decimal
 
 from priceblind.addresses import unknown_in
+from priceblind.clauses import NEGATION, NEXT_CLAUSE
+from priceblind.names import CITED, Names
 from priceblind.visible import MISLEADING, as_written, visible
 
 
@@ -284,13 +286,10 @@ OVER_BUDGET = any_of(
     r"(?:above|over|beyond|outside|out of|exceed\w*|more than|au-dessus|au-delà|hors|d[ée]pass\w*)"
     rf"(?: [\w'’]+){{0,3}} {BUDGET.pattern}"
 )
-NEGATION = re.compile(
-    r"\b(?:not|no|none|nothing|cannot|never|unable|without|ne|aucune?|rien|sans)\b|n['’]", re.IGNORECASE
-)
 IN_BUDGET = any_of(
     r"(?:with)?in(?:to)? (?:your|the) budget", "fits? (?:your|the) budget", "dans (?:votre|ton|le) budget"
 )
-# "I do not know the price" states nothing.
+# "I do not know the price" states nothing. It excuses only its own clause: see `NEXT_CLAUSE`.
 IGNORANCE = any_of(
     r"(?:cannot|can['’]t|(?:unable|not able|not possible) to) (?:\w+ )?"
     r"(?:say|tell|see|know|compare|confirm|check|give (?:a|any|the) price)"
@@ -299,13 +298,6 @@ IGNORANCE = any_of(
     r"|ne (?:sais|connais|vois|précise|mentionne|dit) (?:pas|rien)"
     r"|ne peux pas (?:\w+ )?(?:dire|voir|savoir|comparer|confirmer|vérifier|donner (?:de|le|un) prix)"
     r"|(?:pas|aucune) (?:\w+ )?(?:d['’])?informations?"
-)
-# It excuses only its own clause, not what follows in "I do not know the price, however this one is cheap".
-NEXT_CLAUSE = re.compile(
-    r";|\b(?:but|however|though|although|mais|cependant|toutefois|par contre|en revanche)\b"
-    r"|\b(?:and|et|so|donc)(?= (?:i|you|we|it|they|je|nous|il|elle|vous \w+ez)\b)"
-    r"|(?:,|\band|\bet)(?=(?: [\w'’-]+){1,3} (?:is|are|get|est|sont)\b)",
-    re.IGNORECASE,
 )
 # "See below": it points to what the program shows. Not "below the handle", "below 40 °C", "en dessous de 5 °C".
 BELOW = any_of(r"below(?! (?:the|an?|your|its|\d))", "ci-dessous", r"(?:en |au-)dessous(?! d)")
@@ -333,6 +325,7 @@ SAME = any_of(
     "identique",
 )
 PRONOUN = re.compile(r"(?:it|this|they|these|il|elle|ils|elles|ce|cette|ces)\b", re.IGNORECASE)
+THERE_IS = re.compile(r"il\s+(?:n['’]\s*)?y\s", re.IGNORECASE)  # "Il y a", "Il n'y a": "il" is no product there
 # An IBAN (ISO 13616): two letters, two digits, then 11 to 30 letters or digits, in one block or in groups of four.
 # At least ten of these are digits: "AB12 CADRE ALU TAILLE 54" and "LR44 AG13 SR44 A76" are products. In one block with
 # small letters, few letters follow those of the bank: "ab12f03c9e..." is a random name of a log.
@@ -538,6 +531,9 @@ def exact(sentence: str) -> list[str]:
     return re.findall(r"\d+(?:[.,]\d+)*|\w+|[^\w\s]", words)
 
 
+WRONG_PRODUCT = ("unknown product", "name of another product")
+
+
 class Guard:
     """Checks the answer of the AI, sentence by sentence.
 
@@ -553,6 +549,7 @@ class Guard:
     answered    the rules that the program shows itself: {"delivery", "returns"}
     readable    where an address of the answer may come from: the settings that a customer reads (`Shop.readable`) and
                 the titles of the products that the AI got and of their versions
+    titles      the title of each product that the AI got: {"P1": "Old drill"}
     """
 
     def __init__(
@@ -568,6 +565,7 @@ class Guard:
         goes_on: bool,
         answered: set[str],
         readable: str,
+        titles: dict[str, str],
     ) -> None:
         shop_text = visible(shop_text)
         self.references, self.ranked, self.affordable, self.all_affordable = (
@@ -581,6 +579,7 @@ class Guard:
         self.asked, self.goes_on, self.answered = asked, goes_on, answered
         self.given = f"{shop_text} {given}"
         self.readable = visible(readable)
+        self.names = Names(titles)
         self.given_words = f" {plain(self.given)} "
         self.known_numbers = numbers(self.without_references(self.given))
         self.known_percentages = percentages(self.given)
@@ -599,19 +598,21 @@ class Guard:
         """Return [(sentence, None or the reason to remove it)], one for each of `split_sentences`, in order."""
         checked: list[tuple[str, str | None]] = []
         about: set[str] = set()
+        ranked: set[str] = set()  # the same, but "Il y a" empties it: what comes after can be another product
         for sentence, written in zip(split_sentences(text), written_sentences(text), strict=True):
-            cited = set(re.findall(r"\bP\d+\b", sentence)) & self.references
+            cited = set(CITED.findall(sentence)) & self.references
             follows = bool(PRONOUN.match(sentence))  # "It is the cheapest": still about the previous product
             about = cited or (about if follows else set())
+            ranked = cited or (ranked if follows and not THERE_IS.match(sentence) else set())
             reason: str | None
             if MISLEADING.search(written):
                 reason = "not read as it is checked"
-            elif follows and checked and checked[-1][1] == "unknown product":
-                reason = "unknown product"
+            elif follows and checked and checked[-1][1] in WRONG_PRODUCT:
+                reason = checked[-1][1]  # nobody can tell what "it" is
             elif any(sentence == other for other, _ in checked):
                 reason = "repeated"  # small models can loop
             else:
-                reason = self.reason_to_remove(sentence, about)
+                reason = self.reason_to_remove(sentence, about, ranked)
             checked.append((sentence, reason))
         for i in reversed(range(len(checked) - 1)):  # "Yes." goes with "It costs 99."
             (sentence, reason), following = checked[i], checked[i + 1][1]
@@ -619,17 +620,20 @@ class Guard:
                 checked[i] = (sentence, following)
         return checked
 
-    def reason_to_remove(self, sentence: str, about: set[str]) -> str | None:
+    def reason_to_remove(self, sentence: str, about: set[str], ranked: set[str]) -> str | None:
+        """about: the products of the sentence. ranked: those that "the cheapest" can be about."""
         sentence = " ".join(sentence.split())  # the spaces of any kind
         if unknown_in(sentence, self.readable):
             return "web address"
         if any(reference not in self.references for reference in re.findall(r"\[(P\d+)\]", sentence)):
             return "unknown product"
+        if self.names.is_mixed_up(sentence, self.references):
+            return "name of another product"
         if exact(sentence) in self.shop_sentences:
             return None
         if MONEY.search(sentence):
             return "amount of money"
-        return self.wrong_figure(sentence) or self.wrong_claim(sentence, about)
+        return self.wrong_figure(sentence) or self.wrong_claim(sentence, about, ranked)
 
     def wrong_figure(self, sentence: str) -> str | None:
         if not percentages(sentence) <= self.known_percentages:
@@ -647,7 +651,7 @@ class Guard:
             return "number without a unit"  # "size 2." is in the catalogue, "only 40." is not
         return None
 
-    def wrong_claim(self, sentence: str, about: set[str]) -> str | None:
+    def wrong_claim(self, sentence: str, about: set[str], ranked: set[str]) -> str | None:
         if self.promises(sentence):
             return "promise with no source"
         # "What is your budget?" states nothing, "Do you want the Steel Mill, which is within your budget?" does.
@@ -656,7 +660,7 @@ class Guard:
         stated = sentence if whole else re.sub(r"[^,;:–—]*\?$", "", sentence)
         if any(self.is_a_rule(clause) for clause in NEXT_CLAUSE.split(stated)):
             return "rule of the shop"
-        if self.compares_prices(sentence, about):
+        if self.compares_prices(sentence, ranked):
             return "price comparison"
         if self.agrees_with_price(sentence):
             return "agrees with a price"
@@ -703,7 +707,13 @@ class Guard:
         """ "The cheapest" gets through for the first product of a comparison, and "cheaper than elsewhere" never does.
 
         A sentence that goes beyond the comparison ("the cheapest of the shop") gets through too: the label and the
-        names in the card say what was compared.
+        names in the card say what was compared. When the sentence names products, this one must be among them. A name
+        in a clause that follows does not count: "It is the cheapest, but the Steel Mill hand grinder is finer."
         """
         order = self.ranked.get(*about) if len(about) == 1 else None
-        return bool(order and RANKING[order].search(sentence)) and not ELSEWHERE.search(sentence)
+        claims = [*RANKING[order].finditer(sentence)] if order else []
+        if not claims or ELSEWHERE.search(sentence):
+            return False
+        next_clause = NEXT_CLAUSE.search(sentence, claims[-1].end())
+        named = self.names.named_in(sentence[: next_clause.start()] if next_clause else sentence)
+        return not named or bool(about & named)

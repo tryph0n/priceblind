@@ -13,13 +13,13 @@ from typing import Any
 
 from priceblind import advice, llm
 from priceblind.catalog import Product, denying_words, important_words
+from priceblind.clauses import NEXT_CLAUSE
 from priceblind.guard import (
     AFTER_THE_SALE,
     BELOW,
     CURRENCY,
     IGNORANCE,
     MONEY,
-    NEXT_CLAUSE,
     NO_ANSWER,
     ON_THE_ASSISTANT,
     PRICE,
@@ -41,6 +41,7 @@ from priceblind.guard import (
     subjects,
     written_sentences,
 )
+from priceblind.names import CITED
 from priceblind.shop import Shop
 from priceblind.visible import remove, visible
 
@@ -578,7 +579,7 @@ class Conversation:
         """
         text = remove(MARKDOWN, text)
         sentences = list(zip(split_sentences(text), written_sentences(text), strict=True))
-        named_by_ai = re.findall(r"\bP\d+\b", visible(text))
+        named_by_ai = CITED.findall(visible(text))
         turn.cited = cited = [self.references[reference] for reference in named_by_ai if reference in self.references]
         page_named = {turn.page.id} & set(cited) if turn.page else set()
         ranked = {
@@ -589,6 +590,7 @@ class Conversation:
         affordable = [reference for reference, product_id in self.references.items() if product_id in turn.affordable]
         spoken_of = {product.id for product in turn.products} | page_named
         all_affordable = bool(turn.affordable) and turn.affordable >= spoken_of
+        catalog = self.shop.catalog.products
         before, named, question = self.topic, self.subjects_of_question(turn), self.questions[-1]
         # "And to Corsica?" goes on with the subject before it, even if the AI searches for "Corsica" and finds nothing.
         # The AI can name the product of the page: the customer had it before his eyes all along, so nothing ends.
@@ -608,6 +610,7 @@ class Conversation:
             bool(self.asked - subjects(question, before)) and not turn.products,
             self.answered(),
             self.readable(),
+            {reference: title_for_ai(catalog[i]) for reference, i in self.references.items() if i in catalog},
         ).check(text)
         if turn.contact:  # "How do I reach you?" after a question on delivery does not ask for the carriers again
             self.asked = named

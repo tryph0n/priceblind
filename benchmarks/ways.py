@@ -125,13 +125,13 @@ class TagGuard(guard.Guard):
             for sentence, reason in super().check(text)
         ]
 
-    def reason_to_remove(self, sentence, about):
+    def reason_to_remove(self, sentence, about, ranked):
         sentence = " ".join(sentence.split())  # a tag is found after one space, not two
         self.filled = [(read_tag(tag)[0], self.find_amount(tag)) for tag in TAG.finditer(sentence)]
         seen = TAG.sub(SHOWN, sentence)
         if any(amount is None for _, amount in self.filled) or re.search("[{}]", seen):
             return "tag that cannot be filled"
-        return super().reason_to_remove(seen, about)
+        return super().reason_to_remove(seen, about, ranked)
 
     def holds(self, *kinds):
         return any(kind in kinds for kind, _ in self.filled)

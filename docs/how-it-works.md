@@ -113,7 +113,7 @@ and removed if it contains:
 | an amount of money, even the one the customer has just written | it repeats a sentence of your own text word for word, such as "Delivery is free from 60 €" |
 | any other number in figures: warranty, weight, percentage. In words ("twelve kilos"), it gets through | it is in the catalogue or in your text, or the customer wrote it with the same unit ("15 km") |
 | "yes...", when the customer asks "is it 99 €?": the program gives the real price, see below | the program has just checked that amount as a budget. Less usual ways to agree ("Yeah") get through |
-| a product reference | the product exists |
+| a product reference | the product exists, and it is not the reference of another product than the one that the sentence names, see [below](#which-product-a-sentence-is-about) |
 | a web or e-mail address that the AI did not read from you: `http://`, `https://` or `www.` with any ending, a name, `@` and a domain, or a name that ends in .com, .net, .org, .fr, .eu, .shop, .store, .io or .co. An address with a less usual ending ("shop.de"), or written in words, gets through. A capital in the ending of a name ("after use.Store"), or a capital then small letters in that of an e-mail address ("Info@Maker.Com"), counts as a new sentence after a missing space: in a description it is no address, in an answer it is one | it is in the settings that a customer reads (`name`, `info`, `contact`, the carriers) or in the title of a product that the AI got or of another version of it, and is the same whole address: "my-shop.com" does not allow "shop.com", and the e-mail address "me@mail.com" does not allow "mail.com". Capitals, `http://` or `https://`, `www.` and a final `/` do not count. In your text any ending counts ("my-shop.be", "my-shop.co.uk"). The site alone passes when you wrote one of its pages. A full stop, a comma, a bracket, a quotation mark, a star, a bar or a dash after the address is not a part of it |
 | a discount, something free, even when the AI refuses it | it repeats a sentence of your own text word for word |
 | a rule on delivery, returns or warranty, or a request for a postcode | it repeats a sentence of your own text word for word: the program shows your lines on the subject itself |
@@ -125,6 +125,49 @@ and removed if it contains:
 The program judges each sentence without the [characters that show nothing](#the-ai-gets-everything-except-the-price):
 one of them inside a word does not hide this word. The customer reads the sentence as the AI wrote it, because some
 emoji are several signs joined by such a character.
+
+### Which product a sentence is about
+
+The customer never sees a reference such as `[P2]`, only a name, above the card of the product. So the
+program compares the two, and a sentence with the name of one product and the reference of another is removed.
+
+- **The product** of a sentence is the one of its reference. A sentence with no reference that starts with a pronoun ("It",
+  "This", "Elle"...) goes on about the product before it. "Il y a" is no such pronoun.
+- **A name** is the full title of a product that the AI got, in two words or more. When a title holds another one, the
+  longest counts. When two products have the same title, the reference of each is right.
+- **The two are compared** when the reference comes just after the name, or when the sentence has one name and one
+  reference, and starts or ends with this reference. The sentence that goes on ("It is light.") is removed too,
+  also when it starts with "Il y a".
+- **A short name at the end** is not compared: "The Steel Mill hand grinder is sold out, but we have the Pocket Mill [P1]."
+  After the name in full, the sentence must start a new part (a comma, a colon, "but"...). This part must hold a word
+  of the title of P1, other than a small one ("for", "with"), that the title of the first product
+  does not have, and no word that denies ("no", "without", "ne"...).
+- **"The cheapest"** gets through when the product that the program found to be so is the one of the sentence, and one of
+  those that the sentence names, if it names any. A name in the next clause does not count: "It is the cheapest, but the
+  Steel Mill hand grinder is finer."
+
+A name proves nothing: it never lets a sentence through. What this does not see, and what it costs:
+
+- A shortened or changed name is not recognised: "The Steel Mill [P1]" gets through when P1 is another grinder. The card
+  shows the real name.
+- A sentence that gives one product a quality of another gets through when this quality is a word of the other title, in a
+  new part of the sentence: "The Moka pot 3 cups is small, but it works on induction [P2]", when P2 is the "Moka pot 6 cups,
+  induction". So does a denial with a word that the program does not know: "and has neither nuts nor milk [P2]", or before
+  the new part: "contains no nuts, and is a good bar [P2]".
+- A reference in the middle, not just after the name, is not compared.
+- A right sentence with one name in full and the reference of another product at the end is removed when no new part comes
+  between the two ("The French press 350 ml also exists in 1 L [P2]"), when the short name has no word of its own, or when
+  its part denies ("the Quiet One is not [P2]"). A denial after the first new part is enough, even in an earlier part than
+  the short name: "is small, but does not work on induction, so take the 6 cups one [P2]". So is one that starts with the reference of another product ("[P1] is
+  smaller than the Steel Mill hand grinder"), and one whose short name is the title of another product: "The steel French
+  press 1 L" for "Insulated steel French press 1 L", when the shop also sells a "French press 1 L".
+- A right sentence on the cheapest product is removed when it names another one in full before it says so ("The Steel Mill
+  hand grinder is finer, but the cheapest is the Blade Runner [P1]"), or a longer name with no "but" or like word
+  before it ("and", "while", "so", a comma): "It is the cheapest, and the Steel Mill hand grinder is finer." So is
+  "Il est le moins cher." after a sentence that starts with "Il y a". "It is light; the cheapest, however, is the Steel Mill hand grinder" gets through, because "however" starts a
+  new clause for the program.
+- The AI gets the other versions of a product with no reference: "Gloves, size L" with the reference of the size S is not
+  seen, and the card shows the size S.
 
 If nothing is left, the customer reads "Here is what I found" above the products or the lines of your text. With
 nothing to show, the customer reads "I found no answer in the catalogue". When your text has no line on the subject, the
@@ -327,6 +370,8 @@ box. In reading order:
 | [`guard.py`](../priceblind/guard.py) | checks the answers |
 | [`visible.py`](../priceblind/visible.py) | removes the characters that show nothing |
 | [`addresses.py`](../priceblind/addresses.py) | knows the form of a web or e-mail address, and compares two of them |
+| [`clauses.py`](../priceblind/clauses.py) | knows where the next clause of a sentence starts, and the words that deny |
+| [`names.py`](../priceblind/names.py) | compares the name of a product with a reference |
 | [`advice.py`](../priceblind/advice.py) | asks the model if an answer gives safety advice |
 | [`shop.py`](../priceblind/shop.py) | settings, and everything the program writes itself |
 | [`llm.py`](../priceblind/llm.py) | the only file that talks to a model |
