@@ -1,6 +1,7 @@
 /* The chart that the choices give, with its lines, its places and the point that the page shows in words. */
 
 import { findSource } from "../calc/cells.js";
+import { listChanges } from "../calc/changes.js";
 import { listGaps } from "../calc/gaps.js";
 import { filterCounted } from "../calc/list.js";
 import { findPoint, makeChart, weighPoint } from "../calc/points.js";
@@ -11,6 +12,7 @@ import { dropAnswerFilters, makeView } from "./view.js";
 
 /** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("./state.js").State} State */
+/** @typedef {import("../calc/changes.js").Change & { line: string }} LineChange what changed for one line of the chart */
 /** @typedef {{ line: string, at: string }} Place one line at one place along the bottom */
 
 /**
@@ -71,6 +73,20 @@ function findUsual(data, { along, measure: key }, chart, lines, places) {
   const points = chart.lines.find(({ key }) => key === line)?.points ?? [];
   const last = points.filter((point) => point.drawn).pop() ?? points[points.length - 1];
   return { line, at: last?.at ?? places[places.length - 1] };
+}
+
+/**
+ * What changed for each line in each round. The line of a shop, or of a kind, has the changes of its own questions, not
+ * all those of its model. Along the shops or the kinds there is one round, so nothing to compare.
+ * @param {Opened} opened
+ * @param {ChartView} chartView
+ * @returns {LineChange[]}
+ */
+export function listLineChanges(opened, { view, lines }) {
+  if (view.along !== ROUND) return [];
+  return lines.flatMap((line) =>
+    listChanges(opened, { ...view.filters, [view.split_by]: [line] }).map((change) => ({ ...change, line })),
+  );
 }
 
 /**

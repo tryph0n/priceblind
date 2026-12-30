@@ -4,7 +4,7 @@
 
 import { isShare, writeFigure, writeRange } from "../calc/figure.js";
 import { findPoint } from "../calc/points.js";
-import { findLabel, findMeasure, KIND, MODEL, ROUND } from "../calc/view.js";
+import { findLabel, findMeasure, KIND, ROUND } from "../calc/view.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
 import { drawMark } from "../parts/marks.js";
 import { drawPickList } from "../parts/pick-list.js";
@@ -16,10 +16,10 @@ import { openPoint } from "../state/chart.js";
 import { nameReason } from "./chart-notes.js";
 import { findDay, namePlace } from "./rounds.js";
 
-/** @typedef {import("../calc/changes.js").Change} Change */
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("../state/chart.js").ChartView} ChartView */
+/** @typedef {import("../state/chart.js").LineChange} LineChange */
 /** @typedef {import("../state/state.js").State} State */
 
 const SAID = "point-said"; // the id of the sentences, which each control reads after it moves the point
@@ -28,7 +28,7 @@ const SAID = "point-said"; // the id of the sentences, which each control reads 
  * @param {Opened} opened
  * @param {State} state
  * @param {ChartView} chartView
- * @param {Change[]} changes those of the models of the chart
+ * @param {LineChange[]} changes
  * @param {import("../state/store.js").Show} show
  */
 export function drawPoint(opened, state, chartView, changes, show) {
@@ -64,7 +64,7 @@ export function drawPoint(opened, state, chartView, changes, show) {
  * @param {Data} data
  * @param {State} state
  * @param {ChartView} chartView
- * @param {Change[]} changes
+ * @param {LineChange[]} changes
  * @returns {{ figure: string | null, count: string | null, more: string[], see: string | null }}
  */
 export function describePoint(data, state, chartView, changes) {
@@ -141,16 +141,15 @@ function describeRest({ words }, measure, point) {
 }
 
 /**
- * What changed for the model of the point since the round before: the words, then the questions. Nothing for its first.
+ * What changed for the line of the point since the round before: the words, then the questions. Nothing for its first.
  * @param {Data} data
  * @param {State} state
  * @param {import("../state/chart.js").Place} shown
- * @param {Change[]} changes
+ * @param {LineChange[]} changes
  */
-function describeChange(data, { split_by, along, models }, { line, at }, changes) {
+function describeChange(data, { along }, { line, at }, changes) {
   const { words } = data;
-  const model = split_by === MODEL ? line : models[0];
-  const found = changes.find((one) => one.model === model && one.at === at);
+  const found = changes.find((one) => one.line === line && one.at === at);
   if (!found) return [];
   const { changed, added, removed } = found.questions;
   const parts = [

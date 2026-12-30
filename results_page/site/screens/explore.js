@@ -3,7 +3,6 @@
  * load. With a link that already has a model, the chart asks for it at once.
  */
 
-import { listChanges } from "../calc/changes.js";
 import { findMeasure, findWay, KIND, ROUND } from "../calc/view.js";
 import { drawChart } from "../parts/chart.js";
 import { el } from "../parts/dom.js";
@@ -11,7 +10,7 @@ import { drawPickList } from "../parts/pick-list.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
 import { change } from "../state/change.js";
-import { openChart } from "../state/chart.js";
+import { listLineChanges, openChart } from "../state/chart.js";
 import { describeBasis, drawBasis } from "./basis.js";
 import { makeFigures } from "./chart-figures.js";
 import { explainNoChart, listNotes } from "./chart-notes.js";
@@ -59,7 +58,7 @@ export function draw(opened, state, show) {
   const under = el("p", { class: "basis" }, unit, ...(basis.length > 0 ? [" "] : []), ...basis);
   if (described.isNoneCompared) return [heading, under];
   if (why) return [heading, under, why];
-  const changes = listChanges(opened, chartView.view.filters);
+  const changes = listLineChanges(opened, chartView);
   const drawView = () => {
     if (state.numbers) return [drawNumbers(data, state, chartView, changes, title)];
     if (state.along === KIND) return [drawKinds(data, state, chartView, title, show)];
@@ -79,7 +78,7 @@ export function draw(opened, state, show) {
  * @param {Data} data
  * @param {State} state
  * @param {import("../state/chart.js").ChartView} chartView
- * @param {import("../calc/changes.js").Change[]} changes
+ * @param {import("../state/chart.js").LineChange[]} changes
  * @param {string} title
  */
 function drawRounds(data, state, chartView, changes, title) {

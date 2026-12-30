@@ -2,7 +2,7 @@
 
 import { writeFigure, writeRange } from "../calc/figure.js";
 import { findPoint } from "../calc/points.js";
-import { findFilter, findMeasure, KIND, MODEL, ROUND } from "../calc/view.js";
+import { findFilter, findMeasure, KIND, ROUND } from "../calc/view.js";
 import { el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
 import { nameChanges } from "./chart-figures.js";
@@ -10,9 +10,9 @@ import { nameReason } from "./chart-notes.js";
 import { drawLineName, markShown } from "./figure-table.js";
 import { findDay, namePlace } from "./rounds.js";
 
-/** @typedef {import("../calc/changes.js").Change} Change */
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../state/chart.js").ChartView} ChartView */
+/** @typedef {import("../state/chart.js").LineChange} LineChange */
 /** @typedef {import("../state/state.js").State} State */
 
 /**
@@ -32,7 +32,7 @@ import { findDay, namePlace } from "./rounds.js";
  * @param {Data} data
  * @param {State} state
  * @param {ChartView} chartView
- * @param {Change[]} changes
+ * @param {LineChange[]} changes
  * @returns {NumbersRow[]}
  */
 export function listNumbers(data, state, chartView, changes) {
@@ -44,8 +44,7 @@ export function listNumbers(data, state, chartView, changes) {
       const gap = gaps.find((one) => one.line === line && one.at === at);
       const isFigure = point !== undefined && point.value !== null;
       const range = isFigure ? writeRange(measure, point) : null;
-      const model = state.split_by === MODEL ? line : state.models[0];
-      const ofModel = changes.filter((one) => one.model === model);
+      const ofLine = changes.filter((one) => one.line === line);
       // A kind is a row of counts, not a point: a few questions leave none out.
       const isMissing = gap && !(state.along === KIND && gap.why === "few");
       return {
@@ -55,7 +54,7 @@ export function listNumbers(data, state, chartView, changes) {
         why: isMissing ? nameReason(data, state, gap.why) : null,
         range: range && say(data.words, "explore.from_to", { first: range.low, last: range.high }),
         questions: isFigure ? point.total : null,
-        changed: state.along === ROUND ? nameChanges(data, ofModel, at) : [],
+        changed: nameChanges(data, ofLine, at),
       };
     }),
   );
@@ -65,7 +64,7 @@ export function listNumbers(data, state, chartView, changes) {
  * @param {Data} data
  * @param {State} state
  * @param {ChartView} chartView
- * @param {Change[]} changes
+ * @param {LineChange[]} changes
  * @param {string} title what the table shows
  */
 export function drawNumbers(data, state, chartView, changes, title) {

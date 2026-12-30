@@ -1,7 +1,7 @@
 """The rows of the view "Numbers": site/screens/numbers.js, run in Node."""
 
 from page_bridge import call, run_page
-from test_page_point import FULL, SMALL, WRONG, ask, open_chart
+from test_page_point import FULL, SMALL, WRONG, ask, ask_need, open_chart
 
 from results_page.invented.rows import a_round, an_answer, make_file
 
@@ -10,7 +10,7 @@ def list_numbers(*rounds, **choices):
     """Each row, without its place and its line: [value, why there is no point, range, questions, what changed]"""
     data = make_file(*rounds)
     state, chart = open_chart(data, **choices)
-    [changes] = run_page([call("calc/changes.js", "listChanges", chart["view"]["filters"], opened=True)], data)
+    [changes] = run_page([call("state/chart.js", "listLineChanges", chart, opened=True)], data)
     [rows] = run_page([call("screens/numbers.js", "listNumbers", data, state, chart, changes)])
     return {
         (row["at"], row["line"]): [row[name] for name in ("value", "why", "range", "questions", "changed")]
@@ -48,4 +48,13 @@ def test_a_kind_of_a_few_questions_has_its_count_and_misses_no_point():
     assert {at: row[:4] for (at, _), row in rows.items()} == {
         "need": ["0 of 3", None, "0% to 56%", 3],
         "price": ["6 of 6", None, "61% to 100%", 6],
+    }
+
+
+def test_the_line_of_a_kind_has_the_changes_of_its_own_questions():
+    rounds = [a_round(day, *ask(range(6), **FULL), *ask_need(5 + day, **FULL)) for day in (1, 2)]
+    rows = list_numbers(*rounds, split_by="kind", all_questions=True)
+    assert {line: row[4] for (at, line), row in rows.items() if at == "run2"} == {
+        "need": ["program", "1 question"],
+        "price": ["program"],
     }

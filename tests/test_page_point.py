@@ -36,7 +36,7 @@ def describe(*rounds, **choices):
     """The words of the box of the shown point: (figure, count, the other sentences, the link)"""
     data = make_file(*rounds)
     state, chart = open_chart(data, **choices)
-    [changes] = run_page([call("calc/changes.js", "listChanges", chart["view"]["filters"], opened=True)], data)
+    [changes] = run_page([call("state/chart.js", "listLineChanges", chart, opened=True)], data)
     [said] = run_page([call("screens/chosen-point.js", "describePoint", data, state, chart, changes)])
     return said["figure"], said["count"], said["more"], said["see"]
 
@@ -102,6 +102,17 @@ def test_a_share_is_said_with_its_count_its_range_and_what_changed():
         "Asked on 7 Jan 2027.",
         "Changed since round 1: program, 1 new.",
     ]
+
+
+def test_the_box_of_a_shop_tells_the_changes_of_this_shop():
+    tools = [a_round(day, *ask(range(6), **FULL)) for day in (1, 2)]
+    flowers = [
+        a_round(day, *ask_need(5 + day, **FULL), run_id=f"run{day} flowers", shop_id="INVENTED_flower_shop")
+        for day in (1, 2)
+    ]
+    point = {"line": "INVENTED_tool_shop", "at": "run2"}
+    _, _, more, _ = describe(*tools, *flowers, split_by="shop", all_questions=True, point=point)
+    assert more[-1] == "Changed since round 1: program."
 
 
 @pytest.mark.parametrize(
