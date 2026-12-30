@@ -154,8 +154,7 @@ export function writeCount({ seen, total }) {
  */
 export function writeRange(measure, { low, high }) {
   if (low === null || high === null) return null;
-  const percent = (/** @type {number} */ share) => (100 * share).toFixed(measure.decimals);
-  return { low: percent(low), high: fillForm(measure, percent(high)) };
+  return { low: writePercent(measure, low), high: fillForm(measure, writePercent(measure, high)) };
 }
 
 /**
@@ -164,12 +163,20 @@ export function writeRange(measure, { low, high }) {
  * @param {number} share
  */
 function writeShare(measure, share) {
-  const percent = 100 * share;
-  const written = percent.toFixed(measure.decimals);
+  const written = writePercent(measure, share);
   const step = 10 ** -measure.decimals;
   if (share > 0 && Number(written) === 0) return `<${fillForm(measure, String(step))}`;
   if (share < 1 && Number(written) === 100) return `>${fillForm(measure, (100 - step).toFixed(measure.decimals))}`;
   return fillForm(measure, written);
+}
+
+/**
+ * None and all of the questions have no decimal, because they are exact: "0", and not "0.0".
+ * @param {Measure} measure
+ * @param {number} share
+ */
+function writePercent({ decimals }, share) {
+  return (100 * share).toFixed(share === 0 || share === 1 ? 0 : decimals);
 }
 
 /**
