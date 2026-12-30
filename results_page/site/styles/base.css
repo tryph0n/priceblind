@@ -37,6 +37,19 @@ body {
   margin: 0;
   min-height: 100dvh;
   overflow-wrap: break-word;
+  display: flex;
+  flex-direction: column;
+}
+
+/* What only a screen reader gets. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 a {
@@ -50,10 +63,9 @@ a {
 
 .top {
   display: grid;
-  grid-template-columns: auto auto 1fr;
+  grid-template-columns: minmax(max-content, calc(var(--side) - var(--edge))) auto 1fr;
   grid-template-areas: "brand tabs about";
   align-items: end;
-  column-gap: clamp(1rem, 3vw, 2.5rem);
   padding: 0.75rem var(--edge) 0;
   color: var(--on-top);
   background: var(--top);
@@ -110,13 +122,13 @@ a {
   align-self: center;
   justify-self: end;
   max-width: 40ch;
-  margin: 0;
+  margin: 0 0 0 1.5rem;
   color: var(--on-top-quiet);
   font-size: 0.9375rem;
   line-height: 1.35;
   text-align: right;
 }
-@media (min-width: 72rem) {
+@media (min-width: 84rem) {
   .about {
     max-width: none;
     white-space: nowrap;
@@ -136,6 +148,35 @@ a {
 main {
   max-width: 64rem;
   padding: 2.5rem var(--edge) 4rem;
+}
+/* A tab fills the window: its column goes from the header to the bottom. */
+main:has(> :is(.choosing, .dataset)) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  padding: 0;
+}
+main > :is(.choosing, .dataset) {
+  flex: 1;
+}
+main:has(> :is(.choosing, .dataset)) > [role="alert"] {
+  padding: 1rem var(--edge);
+  border-bottom: 1px solid var(--rule);
+}
+[role="alert"] p {
+  margin: 0;
+}
+[role="alert"] button {
+  margin-left: 0.5rem;
+  padding: 0.3rem 0.75rem;
+  color: inherit;
+  background: none;
+  border: 2px solid var(--text);
+  border-radius: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 h1 {
   margin: 0 0 0.75rem;
@@ -162,7 +203,26 @@ h1 {
 .chart svg {
   display: block;
 }
+/* The words that wait for a chart come only when it is slow: on a quick line they would flash. */
+.loading {
+  margin: 0;
+  color: var(--quiet);
+  animation: come 0s 0.5s backwards;
+}
+@keyframes come {
+  from {
+    visibility: hidden;
+  }
+}
 
+@media (max-width: 63.99rem) {
+  .top {
+    grid-template-areas: "brand about about" ". tabs tabs";
+  }
+  .about {
+    max-width: 48ch;
+  }
+}
 @media (max-width: 47.99rem) {
   .top {
     grid-template-columns: 1fr;
@@ -172,6 +232,7 @@ h1 {
   .about {
     justify-self: start;
     max-width: none;
+    margin-left: 0;
     padding-bottom: 0.9rem;
     text-align: left;
   }

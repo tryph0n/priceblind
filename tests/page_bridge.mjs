@@ -14,7 +14,7 @@
 
 import { readFileSync } from "node:fs";
 
-import { openData } from "../results_page/site/figures.js";
+import { openData } from "../results_page/site/data/opened.js";
 
 const SITE = "../results_page/site/";
 

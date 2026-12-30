@@ -15,8 +15,9 @@ import tempfile
 import threading
 from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import quote
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from page_tests.visitor import ChartsVisitor, Visitor
 from results_page import make_site
@@ -33,6 +34,7 @@ WINDOW = {"width": 1280, "height": 900}
 OPENING_LIMIT = 1000
 FIRST_CHART_LIMIT = 1500
 DRAWING_LIMITS = {DESK: 120, PHONE: 500}
+TICK_LIMITS = {DESK: 100, PHONE: 500}  # from "Explore: the chart and the chosen point" in issue 19
 # From the start of the page, or from the change of a list, until the browser has drawn what matches the selector.
 WATCH = """selector => {
     let start = 0;
@@ -69,7 +71,7 @@ def make_many_answers():
                 answers += [answer_question(luck, f"Q{index}", run_id) for index in range(size)]
     for answer in luck.sample(answers, SECOND_TRIES):
         answers.append(answer | {"attempt": 2})
-    return make_data(runs, answers, None, is_invented=True)
+    return make_data(runs, answers, None, is_invented=True, grades=0)
 
 
 def answer_question(luck, question_id, run_id):
@@ -126,6 +128,17 @@ def time_drawing(page, base):
     return page.evaluate("window.shown")
 
 
+def time_tick(page, base):
+    """The ms from the tick of the last model in Explore, with all its rounds, until its line and its box are drawn."""
+    *first, last = [f"INVENTED/{model}" for model in range(MODELS)]
+    visitor = Visitor(page, base)
+    visitor.open("#explore?" + "&".join(f"models={quote(name, safe='')}" for name in first))
+    expect(page.locator(f'.lines [aria-label*="Shown: {first[-1]}"]')).to_be_visible()
+    page.evaluate(WATCH, f'.lines [aria-label*="Shown: {last}"]')
+    visitor.pick(last)
+    return page.evaluate("window.shown")
+
+
 def time_reading(page, base):
     """The ms that the page takes to read the text of data.json, once it is there."""
     Visitor(page, base).open()
@@ -158,6 +171,9 @@ def main():
         for name, slower in (("desk", DESK), ("phone", PHONE)):
             drawing = repeat(slower, None, time_drawing, base)
             show(f"The drawing after a change, on a {name}", DRAWING_LIMITS[slower], drawing)
+        for name, slower in (("desk", DESK), ("phone", PHONE)):
+            ticks = repeat(slower, None, time_tick, heavy)
+            show(f"A tick in Explore with the many answers, on a {name}", TICK_LIMITS[slower], ticks)
         weight = len(write_json(many).encode()) / 1e6
         print(
             f"{len(many['rounds'])} rounds and {len(many['answers']['run'])} answers: data.json weighs {weight:.1f} MB"

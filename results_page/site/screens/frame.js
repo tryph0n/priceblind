@@ -4,28 +4,47 @@ import { summarise } from "../calc/summary.js";
 import { DATASET, PROBLEMS } from "../data/load.js";
 import { el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
+import { write } from "../state/address.js";
+import { goToTab } from "../state/change.js";
+
+/** @typedef {import("../data/load.js").Data} Data */
+/** @typedef {import("../state/state.js").State} State */
 
 /**
- * A tab. `name` is in the address, and `title` is the word of its link and of its title.
- * @typedef {{ name: string, title: string, draw: (data: import("../data/load.js").Data) => Node[] }} Screen
+ * A tab. `title` is the word of its link and of its title. `draw` gets the data, the choices of the visitor, and the
+ * function that shows the page with other ones. A node that it gives again stays in place.
+ * @typedef {{ name: State["tab"], title: string, draw: (opened: import("../data/opened.js").Opened, state: State, show: import("../state/store.js").Show) => Node[] }} Screen
  */
 
 /**
- * Put the links of the tabs in the header, and give back a function that marks the present one.
+ * Put the links of the tabs in the header, and give back a function that brings them up to date with a state. The links
+ * stay, so that the one just used keeps the focus. Each one is the address of its tab with the present choices, so that
+ * it also opens in a new window.
  * @param {HTMLElement} nav
  * @param {Screen[]} screens
- * @param {import("../data/load.js").Data} data
+ * @param {Data} data
  */
-export function drawTabs(nav, screens, { words }) {
-  nav.replaceChildren(
-    ...screens.map(({ name, title }) => el("a", { href: `#${name}`, "data-tab": name }, say(words, title))),
-  );
-  return (/** @type {string} */ name) => {
-    for (const link of nav.querySelectorAll("a")) {
-      if (link.dataset.tab === name) link.setAttribute("aria-current", "page");
+export function drawTabs(nav, screens, data) {
+  const tabs = screens.map(({ name, title }) => ({ name, link: el("a", {}, say(data.words, title)) }));
+  nav.replaceChildren(...tabs.map(({ link }) => link));
+  return (/** @type {State} */ state) => {
+    for (const { name, link } of tabs) {
+      link.setAttribute("href", write(data, goToTab(data, state, name)));
+      if (name === state.tab) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
   };
+}
+
+/**
+ * What the page could not follow in the address, one sentence for each.
+ * @param {Data} data
+ * @param {import("../state/settle.js").Problem[]} problems
+ */
+export function drawLinkProblems({ words }, problems) {
+  if (problems.length === 0) return [];
+  const sentences = problems.map(({ word, values }) => el("p", {}, say(words, `address.${word}`, values)));
+  return [el("div", { role: "alert" }, ...sentences)];
 }
 
 /**
@@ -43,22 +62,35 @@ export function drawBand({ is_invented, words }) {
  */
 export function describeSize(data) {
   const { rounds, models: number, first, last } = summarise(data);
-  const models = number === 1 ? say(data.words, "frame.one_model") : say(data.words, "frame.models", { number });
+  const models = countModels(data, number);
   if (rounds === 1) return say(data.words, "frame.one_round", { day: first, models });
   return say(data.words, "frame.rounds", { rounds, first, last, models });
 }
 
-/** The line that shows while the rounds load: a status, which the tests wait to see go. */
+/**
+ * "1 model", or "5 models".
+ * @param {Data} data
+ * @param {number} number
+ */
+export function countModels({ words }, number) {
+  return number === 1 ? say(words, "frame.one_model") : say(words, "frame.models", { number });
+}
+
+/** The line that shows while the rounds load. The tests wait to see it go. */
 export function drawLoading() {
   return [el("p", { role: "status" }, "Loading the rounds")];
 }
 
 /**
- * The sentence of a problem. Another form of the data is cured by a reload, and the others by the dataset.
+ * The sentence of a problem. Another form of the data is cured by a reload, and the others by the dataset. Its link is
+ * in a new tab, because its site refuses to open inside the page of a Space.
  * @param {keyof typeof PROBLEMS} problem
  */
 export function drawProblem(problem) {
   const sentence = el("p", { role: "alert" }, PROBLEMS[problem]);
   if (problem === "mismatch") return [sentence];
-  return [sentence, el("p", {}, el("a", { href: DATASET }, "The same rounds are in the dataset"))];
+  return [
+    sentence,
+    el("p", {}, el("a", { href: DATASET, target: "_blank" }, "The same rounds are in the dataset (new tab)")),
+  ];
 }

@@ -1,0 +1,192 @@
+/* Explore and Answers: at the left, what to choose on the ground of the page, then the filters on that of a column. */
+
+.choosing {
+  display: grid;
+  grid-template: "column intro" auto "column result" 1fr / var(--side) minmax(0, 1fr);
+}
+.intro {
+  grid-area: intro;
+  padding: 2.5rem var(--edge) 0;
+}
+.result {
+  grid-area: result;
+  padding: 2rem var(--edge) 4rem;
+}
+:is(.intro, .result):empty {
+  display: none;
+}
+.result h1 {
+  overflow-wrap: anywhere;
+}
+.basis {
+  max-width: 80ch;
+  margin: 0 0 0.75rem;
+}
+
+.column {
+  --end: 1.25rem;
+  --cell-width: 1.9rem;
+  --cell-height: 1.75rem;
+  grid-area: column;
+  display: flex;
+  flex-direction: column;
+}
+.must {
+  --row: 0.4rem;
+  padding: 1.75rem 0 1.5rem;
+  border-right: 1px solid var(--rule);
+}
+.optional {
+  --row: 0.2rem;
+  flex: 1;
+  padding: 1.75rem 0 4rem;
+  background: var(--column);
+}
+.panel {
+  font-size: 0.9375rem;
+}
+.column h2 {
+  margin: 0;
+  font: 700 1.375rem / 1.15 var(--signs);
+}
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.1rem;
+  padding: 0 var(--end) 0 var(--edge);
+}
+
+.column button {
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.column .as-link {
+  flex: none;
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.more {
+  margin-top: 1.25rem;
+}
+.more::before {
+  content: "";
+  display: block;
+  margin: 0 var(--end) 0.75rem var(--edge);
+  border-top: 1px solid var(--rule);
+}
+.more summary {
+  display: block;
+  padding: 0 var(--end) 0 var(--edge);
+  cursor: pointer;
+}
+.more summary::-webkit-details-marker {
+  display: none;
+}
+.more .group {
+  margin-top: 1.1rem;
+}
+.more-names {
+  display: block;
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
+/* What a desk does not need: the title that folds the models, and the button of the filters with the one that closes them. */
+.column :is(.fold, .opener, .done) {
+  display: none;
+}
+
+@media (max-width: 47.99rem) {
+  .choosing {
+    grid-template: "intro" auto "column" auto "result" 1fr / minmax(0, 1fr);
+  }
+  .intro {
+    padding-top: 1.75rem;
+  }
+  .intro .count {
+    margin-bottom: 0;
+  }
+  .result {
+    padding-top: 1.5rem;
+  }
+  .column {
+    --end: var(--edge);
+    --cell-width: 2.5rem;
+    --cell-height: 2.5rem;
+  }
+  :is(.must, .optional) {
+    --row: 0.5rem;
+    padding: 1.5rem 0 1rem;
+    border: 0;
+  }
+  .optional {
+    padding: 0;
+    background: none;
+  }
+
+  .still {
+    display: none;
+  }
+  .column .fold {
+    display: block;
+    padding-block: 0.25rem;
+  }
+  .is-folded :is(.why, .row:not(:has(:checked))) {
+    display: none;
+  }
+  .column .opener {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    width: calc(100% - 2 * var(--edge));
+    min-height: 2.9rem;
+    margin: 0 var(--edge);
+    padding: 0.6rem 0.9rem;
+    background: var(--column);
+    border: 1.5px solid var(--quiet);
+  }
+  .opener .note:last-child {
+    margin-left: auto;
+  }
+  :is(.fold, .opener)::after {
+    content: "";
+    display: inline-block;
+    align-self: center;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin: 0 0.25rem 0.2rem 0.6rem;
+    border: solid currentcolor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  :is(.fold, .opener)[aria-expanded="true"]::after {
+    margin-bottom: 0;
+    transform: rotate(225deg);
+  }
+  .panel {
+    display: none;
+    padding: 1.5rem 0;
+    background: var(--column);
+  }
+  .is-open .panel {
+    display: block;
+  }
+  .column .done {
+    display: block;
+    width: calc(100% - 2 * var(--edge));
+    margin: 1.5rem var(--edge) 0;
+    padding: 0.75rem;
+    color: var(--page);
+    background: var(--text);
+    font-weight: 600;
+    text-align: center;
+  }
+}

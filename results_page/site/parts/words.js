@@ -17,3 +17,11 @@ export function say(words, key, values = {}) {
     return String(value);
   });
 }
+
+/**
+ * "one, two and three".
+ * @param {string[]} texts
+ */
+export function joinWords(texts) {
+  return new Intl.ListFormat("en-GB").format(texts);
+}

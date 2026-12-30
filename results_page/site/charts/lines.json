@@ -759,6 +759,41 @@
         "fontWeight": 400,
         "type": "text"
       }
+    },
+    {
+      "data": {
+        "name": "meaning"
+      },
+      "encoding": {
+        "text": {
+          "field": "text",
+          "type": "nominal"
+        },
+        "x": {
+          "field": "x_px",
+          "scale": null,
+          "title": null,
+          "type": "quantitative"
+        },
+        "y": {
+          "field": "y_px",
+          "scale": null,
+          "title": null,
+          "type": "quantitative"
+        }
+      },
+      "mark": {
+        "align": "left",
+        "baseline": "middle",
+        "color": {
+          "expr": "quiet"
+        },
+        "fontSize": {
+          "expr": "size"
+        },
+        "fontWeight": 400,
+        "type": "text"
+      }
     }
   ],
   "params": [

@@ -21,6 +21,11 @@ def call(file, function, *args, opened=False):
     return {"file": file, "function": function, "args": list(args), "opened": opened}
 
 
+def a_view(**changes):
+    """A view for the files of site/calc: the right answers of each model over the rounds, but for these changes."""
+    return {"measure": "right", "along": "round", "split_by": "model", "filters": {}} | changes
+
+
 def export(file, name):
     """A value that a file exports, as it is, and not the result of a call."""
     return {"file": file, "function": name}
