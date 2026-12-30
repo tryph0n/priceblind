@@ -2,6 +2,7 @@
 
 import pytest
 from page_bridge import a_view, call, run_page
+from test_page_point import open_chart
 
 from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file
 
@@ -51,3 +52,20 @@ def test_a_kind_has_a_square_for_each_question_the_right_ones_first_and_the_ungr
 def test_an_amount_and_more_than_sixty_questions_have_no_square(measure, questions, squares, is_long):
     [ours, _] = list_kinds(a_round(1, *(an_answer(f"Q{one}", **FULL) for one in range(questions))), measure=measure)
     assert (len(ours["squares"]), ours["isLong"]) == (squares, is_long)
+
+
+@pytest.mark.parametrize(
+    ("measure", "said"),
+    [
+        ("right", "Round 1. One square for each question. The weakest kind first."),
+        (
+            "price_or_rule",
+            "Round 1. One square for each question: it shows the result of the answer, not this measure. "
+            "The weakest kind first.",
+        ),
+    ],
+)
+def test_the_table_says_when_its_squares_show_another_thing_than_its_figures(measure, said):
+    data = make_file(a_round(1, *(an_answer(f"Q{one}", **FULL) for one in range(6))))
+    _, chart = open_chart(data, along="kind", measure=measure)
+    assert run_page([call("screens/kinds.js", "introduceKinds", data, chart, True)]) == [said]

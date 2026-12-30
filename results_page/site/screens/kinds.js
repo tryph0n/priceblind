@@ -18,6 +18,9 @@ import { drawLegend } from "./legend.js";
 /** @typedef {import("../state/chart.js").ChartView} ChartView */
 /** @typedef {import("../state/state.js").State} State */
 
+/** The column that the squares show, also when the measure reads another one. */
+const RESULT = "result";
+
 /**
  * @param {Data} data
  * @param {State} state
@@ -31,11 +34,6 @@ export function drawKinds(data, state, chartView, title, show) {
   const rows = listKinds(data, view, chart, chartView);
   const squares = rows.flatMap(({ cells }) => cells.flatMap((cell) => cell.squares));
   const isUngraded = squares.some(({ result, with_fault }) => result === null && with_fault === 0);
-  const said = [
-    say(words, "explore.kinds_round", { round: findLabel(data, ROUND, chart.round ?? "") }),
-    ...(squares.length > 0 ? [say(words, "explore.squares")] : []),
-    ...(isShare(findMeasure(data, view.measure)) ? [say(words, "explore.weakest_first")] : []),
-  ];
   const column = { role: "columnheader", scope: "col" };
   const heads = [
     el("th", column, findFilter(data, view.along).label),
@@ -55,10 +53,28 @@ export function drawKinds(data, state, chartView, title, show) {
   return el(
     "div",
     { class: "kinds" },
-    el("p", { class: "aside" }, said.join(" ")),
+    el("p", { class: "aside" }, introduceKinds(data, chartView, squares.length > 0)),
     ...(squares.length > 0 ? [drawLegend(words, isUngraded)] : []),
     table,
   );
+}
+
+/**
+ * What the table shows, before its rows. The squares show the results, so with another measure they do not add up to the
+ * figure above them, and a sentence says it.
+ * @param {Data} data
+ * @param {ChartView} chartView
+ * @param {boolean} hasSquares
+ */
+export function introduceKinds(data, { view, chart }, hasSquares) {
+  const { words } = data;
+  const measure = findMeasure(data, view.measure);
+  const squares = measure.column === RESULT ? "explore.squares" : "explore.squares_of_result";
+  return [
+    say(words, "explore.kinds_round", { round: findLabel(data, ROUND, chart.round ?? "") }),
+    ...(hasSquares ? [say(words, squares)] : []),
+    ...(isShare(measure) ? [say(words, "explore.weakest_first")] : []),
+  ].join(" ");
 }
 
 /**

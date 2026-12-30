@@ -20,6 +20,7 @@ WORDS = {
     "along": "Over the rounds, or by kind of question",
     "kinds_round": "Round {round}.",
     "squares": "One square for each question.",
+    "squares_of_result": "One square for each question: it shows the result of the answer, not this measure.",
     "weakest_first": "The weakest kind first.",
     "share_of": "{share} ({low} to {high})",
     "few_of_kind": "Too few questions to compare two models on this kind alone.",
