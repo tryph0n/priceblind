@@ -202,7 +202,7 @@ def test_an_answer_that_never_came_gives_its_error_after_the_messages_before_it(
 @pytest.mark.webkit
 @pytest.mark.parametrize("width", [320, 375, 768, 1280])
 def test_texts_with_html_are_shown_as_they_are_written_with_no_scroll_to_the_side(open_list, width):
-    question = f"{MARKUP} {'long' * 20}?"
+    question = f"{MARKUP}\n{'long' * 20}?"
     hostile = an_answer(
         "Q1",
         question=question,
@@ -219,6 +219,8 @@ def test_texts_with_html_are_shown_as_they_are_written_with_no_scroll_to_the_sid
 
     expect(panel.get_by_role("heading", level=2)).to_have_text(question)
     expect(panel.locator(".expected")).to_have_text(MARKUP)
+    expect(panel.locator(".said")).to_have_text(f"{MARKUP} {'x' * 90}")
+    expect(panel.locator(".message")).to_have_count(0)
     expect(panel.locator(".products b")).to_have_text(f"{MARKUP} {'y' * 90}")
     expect(panel.locator(".removed li")).to_contain_text(MARKUP)
     expect(panel.get_by_role("definition").nth(1)).to_have_text(f"INVENTED/{MARKUP}")

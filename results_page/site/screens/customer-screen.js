@@ -4,6 +4,7 @@
 
 import { el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
+import { writeHead } from "./answer-words.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 
@@ -24,15 +25,14 @@ const NO_ANSWER = "[no answer]";
 /**
  * The messages that the customer sent, in their order. Those after a failure were never sent, so they are not there; and
  * with no answer at all, the tables do not say which ones were sent, so only the first is there.
- * @param {string[]} messages all those of the question
+ * @param {string[]} messages all those of the question, as `listMessages` gives them
  * @param {string | null} screen
  * @returns {Turn[]}
  */
 export function readTurns(messages, screen) {
   if (!screen) return [{ message: messages[0], screen: null }];
   if (messages.length === 1) return [{ message: messages[0], screen: readScreen(screen) }];
-  const heads = messages.map((message) => `[customer] ${message}\n`);
-  if (!screen.startsWith(heads[0])) throw new Error("The screen of a conversation does not begin with its question");
+  const heads = messages.map(writeHead);
   /** @type {Turn[]} */
   const turns = [];
   let rest = screen;

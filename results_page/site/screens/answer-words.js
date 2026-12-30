@@ -137,6 +137,25 @@ export function describeLanguages({ words, questions }, lines) {
 }
 
 /**
+ * What `join` of benchmarks/recorder.py writes before the answer to a message, in the screen of a conversation.
+ * @param {string} message
+ */
+export function writeHead(message) {
+  return `[customer] ${message}\n`;
+}
+
+/**
+ * The messages of a question. A conversation has one on each line, but one message can also have a line break: then its
+ * screen does not begin with a head. Without a screen, nothing tells them apart, and each line is a message.
+ * @param {string} question
+ * @param {string | null} screen
+ */
+export function listMessages(question, screen) {
+  const lines = question.split("\n");
+  return !screen || screen.startsWith(writeHead(lines[0])) ? lines : [question];
+}
+
+/**
  * @param {Opened} opened
  * @param {QuestionLine} line
  * @param {string | null} source whose grades are read
@@ -148,7 +167,7 @@ export function describeRow({ data, answers }, line, source) {
   const named = nameResult(line, first, source);
   const counted = line.answers.slice(0, line.counted).map((index) => answers[index]);
   const { question, language } = data.questions[line.question_index];
-  const [message, ...others] = question.split("\n"); // a conversation has one message on each line
+  const [message, ...others] = listMessages(question, first.screen);
   const more = others.length === 1 ? "one_more_message" : "more_messages";
   const hasTries = line.counted > 1 && line.with_fault > 0;
   const isUnchecked = line.fault_group === null && findGrade(first, source) !== undefined;

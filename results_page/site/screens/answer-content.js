@@ -13,7 +13,7 @@ import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
 import { keepAllAnswers, makeView } from "../state/view.js";
 import { drawSign } from "./answer-sign.js";
-import { describeRow, describeTry } from "./answer-words.js";
+import { describeRow, describeTry, listMessages } from "./answer-words.js";
 import { drawTurns, findProducts, readTurns } from "./customer-screen.js";
 import { findDay } from "./rounds.js";
 import { linkToRecord } from "./viewer-link.js";
@@ -121,7 +121,7 @@ function drawTry({ data, runs }, answer) {
   const { shop_language } = runs[answer.run];
   const { question, language } = data.questions[answer.question_index];
   const languages = { question: language, shop: shop_language };
-  const messages = question.split("\n");
+  const messages = listMessages(question, answer.screen);
   const turns = readTurns(messages, answer.screen);
   const cards = turns.flatMap(({ screen }) => screen?.cards ?? []);
   const rest = messages.slice(turns.length);
