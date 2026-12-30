@@ -10,7 +10,11 @@ from playwright.sync_api import expect
 
 READ_TEXTS = """place => [...place.querySelectorAll("svg text")]
     .filter(text => text.textContent && getComputedStyle(text).opacity !== "0")
-    .map(text => ({ said: text.textContent, ...text.getBoundingClientRect().toJSON() }))"""
+    .map(text => ({
+        said: text.textContent,
+        weight: getComputedStyle(text).fontWeight,
+        ...text.getBoundingClientRect().toJSON(),
+    }))"""
 READ_POINTS = """place => [...place.querySelectorAll("svg .mark-symbol path")].map(point => {
     const { left, right, top, bottom } = point.getBoundingClientRect();
     const look = point.getAttribute("fill") + point.getAttribute("stroke");
@@ -95,7 +99,7 @@ class ChartsVisitor(Visitor):
         expect(place.locator("svg")).to_have_attribute("width", str(place.evaluate("place => place.clientWidth")))
 
     def read_texts(self, form):
-        """The texts of a chart that can be seen, each with its box in the window."""
+        """The texts of a chart that can be seen, each with its weight and its box in the window."""
         return self.find_chart(form).evaluate(READ_TEXTS)
 
     def read_points(self, form):

@@ -13,9 +13,9 @@ import { wrapName } from "./names.js";
  * @typedef {object} ShopPoint
  * @property {number} look its place in LOOKS
  * @property {string} text what is at the end of the row: the figure, or why there is none
- * @property {number} [value] none when there are too few questions
- * @property {number} [low]
- * @property {number} [high]
+ * @property {number | null} [value] none when there are too few questions
+ * @property {number | null} [low]
+ * @property {number | null} [high]
  * @property {boolean} [hollow]
  */
 
@@ -32,7 +32,7 @@ export function layShops({ shops, axis }, place, sizes, measure) {
   const leading = sizes.size * LEADING;
   const names = shops.map(({ name }) => wrapName(name, Math.max(84, Math.min(240, place * 0.3)), measure));
   const ends = shops.flatMap(({ points }) =>
-    points.map(({ text, value }) => measure(text, value === undefined ? 400 : sizes.strong)),
+    points.map(({ text, value }) => measure(text, typeof value !== "number" ? 400 : sizes.strong)),
   );
   const left = Math.ceil(findWidest(names.flat(), measure)) + BETWEEN;
   const right = Math.ceil(Math.max(0, ...ends)) + BETWEEN + 2;
@@ -49,7 +49,7 @@ export function layShops({ shops, axis }, place, sizes, measure) {
     points.forEach(({ look, text, value, low, high, hollow }, lane) => {
       const y_px = middle + (lane - (points.length - 1) / 2) * sizes.lane;
       const end = { text, x_px: width + BETWEEN, y_px };
-      if (value === undefined) data.names.push(end);
+      if (typeof value !== "number") data.names.push(end);
       else {
         data.figures.push(end);
         data.points.push({ value, low, high, y_px, ...showPoint(look, hollow) });

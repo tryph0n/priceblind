@@ -61,6 +61,12 @@ def test_shops_get_more_models_then_one_more_shop_and_the_first_ones_stay(charts
     assert [point["look"] for point in longer[12:]] == [BLUE, GREEN, BROWN, HOLLOW]
 
 
+def test_a_shop_with_too_few_questions_has_its_words_in_the_weight_of_a_name_and_not_of_a_figure(charts):
+    charts.open_charts(models=1)
+    weights = {text["said"]: text["weight"] for text in charts.read_texts("shops")}
+    assert weights["12 questions"] == weights["invented tea shop"] != weights["90%"]
+
+
 @pytest.mark.parametrize("chosen", ["none", "shown", "first"])
 def test_the_rounds_and_the_lines_keep_the_order_that_the_page_gives(charts, chosen):
     charts.open_charts(chosen=chosen)
