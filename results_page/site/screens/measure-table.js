@@ -74,8 +74,9 @@ function drawHead(data, state, { gaps }, { line, rounds }) {
   const why = [...new Set(gaps.filter((gap) => gap.line === line).map((gap) => nameReason(data, state, gap.why)))];
   const said = () => {
     if (first === undefined) return joinWords(why);
-    if (last === undefined) return namePlace(data, ROUND, rounds[0]);
-    return say(data.words, "explore.round_to", { first, last });
+    const words =
+      last === undefined ? namePlace(data, ROUND, rounds[0]) : say(data.words, "explore.round_to", { first, last });
+    return words.replaceAll(" ", "\u00a0"); // on one line
   };
   return el(
     "th",
