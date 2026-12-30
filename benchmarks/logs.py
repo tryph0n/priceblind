@@ -9,6 +9,9 @@ import hashlib
 import io
 import json
 import os
+import struct
+import tempfile
+import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -25,6 +28,8 @@ from priceblind import advice
 # Outside the repository: `git worktree remove` deletes the files that git ignores without a question.
 DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "priceblind"
 RUNS = DATA / "runs"
+# The hour, then the day, as a ZIP archive writes them (APPNOTE.TXT of PKWARE, 4.4.6): 1 January 1980 at midnight.
+FIXED_DATE = struct.pack("<HH", 0, 33)
 
 
 @modelapi(name="priceblind")
@@ -58,11 +63,13 @@ def ask_all(folder, facts, questions, ask):
     """
     _, answers = drop_copies(folder, facts)  # Inspect goes on from the newest, which can be the emptiest
     program = Program(facts["model"], ask)
+    dataset = [write_sample(line, attempt, facts["way"]) for line, attempt in list_tries(questions, answers)]
+    asked = {"questions": len(questions), "questions_sha256": hash_questions(dataset)}
     task = Task(
         name=facts["shop_id"],
         model=Model(program, GenerateConfig()),
-        metadata=facts | {"schema_version": schema.load()["version"], "questions": len(questions)},
-        dataset=[write_sample(line, attempt, facts["way"]) for line, attempt in list_tries(questions, answers)],
+        metadata=facts | {"schema_version": schema.load()["version"]} | asked,
+        dataset=dataset,
     )
     finished, logs = eval_set(
         [task],
@@ -144,6 +151,53 @@ def forget_this_machine(path):
     for sample in log.samples:
         sample.error_retries = None
     write_whole(path, lambda draft: write_eval_log(log, str(draft), format="eval"))
+
+
+def without_machine(content):
+    """The same log for a copy that everybody can read: it does not say on which machine of the person it was made, when
+    this machine was switched on, nor its time zone.
+
+    Written by Inspect and not by hand, because it keeps these facts in more than one place of a log.
+    """
+    log = read_eval_log(io.BytesIO(content), format="eval")
+    log.eval.metadata = (log.eval.metadata or {}) | {"deployment": None}
+    for sample in log.samples:
+        for event in sample.events:
+            # Inspect counts from the start of the question. What it writes before has the clock of the machine.
+            if event.timestamp <= datetime.fromisoformat(sample.started_at):
+                event.working_start = 0
+    with tempfile.TemporaryDirectory(prefix="log-") as folder:
+        path = Path(folder) / "public.eval"
+        write_eval_log(log, str(path), format="eval")
+        return without_dates(path.read_bytes())
+
+
+def without_dates(archive):
+    """The same ZIP archive, with one fixed date for all its members. Python writes the local hour there, and the log
+    says the hour in universal time: the two together give the time zone of the person.
+    """
+    content = bytearray(archive)
+    with zipfile.ZipFile(io.BytesIO(archive)) as opened:
+        entry, members = opened.start_dir, opened.infolist()
+    for member in members:  # in the order of the central directory. The places: APPNOTE.TXT, 4.3.7 and 4.3.12
+        for place in (member.header_offset + 10, entry + 12):
+            content[place : place + len(FIXED_DATE)] = FIXED_DATE
+        entry += 46 + sum(struct.unpack_from("<HHH", archive, entry + 28))  # its name, its extra field, its comment
+    return bytes(content)
+
+
+def is_public_copy(held, content):
+    """Do these bytes say the same as this log without the machine? The bytes themselves are not compared: a new version
+    of Inspect can write the same log in others.
+    """
+    try:
+        one, two = (
+            read_eval_log(io.BytesIO(log), format="eval").model_dump(exclude={"location", "etag"})
+            for log in (held, without_machine(content))
+        )
+    except Exception:  # a damaged file gives errors of many kinds
+        return False
+    return one == two
 
 
 def read_series(folder):
@@ -242,7 +296,8 @@ def read_run(path, content=None):
         raise Stop(f"{path} is not a log of benchmarks.run: move it out of the folder of the runs")
     schema.check_version(facts["schema_version"], path)
     order = {name: place for place, name in enumerate(log.eval.dataset.sample_ids)}
-    samples = sorted((s for s in log.samples or [] if not s.error and s.output.metadata), key=lambda s: order[s.id])
+    held = sorted(log.samples or [], key=lambda sample: order[sample.id])
+    samples = [sample for sample in held if not sample.error and sample.output.metadata]
     answers = [read_answer(log.eval.task_id, facts, sample) for sample in samples]
     calls = [call for answer in answers for call in answer["calls"]]
     # Inspect keeps the text of any error. Only that of a Stop is written for a reader, without a folder of the machine.
@@ -252,9 +307,12 @@ def read_run(path, content=None):
             "its log has no end: the command was killed, or it still runs. The question in progress may have been paid,"
             " and it is in no answer"
         ]
+    count = facts.get("questions", len(order))  # an old log does not say it: one try for each question
+    is_whole = sum(map(is_first_try, held)) == count  # a run that stopped does not hold the words of what is left
     run = {
         "way": ways.BLIND,  # an old log does not say it: there was no other one
         "way_sha256": None,
+        "questions_sha256": hash_questions(held) if is_whole else None,  # nor does an old log say this
         **facts,
         "run_id": log.eval.task_id,
         "series": path.parent.name,
@@ -263,7 +321,7 @@ def read_run(path, content=None):
         "inspect_version": log.eval.packages["inspect_ai"],
         "log_file": f"{path.parent.name}/{path.name}",
         "log_sha256": hashlib.sha256(content).hexdigest(),
-        "questions": facts.get("questions", len(order)),  # an old log does not say it: one try for each question
+        "questions": count,
         "finished": log.status == "success",
         "stops": facts["stops"] + stopped,
     }
@@ -282,13 +340,13 @@ def mark(run):
 def read_answer(run_id, facts, sample):
     """One row for a try, of a question alone or of a whole conversation. A question alone is one message."""
     record, said = sample.output.metadata, sample.metadata
-    texts = [sample.input] if isinstance(sample.input, str) else [message.text for message in sample.input]
+    texts = texts_of(sample)
     turns = record.get("turns", [record])
     calls = [{"message": place} | read_call(call) for place, turn in enumerate(turns, 1) for call in turn["calls"]]
     return {
         "run_id": run_id,
         "question_id": said.get("question_id", sample.id),  # an old log has one try, with the name of its question
-        "attempt": said.get("attempt", 1),
+        "attempt": attempt_of(sample),
         "question_facts": said["facts"],
         **read_screen(facts["shop_sha256"], texts, sample.target, said["kind"], record),
         "calls": calls,
@@ -298,6 +356,28 @@ def read_answer(run_id, facts, sample):
         "cost_usd": add(models.dollars_billed(facts, call) for call in calls if call["input_tokens"] is not None),
         "error": record["error"],
     }
+
+
+def texts_of(sample):
+    """What the customer writes: the question, or each message of a conversation."""
+    return [sample.input] if isinstance(sample.input, str) else [message.text for message in sample.input]
+
+
+def attempt_of(sample):
+    return sample.metadata.get("attempt", 1)  # an old log has one try
+
+
+def is_first_try(sample):
+    return attempt_of(sample) == 1
+
+
+def hash_questions(samples):
+    """Two runs with the same hash asked the same words in the same order, with the same expected answers.
+
+    A question that was asked again counts once. samples: in the order of the questions.
+    """
+    asked = [[texts_of(sample), sample.target] for sample in samples if is_first_try(sample)]
+    return hashlib.sha256(json.dumps(asked).encode()).hexdigest()
 
 
 def read_screen(shop_sha256, texts, key, kind, record):

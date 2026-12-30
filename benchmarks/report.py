@@ -101,7 +101,8 @@ def print_test(test, plan, month):
     print(f"## {run['shop_id']}: {run['questions']} questions, {run['shop_products']} products, {run['shop_language']}")
     print(f"\n{plan['title']}")
     print(f"Limits of {plan['decided']}, for {plan['questions']} questions asked {plan['runs']} times.")
-    print(f"Program {run['program_commit'] or 'without a commit'}, from {run['deployment']['country']}.")
+    place = f", from {run['deployment']['country']}" if run["deployment"] else ""  # a public copy does not say it
+    print(f"Program {run['program_commit'] or 'without a commit'}{place}.")
     print(f"Asked: {', '.join(days)}. Prices without tax, read on {', '.join(prices)}.")
     print("\n".join([*basis.list_changes(run), ""]))
     for found in test:

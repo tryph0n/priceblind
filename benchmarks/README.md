@@ -162,8 +162,8 @@ uv run --group bench python -m benchmarks.grade SERIES --page
    reading. See it here, before you pay the runs.
 2. [Ask](#ask) holds for each run. Ask Granite on a day without the graders: Gemma takes from the same free allowance.
    Do not type the command that each run prints at its end, with `--reader 1`: step 3 takes its place. When the three
-   series are finished, [send a copy](#send-a-copy) of them: a later copy sends your grades only for the runs that are
-   there.
+   series are finished, [send a copy](#send-a-copy) of them to a private dataset: a later copy sends your grades only
+   for the runs that are there.
 3. The sample has one screen for each question, from the first run of each model. Grade each one by its key as it is
    written, also when the key is wrong: another grade can make the graders fail, and use up their one correction. Then
    correct a wrong key before step 4, and type the command of step 3 again: it asks for this grade again. Correct one
@@ -526,7 +526,8 @@ uv run --env-file FILE --group bench python -m benchmarks.backup 2027-01-morning
 ```
 
 It lists the files that can leave, with their sizes: the logs, and what was written about these runs, which is the file
-of a withdrawn run, the lines of the grades and the replies of the AI graders. These go with any series:
+of a withdrawn run, the lines of the grades and of the provisional grades, and the replies of the AI graders. These go
+with any series:
 
 - the replies of the graders on the planted answers;
 - `graders/rounds.json`: what the graders were tested with, and the verdicts;
@@ -541,10 +542,13 @@ One refusal, and no file can leave. No option skips the check. A refusal names t
 what was found. It refuses, unless all of this is true:
 
 - **Each run can be made again by anybody.** It is finished. Its shop and its questions are in this repository, the same
-  to the letter. The commit of its program had no change, and is on `main` or held by a tag, on the server and not only
-  here. If not, [keep its commit with a tag](#ask). In a shallow clone, first type `git fetch --unshallow`.
+  to the letter, in one commit: the one of its program, or any other that the server keeps. The folder that you gave to
+  `benchmarks.run` does not matter. The commit of its program had no change. The server keeps a commit of `main` or of a
+  tag, not one that is only here. If not, [keep it with a tag](#ask). In a shallow clone, first type
+  `git fetch --unshallow`.
 - **Each file is known and whole.** The folder of a series holds logs only (the files that Inspect writes beside them
-  are not sent), and no link. No run is there twice.
+  are not sent), and no link. No run is there twice. For a public copy, no series holds two runs of one model in one
+  shop either, because the tables hold only one of them: give each its own series.
 - **Nothing private is in them.** No key, account number, home or temporary folder, e-mail, phone, card or bank account.
   The e-mails and the numbers in the files of the shop are public already, so they can be there.
 
@@ -560,9 +564,31 @@ Give the keys of the day of the test: an old key that was replaced is found only
 
 ### Send a copy
 
-The copy goes to a private dataset of Hugging Face. Once, on its site:
+The copy goes to a private dataset of Hugging Face. For one that is public on purpose, add `--public` to the check and
+to `--send`: the command then leaves out of the logs and tables what describes your machine (`deployment`, and the times
+that count from its start). It refuses a dataset that is not what you say.
 
-1. [Create the dataset](https://huggingface.co/new-dataset), private. The command never creates one.
+The person who grades must see no result before their grades, so a public dataset takes nothing too early:
+
+- **From step 1 of [the whole test](#the-whole-test-in-order)**, nothing goes. This step makes the folder `graders` in
+  the data, and this folder is enough for the refusal, whatever it holds. No file says yet that this test is over, so
+  the same data sends nothing public after it either.
+- **Before it**, a series goes once each of its answers has a grade of a person, or a provisional one that
+  `benchmarks.provisional` wrote. An answer that never came waits for nothing, nor does a run that you withdrew. The
+  other series can still wait for their grades: they stay on your machine, and the command names their runs. If the
+  person who will grade them must not see the figures of this one, wait for their grades first.
+
+**Before a run goes public, read the terms of the provider of its model**: they can limit the publication of results. The
+command cannot know that you did. [`models.toml`](models.toml) gives the address of most of them, in `terms`. The page
+of the dataset gives its licence, CC BY 4.0, and says that these terms apply to the answers too.
+
+Tests that have nothing to do with each other can be in two folders (`--data`). The command cannot know that a person
+will read a series again: when one will, wait for them, and give it no provisional grade.
+
+Once, on its site:
+
+1. [Create the dataset](https://huggingface.co/new-dataset), private or public. Never make a private one public later: its
+   history describes your machine. The command never creates one.
 2. [Create a fine-grained token](https://huggingface.co/settings/tokens) that can read and write this dataset only.
 3. Write this token in `FILE` twice: `PRICEBLIND_HF_TOKEN=...` for this command, and `HF_TOKEN=...` for the `hf`
    commands below. Without the second line, `hf` takes the login of your machine, which can often change much more.
@@ -574,16 +600,17 @@ Then add `--send`:
 uv run --env-file FILE --group bench python -m benchmarks.backup 2027-01-morning 2027-01-evening --send OWNER/NAME
 ```
 
-**Send a series after its run, and send again after the grades.** The answers can be bought again, but not the hours of
-the person who graded. The second time, name no series:
+**To a private dataset, send a series after its run, and send again after the grades.** The answers can be bought again,
+but not the hours of the person who graded. To a public one, send it after the last grade, and again after a correction
+or a withdrawal. The second time, name no series:
 
 ```bash
 uv run --env-file FILE --group bench python -m benchmarks.backup --send OWNER/NAME
 ```
 
-This sends the grades and the withdrawals that you wrote since about the runs that are there. When none is new, it says
-so and changes nothing, except after an update of DuckDB: the new version can write the same tables in other bytes, and
-they are sent again. A copy of a new series brings them too.
+This sends the grades, provisional or not, and the withdrawals that you wrote since about the runs that are there. When
+none is new, it says so and changes nothing, except after an update of DuckDB: the new version can write the same tables
+in other bytes, and they are sent again. A copy of a new series brings them too.
 
 After the check, one commit adds the files, the tables and the page of the dataset. The tables are made from the files
 of the dataset, not from your local tables, so the command first downloads all that is there. It never deletes a file
@@ -765,7 +792,8 @@ A file `about.json` in the folder says what a later comparison of shops needs an
 `{"shop_type": "kettles", "catalog_source": "PrestaShop export"}`. Write it before the first run of a test, because all
 its runs need the same files.
 
-The results of a shop outside this repository are marked `private`, and they never reach the public calculator.
+The results of a shop whose folder is outside this repository are marked `private`, and they never reach the public
+calculator.
 
 ## Add a model
 

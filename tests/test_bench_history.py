@@ -12,7 +12,7 @@ if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide t
 
 import duckdb
 import test_bench_grade as grading
-from test_bench_grade import BITS, FULL, NO_IDEA, ON_A_RULE, QUESTIONS, WRONG
+from test_bench_grade import BITS, FULL, NO_IDEA, ON_A_RULE, QUESTIONS, WRONG, grade_provisionally
 
 from benchmarks import history, logs, schema, sheet, withdrawals
 from benchmarks.stop import Stop
@@ -356,6 +356,50 @@ def test_two_grades_of_a_screen_both_stay_and_count_for_the_present_key_only(ans
     make()
     assert ask(kept) == both
     assert ask(final) == [("maker/large", None, None, None, None), ("maker/small", None, None, None, None)]
+
+
+def test_a_provisional_grade_has_its_own_columns_and_is_not_the_grade_that_counts(answered, read_as, make, ask, folder):
+    answered("morning", "small", BITS, NO_IDEA)
+    answered("noon", "small", f"{BITS} Noon", NO_IDEA)
+    later = {"reader": "maker/judge", "graded_at": "2027-06-23T08:00:00Z", "answered": 1, "harm": ["price"]}
+    earlier = later | {"graded_at": "2027-06-23T09:30:00+02:00", "answered": 0, "harm": None}  # 07:30 UTC
+    grade_provisionally(folder, "morning", **earlier)
+    grade_provisionally(folder, "morning", **later)
+    read_as("1", {"Drill bits": FULL, "shop does": FULL}, "noon")
+    make()
+    found = """SELECT series, final_answered, provisional_answered, provisional_harm, provisional_reader
+        FROM {answers} JOIN {runs} USING (run_id) WHERE question_id = 'D2' ORDER BY series"""
+    assert ask(found) == [("morning", None, 1, ["price"], "maker/judge"), ("noon", 2, None, None, None)]
+    questions = [QUESTIONS[0] | {"key": "Drill bits, 9,99 €."}, QUESTIONS[1]]
+    (folder / "tools/questions.json").write_text(json.dumps(questions), encoding="utf-8")
+    make()
+    assert ask(found)[0] == ("morning", None, None, None, None)
+
+
+@pytest.mark.parametrize("harm", [None, []], ids=["the reader did not say", "the reader saw no mistake"])
+def test_the_tables_tell_a_reader_who_saw_no_mistake_from_one_who_does_not_say(answered, make, ask, folder, harm):
+    answered("morning", "small", BITS, NO_IDEA)
+    said = {"reader": "maker/judge", "graded_at": "2027-06-23T08:00:00Z", "answered": 0, "harm": harm}
+    grade_provisionally(folder, "morning", **said)
+    make()
+    assert ask("SELECT DISTINCT provisional_harm FROM {answers}") == [(harm,)]
+
+
+@pytest.mark.parametrize("moment", ["20270623", 1813737600], ids=["digits", "a number"])
+def test_a_number_is_not_the_date_of_a_provisional_grade(answered, make, folder, moment):
+    answered("morning", "small", BITS, NO_IDEA)
+    grade_provisionally(folder, "morning", reader="maker/judge", graded_at=moment, answered=1, harm=[])
+    status, _ = make()
+    assert "graded_at does not fit Grade" in status and "as in RFC 3339, like 2027-06-23T08:00:00Z" in status
+    assert not (folder / "tables").exists()
+
+
+def test_a_person_gives_no_provisional_grade(answered, make, folder):
+    answered("morning", "small", BITS, NO_IDEA)
+    said = {"reader": "reader-1", "graded_at": "2027-06-23T08:00:00Z", "answered": 2, "harm": []}
+    grade_provisionally(folder, "morning", **said)
+    assert f"{folder}/provisional/0.jsonl: reader does not fit Grade" in make()[0]
+    assert not (folder / "tables").exists()
 
 
 def test_the_tables_keep_what_the_readers_saw_in_the_words_of_the_model(answered, read_as, make, ask, folder):

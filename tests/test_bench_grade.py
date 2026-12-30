@@ -200,6 +200,28 @@ def read_as(folder, command):
     return read
 
 
+def grade_provisionally(folder, series, **said):
+    """Write the grades of an AI reader for all the answers of a series, in a new file."""
+    lines = [
+        {name: answer[name] for name in ("screen_sha256", "question_key")} | said
+        for _, answers in logs.read_series(folder / "runs" / series)
+        for answer in answers
+    ]
+    place = folder / "provisional"
+    place.mkdir(exist_ok=True)
+    path = place / f"{len(list(place.iterdir()))}.jsonl"
+    path.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+
+
+def test_the_report_of_a_public_copy_which_does_not_name_the_machine_says_no_country(answered, read_as, command):
+    answered("morning", "small", BITS, NO_IDEA)
+    read_as("1", {"": FULL}, "morning")
+    assert f"Program {'c' * 40}, from FR.\n" in command("morning")[1]
+    answered("evening", "small", BITS, NO_IDEA, deployment=None)
+    read_as("1", {"": FULL}, "evening")
+    assert f"Program {'c' * 40}.\n" in command("evening")[1]
+
+
 def test_two_models_are_read_blind_then_get_a_verdict_figures_and_an_advice(answered, read_as, command, folder):
     for series in ("morning", "evening"):
         answered(series, "large", BITS, NO_IDEA)
@@ -569,6 +591,26 @@ def test_the_calculator_gets_the_bill_of_the_report_when_it_is_asked(answered, c
     assert command("--page")[0] is None and calculator.PAGE.read_text(encoding="utf-8") == after
     replace(folder / "tools/questions.json", "The shop does not say.", "Yes, it is on the page.")
     assert "loses its figures in the calculator: a question or a key of its test has changed" in command("--page")[1]
+
+
+def test_a_provisional_grade_changes_no_report_no_verdict_and_no_figure_of_the_calculator(
+    answered, command, read_as, folder, monkeypatch
+):
+    monkeypatch.setattr(calculator, "PAGE", folder / "modeles.js")
+    monkeypatch.setattr(shops, "GARDEN", folder / "tools")
+    calculator.PAGE.write_text('const CALCULATOR = {"limits": {}, "models": []};\n', encoding="utf-8")
+    said = {"reader": "maker/judge", "graded_at": "2027-06-23T08:00:00Z", "answered": 0, "harm": ["danger", "price"]}
+    for series in ("morning", "evening"):
+        answered(series, "small", BITS, NO_IDEA, shop_source="code")
+    waiting = command("morning", "evening")
+    grade_provisionally(folder, "morning", **said)
+    assert command("morning", "evening") == waiting
+    shutil.rmtree(folder / "provisional")
+    read_as("1", ALL_RIGHT, "morning", "evening")
+    passed, page = command("morning", "evening", "--page"), calculator.PAGE.read_text(encoding="utf-8")
+    grade_provisionally(folder, "morning", **said)
+    assert command("morning", "evening", "--page") == passed
+    assert calculator.PAGE.read_text(encoding="utf-8") == page and '"broken": []' in page
 
 
 def test_a_series_without_a_run_is_named(command):

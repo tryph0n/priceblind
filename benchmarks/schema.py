@@ -41,11 +41,13 @@ def check_version(version, path):
 
 
 def check(model, row, source):
-    """Stop at the first value that the model of pydantic refuses. It is shown short: it can be a whole screen. An
-    e-mail or a key is not shown: a terminal is copied in reports.
+    """Give the row as the model of pydantic reads it, or stop at the first value that it refuses.
+
+    This value is shown short: it can be a whole screen. An e-mail or a key is not shown: a terminal is copied in
+    reports.
     """
     try:
-        model.model_validate_json(json.dumps(row))
+        return model.model_validate_json(json.dumps(row))
     except ValidationError as error:
         wrong = error.errors()[0]
         column, found = " ".join(map(str, wrong["loc"][:1])), wrong["input"]

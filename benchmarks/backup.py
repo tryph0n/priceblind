@@ -4,6 +4,8 @@ uv run --env-file FILE --group bench python -m benchmarks.backup SERIES ...
 uv run --env-file FILE --group bench python -m benchmarks.backup SERIES ... --send OWNER/NAME
 uv run --env-file FILE --group bench python -m benchmarks.backup --send OWNER/NAME
 
+--public goes with each of them for a dataset that everybody can read.
+
 What is on a server cannot be taken back, so each doubt is a refusal, and no option skips the check.
 """
 
@@ -32,6 +34,7 @@ from benchmarks import (
     logs,
     models,
     private,
+    provisional,
     replies,
     repository,
     rounds,
@@ -90,12 +93,15 @@ class Check:
 
 
 def main():
-    given = read_command()
+    given, held = read_command(), []
     try:
-        files = check(given.data, given.series)
+        files = check(given.data, given.series, given.public)
         if given.send:
-            server, files = prepare(given.data, given.send, files)
+            server, files = prepare(given.data, given.send, files, given.public)
+            held = server.files
         show(files)
+        if given.public:
+            show_what_stays(given.data, {*files, *held})
     except Stop as problem:
         raise SystemExit(f"{problem}\nNothing was sent") from None
     except KeyboardInterrupt:
@@ -108,7 +114,8 @@ def main():
         number = server.send(files, f"Add {names}" if names else "Update the grades, the withdrawals and the tables")
     except Stop as problem:
         raise SystemExit(f"\n{problem}") from None
-    print(f"\nThese files are in {server.name}, which is private, in the commit {number}")
+    who = "public" if given.public else "private"
+    print(f"\nThese files are in {server.name}, which is {who}, in the commit {number}")
 
 
 def read_command():
@@ -117,7 +124,10 @@ def read_command():
         "series", nargs="*", help="names given to benchmarks.run. None: --send sends the later grades and withdrawals"
     )
     parser.add_argument("--data", type=whole_path, default=logs.DATA, help=f"runs and grades: {logs.DATA} by default")
-    parser.add_argument("--send", metavar="OWNER/NAME", help="send them to this private dataset of Hugging Face")
+    parser.add_argument("--send", metavar="OWNER/NAME", help="send them to this dataset of Hugging Face, private")
+    parser.add_argument(
+        "--public", action="store_true", help="the dataset is public, on purpose: everybody can read it, for ever"
+    )
     given = parser.parse_args()
     if not given.series and not given.send:
         parser.error("name a series, or give --send alone for the grades and withdrawals written since the last copy")
@@ -129,51 +139,80 @@ def show(files):
     print("\n".join(lines), flush=True)  # now: what goes wrong next is said after it, in a file too
 
 
-def prepare(data, name, files):
-    """The private dataset with this name, and all that must change in it: {name: bytes}.
+def show_what_stays(data, public):
+    """The logs of the other runs, which nobody checked: a person can still have to grade them.
+
+    public: the names of the files that leave, and of those that the dataset holds.
+    """
+    found = [path for place in ways.list_places(data / "runs") for path in sorted(place.glob("*/*.eval"))]
+    if names := [name for path in found if (name := path.relative_to(data).as_posix()) not in public]:
+        reason, values = "it is not in this copy, and nobody checked it", Check(data).values
+        print("\n".join(["", *(describe(name, reason, values) for name in names)]), flush=True)
+
+
+def prepare(data, name, files, is_public):
+    """The dataset with this name, and all that must change in it: {name: bytes}.
 
     files: those of new series, checked. What was written since about the runs that it holds goes with them.
+
+    A download can be long, and the whole test can begin meanwhile. So the rule of a public copy is applied once more at
+    the end, when all that leaves is in memory: nothing written after that can enter the copy.
     """
-    server = hub.Dataset(name)
+    server = hub.Dataset(name, is_public)
     dataset.compare(server.files, files, data)
     with tempfile.TemporaryDirectory(prefix="dataset-") as place:
         folder = Path(place).resolve()
         server.download(folder)
-        dataset.compare_logs(folder, data)
+        dataset.compare_logs(folder, data, is_public)
         try:
             for path, content in check_later_notes(data, folder).items():
                 files[path] = dataset.merge(path, files.get(path, b""), content)
-            changed = dataset.fill(folder, files)
+            changed = dataset.fill(folder, files, is_public)
         except Stop as problem:  # this folder is gone when a person reads its name
             raise Stop(str(problem).replace(str(folder), server.name)) from None
+    if is_public:
+        last = Check(data)
+        refuse_early(data, files, last)
+        last.end()
     if not changed:
         raise Stop("The dataset holds all the grades and withdrawals of its runs already: there is nothing to send")
     return server, changed
 
 
-def check(data, series):
+def check(data, series, is_public=False):
     """The files that can leave, as they were read: {name: bytes}. A file can change after the check: send these bytes.
 
-    They are the logs of these series, and what was written about them: withdrawals, grades, and the replies of the AI
-    graders. One refusal, and none can leave, or a series would look complete on the server without its bad run.
+    They are the logs of these series, and what was written about them: withdrawals, grades, provisional grades, and the
+    replies of the AI graders. One refusal, and none can leave, or a series would look complete on the server without
+    its bad run.
+
+    is_public: everybody will read them, also the person who grades. So a log does not describe this machine, and
+    nothing leaves too early, see `refuse_early`.
     """
     kept, checked, found = repository.ask_server() if series else [], Check(data), {}
     for path in list_logs(data / "runs", dict.fromkeys(series)):
         name = path.relative_to(data).as_posix()
-        if log := checked.attempt(name, read_log, path, data, kept):
+        if log := checked.attempt(name, read_log, path, data, kept, is_public):
             found[name] = log
     for log in found.values():
         checked.values |= log.values
     notes = read_notes(data, [(log.run, log.answers) for log in found.values()], checked)
     add_keys_of_graders(notes, checked)
     numbers = Counter(log.run["run_id"] for log in found.values())
+    # As `logs.read_copies` sorts them: the tables hold one run of a model in a shop for each series.
+    pairs = {name: (Path(name).parent, log.run["model"], log.run["shop_id"]) for name, log in found.items()}
+    in_tables = Counter(pairs.values())
     files = {}
     for name, log in found.items():
         if numbers[log.run["run_id"]] > 1:
             checked.refuse(name, "another file of these series holds the same run")
+        elif is_public and in_tables[pairs[name]] > 1:
+            checked.refuse(name, "its series has another run of this model in this shop, and the tables hold only one")
         checked.attempt(name, search, {"its name": name} | log.texts, checked.values, log.public)
         files[name] = log.content
     files |= search_notes(notes, set().union(*(log.public for log in found.values())), checked)
+    if is_public:
+        refuse_early(data, files, checked)
     checked.end()
     return files
 
@@ -190,17 +229,18 @@ def check_later_notes(data, folder):
         if dataset.merge(name, held, content) != held:
             notes[name] = content
     add_keys_of_graders(notes, checked)
+    kept = repository.ask_server() if notes else []
     seen, public = "\n".join([*notes, *(content.decode() for content in notes.values())]), set()
     # The planted answers are about no run, and a reply on them can quote the public e-mail of their shop.
     of_planted = {shops.GARDEN.name} if any(line["planted"] for line in list_replies(notes)) else set()
     for run, answers in runs:
-        name = (ways.locate(Path("runs"), run["way"]) / run["log_file"]).as_posix()
+        name = name_log(run)
         # The key of a model that nobody uses any more is not asked for, when nothing new is about its runs.
         is_named = any(number in seen for number in (run["run_id"], *(answer["screen_sha256"] for answer in answers)))
         if is_named:
             checked.values |= checked.attempt(name, list_values, run) or {}
         if is_named or run["shop_id"] in of_planted:
-            public |= checked.attempt(name, read_shop, run, answers) or set()
+            public |= checked.attempt(name, read_shop, run, answers, kept) or set()
     files = search_notes(notes, public, checked)
     checked.end()
     return files
@@ -232,9 +272,9 @@ def list_folder(folder):
     """What is in it: nothing, when nobody made it. A folder that cannot be read must not look empty."""
     try:
         return sorted(folder.iterdir())
-    except FileNotFoundError:
-        return []
     except OSError as error:
+        if isinstance(error, FileNotFoundError) and not folder.is_symlink():  # a link can lead to a disk that is away
+            return []
         raise Stop(f"The folder {folder.name} cannot be read ({type(error).__name__})") from None
 
 
@@ -254,7 +294,9 @@ def read_notes(data, runs, checked):
         if path in paths:
             name = path.relative_to(data).as_posix()
             found[name] = checked.attempt(name, read_withdrawal, path, data)
-    for place, parse in (("grades", sheet.parse_session), (replies.PLACE, replies.parse)):
+    # Without the provisional grades, the tables of a copy would have empty columns that are full here.
+    of_lines = {"grades": sheet.parse_session, provisional.PLACE: provisional.parse, replies.PLACE: replies.parse}
+    for place, parse in of_lines.items():
         for path in list_folder(data / place):
             if path.suffix == ".jsonl":
                 name = path.relative_to(data).as_posix()
@@ -295,11 +337,84 @@ def read_file(path, data):
     return path.read_bytes()
 
 
-def read_log(path, data, kept):
+def refuse_early(data, files, checked):
+    """A person who grades must see no result before their grades, and nobody can take a public copy back.
+
+    During the whole test, nothing leaves. Before it, only what leaves is judged, from its bytes. The other runs stay
+    here, so nobody has to find them all: a search that forgets one would be a copy sent too early.
+
+    files: all that leaves, {name: bytes}.
+    """
+    # Their names too: the folder can be gone since its files were read.
+    if has_begun(data) or any(name.startswith(dataset.REPLIES) for name in files):
+        for name in list_names_of_logs(files) or ["what was written since the last copy"]:
+            checked.refuse(name, "the whole test has begun here, and nothing is public before its final result is kept")
+        return
+    for name in checked.attempt("the grades", list_waiting, files) or ():
+        checked.refuse(name, "an answer waits for a grade, and a run is public only once all its answers have one")
+
+
+def list_names_of_logs(files):
+    return [name for name in files if name.endswith(".eval")]
+
+
+def has_begun(data):
+    """Did the whole test begin in this folder? Its first step is the test of the AI graders, which makes their folder.
+
+    What this folder holds is not read: a file that is empty, damaged or lost would say that nothing began.
+
+    No file says that it is over: `rounds.json` holds the verdict on the graders, `final.py` keeps lists of screens, and
+    the report is displayed only. So the answer stays yes. A file with the final result changes it here.
+    """
+    return replies.PLACE in [path.name for path in list_folder(data)]
+
+
+def list_waiting(files):
+    """The logs with an answer that has no grade, of a person or provisional. An answer that never came needs none, nor
+    does one of a withdrawn run.
+
+    Each log is read alone, and not with `logs.read_series`, which keeps one run of a model in a shop.
+    files: the logs, with the grades and the withdrawals that go with them, {name: bytes}.
+    """
+    runs = {name: logs.read_run(Path(name), files[name]) for name in list_names_of_logs(files)}
+    withdrawn = {Path(name).stem for name in files if Path(name).parent.name == withdrawals.PLACE}
+    texts = {name: content.decode() for name, content in files.items() if name.endswith(".jsonl")}
+    of_ai = [provisional.parse(text) for name, text in texts.items() if name.startswith(f"{provisional.PLACE}/")]
+    first_look = provisional.keep_last(itertools.chain(*of_ai))
+    of_persons = {name: sheet.parse_session(text) for name, text in texts.items() if name.startswith("grades/")}
+    by_persons = sheet.by_screen(sheet.sort(of_persons))
+    # With the keys of the day: a key corrected since does not make a provisional grade wait again.
+    bare = [
+        (name, answer)
+        for name, (run, answers) in runs.items()
+        for answer in answers
+        if run["run_id"] not in withdrawn and answer["screen"] and not provisional.find(answer, first_look)
+    ]
+    folders = {shops.GARDEN, *(shops.HERE / run["shop_id"] for run, _ in runs.values())}
+    logs.use_present_keys(runs.values(), shops.load_questions(folder for folder in folders if folder.exists()))
+    return sorted(
+        {
+            name
+            for name, answer in bare
+            if not (provisional.find(answer, first_look) or sheet.find_grade_of_persons(answer, by_persons))
+        }
+    )
+
+
+def name_log(run):
+    """The name of the log of this run in the data."""
+    return (ways.locate(Path("runs"), run["way"]) / run["log_file"]).as_posix()
+
+
+def read_log(path, data, kept, is_public):
     if path.suffix != ".eval":
         raise Refusal("this kind of file is not known here. Move it out of the folder of the series")
     content = read_file(path, data)
+    if is_public:
+        content = logs.without_machine(content)  # first: what is searched below is what leaves
     texts = read_archive(content)
+    if is_public and any(re.search(r'"deployment"\s*:\s*(?!\s|null)', text) for text in texts.values()):
+        raise Refusal("it still describes this machine: Inspect AI wrote these facts in a new place")
     run, answers = logs.read_run(path, content)
     if not run["finished"] or len({answer["question_id"] for answer in answers}) != run["questions"]:
         raise Refusal("its run is not finished")
@@ -311,7 +426,7 @@ def read_log(path, data, kept):
             "the commit of its program is not on main, and no tag holds it, on the server, "
             "or git cannot see it here (a shallow clone: git fetch --unshallow)"
         )
-    return Log(content, texts, run, answers, read_shop(run, answers), list_values(run))
+    return Log(content, texts, run, answers, read_shop(run, answers, kept), list_values(run))
 
 
 def read_archive(content):
@@ -350,13 +465,18 @@ def holds_only(packed, member):
     return size == member.file_size and unpacker.eof and not unpacker.unused_data
 
 
-def read_shop(run, answers):
-    """What everybody can read in the files of the shop, which must be those of this repository, questions included."""
-    names = {name: f"benchmarks/{run['shop_id']}/{name}" for name in run["shop_files_sha256"]}
-    files = {name: repository.read_file(run["program_commit"], path) for name, path in names.items()}
-    if None in files.values() or any(
-        hashlib.sha256(content).hexdigest() != run["shop_files_sha256"][name] for name, content in files.items()
-    ):
+def read_shop(run, answers, kept):
+    """What everybody can read in the files of the shop, which must be those of this repository, questions included.
+
+    The content is the proof, and not the folder of the day: a shop can be tried first and committed after.
+    """
+    place, expected = f"benchmarks/{run['shop_id']}", run["shop_files_sha256"]
+    for commit in itertools.chain([run["program_commit"]], repository.list_versions(place, kept)):
+        files = {name: repository.read_file(commit, f"{place}/{name}") for name in expected}
+        # All of them in one commit: a mix of two versions is a shop that nobody published.
+        if all(one is not None and hashlib.sha256(one).hexdigest() == expected[name] for name, one in files.items()):
+            break
+    else:
         raise Refusal("the files of its shop are not those of this repository")
     known = {shops.words_of(line) for line in json.loads(files["questions.json"])}
     if {answer["question"] for answer in answers} - known:
