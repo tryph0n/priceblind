@@ -15,7 +15,17 @@ from journal import compare, figures
 from journal.data import make_data, write_json
 
 NODE = shutil.which("node")
-if NODE is None and "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide these tests
+OLDEST = (22, 7)  # the first that reads a .js file with `import` as a module, without a package.json
+
+
+def read_version(node):
+    """v22.7.0 gives (22, 7)."""
+    said = subprocess.run([node, "--version"], capture_output=True, text=True, check=True).stdout
+    return tuple(int(number) for number in said.strip().removeprefix("v").split(".")[:2])
+
+
+# In the CI, a tool that is missing or too old must fail and not hide these tests.
+if "CI" not in os.environ and (NODE is None or read_version(NODE) < OLDEST):
     pytest.skip("needs Node.js 22.7 or later", allow_module_level=True)
 
 MEASURES = ("right", "not_right", "harm", *figures.HARMS, "removed", *figures.AMOUNTS)
