@@ -12,7 +12,7 @@ from results_page import figures
 CHANGES = ("worse", "better", "same", "not_compared", "changed", "new", "no_longer_asked")
 
 
-def compare(book, view):
+def compare(opened, view):
     """Compare the side of `against` and `against_model` with the last other round that the filters keep.
 
     The filters choose the other side: a model, a round and its shops. A shop that they hide there is left out of both
@@ -44,12 +44,12 @@ def compare(book, view):
         return run["round"] == view["against"] and view["against_model"] in (None, run["model_id"])
 
     def find_round_index(key):
-        return book["rounds"][key]["index"]
+        return opened["rounds"][key]["index"]
 
-    others = [cell for cell in figures.keep_cells(book, {"filters": runs}) if not is_against(cell["run"])]
-    if not others or view["against"] not in book["rounds"]:
+    others = [cell for cell in figures.keep_cells(opened, {"filters": runs}) if not is_against(cell["run"])]
+    if not others or view["against"] not in opened["rounds"]:
         return found | {"ask": "another round"}
-    last = figures.find_last_round(book, others)
+    last = figures.find_last_round(opened, others)
     found["rounds"] = sorted((view["against"], last), key=find_round_index)
     kept = [cell for cell in others if cell["run"]["round"] == last]
     model, *more = {cell["run"]["model_id"] for cell in kept}
@@ -57,23 +57,23 @@ def compare(book, view):
         return found | {"ask": "one model"}
     other = model if view["against_model"] is None else view["against_model"]
     side = {"round": [last], "model_id": [model]}
-    hidden = list_shops(figures.keep_cells(book, {"filters": side})) - list_shops(kept)
-    shops = [shop for shop in list_shops(book["cells"]) - hidden if figures.is_kept(runs.get("shop_id"), shop)]
+    hidden = list_shops(figures.keep_cells(opened, {"filters": side})) - list_shops(kept)
+    shops = [shop for shop in list_shops(opened["cells"]) - hidden if figures.is_kept(runs.get("shop_id"), shop)]
     both = [{"shop_id": shops, "round": [view["against"]], "model_id": [other]}, {"shop_id": shops} | side]
     both.sort(key=lambda filters: find_round_index(*filters["round"]))
     found["models"] = [name for filters in both for name in filters["model_id"]]
-    sides = [figures.keep_cells(book, {"filters": filters}) for filters in both]
+    sides = [figures.keep_cells(opened, {"filters": filters}) for filters in both]
     if not all(sides):
         return found | {"ask": "not asked"}
-    sources = find_sources(book, view, both, sides)
+    sources = find_sources(opened, view, both, sides)
     is_comparable = sources[0] is not None and sources[0] == sources[1] and view["source"] in (None, sources[0])
     graded = [cell for cells in sides for cell in cells if is_comparable and figures.is_graded_by(cell, sources[0])]
     compared = {answer["index"] for answer in list_firsts(graded)}
-    pairs = match(book["data"]["questions"], *map(list_firsts, sides))
+    pairs = match(opened["data"]["questions"], *map(list_firsts, sides))
     pairs = [pair for pair in pairs if figures.is_kept(kinds, (pair[2] or pair[1])["question_kind"])]
     rows = [describe(*pair, sources, compared) for pair in pairs]
     counts = {change: sum(row["change"] == change for row in rows) for change in CHANGES}
-    answers = book["answers"]
+    answers = opened["answers"]
     if any(view["outcome"].values()):
         newer = [row for row in rows if row["after"] is not None]
         rows = [row for row in newer if figures.passes(answers[row["after"]], view, sources[1])]
@@ -91,7 +91,7 @@ def compare(book, view):
     }
 
 
-def find_sources(book, view, both, sides):
+def find_sources(opened, view, both, sides):
     """The source that the visitor chose, or that of the newer side. A side without it has its own.
 
     In one round neither side is newer: the two models together give the source, whichever `against_model` names.
@@ -100,8 +100,8 @@ def find_sources(book, view, both, sides):
     first, newer = both
     if first["round"] == newer["round"]:
         newer = newer | {"model_id": first["model_id"] + newer["model_id"]}
-    own = [figures.find_source(book, {"source": None, "filters": filters}) for filters in both]
-    wanted = figures.find_source(book, {"source": view["source"], "filters": newer})
+    own = [figures.find_source(opened, {"source": None, "filters": filters}) for filters in both]
+    wanted = figures.find_source(opened, {"source": view["source"], "filters": newer})
     return [
         wanted if any(figures.is_graded_by(cell, wanted) for cell in cells) else its_own
         for cells, its_own in zip(sides, own, strict=True)

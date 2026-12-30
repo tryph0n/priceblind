@@ -70,14 +70,14 @@ def open_data(data):
     return {"data": data, "runs": runs, "answers": answers, "cells": list(cells.values()), **lines}
 
 
-def find_last_round(book, cells):
-    return max((cell["run"]["round"] for cell in cells), key=lambda key: book["rounds"][key]["index"], default=None)
+def find_last_round(opened, cells):
+    return max((cell["run"]["round"] for cell in cells), key=lambda key: opened["rounds"][key]["index"], default=None)
 
 
-def keep_cells(book, view):
+def keep_cells(opened, view):
     """The cells with the questions that the filters keep, but for the filters on what the answer became."""
     kept = []
-    for cell in book["cells"]:
+    for cell in opened["cells"]:
         if all(is_kept(view["filters"].get(name), cell["run"][name]) for name in RUN_FILTERS):
             kinds = view["filters"].get("question_kind")
             asked = {question: some for question, some in cell["asked"].items() if is_kept(kinds, kind_of(some))}
@@ -94,7 +94,7 @@ def kind_of(answers):
     return answers[0]["question_kind"]
 
 
-def find_source(book, view):
+def find_source(opened, view):
     """The source of the grades that the visitor chose, or the one of the last round with grades that the filters keep.
 
     When this round has several, grades that count go before provisional ones, then the most grades. None: no grade.
@@ -103,10 +103,10 @@ def find_source(book, view):
     if view["source"] is not None:
         return view["source"]
     runs = view | {"filters": view["filters"] | {"question_kind": []}}
-    cells = [cell for cell in keep_cells(book, runs) if cell["sources"]]
+    cells = [cell for cell in keep_cells(opened, runs) if cell["sources"]]
     if not cells:
         return None
-    last = find_last_round(book, cells)
+    last = find_last_round(opened, cells)
     counts = {}
     for cell in cells:
         for answer in list_answers_of(cell) if cell["run"]["round"] == last else ():
@@ -114,7 +114,7 @@ def find_source(book, view):
                 counts[grade["source"]] = counts.get(grade["source"], 0) + 1
 
     def order(key):
-        source = book["sources"][key]
+        source = opened["sources"][key]
         return source["graded_by"] == PROVISIONAL, -counts[key], source["index"]
 
     return min(counts, key=order) if counts else None
@@ -161,7 +161,7 @@ def is_graded_by(cell, source):
     return source in cell["sources"]
 
 
-def make_chart(book, view):
+def make_chart(opened, view):
     """The lines of one measure: {name of the line, points}. A filter on the outcome never changes a total.
 
     ask: None, "one model" when a point would add two models, "fewer lines" above MOST_LINES. There is then no line.
@@ -174,14 +174,14 @@ def make_chart(book, view):
         view["split_by"],
         view["measure"] not in UNGRADED or view["along"] == "harm",
     )
-    source, cells = find_source(book, view), keep_cells(book, view)
+    source, cells = find_source(opened, view), keep_cells(opened, view)
 
     def counts(cell):
         return not is_graded or is_graded_by(cell, source)
 
     chart = {"ask": None, "source": source, "series": None, "round": None, "lines": []}
     if along != "round" and cells:
-        chart["round"] = find_last_round(book, list(filter(counts, cells)) or cells)
+        chart["round"] = find_last_round(opened, list(filter(counts, cells)) or cells)
         cells = [cell for cell in cells if cell["run"]["round"] == chart["round"]]
     counted = list(filter(counts, cells))
     chart["series"] = min((len(cell["runs"]) for cell in counted), default=None)
@@ -201,7 +201,7 @@ def make_chart(book, view):
         return chart | {"ask": "fewer lines"}
     for name, line in lines.items():
         points, before = [], None
-        in_order = sorted(line, key=lambda key: book["rounds"][key]["index"]) if along == "round" else line
+        in_order = sorted(line, key=lambda key: opened["rounds"][key]["index"]) if along == "round" else line
         for at in in_order:
             some = line[at]
             for point_at, measure in [(harm, harm) for harm in HARMS] if along == "harm" else [(at, view["measure"])]:
@@ -318,11 +318,11 @@ def write_share(seen, total, high):
     return ">99 %" if rounded == 100 and seen < total else f"{rounded} %"
 
 
-def list_answers(book, view):
+def list_answers(opened, view):
     """The indexes of the answers that all the filters keep, the worst first: each try, in each series."""
     view = VIEW | view
-    source = find_source(book, view)
-    kept = [answer for cell in keep_cells(book, view) for answer in list_answers_of(cell)]
+    source = find_source(opened, view)
+    kept = [answer for cell in keep_cells(opened, view) for answer in list_answers_of(cell)]
     kept = [answer for answer in kept if passes(answer, view, source)]
     return [answer["index"] for answer in sorted(kept, key=lambda one: rank(one, source))]
 

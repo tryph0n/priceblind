@@ -10,11 +10,11 @@ import { compare } from "../results_page/site/compare.js";
 import { listAnswers, makeChart, makeShare, openData } from "../results_page/site/figures.js";
 
 const asked = JSON.parse(readFileSync(0, "utf8"));
-const book = openData(asked.data);
+const opened = openData(asked.data);
 const answers = {
-  charts: asked.charts.map((view) => makeChart(book, view)),
-  lists: asked.lists.map((view) => listAnswers(book, view)),
-  comparisons: asked.comparisons.map((view) => compare(book, view)),
+  charts: asked.charts.map((view) => makeChart(opened, view)),
+  lists: asked.lists.map((view) => listAnswers(opened, view)),
+  comparisons: asked.comparisons.map((view) => compare(opened, view)),
   shares: asked.shares.map(([seen, total]) => makeShare(seen, total)),
 };
 process.stdout.write(JSON.stringify(answers));

@@ -22,45 +22,45 @@ export const CHANGES = ["worse", "better", "same", "not_compared", "changed", "n
 const LUCK = 0.05;
 
 /** The side of `against` and `against_model`, and the last other round that the filters keep: see results_page/compare.py. */
-export function compare(book, given) {
+export function compare(opened, given) {
   const view = { ...VIEW, ...given };
   const found = { ask: null, rounds: null, models: null, sources: [null, null], is_comparable: false };
   Object.assign(found, { counts: null, sign_test: null, rows: [] });
   const runs = { ...view.filters, question_kind: [] };
   const isAgainst = (run) => run.round === view.against && [null, run.model_id].includes(view.against_model);
-  const others = keepCells(book, { filters: runs }).filter((cell) => !isAgainst(cell.run));
-  if (!others.length || !book.rounds.has(view.against)) return { ...found, ask: "another round" };
-  const last = findLastRound(book, others);
-  const findRoundIndex = (key) => book.rounds.get(key).index;
+  const others = keepCells(opened, { filters: runs }).filter((cell) => !isAgainst(cell.run));
+  if (!others.length || !opened.rounds.has(view.against)) return { ...found, ask: "another round" };
+  const last = findLastRound(opened, others);
+  const findRoundIndex = (key) => opened.rounds.get(key).index;
   found.rounds = [view.against, last].sort((one, other) => findRoundIndex(one) - findRoundIndex(other));
   const kept = others.filter(({ run }) => run.round === last);
   const [model, ...more] = new Set(kept.map(({ run }) => run.model_id));
   if (more.length) return { ...found, ask: "one model" };
   const side = { round: [last], model_id: [model] };
   const shown = listShops(kept);
-  const hidden = [...listShops(keepCells(book, { filters: side }))].filter((shop) => !shown.has(shop));
-  const shops = [...listShops(book.cells)].filter((shop) => !hidden.includes(shop) && isKept(runs.shop_id, shop));
+  const hidden = [...listShops(keepCells(opened, { filters: side }))].filter((shop) => !shown.has(shop));
+  const shops = [...listShops(opened.cells)].filter((shop) => !hidden.includes(shop) && isKept(runs.shop_id, shop));
   const both = [
     { shop_id: shops, round: [view.against], model_id: [view.against_model ?? model] },
     { shop_id: shops, ...side },
   ].sort((one, other) => findRoundIndex(one.round[0]) - findRoundIndex(other.round[0]));
   found.models = both.flatMap((filters) => filters.model_id);
-  const sides = both.map((filters) => keepCells(book, { filters }));
+  const sides = both.map((filters) => keepCells(opened, { filters }));
   if (sides.some((cells) => !cells.length)) return { ...found, ask: "not asked" };
-  const sources = findSources(book, view, both, sides);
+  const sources = findSources(opened, view, both, sides);
   const isChosen = view.source === null || view.source === sources[0];
   const isComparable = sources[0] !== null && sources[0] === sources[1] && isChosen;
   const graded = sides.flat().filter((cell) => isComparable && isGradedBy(cell, sources[0]));
   const compared = new Set(listFirsts(graded).map((answer) => answer.index));
-  const rows = match(book.data.questions, ...sides.map(listFirsts))
+  const rows = match(opened.data.questions, ...sides.map(listFirsts))
     .filter(({ old, now }) => isKept(view.filters.question_kind, (now ?? old).question_kind))
     .map((pair) => describe(pair, sources, compared));
   const countOf = (change) => rows.filter((row) => row.change === change).length;
   const counts = Object.fromEntries(CHANGES.map((change) => [change, countOf(change)]));
   const isFiltered = Object.values(view.outcome).some((values) => values?.length);
-  const isShown = (row) => row.after !== null && passes(book.answers[row.after], view, sources[1]);
+  const isShown = (row) => row.after !== null && passes(opened.answers[row.after], view, sources[1]);
   const order = ({ change, before: old, after: now }) => {
-    const answer = now === null ? rank(book.answers[old], sources[0]) : rank(book.answers[now], sources[1]);
+    const answer = now === null ? rank(opened.answers[old], sources[0]) : rank(opened.answers[now], sources[1]);
     return [CHANGES.indexOf(change), ...answer];
   };
   return {
@@ -76,12 +76,12 @@ export function compare(book, given) {
 }
 
 /** The source that the visitor chose, or that of the newer side: see `find_sources` in results_page/compare.py. */
-function findSources(book, view, both, sides) {
-  const own = both.map((filters) => findSource(book, { source: null, filters }));
+function findSources(opened, view, both, sides) {
+  const own = both.map((filters) => findSource(opened, { source: null, filters }));
   const [first, second] = both;
   const isOneRound = first.round[0] === second.round[0];
   const newer = isOneRound ? { ...second, model_id: [...first.model_id, ...second.model_id] } : second;
-  const wanted = findSource(book, { source: view.source, filters: newer });
+  const wanted = findSource(opened, { source: view.source, filters: newer });
   return sides.map((cells, side) => (cells.some((cell) => isGradedBy(cell, wanted)) ? wanted : own[side]));
 }
 

@@ -10,8 +10,8 @@ FULL, NONE = final(2), final(0)
 def set_against(older, newer, others=(), **view):
     """The comparison of two rounds of one shop, given by their answers, and the rows with the names of questions."""
     data = make_file(a_round(1, *older), a_round(2, *newer), *others)
-    book = open_data(data)
-    found = compare.compare(book, {"against": "run1"} | view)
+    opened = open_data(data)
+    found = compare.compare(opened, {"against": "run1"} | view)
     names = data["answers"]["question_id"]
     rows = [
         (

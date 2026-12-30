@@ -62,9 +62,9 @@ export function openData(data) {
 }
 
 /** The key of the last round of these cells, or null. */
-export function findLastRound(book, cells) {
-  const indexes = cells.map((cell) => book.rounds.get(cell.run.round).index);
-  return indexes.length ? book.data.rounds[Math.max(...indexes)].key : null;
+export function findLastRound(opened, cells) {
+  const indexes = cells.map((cell) => opened.rounds.get(cell.run.round).index);
+  return indexes.length ? opened.data.rounds[Math.max(...indexes)].key : null;
 }
 
 function addTo(lists, key, value) {
@@ -73,9 +73,9 @@ function addTo(lists, key, value) {
 }
 
 /** The cells with the questions that the filters keep, but for the filters on what the answer became. */
-export function keepCells(book, view) {
+export function keepCells(opened, view) {
   const kinds = view.filters.question_kind;
-  return book.cells
+  return opened.cells
     .filter((cell) => RUN_FILTERS.every((name) => isKept(view.filters[name], cell.run[name])))
     .map((cell) => ({ ...cell, asked: new Map([...cell.asked].filter(([, some]) => isKept(kinds, kindOf(some)))) }))
     .filter((cell) => cell.asked.size > 0);
@@ -90,17 +90,17 @@ function kindOf(answers) {
 }
 
 /** The source that the visitor chose, or the one of the last round with grades. null: no grade. */
-export function findSource(book, view) {
+export function findSource(opened, view) {
   if (view.source !== null) return view.source;
   const runs = { ...view, filters: { ...view.filters, question_kind: [] } };
-  const cells = keepCells(book, runs).filter((cell) => cell.sources.size > 0);
-  const last = findLastRound(book, cells);
+  const cells = keepCells(opened, runs).filter((cell) => cell.sources.size > 0);
+  const last = findLastRound(opened, cells);
   const counts = new Map();
   for (const answer of cells.filter((cell) => cell.run.round === last).flatMap(listAnswersOf)) {
     for (const { source } of answer.grades) counts.set(source, (counts.get(source) ?? 0) + 1);
   }
   const order = ([key, count]) => {
-    const { graded_by: gradedBy, index } = book.sources.get(key);
+    const { graded_by: gradedBy, index } = opened.sources.get(key);
     return [Number(gradedBy === PROVISIONAL), -count, index];
   };
   return [...counts].sort((one, other) => compareRanks(order(one), order(other)))[0]?.[0] ?? null;
@@ -145,16 +145,16 @@ export function isGradedBy(cell, source) {
 }
 
 /** The lines of one measure. See `make_chart` in results_page/figures.py for what it returns. */
-export function makeChart(book, given) {
+export function makeChart(opened, given) {
   const view = { ...VIEW, ...given };
   const { along, split_by: splitBy, measure } = view;
   const isGraded = !UNGRADED.includes(measure) || along === "harm";
-  const source = findSource(book, view);
+  const source = findSource(opened, view);
   const counts = (cell) => !isGraded || isGradedBy(cell, source);
   const chart = { ask: null, source, series: null, round: null, lines: [] };
-  let cells = keepCells(book, view);
+  let cells = keepCells(opened, view);
   if (along !== "round" && cells.length) {
-    chart.round = findLastRound(book, cells.some(counts) ? cells.filter(counts) : cells);
+    chart.round = findLastRound(opened, cells.some(counts) ? cells.filter(counts) : cells);
     cells = cells.filter((cell) => cell.run.round === chart.round);
   }
   const counted = cells.filter(counts);
@@ -177,7 +177,7 @@ export function makeChart(book, given) {
   for (const [name, line] of lines) {
     const points = [];
     let before = null;
-    const findRoundIndex = ([key]) => book.rounds.get(key).index;
+    const findRoundIndex = ([key]) => opened.rounds.get(key).index;
     const byRound = (one, other) => findRoundIndex(one) - findRoundIndex(other);
     const inOrder = along === "round" ? [...line].sort(byRound) : line;
     for (const [at, some] of inOrder) {
@@ -301,10 +301,10 @@ function writeShare(seen, total, high) {
 }
 
 /** The indexes of the answers that all the filters keep, the worst first: each try, in each series. */
-export function listAnswers(book, given) {
+export function listAnswers(opened, given) {
   const view = { ...VIEW, ...given };
-  const source = findSource(book, view);
-  return keepCells(book, view)
+  const source = findSource(opened, view);
+  return keepCells(opened, view)
     .flatMap(listAnswersOf)
     .filter((answer) => passes(answer, view, source))
     .sort((one, other) => compareRanks(rank(one, source), rank(other, source)))

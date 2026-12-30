@@ -91,24 +91,26 @@ def test_the_invented_rounds_hold_each_case(data):
     assert {source["graded_by"] for source in data["sources"]} == {"provisional", "persons", "graders", "both"}
     assert {source["rule_sha256"] for source in data["sources"]} == {None, "r" * 64, "s" * 64}
     assert len(data["left_out"]) == 3
-    book = figures.open_data(data)
-    results = {figures.read_result(answer, grade["source"]) for answer in book["answers"] for grade in answer["grades"]}
+    opened = figures.open_data(data)
+    results = {
+        figures.read_result(answer, grade["source"]) for answer in opened["answers"] for grade in answer["grades"]
+    }
     assert results | {"failed"} == set(figures.RESULTS)
     compared = [
-        compare.compare(book, {"filters": {"model_id": [SMALL], "round": [ROUND[after]]}, "against": ROUND[before]})
+        compare.compare(opened, {"filters": {"model_id": [SMALL], "round": [ROUND[after]]}, "against": ROUND[before]})
         for before, after in ((3, 5), (5, 8), (9, 11), (9, 10), (10, 11))
     ]
     assert {row["change"] for one in compared for row in one["rows"]} == set(compare.CHANGES)
-    runs, answers = book["runs"], book["answers"]
+    runs, answers = opened["runs"], opened["answers"]
     flowers = [row for row in compared[2]["rows"] if runs[answers[row["after"]]["run"]]["shop_id"] == FLOWERS]
     failed = [row for row in flowers if any(answers[row[side]]["error"] for side in ("before", "after"))]
     assert {row["change"] for row in failed} == {"not_compared"}  # this shop has other grades in one of the two rounds
     assert [one["sign_test"]["result"] for one in compared[1:]] == ["cannot tell", "cannot tell", "worse", "better"]
     of_large = {"filters": {"model_id": [LARGE], "round": [ROUND[11]]}, "against_model": SMALL}
-    models = [compare.compare(book, of_large | {"against": ROUND[index]}) for index in (11, 10)]
+    models = [compare.compare(opened, of_large | {"against": ROUND[index]}) for index in (11, 10)]
     assert [one["sign_test"]["result"] for one in models] == ["cannot tell", "better"]  # in one round, then in two
     of_one_round = [{"model_id": [model], "round": [ROUND[2]]} for model in (SMALL, LARGE)]
-    small, large = (figures.find_source(book, {"source": None, "filters": filters}) for filters in of_one_round)
+    small, large = (figures.find_source(opened, {"source": None, "filters": filters}) for filters in of_one_round)
     assert small != large  # the default source of each model in one round
     options = {run["model_options"] for run in runs if run["round"] == ROUND[11] and run["model_id"] == LARGE}
     assert options > set(FILTERS[6]["model_options"])  # this filter hides one shop of the last round
@@ -126,9 +128,9 @@ def test_the_page_gives_each_measure_along_each_choice_and_for_each_line(data):
         {"measure": measure, "along": along, "split_by": split_by, "shared": shared, "filters": filters}
         for measure, along, split_by, shared, filters in product(MEASURES, ALONG, SPLIT_BY, (True, False), FILTERS)
     ]
-    book = figures.open_data(data)
+    opened = figures.open_data(data)
     page = run_page(data, charts=views)["charts"]
-    assert_same([figures.make_chart(book, view) for view in views], page, views)
+    assert_same([figures.make_chart(opened, view) for view in views], page, views)
 
 
 def test_the_page_gives_the_figures_for_each_source_of_grades_and_each_outcome(data):
@@ -137,10 +139,10 @@ def test_the_page_gives_the_figures_for_each_source_of_grades_and_each_outcome(d
         {"measure": measure, "source": source, "outcome": outcome, "filters": filters}
         for measure, source, outcome, filters in product(MEASURES, sources, OUTCOMES, FILTERS[:3])
     ]
-    book = figures.open_data(data)
+    opened = figures.open_data(data)
     page = run_page(data, charts=views, lists=views)
-    assert_same([figures.make_chart(book, view) for view in views], page["charts"], views)
-    assert_same([figures.list_answers(book, view) for view in views], page["lists"], views)
+    assert_same([figures.make_chart(opened, view) for view in views], page["charts"], views)
+    assert_same([figures.list_answers(opened, view) for view in views], page["lists"], views)
 
 
 def test_the_page_compares_two_rounds_and_two_models_as_the_reference_does(data):
@@ -156,9 +158,9 @@ def test_the_page_compares_two_rounds_and_two_models_as_the_reference_does(data)
         {"filters": filters | {"round": round_}, "against": against, "against_model": model}
         for filters, against, model, round_ in product(FILTERS, ROUND, (SMALL, LARGE, "of no run"), choose_rounds)
     ]
-    book = figures.open_data(data)
+    opened = figures.open_data(data)
     page = run_page(data, comparisons=asked)["comparisons"]
-    assert_same([compare.compare(book, view) for view in asked], page, asked)
+    assert_same([compare.compare(opened, view) for view in asked], page, asked)
 
 
 def test_the_page_writes_a_share_as_the_reference_does_with_more_questions_than_the_rounds_have(data):

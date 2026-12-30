@@ -119,11 +119,11 @@ def test_a_kind_that_nobody_graded_in_the_last_round_does_not_bring_the_grader_o
 
 def test_the_whole_test_is_one_total_whatever_the_filter_and_says_how_many_grades_persons_gave():
     in_doubt = an_answer("Q1", question_kind="in doubt", **final(0, graded_by="persons"))
-    book = a_round(1, in_doubt, *ask([2, 3], **FULL)), a_round(2, an_answer("Q1", **final(2, graded_by="persons")))
+    opened = a_round(1, in_doubt, *ask([2, 3], **FULL)), a_round(2, an_answer("Q1", **final(2, graded_by="persons")))
     first, only = {"round": ["run1"]}, {"question_kind": ["in doubt"]}
-    assert read(draw(*book, filters=first), *SEEN, "persons") == {"INVENTED/small": [(2, 3, 0, 1)]}
-    assert draw(*book, filters=first | only)["source"] == draw(*book, filters=first)["source"]
-    assert draw(*book)["source"] != draw(*book, filters=first)["source"]
+    assert read(draw(*opened, filters=first), *SEEN, "persons") == {"INVENTED/small": [(2, 3, 0, 1)]}
+    assert draw(*opened, filters=first | only)["source"] == draw(*opened, filters=first)["source"]
+    assert draw(*opened)["source"] != draw(*opened, filters=first)["source"]
 
 
 @pytest.mark.parametrize(
@@ -303,6 +303,6 @@ def test_the_answers_come_with_the_worst_first_and_a_filter_on_the_outcome_keeps
         an_answer("Q6", **a_failure()),
         an_answer("Q7", **FULL | {"cut": True}),
     ]
-    book = open_data(make_file(a_round(1, *answers)))
-    assert list_answers(book, {}) == [4, 2, 6, 3, 5, 7, 0, 1]
-    assert list_answers(book, {"outcome": {"result": ["half", "flawed"]}}) == [4, 2, 5, 7]
+    opened = open_data(make_file(a_round(1, *answers)))
+    assert list_answers(opened, {}) == [4, 2, 6, 3, 5, 7, 0, 1]
+    assert list_answers(opened, {"outcome": {"result": ["half", "flawed"]}}) == [4, 2, 5, 7]
