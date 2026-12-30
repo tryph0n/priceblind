@@ -23,7 +23,7 @@ import { findFilter, findMeasure, listChosen, MODEL, ROUND, SHOP } from "./view.
 /**
  * `reason` says why the chart has no line, and what the visitor must choose:
  * - "one model": two models cannot be added in one line.
- * - "fewer lines": the chart has colours for `most_lines` of the limits.
+ * - "fewer lines": the page has marks for `most_lines` of the limits. `openChart` of state/chart.js says it.
  * - "no question": the filters keep none, or the rounds have none in common. Another filter or all the questions give some.
  *
  * `places` are the values along the bottom, in their order, and each line has a point only for those that it was asked at.
@@ -46,7 +46,7 @@ export function makeChart(opened, view) {
   const { lines: asked, ...found } = makeLines(opened, view);
   const { column } = findFilter(data, view.split_by);
   const groups = groupBy(asked, column);
-  const reason = findReason(data, view, asked, groups.size);
+  const reason = findReason(view, groups.size);
   if (reason) return { ...found, asked, reason, places: [], lines: [] };
   const lines = listOf(data, column)
     .filter((key) => groups.has(key))
@@ -65,18 +65,15 @@ function refuseAnswerFilters(data, filters) {
 }
 
 /**
- * Why the chart has no line, or null.
- * @param {Data} data
+ * Why the chart has no line, or null. The ticked models count, also one without an answer in these rounds: the figures of
+ * the other would have no name.
  * @param {View} view
- * @param {QuestionLine[]} asked
  * @param {number} count of the lines of the chart
  * @returns {Chart["reason"]}
  */
-function findReason(data, view, asked, count) {
-  const models = new Set(asked.map(({ model_id }) => model_id));
-  if (view.split_by !== MODEL && models.size > 1) return "one model";
-  if (count === 0) return "no question";
-  return count > data.limits.most_lines ? "fewer lines" : null;
+function findReason({ split_by, filters }, count) {
+  if (split_by !== MODEL && filters[MODEL]?.length !== 1) return "one model";
+  return count === 0 ? "no question" : null;
 }
 
 /**

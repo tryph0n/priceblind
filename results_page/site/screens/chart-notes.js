@@ -1,7 +1,9 @@
 /* What a chart does not show by itself, in sentences: why it has no line, a line has a hole or breaks, an axis is short. */
 
-import { findLabel, findMeasure, findWay } from "../calc/view.js";
+import { findLabel, findMeasure } from "../calc/view.js";
+import { el } from "../parts/dom.js";
 import { joinWords, say } from "../parts/words.js";
+import { leadToFilter } from "./filters.js";
 import { namePlace } from "./rounds.js";
 
 /** @typedef {import("../calc/gaps.js").Reason} Reason */
@@ -12,21 +14,20 @@ import { namePlace } from "./rounds.js";
 
 /**
  * Why there is no chart, and what to choose to have one. When no question can be compared, the sentence under the title
- * says it (basis.js), so it is not among these reasons.
+ * says it (basis.js), so it is not among these reasons. The page does not choose some of the lines for the visitor: it
+ * leads to their filter.
  * @param {Data} data
  * @param {State} state
  * @param {ChartView} chartView
  */
-export function explainNoChart(data, state, { chart, lines }) {
+export function explainNoChart(data, { split_by }, { chart, lines }) {
   const { words, limits } = data;
-  if (chart.reason === "one model") {
-    const split = findWay(data.split_by, state.split_by);
-    return say(words, "explore.one_model", { split });
-  }
-  if (chart.reason === "fewer lines") {
-    return say(words, "explore.fewer_lines", { number: lines.length, most: limits.most_lines });
-  }
-  return say(words, "explore.no_question");
+  if (chart.reason === "one model") return [say(words, "explore.one_model")];
+  if (chart.reason === "no question") return [say(words, "explore.no_question")];
+  const choose = say(words, "explore.choose_fewer", { most: limits.most_lines });
+  const button = el("button", { type: "button", class: "as-link" }, choose);
+  button.addEventListener("click", () => leadToFilter(split_by));
+  return [say(words, `explore.many_${split_by}`, { number: lines.length }), " ", button];
 }
 
 /**

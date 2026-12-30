@@ -33,11 +33,15 @@ import { dropAnswerFilters, makeView } from "./view.js";
  */
 export function openChart(opened, state) {
   const { data } = opened;
-  const made = makeView(data, state);
-  const view = { ...made, filters: dropAnswerFilters(data, made.filters) };
-  const chart = makeChart(opened, view);
+  const whole = makeView(data, state);
+  const view = { ...whole, filters: dropAnswerFilters(data, whole.filters) };
+  const made = makeChart(opened, view);
   const kept = { models: state.models, filters: view.filters };
   const [lines, asked] = [state.split_by, state.along].map((key) => listShown(data, kept, key));
+  // A line without a point has its mark too, so it counts: another set of questions gives no fewer lines.
+  const isTooMany = made.reason !== "one model" && lines.length > data.limits.most_lines;
+  /** @type {import("../calc/points.js").Chart} */
+  const chart = isTooMany ? { ...made, reason: "fewer lines", places: [], lines: [] } : made;
   // The kinds are in the order of the chart, the weakest first. A round without a point keeps its place among the others.
   const others = asked.filter((at) => !chart.places.includes(at));
   const places = view.along === ROUND ? asked : [...chart.places, ...others];

@@ -76,11 +76,11 @@ export function describeBasis(opened, state, chart) {
   const isGraded = isList || findMeasure(data, view.measure).needs_grade; // a list shows each grade
   const graders = isGraded ? nameGraders(opened, { ...basis, lines }) : null;
 
-  const isNoneCompared = !basis.hasCountable && other.hasCountable; // the other set can still have too many lines
-  const hasOther = isNoneCompared || (!isSame && other.hasCountable && other.lines.length > 0);
+  const isNoneCompared = !basis.hasCountable && other.hasCountable;
+  const hasOther = !isSame && other.hasCountable && other.lines.length > 0;
   const link = hasOther ? nameOtherSet(words, other.lines, { isAll: !view.all_questions, present: lines }) : null;
   if (hasOther && (lines.length === 0 || isNoneCompared)) {
-    const why = say(words, `basis.${findReason(basis, isList, isAll)}`);
+    const why = say(words, `basis.${findReason(basis, isList)}`);
     return { questions: why, other: link, rest: null, graders: isNoneCompared ? null : graders, isNoneCompared };
   }
   if (lines.length === 0) return { questions: null, other: null, rest: null, graders, isNoneCompared };
@@ -108,10 +108,8 @@ function isSameSet(lines, others) {
  * The words for a set without a figure, when the other set has some.
  * @param {Basis} basis
  * @param {boolean} isList
- * @param {boolean} isAll the chart then has too many lines, and says it itself
  */
-function findReason({ hasCountable }, isList, isAll) {
-  if (isAll) return "all_any";
+function findReason({ hasCountable }, isList) {
   if (hasCountable) return "none_with_figure";
   return isList ? "none_compared_list" : "none_compared";
 }

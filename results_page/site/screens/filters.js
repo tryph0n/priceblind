@@ -3,7 +3,7 @@
  */
 
 import { countQuestions, countValues } from "../calc/list.js";
-import { afterDrawing, el } from "../parts/dom.js";
+import { afterDrawing, byId, el } from "../parts/dom.js";
 import { nameQuestions } from "../parts/question-set.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
@@ -35,6 +35,7 @@ export function buildFilters(opened, tab, { choose, announce }) {
     news = said; // told with the number of questions, which comes after the drawing
   };
   const groups = data.filters.filter(({ tabs }) => tabs.includes(tab)).map((filter) => buildFilter(data, filter, pick));
+  for (const { key, node } of groups) node.id = nameNode(key);
   const { nodes, more, showChosen, showTotal, clear } = buildPanel(data, groups);
   clear.addEventListener("click", () => {
     choose(opening, () => say(words, "choices.cleared"));
@@ -63,6 +64,25 @@ export function buildFilters(opened, tab, { choose, announce }) {
     });
   };
   return { nodes: [nodes.part], update };
+}
+
+/**
+ * Leads a visitor from a sentence of the page to a filter: opens the panel of a phone, and gives the focus to the first
+ * value that has a question.
+ * @param {string} key of the filter
+ */
+export function leadToFilter(key) {
+  const node = byId(nameNode(key));
+  if (!node.checkVisibility()) node.closest(".optional")?.querySelector("button")?.click();
+  /** @type {HTMLInputElement | null} */ (node.querySelector("input:enabled"))?.focus();
+}
+
+/**
+ * The id of a filter in the page, which shows the filters of one tab at a time.
+ * @param {string} key
+ */
+function nameNode(key) {
+  return `filter-${key}`;
 }
 
 /**

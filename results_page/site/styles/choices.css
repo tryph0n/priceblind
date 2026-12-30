@@ -58,7 +58,8 @@
   padding: 0 var(--end) 0 var(--edge);
 }
 
-.column button {
+.column button,
+.aside .as-link {
   padding: 0;
   color: inherit;
   background: none;
@@ -67,7 +68,8 @@
   text-align: inherit;
   cursor: pointer;
 }
-.column .as-link {
+.column .as-link,
+.aside .as-link {
   flex: none;
   color: var(--link);
   text-decoration: underline;

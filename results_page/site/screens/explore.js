@@ -36,7 +36,8 @@ let redraw;
 
 /**
  * The ticked models: what is measured and what it stands on, the chart or its numbers, the box of one point, then every
- * measure. When no question can be compared, no line has a point, and the head says it.
+ * measure. When no question can be compared, no line has a point, and the head says it. When the lines cannot be drawn,
+ * no figure stands on anything, so a sentence says what to choose and takes the place of all the rest.
  * @param {Opened} opened
  * @param {State} state
  * @param {Show} show
@@ -47,16 +48,17 @@ export function draw(opened, state, show) {
   const measure = findMeasure(data, state.measure);
   const chartView = openChart(opened, state);
   const { each, title } = nameChart(data, state);
-  const described = describeBasis(opened, state, chartView.chart);
-  const basis = drawBasis(data, state, described);
   const unit = say(words, `explore.${measure.better}`, { unit: measure.unit });
   const way = el("span", { class: "is-whole" }, drawWays(data, state, show), ",");
   const heading = el("h1", {}, drawMeasures(data, state, show), " ", way, ` ${each}`);
-  const under = el("p", { class: "basis" }, [unit, ...(basis.length > 0 ? [" "] : [])].join(""), ...basis);
+  const { reason } = chartView.chart;
+  const why = reason && el("p", { class: "aside" }, ...explainNoChart(data, state, chartView));
+  if (why && reason !== "no question") return [heading, el("p", { class: "basis" }, unit), why];
+  const described = describeBasis(opened, state, chartView.chart);
+  const basis = drawBasis(data, state, described);
+  const under = el("p", { class: "basis" }, unit, ...(basis.length > 0 ? [" "] : []), ...basis);
   if (described.isNoneCompared) return [heading, under];
-  if (chartView.chart.reason) {
-    return [heading, under, el("p", { class: "aside" }, explainNoChart(data, state, chartView))];
-  }
+  if (why) return [heading, under, why];
   const changes = listChanges(opened, chartView.view.filters);
   const drawView = () => {
     if (state.numbers) return [drawNumbers(data, state, chartView, changes, title)];

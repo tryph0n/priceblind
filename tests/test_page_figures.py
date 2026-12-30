@@ -223,28 +223,14 @@ def test_the_line_of_a_shop_that_came_later_has_the_common_questions_of_its_own_
         return a_round(day, *ask(numbers, **FULL), run_id=f"flowers{day}", shop_id="INVENTED_flower_shop")
 
     tools = [a_round(day, *ask(numbers, **FULL)) for day, numbers in ((1, [1, 2]), (2, [2, 3]), (3, [2, 3, 4]))]
-    chart = draw(*tools, flowers(2, [7, 8, 9]), flowers(3, [8, 9]), split_by="shop")
+    chart = draw(*tools, flowers(2, [7, 8, 9]), flowers(3, [8, 9]), split_by="shop", filters={"model": [SMALL]})
     assert read(chart, "total") == {"INVENTED_tool_shop": [(1,), (1,), (1,)], "INVENTED_flower_shop": [(2,), (2,)]}
 
 
-def test_a_point_adds_the_shops_and_never_two_models():
+def test_a_point_adds_the_shops():
     flowers = a_round(1, an_answer(**FULL), run_id="flowers", shop_id="INVENTED_flower_shop")
     rounds = a_round(1, *ask([1, 2], **FULL)), flowers
     assert read(draw(*rounds), "total") == {SMALL: [(3,)]}
-    chart = draw(*rounds, ONE_SERIES, split_by="shop")
-    assert (chart["reason"], chart["lines"]) == ("one model", [])
-
-
-@pytest.mark.parametrize(
-    ("kinds", "reason"),
-    [
-        (["price", "need", "budget", "safety"], None),
-        (["price", "need", "budget", "safety", "comparison"], "fewer lines"),
-    ],
-)
-def test_a_fifth_line_asks_for_fewer(kinds, reason):
-    answers = [an_answer(f"Q{number}", question_kind=kind, **FULL) for number, kind in enumerate(kinds)]
-    assert draw(a_round(1, *answers), split_by="kind")["reason"] == reason
 
 
 def test_a_chart_along_the_kinds_shows_the_last_graded_round_with_the_weakest_kind_first():

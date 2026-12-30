@@ -9,8 +9,10 @@ WORDS = {
     "higher": "{unit}, higher is better.",
     "lower": "{unit}, lower is better.",
     # Why there is no chart at all.
-    "one_model": "One line for each {split} needs one model alone. Untick the others.",
-    "fewer_lines": "That is {number} lines, and a chart shows {most} at most. Keep fewer of them with the filters.",
+    "one_model": "Choose one model: two models cannot be added in one line.",
+    "many_shop": "{number} shops.",
+    "many_kind": "{number} kinds of question.",
+    "choose_fewer": "Choose {most} at most",
     "no_question": "The filters keep no question. Take one away to see a chart.",
     # What a chart says, for a person who does not see it.
     "line": "{name}: {figure} in {place}",

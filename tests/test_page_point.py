@@ -50,6 +50,25 @@ def list_notes(*rounds, top=None, **choices):
     return run_page([call("screens/chart-notes.js", "listNotes", data, *open_chart(data, **choices), top)])[0]
 
 
+@pytest.mark.parametrize(
+    ("models", "reason"),
+    [pytest.param([SMALL], None, id="one"), pytest.param([SMALL, LARGE], "one model", id="two, and one has no answer")],
+)
+def test_a_line_for_each_shop_is_of_one_ticked_model(models, reason):
+    rounds = a_round(1, *ask(range(6), **FULL)), ask_large(2, range(6), **FULL)
+    _, chart = open_chart(make_file(*rounds), models=models, split_by="shop", filters={"round": ["run1"]})
+    assert chart["chart"]["reason"] == reason
+
+
+@pytest.mark.parametrize(("kinds", "reason"), [(4, None), (5, "fewer lines")])
+def test_a_fifth_line_asks_for_fewer_also_when_none_of_its_questions_can_be_compared(kinds, reason):
+    names = ["price", "need", "budget", "safety", "comparison"][: kinds - 1]
+    common = [an_answer(kind, question_kind=kind, **FULL) for kind in names]
+    rounds = [a_round(day, *common, an_answer(f"Q{day}", question_kind="arithmetic", **FULL)) for day in (1, 2)]
+    _, chart = open_chart(make_file(*rounds), split_by="kind")
+    assert (len(chart["lines"]), chart["chart"]["reason"]) == (kinds, reason)
+
+
 def test_the_box_shows_the_last_point_drawn_of_the_model_ticked_last():
     data = make_file(
         a_round(1, *ask(range(6), **FULL)),
