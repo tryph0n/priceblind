@@ -74,25 +74,23 @@ export function nameOtherSet(words, totals, { kind, rounds }) {
  * What the questions without a figure lack: "The other 3 have no grade for this yet." null: there is none.
  * @param {Words} words
  * @param {(Totals[number] & { left: number, isElsewhere: boolean })[]} lines
- * @param {{ isList: boolean, isGraded: boolean }} view a list counts these questions too, and a chart does not
+ * @param {{ isGraded: boolean }} measure does it need grades?
  */
-export function describeRest(words, lines, { isList, isGraded }) {
+export function describeRest(words, lines, { isGraded }) {
   const left = lines.reduce((sum, one) => sum + one.left, 0);
   if (left === 0) return null;
   const isElsewhere = lines.some((one) => one.isElsewhere);
-  const lack = isList ? "no_grade_in_list" : isGraded ? "no_grade" : "no_figure";
+  const lack = isGraded ? "no_grade" : "no_figure";
   const what = isGraded && isElsewhere ? `${lack}_there` : lack;
-  return say(words, "basis.rest", { who: nameRest(words, lines, left, isList), what: say(words, `basis.${what}`) });
+  return say(words, "basis.rest", { who: nameRest(words, lines, left), what: say(words, `basis.${what}`) });
 }
 
 /**
  * @param {Words} words
  * @param {(Totals[number] & { left: number })[]} lines
  * @param {number} sum of what is left of the lines
- * @param {boolean} isList
  */
-function nameRest(words, lines, sum, isList) {
-  if (isList) return sum === 1 ? say(words, "basis.one_of_them") : say(words, "basis.some_of_them", { left: sum });
+function nameRest(words, lines, sum) {
   const [{ left }] = lines;
   if (sum === 1 || (left === 1 && areEqual(lines))) return say(words, "basis.other_one");
   return areEqual(lines) ? say(words, "basis.other_some", { left }) : say(words, "basis.others");

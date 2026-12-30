@@ -69,7 +69,7 @@ export function describeBasis(opened, state) {
   const basis = count(opened, view);
   const isGraded = isList || findMeasure(data, view.measure).needs_grade; // a list shows each grade
   const graders = isGraded ? nameGraders(opened, basis) : null;
-  const { lines, isUngraded, hasCountable } = basis;
+  const { lines, hasCountable } = basis;
   const otherView = { ...view, all_questions: !view.all_questions };
   const { lines: others } = count(opened, otherView);
   const rounds = findGivingRounds(opened, view, basis.source);
@@ -83,7 +83,7 @@ export function describeBasis(opened, state) {
   return {
     questions: describeQuestions(words, lines, { kind: findKind(view, lines, rounds), rounds }),
     other,
-    rest: isUngraded ? null : describeRest(words, lines, { isList, isGraded }),
+    rest: describeRest(words, lines, { isGraded }),
     graders,
   };
 }

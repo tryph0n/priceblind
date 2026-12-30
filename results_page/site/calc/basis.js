@@ -15,7 +15,7 @@ import { findFilter, findLabel, findMeasure, MODEL, ROUND, SOURCE } from "./view
  * @property {string} name
  * @property {number} total those that its sentence counts: with a figure for a chart, all of them for a list
  * @property {number} asked
- * @property {number} left those without a figure, or without a grade in a list
+ * @property {number} left those without a figure. None in a list, which says itself what its result does not count
  * @property {number} own those of the shops that the source did not grade: they keep their own questions, and not only
  *   the common ones
  * @property {boolean} isElsewhere did another source grade one of those that are `left`?
@@ -50,15 +50,14 @@ export function countList(opened, view) {
   const { lines, source } = makeLines(opened, view);
   if (lines.length === 0) return { source, lines: [], isUngraded: false, hasCountable: false };
   const total = lines.length;
-  const unread = lines.filter(({ result }) => result === null);
   const line = {
     name: MODEL,
-    ...{ total, asked: total, left: unread.length, all: total },
+    ...{ total, asked: total, left: 0, all: total },
     persons: lines.filter((one) => one.is_first_by_person).length,
     own: countOwn(findMeasure(opened.data, view.measure), lines),
-    isElsewhere: hasOtherGrades(opened, unread, source),
+    isElsewhere: false,
   };
-  return { source, lines: [line], isUngraded: unread.length === total, hasCountable: true };
+  return { source, lines: [line], isUngraded: lines.every(({ result }) => result === null), hasCountable: true };
 }
 
 /**

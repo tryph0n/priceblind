@@ -194,12 +194,12 @@ NO_PERSON = "Persons, rule ppppppp graded none of these answers."
             {"tab": "answers", "model": SMALL, "round": GAPS["rounds"][1]["key"]},
             "On the 5 questions that every round asked in the same words",
             "use all 6",
-            "2 of them have no grade yet.",
-            id="a list, which shows them too",
+            None,
+            id="a list, whose result says itself what is not counted",
         ),
     ],
 )
-def test_the_questions_without_a_figure_are_counted_apart(choice, questions, other, rest):
+def test_the_questions_without_a_figure_are_counted_apart_under_a_chart_only(choice, questions, other, rest):
     [said] = describe(choice, data=GAPS)
     assert said[:3] == (questions, other, rest)
 
