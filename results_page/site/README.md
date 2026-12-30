@@ -5,6 +5,7 @@ colorFrom: blue
 colorTo: blue
 sdk: static
 app_file: index.html
+header: mini
 license: mit
 datasets:
   - sam-bot/priceblind-runs
