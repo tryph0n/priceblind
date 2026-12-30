@@ -15,7 +15,7 @@ WORDS = {
     "not_asked": "This model was not asked in the round of this link.",
     "other_rounds": "The round of this link is not one of the rounds that it chose for the questions. "
     "That choice is left out.",
-    "series": "This link counts more series than the data have.",
+    "series": "The number of series of this link does not go with its model and its round.",
     "value": "This link names a value that is not in the data, for the filter {filter}.",
     "one_value": "The filter {filter} takes one value at a time. Here is the first one.",
     "point": "This link names a point that is not on the chart.",

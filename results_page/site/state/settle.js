@@ -34,12 +34,15 @@ export function settle(data, wanted) {
   const filters = settleFilters(data, { ...wanted, tab }, tell);
   // The rounds that gave the set of questions say nothing of a round that is not one of them.
   if (reading.round !== null && filters[ROUND] && !filters[ROUND].includes(reading.round)) {
-    tell("other_rounds");
+    if (wanted.round === null || wanted.round === reading.round) tell("other_rounds");
     delete filters[ROUND];
   }
   const chart = settleChart(data, { ...wanted, filters }, tell);
   const { model, round, series, against, answer } = wanted;
   if (!isReading && [model, round, series, against, answer].some((one) => one !== null)) tell("choice");
+  // After another fault, the lines are no longer those of the link: its marks go with them, and one sentence is enough.
+  const isLost = (/** @type {string} */ line) => !Object.hasOwn(chart.marks, line);
+  if (problems.length === 0 && Object.keys(wanted.marks).some(isLost)) tell("choice");
   const { numbers, all_questions } = wanted;
   return { state: { tab, numbers, all_questions, filters, ...chart, ...reading }, problems };
 }
@@ -118,8 +121,6 @@ function settleChart(data, wanted, tell) {
   const models = ticked.slice(0, most);
 
   const lines = listShown(data, { models, filters }, split_by);
-  // The mark of a model that is left out goes with it, and the model has its sentence.
-  if (Object.keys(marks).some((line) => !lines.includes(line) && !wanted.models.includes(line))) tell("choice");
   const isDrawn = point && lines.includes(point.line) && listShown(data, { models, filters }, along).includes(point.at);
   if (point && !isDrawn) tell("point");
   return { measure, along, split_by, models, marks: giveMarks(marks, lines, most), point: isDrawn ? point : null };

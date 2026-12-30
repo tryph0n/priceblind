@@ -80,7 +80,7 @@ export function openAnswers(data, state, { round = null, series = null, filters 
     tab: "answers",
     model,
     round: ofRound,
-    series,
+    series: model && ofRound ? series : null,
     filters: { ...state.filters, ...filters, ...ofPoint },
   });
 }

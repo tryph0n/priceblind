@@ -162,6 +162,20 @@ FOUR = [LARGE, *OTHERS]
         ),
         pytest.param(link("explore", SMALL_TICKED, *OF_SMALL), "choice", {}, CHART, id="choice of Answers in Explore"),
         pytest.param(
+            link("explore", SMALL_TICKED, ("split_by", "x"), ("mark.0", TOOLS)),
+            "way",
+            {},
+            CHART,
+            id="mark of a link whose way is lost",
+        ),
+        pytest.param(
+            link("answers", SMALL_TICKED, ("model", LARGE), ("round", ROUND[1]), ("filter.round", ROUND[1])),
+            "not_asked",
+            {},
+            READING | {"model": LARGE},
+            id="round replaced",
+        ),
+        pytest.param(
             link("answers", SMALL_TICKED, ("model", SMALL), ("round", "x")),
             "round",
             {},
@@ -282,8 +296,9 @@ def test_a_point_opens_the_answers_of_its_model_its_round_and_its_filter(chart, 
     [pytest.param([SMALL], SMALL, id="one model"), pytest.param([SMALL, LARGE], None, id="two models")],
 )
 def test_without_a_point_the_answers_ask_for_the_round(models, model):
-    seen = open_answers(change(OPENING, models=models))
+    seen = open_answers(change(OPENING, models=models), series=1)
     assert (seen["model"], seen["round"]) == (model, None)
+    assert seen["series"] is None
 
 
 def test_the_answers_keep_the_rounds_that_gave_the_questions_also_after_the_address():
