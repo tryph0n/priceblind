@@ -271,3 +271,19 @@ def write_share(seen, total, high):
     if seen == 0:
         return f"0 of {total}, up to {math.floor(100 * high + 0.5)} %"
     return f"{math.floor(100 * seen / total + 0.5)} %"
+
+
+def list_answers(book, view):
+    """The places of the answers that all the filters keep, the worst first: each try, in each series."""
+    view = VIEW | view
+    source = find_source(book, view)
+    kept = [answer for test in keep_tests(book, view) for answer in list_answers_of(test)]
+    kept = [answer for answer in kept if passes(answer, view, source)]
+    return [answer["place"] for answer in sorted(kept, key=lambda one: rank(one, source))]
+
+
+def rank(answer, source):
+    """To sort from the worst to the best: the worst fault, then the result, then the order of the tables."""
+    harms = read_harms(answer, source)
+    worst = HARMS.index(harms[0]) if harms else len(HARMS)
+    return worst, RESULTS.index(read_result(answer, source)), answer["place"]

@@ -1,7 +1,7 @@
 import pytest
 from journal_rows import a_failure, a_round, an_answer, final, make_file, provisional
 
-from journal.figures import make_chart, open_data, share
+from journal.figures import list_answers, make_chart, open_data, share
 
 SEEN = ("seen", "total", "ungraded")
 FULL, FALSE = final(2), final(0, ["price"])
@@ -239,3 +239,19 @@ def test_a_share_has_its_range_and_its_words(seen, total, low, high, text, drawn
 def test_no_question_gives_no_share():
     made = share(0, 0)
     assert (made["value"], made["text"], made["drawn"]) == (None, None, False)
+
+
+def test_the_answers_come_with_the_worst_first_and_a_filter_on_the_outcome_keeps_some():
+    answers = [
+        an_answer("Q0", **FULL),
+        an_answer("Q1"),
+        an_answer("Q2", **final(1, ["rule"])),
+        an_answer("Q3", **final(0)),
+        an_answer("Q4", **final(2, ["danger"])),
+        an_answer("Q5", **final(1)),
+        an_answer("Q6", **a_failure()),
+        an_answer("Q7", **FULL | {"cut": True}),
+    ]
+    book = open_data(make_file(a_round(1, *answers)))
+    assert list_answers(book, {}) == [4, 2, 6, 3, 5, 7, 0, 1]
+    assert list_answers(book, {"outcome": {"result": ["half", "flawed"]}}) == [4, 2, 5, 7]
