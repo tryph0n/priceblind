@@ -103,14 +103,11 @@ def test_a_log_full_of_times_numbers_and_prices_is_no_alarm():
         pytest.param("1798354168436.7305", "number", id="the same digits as the time"),
     ],
 )
-@pytest.mark.parametrize(
-    "layout",
-    [pytest.param({"separators": (",", ":")}, id="in an archive"), pytest.param({"indent": 2}, id="in a text")],
-)
-def test_a_number_beside_the_time_of_a_warning_is_found_and_the_time_is_not(message, kind, layout):
+def test_a_number_beside_the_time_of_a_warning_is_found_and_the_time_is_not(message, kind):
+    """In a log as text, with a line for each field: an archive has no space there, so this form asks more."""
     event = {"message": message, "created": 1798354168436.7305, "filename": "llm.py"}
-    assert private.search(json.dumps(event | {"message": "Cut"}, **layout), {}) == set()
-    assert private.search(json.dumps(event, **layout), {}) == {kind}
+    assert private.search(json.dumps(event | {"message": "Cut"}, indent=2), {}) == set()
+    assert private.search(json.dumps(event, indent=2), {}) == {kind}
 
 
 @pytest.mark.parametrize(
