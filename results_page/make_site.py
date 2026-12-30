@@ -68,6 +68,8 @@ def see(tables_folder, port):
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
+    """A handler that serves a folder and writes nothing to the terminal."""
+
     def log_message(self, *_):
         """No line for each request."""
 
