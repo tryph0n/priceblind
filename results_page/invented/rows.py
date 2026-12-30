@@ -118,4 +118,4 @@ def a_round(day, *answers, **changes):
 def make_file(*rounds):
     """The data file of these runs, read again from its JSON as the page does."""
     runs, answers = [run for run, _ in rounds], [answer for _, some in rounds for answer in some]
-    return json.loads(write_json(make_data(runs, answers, None)))
+    return json.loads(write_json(make_data(runs, answers, None, grades=0)))

@@ -73,7 +73,7 @@ def test_the_two_codes_print_the_last_six_runs_with_the_provisional_grades_when_
 
 def test_the_code_reads_the_files_of_the_commit_that_the_page_shows():
     commit = "0123456789" * 4
-    example = make_data([a_run()], [an_answer()], commit)["example"]
+    example = make_data([a_run()], [an_answer()], commit, grades=0)["example"]
     files = f"hf://datasets/sam-bot/priceblind-runs@{commit}/tables"
     assert f'files = "{files}"' in example["python"]
     assert f"'{files}/runs.parquet'" in example["sql"] and f"'{files}/answers.parquet'" in example["sql"]

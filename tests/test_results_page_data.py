@@ -97,7 +97,7 @@ def test_tables_older_than_the_page_stop_with_the_missing_columns(tmp_path):
     ],
 )
 def test_a_grade_says_if_the_answer_is_right_as_the_project_does(changes, right):
-    made = data.make_data([a_run()], [an_answer(**changes)], None)
+    made = data.make_data([a_run()], [an_answer(**changes)], None, grades=0)
     assert [grade["right"] for grade in made["answers"]["grades"][0]] == [right]
 
 
@@ -112,12 +112,12 @@ def test_a_question_is_the_same_while_its_shop_its_words_and_its_key_stay():
         an_answer("Q1", "run2", **same | {"question_key": "Another key"}),
         an_answer("Q1", "run3", **same),
     ]
-    made = data.make_data(runs, answers, None)
+    made = data.make_data(runs, answers, None, grades=0)
     assert made["answers"]["question_index"] == [0, 1, 0, 2, 3]
 
 
 def of_one_answer(**changes):
-    made = data.make_data([a_run()], [an_answer(**changes)], None)
+    made = data.make_data([a_run()], [an_answer(**changes)], None, grades=0)
     return {name: column[0] for name, column in made["answers"].items()}
 
 
@@ -156,14 +156,14 @@ def test_a_question_has_the_language_of_its_shop_unless_it_is_in_the_list_and_th
     runs = [a_run(shop_id="bike_shop", shop_language="fr"), a_run("run2", 1, shop_id="bike_shop", shop_language="fr")]
     same = {"question": "how much is it?", "question_key": "The same key"}
     answers = [an_answer("B1"), an_answer("B2", **same), an_answer("B99", "run2", **same)]
-    made = data.make_data(runs, answers, None)
+    made = data.make_data(runs, answers, None, grades=0)
     assert [one["language"] for one in made["questions"]] == ["fr", "en"]
     assert made["answers"]["question_index"] == [0, 1, 1]
 
 
 def test_a_question_of_another_shop_in_the_same_words_has_the_language_of_that_shop():
     runs = [a_run(shop_language="fr"), a_run("run2", 1, shop_id="INVENTED_flower_shop", shop_language="en")]
-    made = data.make_data(runs, [an_answer("B2"), an_answer("B2", "run2")], None)
+    made = data.make_data(runs, [an_answer("B2"), an_answer("B2", "run2")], None, grades=0)
     assert [one["language"] for one in made["questions"]] == ["fr", "en"]
 
 
@@ -185,7 +185,7 @@ def test_the_changes_of_a_model_use_the_sources_of_the_file():
     same = {"program_sha256": "0" * 64, "questions_sha256": "e" * 64}
     rounds = [a_round(0, an_answer(**final(2, rule="r"))), a_round(1, an_answer(**final(2, rule="s")), **same)]
     made = json.loads(
-        data.write_json(data.make_data([r for r, _ in rounds], [a for _, some in rounds for a in some], None))
+        data.write_json(data.make_data([r for r, _ in rounds], [a for _, some in rounds for a in some], None, grades=0))
     )
     assert [(one["round"], one["since"], one["changed"]) for one in made["changes"]] == [
         (0, None, []),

@@ -65,7 +65,7 @@ class Site:
         )
         second = an_answer("Q2", cost_usd=1.5e-05)
         run, answers = a_round(10, first | final(2), second | provisional(1, ["price"]))
-        data = make_data([run, a_run("stopped", finished=False)], answers, "c" * 40)
+        data = make_data([run, a_run("stopped", finished=False)], answers, "c" * 40, grades=0)
         self.put("data.json", write_json(data | changes))
 
     def change_log(self, change):

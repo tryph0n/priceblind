@@ -16,7 +16,7 @@ def open_data(serve, visit):
     """Open the tab Data of a site with these rows. By default, one run with one question."""
 
     def open_tab(runs=None, answers=None, commit=None):
-        data = make_data(runs or [a_run()], answers or [an_answer()], commit)
+        data = make_data(runs or [a_run()], answers or [an_answer()], commit, grades=0)
         visitor = visit(serve(data))
         visitor.open("#data")
         return visitor.page, data

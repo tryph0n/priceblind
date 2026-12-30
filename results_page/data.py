@@ -38,7 +38,7 @@ def read_data(folder, commit):
     return make_data(*tables.load(folder), commit, grades=tables.count_grades(folder))
 
 
-def make_data(runs, answers, commit, is_invented=False, grades=0):
+def make_data(runs, answers, commit, *, grades, is_invented=False):
     """The whole data file. Each field is in FIELDS of fields.py.
 
     runs, answers: rows of the tables, from `load` of tables.py. is_invented: true only for the rounds that `see` makes
