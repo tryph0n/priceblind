@@ -1,8 +1,9 @@
-"""The commands of the page: see it, build it for the server, and send it there.
+"""The commands of the page: see it, build it, send it, write the forms of its charts, and check its code.
 
 uv run --group page python -m results_page see
 uv run --group page python -m results_page build --tables T --logs L --commit HASH --out OUT
 uv run --env-file FILE --group page python -m results_page send --site OUT --logs L --public
+uv run --group page python -m results_page charts
 uv run --group page python -m results_page check
 """
 
@@ -10,7 +11,7 @@ import argparse
 import re
 
 from benchmarks.stop import Stop, whole_path
-from results_page import check_code, make_site, send_site
+from results_page import charts, check_code, make_site, send_site
 
 LOCAL = "local"
 
@@ -32,6 +33,8 @@ def main():
     try:
         if given.command == "see":
             make_site.see(given.tables, given.port)
+        elif given.command == "charts":
+            charts.write_charts(charts.COMMITTED)
         else:
             make_site.build(given.tables, given.logs, given.commit, given.out)
     except Stop as problem:
@@ -57,6 +60,7 @@ def read_command():
     send.add_argument(
         "--public", action="store_true", help="send it: everybody can read it, for ever. Without it, say what changes"
     )
+    commands.add_parser("charts", help="write the forms of charts.py in site/charts/, to commit them")
     check = commands.add_parser(
         "check", help="run everything that the CI checks for the page: its code, weights, tests"
     )

@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce    # v7.2.0
         with:
           node-version: "26"
-      - run: uv sync --locked --group bench
+      - run: uv sync --locked --group page
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run mypy
@@ -38,7 +38,7 @@ jobs:
         with:
           node-version: "26"
       # This ignores uv.lock: the indirect packages are the newest of the day, so one of them can fail this job.
-      - run: uv run --group bench --resolution lowest-direct pytest
+      - run: uv run --group page --resolution lowest-direct pytest
   page:
     # The code of the page and its tests: what `python -m results_page check` runs. One version of Python is enough,
     # because the page does not depend on it.
