@@ -49,11 +49,12 @@
     outline-offset: 2px;
   }
 
-  /* Until the chart is there, its place is as high as a small one, so that the box under it does not jump far. */
-  .lines {
+  /* The chart, or a table in its place. */
+  :is(.lines, .kinds, .numbers) {
     max-width: 68rem;
     margin: 1.25rem 0 0.75rem;
   }
+  /* Until the chart is there, its place is as high as a small one, so that the box under it does not jump far. */
   .lines:has(> .loading) {
     min-height: 20rem;
   }

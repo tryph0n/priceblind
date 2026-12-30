@@ -23,7 +23,7 @@ import { say } from "../parts/words.js";
 /** @type {Record<Tab, { code: () => Promise<Content>, styles: string[] }>} */
 const LATER = {
   // biome-ignore format: weights.py needs the whole entry on one line
-  explore: { code: () => import("./explore.js"), styles: ["../styles/signs.css", "../styles/explore.css", "../styles/measures.css", "../styles/kinds.css", "../styles/numbers.css"] },
+  explore: { code: () => import("./explore.js"), styles: ["../styles/signs.css", "../styles/explore.css", "../styles/figure-table.css", "../styles/measures.css", "../styles/kinds.css", "../styles/numbers.css"] },
   // biome-ignore format: weights.py needs the whole entry on one line
   answers: { code: () => import("./answers.js"), styles: ["../styles/signs.css", "../styles/answers.css", "../styles/answer.css"] },
   data: { code: () => import("./dataset.js"), styles: ["../styles/dataset.css"] },

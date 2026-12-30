@@ -1,7 +1,6 @@
 /* The table of every measure, under the chart. It is ruled as a table of figures is. */
 
 .measures {
-  container-type: inline-size;
   margin-top: 2.25rem;
 
   h2 {
@@ -11,36 +10,16 @@
 
   /* Four columns for the lines, also when there are fewer: a model that comes does not move the others. */
   table {
-    display: grid;
     grid-template-columns: minmax(9rem, 14.5rem) repeat(4, minmax(0, 11.5rem));
-    line-height: 1.35;
-  }
-  :is(thead, tbody, tr) {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
   }
   :is(th, td) {
     padding: 0.55rem 0 0.55rem 1.25rem;
-    border-bottom: 1px solid var(--rule);
     text-align: right;
-  }
-  thead th {
-    align-content: end;
-    border-bottom: 2px solid var(--text);
-    font-weight: 600;
   }
   th:first-child {
     padding-left: 1rem;
     font-weight: 400;
     text-align: left;
-  }
-  thead svg {
-    margin-right: 0.4rem;
-    vertical-align: -0.1em;
-  }
-  .of-line {
-    overflow-wrap: anywhere;
   }
   .of-rounds {
     display: block;
@@ -79,22 +58,8 @@
     text-decoration-line: underline;
   }
 
-  /* A narrow page: the names first, then each measure as a block, with the mark of each line before its figures. */
+  /* A narrow page: the mark of each line before its figures. */
   @container (max-width: 47.99rem) {
-    table,
-    :is(thead, tbody, tr) {
-      display: block;
-    }
-    thead {
-      padding-bottom: 0.75rem;
-      border-bottom: 2px solid var(--text);
-    }
-    thead th {
-      display: block;
-      padding: 0 0 0.15rem;
-      border: 0;
-      text-align: left;
-    }
     .of-rounds {
       display: inline;
     }
@@ -102,8 +67,7 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.35rem 0.75rem;
-      padding: 0.7rem 0 0.7rem 0.9rem;
-      border-bottom: 1px solid var(--rule);
+      padding-left: 0.9rem;
     }
     tbody tr:has([aria-current]) {
       box-shadow: inset 5px 0 var(--text);
@@ -113,9 +77,6 @@
       padding: 0;
       border: 0;
       box-shadow: none;
-    }
-    thead th:first-child {
-      display: none;
     }
     td {
       display: grid;

@@ -35,25 +35,15 @@
 }
 
 .numbers {
-  container-type: inline-size;
-  max-width: 68rem;
-  margin: 1.25rem 0 0.75rem;
-
   table {
     width: 100%;
     border-collapse: collapse;
-    line-height: 1.35;
   }
   :is(th, td) {
     padding: 0.5rem 1rem 0.5rem 0;
-    border-bottom: 1px solid var(--rule);
-    font-weight: 400;
-    text-align: left;
     vertical-align: baseline;
   }
   thead th {
-    border-bottom: 2px solid var(--text);
-    font-weight: 600;
     vertical-align: bottom;
   }
   tbody {
@@ -61,9 +51,6 @@
   }
   .of-place::first-letter {
     text-transform: uppercase;
-  }
-  .quiet {
-    color: var(--quiet);
   }
   .of-place .quiet {
     display: block;
@@ -73,29 +60,10 @@
     text-align: right;
     white-space: nowrap;
   }
-  .mark {
-    margin-right: 0.4rem;
-    vertical-align: -0.1em;
-  }
   /* A long name goes on under itself, not under its mark. */
   tbody th[scope="row"] {
     padding-left: 1.6rem;
     text-indent: -1.4rem;
-  }
-  .of-line {
-    overflow-wrap: anywhere;
-  }
-
-  /* The round is beside all its lines, so only the cells of the shown one have its ground. */
-  .is-shown > :not(.of-place) {
-    background: var(--shown);
-  }
-  .is-shown.is-chosen > :not(.of-place) {
-    color: var(--on-chosen);
-    background: var(--chosen);
-  }
-  .is-shown td .quiet {
-    color: inherit;
   }
 
   /* A narrow page: each round, then a block for each line, with the name of the column before each cell. */
