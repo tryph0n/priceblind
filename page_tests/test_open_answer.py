@@ -248,6 +248,20 @@ def test_each_try_has_its_grade_and_its_record_and_the_other_rounds_their_result
     expect(visitor.find_option("Right")).not_to_be_checked()
 
 
+def test_the_other_rounds_are_all_those_that_asked_the_question_whatever_the_view_keeps(open_list):
+    asked = [("Q1", "Q2"), ("Q1",), ("Q1", "Q2")]
+    data = make_file(*(a_round(day, *[an_answer(name, **RIGHT) for name in some]) for day, some in enumerate(asked)))
+    only_this_round = f"&filter.round={quote(data['rounds'][-1]['key'], safe='')}"
+    panel = find_panel(open_list(data, choices=only_this_round + write_choice("Q2")))
+    others = panel.locator(".other-rounds").get_by_role("link")
+
+    expect(others).to_have_text(["Round 1, 5 Jan 2027"])
+    others.click()
+
+    expect(panel.get_by_role("definition").first).to_have_text("1, 5 Jan 2027")
+    expect(others).to_have_text(["Round 3, 7 Jan 2027"])
+
+
 @pytest.mark.parametrize("file", ["answer-content.js", "answer-content.css"])
 def test_an_answer_whose_content_does_not_load_says_so_and_still_closes(page, serve, file):
     visitor = Visitor(page, serve(MANY))

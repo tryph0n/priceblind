@@ -32,5 +32,5 @@ WORDS = {
     "copied": "The link is copied.",
     "copy_refused": "The browser refused the copy. The link is",
     "other_rounds": "The same question in the other rounds",
-    "no_other_round": "This model was asked this question, in the same words, in this round only.",
+    "no_other_round": "This model was asked this question, with the same expected answer, in this round only.",
 }
