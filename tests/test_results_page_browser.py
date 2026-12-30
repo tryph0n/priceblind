@@ -98,11 +98,11 @@ def test_the_invented_rounds_hold_each_case(data):
         compare.compare(book, {"filters": {"model_id": [SMALL], "round": [ROUND[after]]}, "against": ROUND[before]})
         for before, after in ((3, 5), (5, 8), (9, 11), (9, 10), (10, 11))
     ]
-    assert {row["kind"] for one in compared for row in one["rows"]} == set(compare.KINDS)
+    assert {row["change"] for one in compared for row in one["rows"]} == set(compare.CHANGES)
     runs, answers = book["runs"], book["answers"]
     flowers = [row for row in compared[2]["rows"] if runs[answers[row["after"]]["run"]]["shop_id"] == FLOWERS]
     failed = [row for row in flowers if any(answers[row[side]]["error"] for side in ("before", "after"))]
-    assert {row["kind"] for row in failed} == {"not_compared"}  # this shop has other grades in one of the two rounds
+    assert {row["change"] for row in failed} == {"not_compared"}  # this shop has other grades in one of the two rounds
     assert [one["sign_test"]["result"] for one in compared[1:]] == ["cannot tell", "cannot tell", "worse", "better"]
     of_large = {"filters": {"model_id": [LARGE], "round": [ROUND[11]]}, "against_model": SMALL}
     models = [compare.compare(book, of_large | {"against": ROUND[index]}) for index in (11, 10)]

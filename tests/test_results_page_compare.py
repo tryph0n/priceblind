@@ -14,14 +14,18 @@ def set_against(older, newer, others=(), **view):
     found = compare.compare(book, {"against": "run1"} | view)
     names = data["answers"]["question_id"]
     rows = [
-        (row["kind"], *(None if row[side] is None else names[row[side]] for side in ("before", "after")), row["moved"])
+        (
+            row["change"],
+            *(None if row[side] is None else names[row[side]] for side in ("before", "after")),
+            row["moved"],
+        )
         for row in found["rows"]
     ]
     return found, rows
 
 
 @pytest.mark.parametrize(
-    ("older", "newer", "kind", "moved"),
+    ("older", "newer", "change", "moved"),
     [
         pytest.param(NONE, FULL, "better", ["answer"], id="right now"),
         pytest.param(FULL, final(2, ["price"]), "worse", ["answer", "harm"], id="a fault in a full answer"),
@@ -34,13 +38,13 @@ def set_against(older, newer, others=(), **view):
         pytest.param(provisional(0), provisional(0, None), "same", [], id="not answered, faults that nobody named"),
     ],
 )
-def test_a_question_asked_in_both_rounds_says_what_became_of_it(older, newer, kind, moved):
+def test_a_question_asked_in_both_rounds_says_what_became_of_it(older, newer, change, moved):
     graded = provisional(2) if "provisional_answered" in older else FULL  # it gives each round the same source
     found, rows = set_against(
         [an_answer("Q0", **graded), an_answer("Q1", **older)], [an_answer("Q0", **graded), an_answer("Q1", **newer)]
     )
-    assert (kind, "Q1", "Q1", moved) in rows
-    assert found["counts"][kind] == (2 if kind == "same" else 1)
+    assert (change, "Q1", "Q1", moved) in rows
+    assert found["counts"][change] == (2 if change == "same" else 1)
 
 
 def test_a_question_that_is_new_changed_or_removed_is_listed_apart_and_never_tested():
@@ -65,11 +69,11 @@ def test_a_question_that_is_new_changed_or_removed_is_listed_apart_and_never_tes
         ("changed", "Q3", "Q3", []),
         ("changed", "Q4", "Q40", []),
         ("new", None, "Q6", []),
-        ("removed", "Q5", None, []),
+        ("no_longer_asked", "Q5", None, []),
     ]
     assert found["counts"] == {
         **{"worse": 1, "better": 0, "same": 0, "not_compared": 0},
-        **{"changed": 3, "new": 1, "removed": 1},
+        **{"changed": 3, "new": 1, "no_longer_asked": 1},
     }
     assert found["sign_test"]["p"] == 1
 
@@ -121,7 +125,7 @@ def test_failures_in_a_shop_that_the_compared_source_did_not_grade_are_no_result
         for day, name in ((1, "older"), (2, "newer"))
     ]
     found, _ = set_against([an_answer(**FULL)], [an_answer(**FULL)], others=flowers)
-    assert {kind: count for kind, count in found["counts"].items() if count} == {"same": 1, "not_compared": 6}
+    assert {change: count for change, count in found["counts"].items() if count} == {"same": 1, "not_compared": 6}
     assert found["sign_test"]["result"] == "cannot tell"
 
 
@@ -164,7 +168,7 @@ TWO_MODELS = [
 
 
 @pytest.mark.parametrize(
-    ("against", "filters", "sides", "kind"),
+    ("against", "filters", "sides", "change"),
     [
         pytest.param(
             ("run2", SMALL), {"model_id": [LARGE]}, [("run2", SMALL), ("run2", LARGE)], "better", id="in one round"
@@ -194,11 +198,11 @@ TWO_MODELS = [
         ),
     ],
 )
-def test_each_side_of_a_comparison_is_one_model_in_one_round(against, filters, sides, kind):
+def test_each_side_of_a_comparison_is_one_model_in_one_round(against, filters, sides, change):
     view = dict(zip(("against", "against_model"), against, strict=True)) | {"filters": filters}
     found = compare.compare(open_data(make_file(*TWO_MODELS)), view)
     assert list(zip(found["rounds"], found["models"], strict=True)) == sides
-    assert {name: count for name, count in found["counts"].items() if count} == {kind: 1}
+    assert {name: count for name, count in found["counts"].items() if count} == {change: 1}
 
 
 @pytest.mark.parametrize(

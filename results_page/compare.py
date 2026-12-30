@@ -9,7 +9,7 @@ from benchmarks import advice
 from results_page import figures
 
 # What became of a question, in the order of the page. The first three are compared, and the first two decide.
-KINDS = ("worse", "better", "same", "not_compared", "changed", "new", "removed")
+CHANGES = ("worse", "better", "same", "not_compared", "changed", "new", "no_longer_asked")
 
 
 def compare(book, view):
@@ -26,17 +26,18 @@ def compare(book, view):
     There is then nothing else, but the rounds for "one model", and the rounds and the models for "not asked".
     sources: that of each side. When they differ, or when neither side has the one that the visitor chose, nothing is
     counted or tested, and is_comparable is False.
-    counts: {kind: how many questions}. sign_test: see `weigh`. Both are on all the questions: a filter on the outcome
+    counts: {change: how many questions}. sign_test: see `weigh`. Both are on all the questions: a filter on the outcome
     only chooses the rows, by the answer of the second side.
-    rows: {kind, before, after, moved}. before, after: the indexes of the first answers, or None. moved: what is not the
-    same in an answer that is compared, "answer", "harm" or both. It can move in a question that stays "same".
+    rows: {change, before, after, moved}. before, after: the indexes of the first answers, or None. moved: what is not
+    the same in an answer that is compared, "answer", "harm" or both. It can move in a question that stays "same".
     """
     view = figures.VIEW | view
     found = {
         **{"ask": None, "rounds": None, "models": None, "sources": [None, None], "is_comparable": False},
         **{"counts": None, "sign_test": None, "rows": []},
     }
-    # A question can get another kind between two rounds and stay the same: the second side says if the filter keeps it.
+    # A question can get another kind of question between two rounds and stay the same: the second side says if the
+    # filter keeps it.
     kinds, runs = view["filters"].get("question_kind"), view["filters"] | {"question_kind": []}
 
     def is_against(run):
@@ -71,7 +72,7 @@ def compare(book, view):
     pairs = match(book["data"]["questions"], *map(list_firsts, sides))
     pairs = [pair for pair in pairs if figures.is_kept(kinds, (pair[2] or pair[1])["question_kind"])]
     rows = [describe(*pair, sources, compared) for pair in pairs]
-    counts = {kind: sum(row["kind"] == kind for row in rows) for kind in KINDS}
+    counts = {change: sum(row["change"] == change for row in rows) for change in CHANGES}
     answers = book["answers"]
     if any(view["outcome"].values()):
         newer = [row for row in rows if row["after"] is not None]
@@ -79,7 +80,7 @@ def compare(book, view):
 
     def order(row):
         side = 0 if row["after"] is None else 1
-        return KINDS.index(row["kind"]), figures.rank(answers[row[("before", "after")[side]]], sources[side])
+        return CHANGES.index(row["change"]), figures.rank(answers[row[("before", "after")[side]]], sources[side])
 
     return found | {
         "sources": sources,
@@ -146,20 +147,20 @@ def describe(is_same, old, new, sources, compared):
     """The row of one question. compared: the indexes of the answers whose cell has grades of the compared source."""
     row = {"before": old and old["index"], "after": new and new["index"], "moved": []}
     if old is None or new is None:
-        return row | {"kind": "new" if old is None else "removed"}
+        return row | {"change": "new" if old is None else "no_longer_asked"}
     if not is_same:
-        return row | {"kind": "changed"}
+        return row | {"change": "changed"}
     results = [figures.read_result(answer, source) for answer, source in zip((old, new), sources, strict=True)]
     if not compared.issuperset((old["index"], new["index"])) or "ungraded" in results:
-        return row | {"kind": "not_compared"}
+        return row | {"change": "not_compared"}
     harms = [figures.read_harms(answer, source) for answer, source in zip((old, new), sources, strict=True)]
     if results[0] != results[1]:
         row["moved"].append("answer")
     if None not in harms and harms[0] != harms[1]:
         row["moved"].append("harm")
     if (results[0] == "right") == (results[1] == "right"):
-        return row | {"kind": "same"}
-    return row | {"kind": "better" if results[1] == "right" else "worse"}
+        return row | {"change": "same"}
+    return row | {"change": "better" if results[1] == "right" else "worse"}
 
 
 def weigh(better, worse):

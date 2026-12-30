@@ -18,7 +18,7 @@ import {
   readResult,
 } from "./figures.js";
 
-export const KINDS = ["worse", "better", "same", "not_compared", "changed", "new", "removed"];
+export const CHANGES = ["worse", "better", "same", "not_compared", "changed", "new", "no_longer_asked"];
 const LUCK = 0.05;
 
 /** The side of `against` and `against_model`, and the last other round that the filters keep: see results_page/compare.py. */
@@ -55,12 +55,13 @@ export function compare(book, given) {
   const rows = match(book.data.questions, ...sides.map(listFirsts))
     .filter(({ old, now }) => isKept(view.filters.question_kind, (now ?? old).question_kind))
     .map((pair) => describe(pair, sources, compared));
-  const counts = Object.fromEntries(KINDS.map((kind) => [kind, rows.filter((row) => row.kind === kind).length]));
+  const countOf = (change) => rows.filter((row) => row.change === change).length;
+  const counts = Object.fromEntries(CHANGES.map((change) => [change, countOf(change)]));
   const isFiltered = Object.values(view.outcome).some((values) => values?.length);
   const isShown = (row) => row.after !== null && passes(book.answers[row.after], view, sources[1]);
-  const order = ({ kind, before: old, after: now }) => {
+  const order = ({ change, before: old, after: now }) => {
     const answer = now === null ? rank(book.answers[old], sources[0]) : rank(book.answers[now], sources[1]);
-    return [KINDS.indexOf(kind), ...answer];
+    return [CHANGES.indexOf(change), ...answer];
   };
   return {
     ...found,
@@ -120,17 +121,17 @@ function match(questions, older, newer) {
 
 function describe({ old, now }, sources, compared) {
   const row = { before: old?.index ?? null, after: now?.index ?? null, moved: [] };
-  if (!old || !now) return { ...row, kind: old ? "removed" : "new" };
-  if (old.question !== now.question) return { ...row, kind: "changed" };
+  if (!old || !now) return { ...row, change: old ? "no_longer_asked" : "new" };
+  if (old.question !== now.question) return { ...row, change: "changed" };
   const results = [readResult(old, sources[0]), readResult(now, sources[1])];
   const isCompared = compared.has(old.index) && compared.has(now.index);
-  if (!isCompared || results.includes("ungraded")) return { ...row, kind: "not_compared" };
+  if (!isCompared || results.includes("ungraded")) return { ...row, change: "not_compared" };
   const harms = [readHarms(old, sources[0]), readHarms(now, sources[1])];
   if (results[0] !== results[1]) row.moved.push("answer");
   if (!harms.includes(null) && harms[0].join() !== harms[1].join()) row.moved.push("harm");
   const [wasRight, isRight] = results.map((result) => result === "right");
-  if (wasRight === isRight) return { ...row, kind: "same" };
-  return { ...row, kind: isRight ? "better" : "worse" };
+  if (wasRight === isRight) return { ...row, change: "same" };
+  return { ...row, change: isRight ? "better" : "worse" };
 }
 
 /** The exact test of McNemar, on both sides: `sign_test` of benchmarks/advice.py. */
