@@ -4,7 +4,8 @@ import pytest
 from page_bridge import call, run_page
 
 from benchmarks.stop import Stop
-from results_page import words
+from results_page import rounds, words
+from results_page.invented.rows import a_round, an_answer, make_file
 
 WORDS = [{"key": "answers.count", "text": "{seen} right of {total}"}]
 
@@ -46,3 +47,12 @@ def test_a_hole_with_no_value_is_an_error_that_names_the_word_and_the_hole(value
 def test_a_text_that_would_show_its_braces_or_nothing_stops_and_is_named(text):
     with pytest.raises(Stop, match=r"The word answers\.count is empty or has a hole"):
         words.check_text("answers.count", text)
+
+
+def test_each_change_between_two_rounds_and_each_share_has_its_words_in_explore():
+    measures = make_file(a_round(1, an_answer()))["measures"]
+    shares = [one["key"] for one in measures if one["calculation"].startswith("share")]
+    needed = {f"explore.change_{word}" for word in rounds.WORDS} | {f"explore.seen_{key}" for key in shares}
+
+    assert len(shares) > 1
+    assert needed <= {word["key"] for word in words.load()}

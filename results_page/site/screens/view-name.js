@@ -1,7 +1,8 @@
 /* The title of the window. It names the view, so that a visitor can tell two windows apart, and two steps of Back. */
 
-import { findFilter, findLabel, findMeasure, MODEL, ROUND } from "../calc/view.js";
+import { findFilter, findLabel, findMeasure, findWay, MODEL, ROUND } from "../calc/view.js";
 import { say } from "../parts/words.js";
+import { namePlace } from "./chart-figures.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../state/state.js").State} State */
@@ -23,14 +24,16 @@ export function describeView(data, state, title) {
  * @param {State} state
  */
 function nameChart(data, state) {
-  const { measure, along, split_by, models } = state;
+  const { measure, along, split_by, models, point } = state;
   const isUsual = measure === data.measures[0].key && along === data.along[0].filter;
   const names = models.map((model) => findLabel(data, MODEL, model));
-  const way = data.along.find(({ filter }) => filter === along)?.label ?? along;
-  const split = data.split_by.find(({ filter }) => filter === split_by)?.label ?? split_by;
+  const way = findWay(data.along, along);
+  const split = findWay(data.split_by, split_by);
+  const place = point ? namePlace(data, along, point.at) : "";
   return [
     ...names,
     ...(names.length > 0 || !isUsual ? [`${findMeasure(data, measure).label} ${way}`] : []),
+    ...(point ? [say(data.words, "explore.shown", { name: findLabel(data, split_by, point.line), place })] : []),
     ...(split_by === data.split_by[0].filter ? [] : [say(data.words, "choices.each", { split })]),
     ...nameFilters(data, state),
   ];

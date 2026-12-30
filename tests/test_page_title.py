@@ -46,6 +46,8 @@ def test_each_choice_changes_the_title():
         chart | {"along": "shop"},
         chart | {"split_by": "program"},
         chart | {"all_questions": True},
+        chart | {"point": {"line": SMALL, "at": FIRST}},
+        chart | {"point": {"line": SMALL, "at": LAST}},
         chart | {"filters": {"round": [FIRST]}},
         READING,
         READING | {"round": FIRST},

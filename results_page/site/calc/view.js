@@ -70,6 +70,15 @@ export function findLabel(data, key, value) {
 }
 
 /**
+ * The words of what a chart is along or split by: "over the rounds", "model".
+ * @param {{ filter: string, label: string }[]} ways one of the two lists of the data
+ * @param {string} filter
+ */
+export function findWay(ways, filter) {
+  return ways.find((way) => way.filter === filter)?.label ?? filter;
+}
+
+/**
  * Stops at a name that the data do not have.
  * @param {Data} data
  * @param {View} view

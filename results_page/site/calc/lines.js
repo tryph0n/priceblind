@@ -74,10 +74,11 @@ export function makeLines(opened, view) {
   // A cell without a grade gives no figure, so it takes no question away and keeps its own.
   const isCommon = findCommonQuestions(opened, kept.filter(isCounted), split_by);
   const usesAll = all_questions || along !== ROUND;
+  const worstFirst = listFaultGroups(data);
   const lines = shown.flatMap((cell) =>
     [...cell.asked]
       .filter(([question, [first]]) => usesAll || !isCounted(cell) || isCommon(cell, question, first))
-      .map(([question, tries]) => makeLine(data, cell, question, tries, isGraded(cell) ? source : null, series)),
+      .map(([question, tries]) => makeLine(worstFirst, cell, question, tries, isGraded(cell) ? source : null, series)),
   );
   return {
     lines,
@@ -110,7 +111,7 @@ function listOthers(cells, isCounted) {
 
 /**
  * The line of one question of a cell, with all its tries.
- * @param {Data} data
+ * @param {FaultGroup[]} worstFirst
  * @param {Cell} cell
  * @param {number} question
  * @param {Answer[]} tries
@@ -118,7 +119,7 @@ function listOthers(cells, isCounted) {
  * @param {number | null} series
  * @returns {QuestionLine}
  */
-function makeLine(data, { run, runs }, question, tries, source, series) {
+function makeLine(worstFirst, { run, runs }, question, tries, source, series) {
   const [first] = tries;
   const counted = tries.filter((answer) => runs.slice(0, series ?? runs.length).includes(answer.run));
   const groups = counted.map((answer) => readGrade(answer, source).fault_group);
@@ -133,7 +134,7 @@ function makeLine(data, { run, runs }, question, tries, source, series) {
     index: first.index,
     answers: tries.map(({ index }) => index),
     result: readGrade(first, source).result,
-    fault_group: findWorst(data, groups),
+    fault_group: findWorst(worstFirst, groups),
     removed_reasons: first.removed_reasons,
     counted: counted.length,
     with_fault: groups.filter((group) => group !== null && group !== "none").length,
@@ -168,12 +169,12 @@ export function readGrade(answer, source) {
 
 /**
  * The worst known group. Without one, a single answer that nobody graded is enough for null.
- * @param {Data} data
+ * @param {FaultGroup[]} worstFirst
  * @param {FaultGroup[]} groups
  * @returns {FaultGroup}
  */
-function findWorst(data, groups) {
-  const worst = listFaultGroups(data).find((group) => groups.includes(group));
+function findWorst(worstFirst, groups) {
+  const worst = worstFirst.find((group) => groups.includes(group));
   return worst ?? (groups.includes(null) ? null : "none");
 }
 

@@ -135,7 +135,7 @@ function findQuantile(sorted, part) {
  */
 export function writeFigure(measure, { few }, { value, seen, total }) {
   if (value === null) return null;
-  if (seen === null) return fill(measure, value.toFixed(measure.decimals));
+  if (seen === null) return fillForm(measure, value.toFixed(measure.decimals));
   return total < few ? `${seen} of ${total}` : writeShare(measure, value);
 }
 
@@ -148,15 +148,15 @@ function writeShare(measure, share) {
   const percent = 100 * share;
   const written = percent.toFixed(measure.decimals);
   const step = 10 ** -measure.decimals;
-  if (share > 0 && Number(written) === 0) return `<${fill(measure, String(step))}`;
-  if (share < 1 && Number(written) === 100) return `>${fill(measure, (100 - step).toFixed(measure.decimals))}`;
-  return fill(measure, written);
+  if (share > 0 && Number(written) === 0) return `<${fillForm(measure, String(step))}`;
+  if (share < 1 && Number(written) === 100) return `>${fillForm(measure, (100 - step).toFixed(measure.decimals))}`;
+  return fillForm(measure, written);
 }
 
 /**
  * @param {Measure} measure
  * @param {string} value
  */
-function fill({ form }, value) {
+export function fillForm({ form }, value) {
   return form.replace("{value}", () => value);
 }

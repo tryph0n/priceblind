@@ -3,12 +3,14 @@
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /**
- * "5 Jan 2027", in UTC: a round has one date for every visitor, wherever they are.
+ * "5 Jan 2027", or "5 Jan" without its year, in UTC: a round has one date for every visitor, wherever they are.
  * @param {string} time
+ * @param {boolean} [hasYear]
  */
-export function formatDay(time) {
+export function formatDay(time, hasYear = true) {
   const day = new Date(time);
-  return `${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]} ${day.getUTCFullYear()}`;
+  const short = `${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]}`;
+  return hasYear ? `${short} ${day.getUTCFullYear()}` : short;
 }
 
 /**

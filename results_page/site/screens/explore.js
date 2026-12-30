@@ -1,17 +1,29 @@
-/* The Explore tab. It is the only screen that asks for the chart library, once its first drawing is on the screen: the
- * library is long to load, and a visitor can choose before it is there.
+/* The Explore tab: the ticked models in one chart, and one point of it in words. It is the only screen that asks for the
+ * chart library. A visitor who has a choice to make gets it once the first drawing is on the screen, because it is long to
+ * load. With a link that already has a model, the chart asks for it at once.
  */
 
-import { findMeasure } from "../calc/view.js";
-import { prepareLibrary } from "../parts/chart.js";
+import { listChanges } from "../calc/changes.js";
+import { makeChart } from "../calc/points.js";
+import { findMeasure, findWay, ROUND } from "../calc/view.js";
+import { drawChart, prepareLibrary } from "../parts/chart.js";
 import { afterDrawing, el } from "../parts/dom.js";
+import { drawPickList } from "../parts/pick-list.js";
 import { say } from "../parts/words.js";
+import { change } from "../state/change.js";
+import { openChart } from "../state/chart.js";
 import { drawBasis } from "./basis.js";
+import { makeFigures } from "./chart-figures.js";
+import { explainNoChart, listNotes } from "./chart-notes.js";
 import { buildTicks } from "./choices.js";
+import { drawPoint } from "./chosen-point.js";
 import { makeScreen } from "./layout.js";
 
+/** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
+/** @typedef {import("../parts/chart.js").LinesFigures} LinesFigures */
 /** @typedef {import("../state/state.js").State} State */
+/** @typedef {import("../state/store.js").Show} Show */
 
 const screen = makeScreen({
   name: "explore",
@@ -33,16 +45,68 @@ export const explore = {
   },
 };
 
+/** The place of the chart. It stays from one drawing to the next, so that the lines never leave the screen. */
+const place = el("div", { class: "lines" });
+/** @type {((figures: LinesFigures) => void) | undefined} */
+let redraw;
+
 /**
- * The ticked models: what is measured, and what it stands on.
+ * The ticked models: what is measured and what it stands on, the chart with what it does not show by itself, then the
+ * box of one point.
  * @param {Opened} opened
  * @param {State} state
+ * @param {Show} show
  */
-function drawResult(opened, state) {
+function drawResult(opened, state, show) {
   const { data } = opened;
-  const way = data.along.find(({ filter }) => filter === state.along)?.label ?? state.along;
-  return [
-    el("h1", {}, `${findMeasure(data, state.measure).label} ${way}`),
-    el("p", { class: "basis" }, ...drawBasis(opened, state)),
+  const { words } = data;
+  const measure = findMeasure(data, state.measure);
+  const chartView = openChart(opened, state);
+  const { rest, title } = nameChart(data, state);
+  const basis = drawBasis(opened, state);
+  const unit = say(words, `explore.${measure.better}`, { unit: measure.unit });
+  const head = [
+    el("h1", {}, drawMeasures(data, state, show), rest),
+    el("p", { class: "basis" }, [unit, ...(basis.length > 0 ? [" "] : [])].join(""), ...basis),
   ];
+  if (chartView.chart.reason) {
+    const all = state.all_questions ? null : makeChart(opened, { ...chartView.view, all_questions: true });
+    return [...head, el("p", { class: "aside" }, ...explainNoChart(data, state, chartView, all?.reason === null))];
+  }
+  const changes = listChanges(opened, chartView.view.filters);
+  const drawn = state.along === ROUND ? makeFigures(data, state, chartView, changes, title) : null;
+  if (drawn && redraw) redraw(drawn.figures);
+  else if (drawn) redraw = /** @type {typeof redraw} */ (drawChart(place, drawn.figures));
+  const top = drawn?.isCut ? (drawn.figures.axis.steps.at(-1)?.text ?? null) : null;
+  const notes = state.along === ROUND ? listNotes(data, state, chartView, top) : [];
+  return [
+    ...head,
+    ...(drawn ? [place] : []),
+    ...notes.map((note) => el("p", { class: "aside" }, note)),
+    drawPoint(opened, state, chartView, changes, show),
+  ];
+}
+
+/**
+ * The title of the chart, and what comes in it after the measure: " over the rounds, one line for each model".
+ * @param {Data} data
+ * @param {State} state
+ */
+function nameChart(data, { measure, along, split_by }) {
+  const way = findWay(data.along, along);
+  const split = findWay(data.split_by, split_by);
+  const rest = ` ${way}, ${say(data.words, "choices.each", { split })}`;
+  return { rest, title: `${findMeasure(data, measure).label}${rest}` };
+}
+
+/**
+ * The measure, as the first words of the title.
+ * @param {Data} data
+ * @param {State} state
+ * @param {Show} show
+ */
+function drawMeasures(data, state, show) {
+  const options = data.measures.map(({ key, label }) => ({ value: key, name: label }));
+  const choose = (/** @type {string} */ measure) => show(change(data, state, { measure }));
+  return drawPickList("measure", say(data.words, "explore.measure"), options, state.measure, choose).node;
 }

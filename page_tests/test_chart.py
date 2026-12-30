@@ -108,6 +108,38 @@ def test_a_chart_fits_its_place_and_no_text_covers_another(charts, form, rounds,
     assert charts.sideways_scroll() <= 0
 
 
+def test_up_to_12_rounds_have_their_words_and_more_rounds_have_marks_with_their_meaning(charts):
+    charts.resize(2400)
+    charts.open_charts(rounds=12)
+    charts.page.locator("main").evaluate("main => { main.style.maxWidth = 'none'; }")
+    charts.wait_until_it_fits("lines")
+    twelve = [text["said"] for text in charts.read_texts("lines")]
+
+    charts.choose(rounds=13)
+    thirteen = [text["said"] for text in charts.read_texts("lines")]
+
+    assert [said for said in twelve if said.startswith("Round")] == [f"Round {number}" for number in range(1, 13)]
+    assert "changed since" in twelve
+    assert "5 questions" in twelve
+    assert [said for said in thirteen if said.startswith("Round")] == ["Round 1", "Round 13"]
+    assert "A mark: a change before this round" in thirteen
+    assert "5 questions" not in thirteen
+
+
+def test_the_rounds_keep_their_names_and_days_when_the_words_of_their_changes_do_not_fit(charts):
+    charts.resize(768)
+    charts.open_charts(models=1, rounds=8)
+    charts.wait_until_it_fits("lines")
+    texts = charts.read_texts("lines")
+    said = [text["said"] for text in texts]
+
+    assert [one for one in said if one.startswith("Round")] == [f"Round {number}" for number in range(1, 9)]
+    assert "8 Jan" in said
+    assert "A mark: a change before this round" in said
+    assert "5 questions" not in said
+    assert find_covered(texts) == []
+
+
 @FORMS
 def test_a_chart_follows_the_width_of_the_window(charts, form):
     charts.resize(1280)
@@ -167,6 +199,20 @@ def test_a_file_that_does_not_load_gives_a_sentence_in_place_of_the_chart(page, 
     visitor.open("invented/charts.html")
 
     expect(visitor.find_chart("lines").get_by_role("alert")).to_contain_text("could not be drawn")
+
+
+def test_a_chart_says_that_it_loads_until_it_is_drawn(page, site):
+    held = []
+    page.route("**/lines.json", held.append)
+    visitor = ChartsVisitor(page, site)
+    lines = visitor.find_chart("lines")
+
+    visitor.open("invented/charts.html")
+    expect(lines.get_by_text("Loading the chart")).to_be_visible()
+    held[0].continue_()
+
+    expect(lines.get_by_role("img", name="Invented shares")).to_be_visible()
+    expect(lines.get_by_text("Loading the chart")).to_have_count(0)
 
 
 def test_a_chart_that_fails_while_it_is_drawn_gives_a_sentence_that_stays(page, site):

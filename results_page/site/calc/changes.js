@@ -1,0 +1,86 @@
+/* What changed for a model since the round before that asked it, as the filters keep them: the words under the rounds of
+ * a chart, and the sentence of a point.
+ */
+
+import { keepCells } from "./cells.js";
+import { pairQuestions } from "./pairs.js";
+import { isKept, SHOP } from "./view.js";
+
+/** @typedef {import("../data/opened.js").Answer} Answer */
+/** @typedef {import("../data/opened.js").Opened} Opened */
+/** @typedef {import("./view.js").View} View */
+
+/**
+ * One model in one round, against the last earlier round that asked it. The questions are lines of `questions`: those that
+ * have other words or another expected answer now, the new ones, and those that are no longer asked.
+ * @typedef {object} Change
+ * @property {string} model
+ * @property {string} at
+ * @property {string} since
+ * @property {string[]} words of `WORDS` in results_page/rounds.py, in the order of data.json
+ * @property {{ changed: number[], added: number[], removed: number[] }} questions
+ */
+
+/**
+ * The changes of each model in each round that the filters keep, but its first one: it has no round before.
+ * @param {Opened} opened
+ * @param {View["filters"]} filters
+ * @returns {Change[]}
+ */
+export function listChanges(opened, filters) {
+  /** @type {Map<string, Map<number, Map<number, Answer>>>} */
+  const asked = new Map(); // the first answer to each question, by model and by round
+  for (const cell of keepCells(opened, filters)) {
+    const rounds = asked.get(cell.run.model_id) ?? new Map();
+    asked.set(cell.run.model_id, rounds);
+    const at = opened.rounds.get(cell.run.round)?.index ?? -1;
+    const questions = rounds.get(at) ?? new Map();
+    rounds.set(at, questions);
+    for (const [question, [first]] of cell.asked) questions.set(question, first);
+  }
+  const { rounds: names } = opened.data;
+  return [...asked].flatMap(([model, rounds]) =>
+    [...rounds.keys()]
+      .sort((one, other) => one - other)
+      .flatMap((at, index, all) => {
+        if (index === 0) return [];
+        const since = all[index - 1];
+        const words = listWords(opened, { model, since, at }, filters[SHOP]);
+        const questions = compareQuestions(opened, rounds.get(since) ?? new Map(), rounds.get(at) ?? new Map());
+        return [{ model, at: names[at].key, since: names[since].key, words, questions }];
+      }),
+  );
+}
+
+/**
+ * The words of the changes after one round and up to another. A filter can leave out rounds between the two.
+ * @param {Opened} opened
+ * @param {{ model: string, since: number, at: number }} between
+ * @param {string[] | undefined} shops
+ */
+function listWords({ data }, { model, since, at }, shops) {
+  const words = data.changes
+    .filter((change) => change.model_id === model && change.round > since && change.round <= at)
+    .flatMap(({ changed }) => changed)
+    .filter(({ shop_id }) => shop_id === null || isKept(shops, shop_id))
+    .map(({ word }) => word);
+  return [...new Set(words)];
+}
+
+/**
+ * @param {Opened} opened
+ * @param {Map<number, Answer>} before
+ * @param {Map<number, Answer>} after
+ * @returns {Change["questions"]}
+ */
+function compareQuestions({ data }, before, after) {
+  /** @type {Change["questions"]} */
+  const found = { changed: [], added: [], removed: [] };
+  if (before.size === after.size && [...before.keys()].every((question) => after.has(question))) return found;
+  for (const pair of pairQuestions(data.questions, [...before.values()], [...after.values()])) {
+    if (pair.before === null) found.added.push(pair.after?.question_index ?? -1);
+    else if (pair.after === null) found.removed.push(pair.before.question_index);
+    else if (pair.before.question_index !== pair.after.question_index) found.changed.push(pair.after.question_index);
+  }
+  return found;
+}

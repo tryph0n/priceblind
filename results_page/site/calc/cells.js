@@ -67,7 +67,7 @@ export function readRun(run, column) {
  * @param {Answer} answer
  * @returns {string}
  */
-function readColumn({ reads, column }, cell, answer) {
+export function readColumn({ reads, column }, cell, answer) {
   return reads === "run" ? readRun(cell.run, column) : /** @type {Record<string, any>} */ (answer)[column];
 }
 
@@ -139,8 +139,11 @@ export function findCommonQuestions(opened, cells, splitBy) {
       rounds.set(cell.run.round, questions.add(question));
     }
   }
-  return (cell, question, answer) => {
-    const rounds = lines.get(readColumn(filter, cell, answer)) ?? new Map();
-    return [...rounds.values()].every((questions) => questions.has(question));
-  };
+  const common = new Map([...lines].map(([line, rounds]) => [line, shareAll([...rounds.values()])]));
+  return (cell, question, answer) => common.get(readColumn(filter, cell, answer))?.has(question) ?? true;
+}
+
+/** @param {Set<number>[]} sets */
+function shareAll([first, ...others]) {
+  return new Set([...first].filter((one) => others.every((other) => other.has(one))));
 }

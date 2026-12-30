@@ -1,12 +1,12 @@
 /* What the form `shops` of results_page/charts.py needs, worked out from the figures and from the width. */
 
-import { EDGE, findWidest, LEADING, showAxis, showPoint } from "./marks.js";
+import { EDGE, findWidest, LEADING, showAxis, showPoint } from "./form.js";
 import { wrapName } from "./names.js";
 
 /**
  * @typedef {object} Shops one round
  * @property {{ name: string, points: ShopPoint[] }[]} shops in their order, each with the lines in the same order
- * @property {import("./marks.js").Axis} axis
+ * @property {import("./form.js").Axis} axis
  */
 
 /**
@@ -24,9 +24,9 @@ const BETWEEN = 16; // between the texts of two shops, and from the names to the
 /**
  * @param {Shops} figures
  * @param {number} place the width of the place of the chart
- * @param {import("./marks.js").Sizes} sizes
- * @param {import("./marks.js").Measure} measure
- * @returns {import("./marks.js").Layout}
+ * @param {import("./form.js").Sizes} sizes
+ * @param {import("./form.js").Measure} measure
+ * @returns {import("./form.js").Layout}
  */
 export function layShops({ shops, axis }, place, sizes, measure) {
   const leading = sizes.size * LEADING;

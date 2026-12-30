@@ -114,6 +114,7 @@ def describe_lines():
         write_texts("round_names", x, "center", weight=STRONG),
         write_texts("days", x, "center", QUIET),
         write_texts("changes", x, "center"),
+        write_texts("meaning", X_PX, "left", QUIET),
     ).add_params(*name_params("rounds", "band", "ring", least_height=260, leader=18))
 
 
