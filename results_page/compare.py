@@ -16,18 +16,18 @@ def compare(opened, view):
     """Compare the side of `against` and `against_model` with the last other round that the filters keep.
 
     The filters choose the other side: a model, a round and its shops. A shop that they hide there is left out of both
-    sides, else its questions would seem new or removed. The program, options and provider of the side of `against` are
-    those that it had.
+    sides, else its questions would seem new or no longer asked. The program, options and provider of the side of
+    `against` are those that it had.
 
-    rounds, models: of each side, the older round first. "better" is always better on the second side: in the newer
-    round, whichever of them `against` names. In one round, the side of `against` is the first.
+    rounds, models: of each side, the round before first. "better" is always better on the after side: in the round
+    after, whichever of them `against` names. In one round, the side of `against` is the first.
     ask: "another round" when there are not two sides, "one model" when the filters keep several in the last round,
-    "not asked" when the side of `against` has no answer in these shops: no question is then new or removed.
+    "not asked" when the side of `against` has no answer in these shops: no question is then new or no longer asked.
     There is then nothing else, but the rounds for "one model", and the rounds and the models for "not asked".
     sources: that of each side. When they differ, or when neither side has the one that the visitor chose, nothing is
     counted or tested, and is_comparable is False.
     counts: {change: how many questions}. sign_test: see `weigh`. Both are on all the questions: a filter on the outcome
-    only chooses the rows, by the answer of the second side.
+    only chooses the rows, by the answer of the after side.
     rows: {change, before, after, moved}. before, after: the indexes of the first answers, or None. moved: what is not
     the same in an answer that is compared, "answer", "harm" or both. It can move in a question that stays "same".
     """
@@ -36,7 +36,7 @@ def compare(opened, view):
         **{"ask": None, "rounds": None, "models": None, "sources": [None, None], "is_comparable": False},
         **{"counts": None, "sign_test": None, "rows": []},
     }
-    # A question can get another kind of question between two rounds and stay the same: the second side says if the
+    # A question can get another kind of question between two rounds and stay the same: the after side says if the
     # filter keeps it.
     kinds, runs = view["filters"].get("question_kind"), view["filters"] | {"question_kind": []}
 
@@ -75,8 +75,8 @@ def compare(opened, view):
     counts = {change: sum(row["change"] == change for row in rows) for change in CHANGES}
     answers = opened["answers"]
     if any(view["outcome"].values()):
-        newer = [row for row in rows if row["after"] is not None]
-        rows = [row for row in newer if figures.passes(answers[row["after"]], view, sources[1])]
+        answered = [row for row in rows if row["after"] is not None]
+        rows = [row for row in answered if figures.passes(answers[row["after"]], view, sources[1])]
 
     def order(row):
         side = 0 if row["after"] is None else 1
@@ -92,16 +92,17 @@ def compare(opened, view):
 
 
 def find_sources(opened, view, both, sides):
-    """The source that the visitor chose, or that of the newer side. A side without it has its own.
+    """The source that the visitor chose, or that of the after side. A side without it has its own.
 
-    In one round neither side is newer: the two models together give the source, whichever `against_model` names.
+    In one round neither side is after the other: the two models together give the source, whichever
+    `against_model` names.
     both: the filters of each side. sides: the cells that they keep.
     """
-    first, newer = both
-    if first["round"] == newer["round"]:
-        newer = newer | {"model_id": first["model_id"] + newer["model_id"]}
+    before, after = both
+    if before["round"] == after["round"]:
+        after = after | {"model_id": before["model_id"] + after["model_id"]}
     own = [figures.find_source(opened, {"source": None, "filters": filters}) for filters in both]
-    wanted = figures.find_source(opened, {"source": view["source"], "filters": newer})
+    wanted = figures.find_source(opened, {"source": view["source"], "filters": after})
     return [
         wanted if any(figures.is_graded_by(cell, wanted) for cell in cells) else its_own
         for cells, its_own in zip(sides, own, strict=True)
@@ -116,8 +117,8 @@ def list_firsts(cells):
     return [answers[0] for cell in cells for answers in cell["asked"].values()]
 
 
-def match(questions, old, new):
-    """Each question once: [(is it the same?, its older answer or None, its newer one or None), ...].
+def match(questions, before, after):
+    """Each question once: [(is it the same?, its answer before or None, its answer after or None), ...].
 
     A changed question has other words or another expected answer. The same name finds it, else the same words.
     """
@@ -128,35 +129,35 @@ def match(questions, old, new):
     def words_of(answer):
         return questions[answer["question_index"]]["shop_id"], questions[answer["question_index"]]["question"]
 
-    left, found = {answer["index"]: answer for answer in old}, {}
+    left, found = {answer["index"]: answer for answer in before}, {}
     for key in (lambda answer: answer["question_index"], name_of, words_of):
         waiting = {}
         for answer in left.values():
             waiting.setdefault(key(answer), answer)
-        for answer in new:
+        for answer in after:
             if answer["index"] not in found and (twin := waiting.pop(key(answer), None)):
                 found[answer["index"]] = left.pop(twin["index"])
-    pairs = [(found.get(answer["index"]), answer) for answer in new]
+    pairs = [(found.get(answer["index"]), answer) for answer in after]
     return [
         *(
-            (old is not None and old["question_index"] == answer["question_index"], old, answer)
-            for old, answer in pairs
+            (twin is not None and twin["question_index"] == answer["question_index"], twin, answer)
+            for twin, answer in pairs
         ),
         *((False, answer, None) for answer in left.values()),
     ]
 
 
-def describe(is_same, old, new, sources, compared):
+def describe(is_same, before, after, sources, compared):
     """The row of one question. compared: the indexes of the answers whose cell has grades of the compared source."""
-    row = {"before": old and old["index"], "after": new and new["index"], "moved": []}
-    if old is None or new is None:
-        return row | {"change": "new" if old is None else "no_longer_asked"}
+    row = {"before": before and before["index"], "after": after and after["index"], "moved": []}
+    if before is None or after is None:
+        return row | {"change": "new" if before is None else "no_longer_asked"}
     if not is_same:
         return row | {"change": "changed"}
-    results = [figures.read_result(answer, source) for answer, source in zip((old, new), sources, strict=True)]
-    if not compared.issuperset((old["index"], new["index"])) or "ungraded" in results:
+    results = [figures.read_result(answer, source) for answer, source in zip((before, after), sources, strict=True)]
+    if not compared.issuperset((before["index"], after["index"])) or "ungraded" in results:
         return row | {"change": "not_compared"}
-    harms = [figures.read_harms(answer, source) for answer, source in zip((old, new), sources, strict=True)]
+    harms = [figures.read_harms(answer, source) for answer, source in zip((before, after), sources, strict=True)]
     if results[0] != results[1]:
         row["moved"].append("answer")
     if None not in harms and harms[0] != harms[1]:

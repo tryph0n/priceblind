@@ -53,14 +53,14 @@ export function compare(opened, given) {
   const graded = sides.flat().filter((cell) => isComparable && isGradedBy(cell, sources[0]));
   const compared = new Set(listFirsts(graded).map((answer) => answer.index));
   const rows = match(opened.data.questions, ...sides.map(listFirsts))
-    .filter(({ old, now }) => isKept(view.filters.question_kind, (now ?? old).question_kind))
+    .filter(({ before, after }) => isKept(view.filters.question_kind, (after ?? before).question_kind))
     .map((pair) => describe(pair, sources, compared));
   const countOf = (change) => rows.filter((row) => row.change === change).length;
   const counts = Object.fromEntries(CHANGES.map((change) => [change, countOf(change)]));
   const isFiltered = Object.values(view.outcome).some((values) => values?.length);
   const isShown = (row) => row.after !== null && passes(opened.answers[row.after], view, sources[1]);
-  const order = ({ change, before: old, after: now }) => {
-    const answer = now === null ? rank(opened.answers[old], sources[0]) : rank(opened.answers[now], sources[1]);
+  const order = ({ change, before, after }) => {
+    const answer = after === null ? rank(opened.answers[before], sources[0]) : rank(opened.answers[after], sources[1]);
     return [CHANGES.indexOf(change), ...answer];
   };
   return {
@@ -75,13 +75,13 @@ export function compare(opened, given) {
   };
 }
 
-/** The source that the visitor chose, or that of the newer side: see `find_sources` in results_page/compare.py. */
+/** The source that the visitor chose, or that of the after side: see `find_sources` in results_page/compare.py. */
 function findSources(opened, view, both, sides) {
   const own = both.map((filters) => findSource(opened, { source: null, filters }));
-  const [first, second] = both;
-  const isOneRound = first.round[0] === second.round[0];
-  const newer = isOneRound ? { ...second, model_id: [...first.model_id, ...second.model_id] } : second;
-  const wanted = findSource(opened, { source: view.source, filters: newer });
+  const [before, after] = both;
+  const isOneRound = before.round[0] === after.round[0];
+  const wantedSide = isOneRound ? { ...after, model_id: [...before.model_id, ...after.model_id] } : after;
+  const wanted = findSource(opened, { source: view.source, filters: wantedSide });
   return sides.map((cells, side) => (cells.some((cell) => isGradedBy(cell, wanted)) ? wanted : own[side]));
 }
 
@@ -93,9 +93,9 @@ function listFirsts(cells) {
   return cells.flatMap((cell) => [...cell.asked.values()].map(([first]) => first));
 }
 
-/** Each question once, with its older and its newer answer, or null. */
-function match(questions, older, newer) {
-  const left = new Map(older.map((answer) => [answer.index, answer]));
+/** Each question once, with its answer before and its answer after, or null. */
+function match(questions, before, after) {
+  const left = new Map(before.map((answer) => [answer.index, answer]));
   const found = new Map();
   const keys = [
     (answer) => answer.question_index,
@@ -105,7 +105,7 @@ function match(questions, older, newer) {
   for (const key of keys) {
     const waiting = new Map();
     for (const answer of left.values()) if (!waiting.has(key(answer))) waiting.set(key(answer), answer);
-    for (const answer of newer) {
+    for (const answer of after) {
       const twin = found.has(answer.index) ? undefined : waiting.get(key(answer));
       if (!twin) continue;
       waiting.delete(key(answer));
@@ -114,19 +114,19 @@ function match(questions, older, newer) {
     }
   }
   return [
-    ...newer.map((now) => ({ old: found.get(now.index) ?? null, now })),
-    ...[...left.values()].map((old) => ({ old, now: null })),
+    ...after.map((answer) => ({ before: found.get(answer.index) ?? null, after: answer })),
+    ...[...left.values()].map((answer) => ({ before: answer, after: null })),
   ];
 }
 
-function describe({ old, now }, sources, compared) {
-  const row = { before: old?.index ?? null, after: now?.index ?? null, moved: [] };
-  if (!old || !now) return { ...row, change: old ? "no_longer_asked" : "new" };
-  if (old.question_index !== now.question_index) return { ...row, change: "changed" };
-  const results = [readResult(old, sources[0]), readResult(now, sources[1])];
-  const isCompared = compared.has(old.index) && compared.has(now.index);
+function describe({ before, after }, sources, compared) {
+  const row = { before: before?.index ?? null, after: after?.index ?? null, moved: [] };
+  if (!before || !after) return { ...row, change: before ? "no_longer_asked" : "new" };
+  if (before.question_index !== after.question_index) return { ...row, change: "changed" };
+  const results = [readResult(before, sources[0]), readResult(after, sources[1])];
+  const isCompared = compared.has(before.index) && compared.has(after.index);
   if (!isCompared || results.includes("ungraded")) return { ...row, change: "not_compared" };
-  const harms = [readHarms(old, sources[0]), readHarms(now, sources[1])];
+  const harms = [readHarms(before, sources[0]), readHarms(after, sources[1])];
   if (results[0] !== results[1]) row.moved.push("answer");
   if (!harms.includes(null) && harms[0].join() !== harms[1].join()) row.moved.push("harm");
   const [wasRight, isRight] = results.map((result) => result === "right");
