@@ -1,6 +1,7 @@
 import io
 import os
 import re
+import threading
 import zipfile
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from test_bench_recorder import MODEL, SEARCH, play, refusal, reply
 if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide these tests
     pytest.importorskip("inspect_ai", reason="needs: uv sync --group bench")
 
+from inspect_ai import eval_set
 from inspect_ai.log import read_eval_log, write_eval_log
 
 from benchmarks import backup, logs, models, private
@@ -22,6 +24,7 @@ QUESTIONS = [
     {"id": "D2", "question": "How do I drill a wall?", "key": "The drills.", "kind": "need", "amounts": ["64,83"]},
     {"id": "D1", "question": "Can I pay in cash?", "key": "The shop does not say.", "facts": {"verdict": "unknown"}},
 ]
+CASH = ("Can I pay in cash?",)
 THREE = ("Is the corded drill light?", "What does it cost?", "Can I return it?")
 # The conversation is not the last one: what comes after it must stay in its place.
 WITH_A_CONVERSATION = [QUESTIONS[0], {"id": "T1", "messages": [*THREE], "key": "Yes, 64,83 €."}, QUESTIONS[1]]
@@ -35,17 +38,43 @@ FACTS = {
 }
 
 
+def take_turns(ask, order):
+    """The same function, called from one thread for each question: each waits for the end of those before it."""
+    ended = {texts: threading.Event() for texts in order}
+
+    def wait(*texts):
+        for earlier in order[: order.index(texts)]:
+            assert ended[earlier].wait(timeout=30)
+        try:
+            return ask(*texts)
+        finally:
+            ended[texts].set()
+
+    return wait
+
+
 @pytest.fixture
 def ask_all(shop, tmp_path, monkeypatch):
-    """Run the questions with a provider that gives these replies. Return what was asked, the run, its answers."""
+    """Run the questions with a provider that gives these replies. Return what was asked, the run, its answers.
 
-    def run(*replies, questions=QUESTIONS):
+    order: the texts of all the questions that are left, to have Inspect ask them in this order. Else, it chooses.
+    """
+
+    def run(*replies, questions=QUESTIONS, order=()):
         asked = []
         monkeypatch.setattr("priceblind.llm.send", play(replies))
         monkeypatch.setattr("priceblind.llm.time.sleep", lambda seconds: None)
         shop.model = MODEL
         recorder = Recorder(shop, Budget(100))
-        logs.ask_all(tmp_path / "2027-06", FACTS, questions, lambda *texts: asked.append(texts) or recorder.ask(*texts))
+
+        def ask(*texts):
+            asked.append(texts)
+            return recorder.ask(*texts)
+
+        if order:  # all of them start, and each one waits for its turn
+            together = {"max_samples": len(order)}
+            monkeypatch.setattr(logs, "eval_set", lambda tasks, **given: eval_set(tasks, **given | together))
+        logs.ask_all(tmp_path / "2027-06", FACTS, questions, take_turns(ask, order) if order else ask)
         ((found, answers),) = logs.read_series(tmp_path / "2027-06")
         return asked, found, answers
 
@@ -143,11 +172,15 @@ def test_a_conversation_that_the_provider_did_not_answer_is_asked_again_and_keep
     assert (found["run_id"], found["questions"], found["finished"]) == (before["run_id"], 3, True)
 
 
-def test_a_stop_in_a_conversation_leaves_no_try_and_the_other_answers_stay(ask_all):
+@pytest.mark.parametrize("order", [(THREE, CASH), (CASH, THREE)], ids=["the conversation first", "it last"])
+def test_a_stop_in_a_conversation_leaves_no_try_and_the_other_answers_stay(ask_all, order):
+    """After a stop, Inspect can ask what is left in one order or the other."""
     with pytest.raises(Stop, match=r"the key is refused.*in no answer: \$0\.1020"):
         ask_all(reply("Yes."), reply("One."), refusal(401), questions=WITH_A_CONVERSATION)
-    asked, found, answers = ask_all(*map(reply, ("One.", "Two.", "Three.", "No.")), questions=WITH_A_CONVERSATION)
-    assert sorted(asked) == [("Can I pay in cash?",), THREE]  # after a stop, Inspect can ask them in another order
+    # No reply can be a rule of the shop: the filter would remove it, and no safety check would be paid.
+    replies = map(reply, ("One.", "Two.", "Three.", "Four."))
+    asked, found, answers = ask_all(*replies, questions=WITH_A_CONVERSATION, order=order)
+    assert tuple(asked) == order
     assert [(row["question_id"], row["attempt"], row["cost_usd"]) for row in answers] == [
         ("D2", 1, pytest.approx(0.102)),
         ("T1", 1, pytest.approx(0.306)),
