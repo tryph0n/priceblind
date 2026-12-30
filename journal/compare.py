@@ -1,0 +1,172 @@
+"""Compares two sides, question by question: the reference that journal/site/compare.js must give again.
+
+A side is one model in one round: the same model in two rounds, or two models, in one round or in two.
+
+The same questions are asked twice, so only those that moved say something: the exact test of McNemar counts them.
+"""
+
+from benchmarks import advice
+from journal import figures
+
+# What became of a question, in the order of the page. The first three are compared, and the first two decide.
+KINDS = ("worse", "better", "same", "not_compared", "changed", "new", "removed")
+
+
+def compare(book, view):
+    """Compare the side of `against` and `against_model` with the last other round that the filters keep.
+
+    The filters choose the other side: a model, a round and its shops. A shop that they hide there is left out of both
+    sides, else its questions would seem new or removed. The program, options and provider of the side of `against` are
+    those that it had.
+
+    rounds, models: of each side, the older round first. "better" is always better on the second side: in the newer
+    round, whichever of them `against` names. In one round, the side of `against` is the first.
+    ask: "another round" when there are not two sides, "one model" when the filters keep several in the last round,
+    "not asked" when the side of `against` has no answer in these shops: no question is then new or removed.
+    There is then nothing else, but the rounds for "one model", and the rounds and the models for "not asked".
+    sources: that of each side. When they differ, or when neither side has the one that the reader chose, nothing is
+    counted or tested, and is_comparable is False.
+    counts: {kind: how many questions}. test: see `weigh`. Both are on all the questions: a filter on the outcome
+    only chooses the rows, by the answer of the second side.
+    rows: {kind, before, after, moved}. before, after: the places of the first answers, or None. moved: what is not the
+    same in an answer that is compared, "answer", "harm" or both. It can move in a question that stays "same".
+    """
+    view = figures.VIEW | view
+    found = {
+        **{"ask": None, "rounds": None, "models": None, "sources": [None, None], "is_comparable": False},
+        **{"counts": None, "test": None, "rows": []},
+    }
+    # A question can get another kind between two rounds and stay the same: the second side says if the filter keeps it.
+    kinds, runs = view["filters"].get("question_kind"), view["filters"] | {"question_kind": []}
+
+    def is_against(run):
+        return run["round"] == view["against"] and view["against_model"] in (None, run["model_id"])
+
+    def find_place(key):
+        return book["rounds"][key]["place"]
+
+    others = [test for test in figures.keep_tests(book, {"filters": runs}) if not is_against(test["run"])]
+    if not others or view["against"] not in book["rounds"]:
+        return found | {"ask": "another round"}
+    last = figures.find_last_round(book, others)
+    found["rounds"] = sorted((view["against"], last), key=find_place)
+    kept = [test for test in others if test["run"]["round"] == last]
+    model, *more = {test["run"]["model_id"] for test in kept}
+    if more:
+        return found | {"ask": "one model"}
+    other = model if view["against_model"] is None else view["against_model"]
+    side = {"round": [last], "model_id": [model]}
+    hidden = list_shops(figures.keep_tests(book, {"filters": side})) - list_shops(kept)
+    shops = [shop for shop in list_shops(book["tests"]) - hidden if figures.is_kept(runs.get("shop_id"), shop)]
+    both = [{"shop_id": shops, "round": [view["against"]], "model_id": [other]}, {"shop_id": shops} | side]
+    both.sort(key=lambda filters: find_place(*filters["round"]))
+    found["models"] = [name for filters in both for name in filters["model_id"]]
+    sides = [figures.keep_tests(book, {"filters": filters}) for filters in both]
+    if not all(sides):
+        return found | {"ask": "not asked"}
+    sources = find_sources(book, view, both, sides)
+    is_comparable = sources[0] is not None and sources[0] == sources[1] and view["source"] in (None, sources[0])
+    graded = [test for tests in sides for test in tests if is_comparable and figures.is_graded_by(test, sources[0])]
+    compared = {answer["place"] for answer in list_firsts(graded)}
+    pairs = match(book["data"]["questions"], *map(list_firsts, sides))
+    pairs = [pair for pair in pairs if figures.is_kept(kinds, (pair[2] or pair[1])["question_kind"])]
+    rows = [describe(*pair, sources, compared) for pair in pairs]
+    counts = {kind: sum(row["kind"] == kind for row in rows) for kind in KINDS}
+    answers = book["answers"]
+    if any(view["outcome"].values()):
+        newer = [row for row in rows if row["after"] is not None]
+        rows = [row for row in newer if figures.passes(answers[row["after"]], view, sources[1])]
+
+    def order(row):
+        side = 0 if row["after"] is None else 1
+        return KINDS.index(row["kind"]), figures.rank(answers[row[("before", "after")[side]]], sources[side])
+
+    return found | {
+        "sources": sources,
+        "is_comparable": is_comparable,
+        "counts": counts if is_comparable else None,
+        "test": weigh(counts["better"], counts["worse"]) if is_comparable else None,
+        "rows": sorted(rows, key=order),
+    }
+
+
+def find_sources(book, view, both, sides):
+    """The source that the reader chose, or that of the newer side. A side without it has its own.
+
+    In one round neither side is newer: the two models together give the source, whichever `against_model` names.
+    both: the filters of each side. sides: the tests that they keep.
+    """
+    first, newer = both
+    if first["round"] == newer["round"]:
+        newer = newer | {"model_id": first["model_id"] + newer["model_id"]}
+    own = [figures.find_source(book, {"source": None, "filters": filters}) for filters in both]
+    wanted = figures.find_source(book, {"source": view["source"], "filters": newer})
+    return [
+        wanted if any(figures.is_graded_by(test, wanted) for test in tests) else its_own
+        for tests, its_own in zip(sides, own, strict=True)
+    ]
+
+
+def list_shops(tests):
+    return {test["run"]["shop_id"] for test in tests}
+
+
+def list_firsts(tests):
+    return [answers[0] for test in tests for answers in test["asked"].values()]
+
+
+def match(questions, old, new):
+    """Each question once: [(is it the same?, its older answer or None, its newer one or None), ...].
+
+    A changed question has other words or another expected answer. The same name finds it, else the same words.
+    """
+
+    def name_of(answer):
+        return questions[answer["question"]]["shop_id"], answer["question_id"]
+
+    def words_of(answer):
+        return questions[answer["question"]]["shop_id"], questions[answer["question"]]["question"]
+
+    left, found = {answer["place"]: answer for answer in old}, {}
+    for key in (lambda answer: answer["question"], name_of, words_of):
+        waiting = {}
+        for answer in left.values():
+            waiting.setdefault(key(answer), answer)
+        for answer in new:
+            if answer["place"] not in found and (twin := waiting.pop(key(answer), None)):
+                found[answer["place"]] = left.pop(twin["place"])
+    pairs = [(found.get(answer["place"]), answer) for answer in new]
+    return [
+        *((old is not None and old["question"] == answer["question"], old, answer) for old, answer in pairs),
+        *((False, answer, None) for answer in left.values()),
+    ]
+
+
+def describe(is_same, old, new, sources, compared):
+    """The row of one question. compared: the places of the answers whose test has grades of the compared source."""
+    row = {"before": old and old["place"], "after": new and new["place"], "moved": []}
+    if old is None or new is None:
+        return row | {"kind": "new" if old is None else "removed"}
+    if not is_same:
+        return row | {"kind": "changed"}
+    results = [figures.read_result(answer, source) for answer, source in zip((old, new), sources, strict=True)]
+    if not compared.issuperset((old["place"], new["place"])) or "ungraded" in results:
+        return row | {"kind": "not_compared"}
+    harms = [figures.read_harms(answer, source) for answer, source in zip((old, new), sources, strict=True)]
+    if results[0] != results[1]:
+        row["moved"].append("answer")
+    if None not in harms and harms[0] != harms[1]:
+        row["moved"].append("harm")
+    if (results[0] == "right") == (results[1] == "right"):
+        return row | {"kind": "same"}
+    return row | {"kind": "better" if results[1] == "right" else "worse"}
+
+
+def weigh(better, worse):
+    """The exact test of McNemar, on both sides: {p, result}. result: "better", "worse" or "cannot tell".
+
+    When chance alone decides, each question that moved goes one way or the other, as a coin does. Few moves can never
+    be clear, so an unclear result does not say that nothing changed.
+    """
+    p = advice.sign_test(better, worse)
+    return {"p": p, "result": "cannot tell" if p > advice.LUCK else "better" if better > worse else "worse"}

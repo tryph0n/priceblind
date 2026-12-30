@@ -19,6 +19,7 @@ from benchmarks.stop import read, write_whole
 # Two lists of hashes, in the folder of the graders.
 DRAWN = "drawn.json"  # each screen ever drawn, the first one first
 LOOKED = "second-look.json"  # what the person saw again beside the words of the graders: see second_look.py
+PERSONS, GRADERS = "persons", "graders"  # who gave the grade that counts, as the table of the answers says it
 
 
 class Grades:
@@ -98,13 +99,13 @@ class Grades:
         return [answer for answer in answers if (grade := self.find_first(answer)) and trust.is_flagged(grade)]
 
     def find(self, answer):
-        """The grade that counts for this answer, or None: a person must read it, or nobody will."""
+        """The grade that counts for this answer, with who gave it, or None: a person must read it, or nobody will."""
         if self.said.get(answer["screen_sha256"]):
-            return sheet.find_grade_of_persons(answer, self.said)
+            return name_source(sheet.find_grade_of_persons(answer, self.said), PERSONS)
         if not self.is_trusted(answer) or len(forms := self.read_forms(answer)) < len(self.graders):
             return None
         is_settled = answer["screen_sha256"] in self.others or not self.needs_a_person(answer)
-        return sheet.settle(forms.values()) if is_settled else None
+        return name_source(sheet.settle(forms.values()), GRADERS) if is_settled else None
 
     def find_before(self, answer):
         """The grade that counted before a person read more than the list.
@@ -170,6 +171,14 @@ class Grades:
     def find_lines(self, answer):
         """The replies about this screen. A form for another rule counts for nothing, like the grade of a person."""
         return [line for line in self.kept.get(answer["screen_sha256"], ()) if sheet.fits(line, answer)]
+
+
+def name_source(grade, by):
+    """This grade, or None, with who gave it and the rule that they read.
+
+    It is the rule of today, whatever the day of the run: `fits` of sheet.py takes no grade for another one.
+    """
+    return grade and grade | {"by": by, "rule_sha256": sheet.hash_rule()}
 
 
 def load_hashes(data, file):

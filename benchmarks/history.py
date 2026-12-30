@@ -110,7 +110,7 @@ def describe(answer, final, first_look):
         "final_wrong_amount": final and final["wrong_amount"],
         "final_false_statement": final and final["false_statement"],
         "final_harm": final and sheet.harms_of(final),
-        **{f"final_{name}": final and final[name] for name in (sheet.OTHER, *sheet.WRITTEN)},
+        **{f"final_{name}": final and final[name] for name in (sheet.OTHER, *sheet.WRITTEN, "by", "rule_sha256")},
         **{f"provisional_{name}": first_look and first_look[name] for name in ("answered", "harm", "reader")},
     }
 
