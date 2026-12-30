@@ -37,7 +37,11 @@ def test_the_page_links_to_each_try_of_a_log_of_the_viewer(folder, answered):
     (name,) = {part[1] for part in parts}
     held = json.loads((folder / "site/viewer" / name).read_text(encoding="utf-8"))
     assert {unquote(part[2]) for part in parts} == {sample["id"] for sample in held["samples"]}
-    assert '"abs_log_dir": "logs"' in (folder / "site/viewer/index.html").read_text(encoding="utf-8")
+    first = (folder / "site/viewer/index.html").read_text(encoding="utf-8")
+    assert '"abs_log_dir": "logs"' in first
+    (policy,) = viewer.HEADER.findall(first)
+    rules = dict(rule.split(" ", 1) for rule in policy.split("; "))
+    assert rules["font-src"] == "'self' https://*.hf.co" and rules["connect-src"] == "'self'"
 
 
 def test_a_log_that_hugging_face_would_keep_on_another_host_is_refused(folder, answered, monkeypatch):
@@ -66,3 +70,9 @@ def test_a_log_that_is_not_in_the_folder_is_refused(tmp_path, name):
 def test_a_viewer_with_another_policy_stops_the_site(header):
     with pytest.raises(Stop, match=r"viewer/index\.html: .* another content policy"):
         viewer.check_policy(f'<meta http-equiv="Content-Security-Policy" {header} />')
+
+
+@pytest.mark.parametrize("text", ["font-src data:;", "font-src 'self'; font-src 'self';"])
+def test_a_viewer_whose_icons_would_be_lost_online_stops_the_site(text):
+    with pytest.raises(Stop, match="its icons would be lost online"):
+        viewer.let_the_icons_come(text)

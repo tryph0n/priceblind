@@ -44,7 +44,7 @@ from benchmarks import (
     ways,
     withdrawals,
 )
-from benchmarks.stop import Stop, whole_path
+from benchmarks.stop import Stop, nothing_sent, whole_path
 
 BESIDE = {".eval-set-id", "eval-set.json", "logs.json"}  # Inspect writes them for itself: they are not sent
 
@@ -94,7 +94,7 @@ class Check:
 
 def main():
     given, held = read_command(), []
-    try:
+    with nothing_sent():
         files = check(given.data, given.series, given.public)
         if given.send:
             server, files = prepare(given.data, given.send, files, given.public)
@@ -102,10 +102,6 @@ def main():
         show(files)
         if given.public:
             show_what_stays(given.data, {*files, *held})
-    except Stop as problem:
-        raise SystemExit(f"{problem}\nNothing was sent") from None
-    except KeyboardInterrupt:
-        raise SystemExit("\nStopped from the keyboard. Nothing was sent") from None
     if not given.send:
         print("\nThe check found nothing against these files. Nothing was sent. --send OWNER/NAME sends them")
         return

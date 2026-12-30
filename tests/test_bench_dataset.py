@@ -20,7 +20,7 @@ import httpx2
 import test_bench_backup as checking
 import test_bench_grade as grading
 import test_bench_graders as grading_by_ai
-from huggingface_hub import DatasetCard, HfApi
+from huggingface_hub import CommitOperationAdd, CommitOperationDelete, DatasetCard, HfApi
 from huggingface_hub.errors import GatedRepoError, HfHubHTTPError, RepositoryNotFoundError
 from inspect_ai.log import read_eval_log
 from test_bench_backup import NOTE, SHOP_MAIL, put_replies
@@ -41,11 +41,12 @@ WITHDRAWAL = {"withdrawn_on": "2027-07-01", "withdrawn_reason": "An old catalogu
 
 
 class Service:
-    """The false server: one dataset, the files of each of its commits, and the tokens that it was shown."""
+    """The false server: a dataset or a Space, the files of each of its commits, and the tokens that it was shown."""
 
-    def __init__(self):
+    def __init__(self, name=NAME, kind="dataset"):
         self.private, self.commits, self.tokens = True, [{".gitattributes": b""}], []
-        self.names = [NAME]  # the last one is that of today, and the server still answers to the others
+        self.kind = kind
+        self.names = [name]  # the last one is that of today, and the server still answers to the others
         # What takes place on the server or on the way, at four moments of a copy.
         self.when_asked = self.during_download = self.before_commit = self.after_commit = lambda: None
 
@@ -74,10 +75,20 @@ class FalseApi:
     ):
         self.token = token
 
-    def dataset_info(self, repo_id, *, revision=None, timeout=None, files_metadata=False, expand=None, token=None):
+    def repo_info(
+        self,
+        repo_id,
+        *,
+        revision=None,
+        repo_type=None,
+        timeout=None,
+        files_metadata=False,
+        expand=None,
+        token=None,
+    ):
         self.service.tokens.append(token or self.token)
         self.service.when_asked()
-        if repo_id not in self.service.names:
+        if repo_id not in self.service.names or repo_type != self.service.kind:
             raise fail(404, RepositoryNotFoundError)
         siblings = [SimpleNamespace(rfilename=name) for name in self.service.files]
         return SimpleNamespace(
@@ -103,7 +114,7 @@ class FalseApi:
         dry_run=False,
     ):
         self.service.tokens.append(token or self.token)
-        assert repo_id in self.service.names and (repo_type, revision) == ("dataset", self.service.head)
+        assert repo_id in self.service.names and (repo_type, revision) == (self.service.kind, self.service.head)
         for name, content in self.service.files.items():
             put(Path(local_dir) / name, content)
         self.service.during_download()
@@ -125,10 +136,14 @@ class FalseApi:
     ):
         self.service.tokens.append(token or self.token)
         self.service.before_commit()
-        assert repo_id in self.service.names and repo_type == "dataset"
+        assert repo_id in self.service.names and repo_type == self.service.kind
         if parent_commit != self.service.head:
             raise fail(412)
-        self.service.change({one.path_in_repo: one.path_or_fileobj for one in operations})
+        added = {one.path_in_repo: one.path_or_fileobj for one in operations if isinstance(one, CommitOperationAdd)}
+        gone = {one.path_in_repo for one in operations if isinstance(one, CommitOperationDelete)}
+        assert gone <= self.service.files.keys() and len(added) + len(gone) == len(operations)
+        kept = {name: content for name, content in self.service.files.items() if name not in gone}
+        self.service.commits.append(kept | added)
         self.service.after_commit()
         return SimpleNamespace(oid=self.service.head)
 
@@ -200,7 +215,7 @@ def ask(files, query):
         return duckdb.sql(query.format(**{name: f"'{folder}/{name}.parquet'" for name in history.TABLES})).fetchall()
 
 
-@pytest.mark.parametrize("name", ["__init__", "dataset_info", "snapshot_download", "create_commit"])
+@pytest.mark.parametrize("name", ["__init__", "repo_info", "snapshot_download", "create_commit"])
 def test_the_false_service_has_the_calls_of_the_real_one(name):
     false, real = (inspect.signature(getattr(api, name)).parameters.values() for api in (FalseApi, HfApi))
     public = [(one.name, one.kind, one.default) for one in real if not one.name.startswith("_")]
@@ -549,7 +564,9 @@ def test_the_next_public_copies_accept_the_logs_that_were_sent(graded, withdraw,
     ("private", "to", "problem"),
     [
         pytest.param(False, ("--send", NAME), "is public: everybody can read all", id="public without the word"),
-        pytest.param(True, PUBLICLY, "is private, and --public is for a dataset that", id="private with the word"),
+        pytest.param(
+            True, PUBLICLY, "is private, and this needs a dataset that everybody can read", id="private with the word"
+        ),
         pytest.param(None, PUBLICLY, "does not say if it is public", id="unknown with the word"),
     ],
 )

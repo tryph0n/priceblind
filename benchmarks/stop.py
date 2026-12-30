@@ -33,6 +33,17 @@ def note_interrupt():
         signal.signal(signal.SIGINT, before)
 
 
+@contextmanager
+def nothing_sent():
+    """What a command does before it sends anything: a stop there ends it with one line that says so."""
+    try:
+        yield
+    except Stop as problem:
+        raise SystemExit(f"{problem}\nNothing was sent") from None
+    except KeyboardInterrupt:
+        raise SystemExit("\nStopped from the keyboard. Nothing was sent") from None
+
+
 def say(text, screen):
     """Show a line at once. False: nobody reads it any more, because Ctrl+C also ends the `tee` after a pipe.
 
