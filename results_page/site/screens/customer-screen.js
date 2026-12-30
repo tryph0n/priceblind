@@ -4,6 +4,7 @@
 
 import { el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
+import { writeHead } from "./answer-words.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 
@@ -24,15 +25,14 @@ const NO_ANSWER = "[no answer]";
 /**
  * The messages that the customer sent, in their order. Those after a failure were never sent, so they are not there; and
  * with no answer at all, the tables do not say which ones were sent, so only the first is there.
- * @param {string[]} messages all those of the question
+ * @param {string[]} messages all those of the question, as `listMessages` gives them
  * @param {string | null} screen
  * @returns {Turn[]}
  */
 export function readTurns(messages, screen) {
   if (!screen) return [{ message: messages[0], screen: null }];
   if (messages.length === 1) return [{ message: messages[0], screen: readScreen(screen) }];
-  const heads = messages.map((message) => `[customer] ${message}\n`);
-  if (!screen.startsWith(heads[0])) throw new Error("The screen of a conversation does not begin with its question");
+  const heads = messages.map(writeHead);
   /** @type {Turn[]} */
   const turns = [];
   let rest = screen;
@@ -48,6 +48,8 @@ export function readTurns(messages, screen) {
 }
 
 /**
+ * This format cannot tell a line of the program from a text of the AI that begins like one ("  [card] ..."): such a
+ * text shows as a product. The full record has the reply of the AI alone.
  * @param {string} written the text of the answer, then a line for each thing that the program adds: "  [card] ..."
  * @returns {Screen}
  */
@@ -80,7 +82,8 @@ function readCard(value) {
 
 /**
  * The products that the removed sentences name with "[P1]": what the AI writes where the program puts the product. The
- * tables do not keep which one it was, so only the name just before it can say it. null: no card has this name.
+ * tables do not keep which one it was, so only the name just before it can say it. This is no proof: the longer name of
+ * another product can end with the name of a card. null: no card has this name.
  * @param {string[]} sentences
  * @param {Card[]} cards
  * @returns {{ mark: string, title: string | null }[]}
@@ -90,13 +93,24 @@ export function findProducts(sentences, cards) {
   const found = new Map();
   for (const sentence of sentences) {
     for (const { 0: mark, index } of sentence.matchAll(/\[P\d+\]/g)) {
-      const before = sentence.slice(0, index).trim().toLowerCase();
-      const named = cards.map(({ title }) => title).filter((title) => before.endsWith(title.toLowerCase()));
+      const before = sentence.slice(0, index).trim();
+      const named = cards.map(({ title }) => title).filter((title) => endsWithName(before, title));
       const longest = named.sort((one, other) => other.length - one.length)[0]; // "Folding lock", not "Lock"
       found.set(mark, found.get(mark) ?? longest ?? null);
     }
   }
   return [...found].map(([mark, title]) => ({ mark, title }));
+}
+
+/**
+ * Does the text end with this name, as whole words? "The padlock" does not end with "Lock".
+ * @param {string} text
+ * @param {string} name
+ */
+function endsWithName(text, name) {
+  const start = text.length - name.length;
+  const isThere = name !== "" && text.slice(-name.length).toLowerCase() === name.toLowerCase();
+  return isThere && !/[\p{L}\p{M}\p{N}\p{Pd}]$/u.test(text.slice(0, start));
 }
 
 /**

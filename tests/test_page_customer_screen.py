@@ -87,10 +87,12 @@ def test_a_conversation_gives_each_message_with_what_came_back(screens, read):
         pytest.param(["The folding lock [P1] is here."], {"[P1]": "Folding lock"}, id="the longest name"),
         pytest.param(["It [P1] is good.", "The Lock [P1] too."], {"[P1]": "Lock"}, id="named in a later sentence"),
         pytest.param(["A lock of steel [P1], and Lock [P2]."], {"[P1]": None, "[P2]": "Lock"}, id="another name"),
+        pytest.param(["The padlock [P1] is here."], {"[P1]": None}, id="the end of another word"),
+        pytest.param(["La Fourche-bêche Taupe [P1]."], {"[P1]": None}, id="the end of a word with a hyphen"),
         pytest.param(["The Lock is here."], {}, id="no product"),
     ],
 )
 def test_a_removed_sentence_says_a_product_only_when_its_name_is_just_before(sentences, products):
-    cards = [{"title": "Lock"}, {"title": "Folding lock"}]
+    cards = [{"title": title} for title in ("", "Lock", "Folding lock", "Bêche Taupe")]
     [found] = run_page([call("screens/customer-screen.js", "findProducts", sentences, cards)])
     assert {one["mark"]: one["title"] for one in found} == products

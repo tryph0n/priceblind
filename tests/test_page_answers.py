@@ -7,6 +7,7 @@ from benchmarks.sheet import HARMS
 from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file, provisional
 
 UNCHECKED = provisional(2, None)
+TALK = "[customer] One?\nYes."
 
 
 def list_answers(data, view=None):
@@ -66,10 +67,24 @@ NO_FAULT = "0 with a false statement, 0 with dangerous advice."
             " Not checked for false statements: 1 of these answers.",
             id="some that the figure leaves out",
         ),
+        pytest.param(
+            [an_answer(**UNCHECKED), an_answer()],
+            "2 with no result yet: 1 not graded and 1 full but not checked for false statements.",
+            "",
+            id="all left out by the figure",
+        ),
     ],
 )
 def test_the_result_counts_the_answers_and_names_those_that_it_leaves_out(answers, said, notes):
     assert read_result(make_file(a_round(1, *name_answers(*answers)))) == (said, notes)
+
+
+def test_the_fault_of_a_second_try_is_in_the_result_when_nobody_graded_the_first_one():
+    data = ask_again(an_answer(), an_answer(**final(0, ["rule"])))
+    assert read_result(data) == (
+        "1 with no result yet: 1 not graded. 1 with a false statement, 0 with dangerous advice.",
+        "",
+    )
 
 
 def test_an_answer_that_never_came_in_a_shop_without_grades_is_named_and_not_counted():
@@ -129,12 +144,18 @@ def test_a_fault_of_the_second_series_alone_is_in_the_row_with_the_number_of_tri
 
 
 @pytest.mark.parametrize(
-    ("question", "more"),
-    [("One?", None), ("One?\nTwo?", "(+1 message)"), ("One?\nTwo?\nThree?", "(+2 messages)")],
+    ("question", "answer", "said"),
+    [
+        pytest.param("One?", {}, ("One?", None), id="one"),
+        pytest.param("One?\nTwo?", {"screen": TALK}, ("One?", "(+1 message)"), id="two"),
+        pytest.param("One?\nTwo?\nThree?", {"screen": TALK}, ("One?", "(+2 messages)"), id="three"),
+        pytest.param("One?\nTwo?", a_failure(), ("One?", "(+1 message)"), id="two, with no answer"),
+        pytest.param("One?\nTwo?", {}, ("One?\nTwo?", None), id="one, on two lines"),
+    ],
 )
-def test_a_row_gives_the_first_message_and_how_many_follow(question, more):
-    (row,) = read_rows(make_file(a_round(1, an_answer(question=question))))
-    assert (row["question"], row["more"]) == ("One?", more)
+def test_a_row_gives_the_first_message_and_how_many_follow(question, answer, said):
+    (row,) = read_rows(make_file(a_round(1, an_answer(question=question, **answer))))
+    assert (row["question"], row["more"]) == said
 
 
 @pytest.mark.parametrize(

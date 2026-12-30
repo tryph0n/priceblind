@@ -17,8 +17,8 @@ WORDS = {
     "empty": "No answer came.",
     "unanswered": "Customer, with no answer:",
     "removed": "What the AI wrote and the program removed",
-    "stands_for": "{mark} stands for",
-    "stands_for_unknown": "{mark} stands for a product. No card has the name that the AI wrote before it.",
+    "stands_for": "{mark} stands for a product. It comes after the name of this card:",
+    "stands_for_unknown": "{mark} stands for a product. It does not come after the name of a card.",
     "try": "Try {number} of {total}",
     "try_not_counted": "Try {number} of {total}, not counted",
     "about": "This answer",
@@ -32,5 +32,5 @@ WORDS = {
     "copied": "The link is copied.",
     "copy_refused": "The browser refused the copy. The link is",
     "other_rounds": "The same question in the other rounds",
-    "no_other_round": "This model was asked this question, in the same words, in this round only.",
+    "no_other_round": "This model was asked this question, with the same expected answer, in this round only.",
 }

@@ -17,7 +17,10 @@ READ_TOPS = """title => {
         return range.getBoundingClientRect().top;
     });
 }"""
-TWO_MESSAGES = {"question": "Bonjour, vous avez une perceuse ?\nPour du béton."}
+TWO_MESSAGES = {
+    "question": "Bonjour, vous avez une perceuse ?\nPour du béton.",
+    "screen": "[customer] Bonjour, vous avez une perceuse ?\nOui.\n\n[customer] Pour du béton.\nCelle-ci.",
+}
 
 
 def ask(run, *grades):

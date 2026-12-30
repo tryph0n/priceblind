@@ -11,9 +11,9 @@ import { el, loadInHead } from "../parts/dom.js";
 import { describeGrader } from "../parts/who-graded.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
-import { dropAnswerFilters, makeView } from "../state/view.js";
+import { keepAllAnswers, makeView } from "../state/view.js";
 import { drawSign } from "./answer-sign.js";
-import { describeRow, describeTry } from "./answer-words.js";
+import { describeRow, describeTry, listMessages } from "./answer-words.js";
 import { drawTurns, findProducts, readTurns } from "./customer-screen.js";
 import { findDay } from "./rounds.js";
 import { linkToRecord } from "./viewer-link.js";
@@ -121,7 +121,7 @@ function drawTry({ data, runs }, answer) {
   const { shop_language } = runs[answer.run];
   const { question, language } = data.questions[answer.question_index];
   const languages = { question: language, shop: shop_language };
-  const messages = question.split("\n");
+  const messages = listMessages(question, answer.screen);
   const turns = readTurns(messages, answer.screen);
   const cards = turns.flatMap(({ screen }) => screen?.cards ?? []);
   const rest = messages.slice(turns.length);
@@ -139,7 +139,7 @@ function drawTry({ data, runs }, answer) {
 }
 
 /**
- * Each removed sentence with its reason, then which product "[P1]" stands for.
+ * Each removed sentence with its reason, then the name of the product before "[P1]".
  * @param {Data["words"]} words
  * @param {string[][]} removed
  * @param {import("./customer-screen.js").Card[]} cards
@@ -219,18 +219,17 @@ function describeRound(data, round) {
 }
 
 /**
- * The result of the same question in the other rounds of this model, each one with the link to its answer. The filters
- * on the answers leave: they picked this answer in its own round.
+ * The result of the same question in each other round that asked it of this model, with the link to its answer there.
+ * The question is what the reader follows, so what picks some rounds, questions or answers leaves.
  * @param {Opened} opened
  * @param {QuestionLine} line
  * @param {State} state
  */
 function drawOtherRounds(opened, line, state) {
   const { data, rounds } = opened;
-  const filters = dropAnswerFilters(data, state.filters);
   const found = [...rounds.keys()].flatMap((round) => {
     if (round === line.round) return [];
-    const there = { ...state, round, series: null, filters };
+    const there = { ...keepAllAnswers(state), round };
     const { lines, source } = listQuestions(opened, makeView(data, there));
     const same = lines.find((one) => one.question_index === line.question_index);
     if (!same) return [];

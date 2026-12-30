@@ -66,21 +66,35 @@ export function describeResult({ data, answers }, { lines, source }) {
   const isPercentage = share !== null && figure.total >= data.limits.few; // else the share is "3 of 6" again
   const count = (/** @type {(string | null)[]} */ ...groups) =>
     lines.filter(({ fault_group }) => groups.includes(fault_group)).length;
-  const phrases = [
-    isPercentage ? say(words, "answers.share", { right, share }) : say(words, "answers.no_share", { right }),
+  const faults = [
     say(words, "answers.with_false", { number: count("price_or_rule", "other") }),
     say(words, "answers.with_danger", { number: count("danger") }),
   ];
-  return { phrases, notes: describeLeftOut(words, { lines, source, total: figure.total }, answers) };
+  const reasons = describeLeftOut(words, { lines, source }, answers);
+  if (figure.total === 0) {
+    const hasFault = count("price_or_rule", "other", "danger") > 0; // of a later try
+    const phrase = say(words, "answers.no_result", { number: lines.length, reasons });
+    return { phrases: [phrase, ...(hasFault ? faults : [])], notes: [] };
+  }
+  return {
+    phrases: [
+      isPercentage ? say(words, "answers.share", { right, share }) : say(words, "answers.no_share", { right }),
+      ...faults,
+    ],
+    notes: [
+      ...(reasons ? [say(words, "answers.not_counted", { total: figure.total, reasons })] : []),
+      ...describeUnchecked(words, lines),
+    ],
+  };
 }
 
 /**
- * The answers that the numbers of the result leave out, and those that can have a fault that nobody looked for.
+ * How many answers have no result, for each reason. "": they all have one.
  * @param {Data["words"]} words
- * @param {{ lines: QuestionLine[], source: string | null, total: number }} asked total: how many the share counts
+ * @param {{ lines: QuestionLine[], source: string | null }} asked
  * @param {Answer[]} answers
  */
-function describeLeftOut(words, { lines, source, total }, answers) {
+function describeLeftOut(words, { lines, source }, answers) {
   const named = lines
     .filter(({ result }) => result === null)
     .map((line) => nameResult(line, answers[line.index], source));
@@ -88,12 +102,18 @@ function describeLeftOut(words, { lines, source, total }, answers) {
     .map(([name, word]) => ({ word, number: named.filter((one) => one === name).length }))
     .filter(({ number }) => number > 0)
     .map(({ word, number }) => say(words, `answers.${word}`, { number }));
+  return joinWords(reasons);
+}
+
+/**
+ * How many answers with a result can have a fault that nobody looked for.
+ * @param {Data["words"]} words
+ * @param {QuestionLine[]} lines
+ */
+function describeUnchecked(words, lines) {
   const unchecked = lines.filter(({ result, fault_group }) => result !== null && fault_group === null);
   const word = unchecked.some(({ counted }) => counted > 1) ? "answers.tries_unchecked" : "answers.unchecked";
-  return [
-    ...(reasons.length > 0 ? [say(words, "answers.not_counted", { total, reasons: joinWords(reasons) })] : []),
-    ...(unchecked.length > 0 ? [say(words, word, { number: unchecked.length })] : []),
-  ];
+  return unchecked.length > 0 ? [say(words, word, { number: unchecked.length })] : [];
 }
 
 /**
@@ -117,6 +137,25 @@ export function describeLanguages({ words, questions }, lines) {
 }
 
 /**
+ * What `join` of benchmarks/recorder.py writes before the answer to a message, in the screen of a conversation.
+ * @param {string} message
+ */
+export function writeHead(message) {
+  return `[customer] ${message}\n`;
+}
+
+/**
+ * The messages of a question. A conversation has one on each line, but one message can also have a line break: then its
+ * screen does not begin with a head. Without a screen, nothing tells them apart, and each line is a message.
+ * @param {string} question
+ * @param {string | null} screen
+ */
+export function listMessages(question, screen) {
+  const lines = question.split("\n");
+  return !screen || screen.startsWith(writeHead(lines[0])) ? lines : [question];
+}
+
+/**
  * @param {Opened} opened
  * @param {QuestionLine} line
  * @param {string | null} source whose grades are read
@@ -128,7 +167,7 @@ export function describeRow({ data, answers }, line, source) {
   const named = nameResult(line, first, source);
   const counted = line.answers.slice(0, line.counted).map((index) => answers[index]);
   const { question, language } = data.questions[line.question_index];
-  const [message, ...others] = question.split("\n"); // a conversation has one message on each line
+  const [message, ...others] = listMessages(question, first.screen);
   const more = others.length === 1 ? "one_more_message" : "more_messages";
   const hasTries = line.counted > 1 && line.with_fault > 0;
   const isUnchecked = line.fault_group === null && findGrade(first, source) !== undefined;
