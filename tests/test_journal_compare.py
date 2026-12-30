@@ -1,0 +1,135 @@
+import pytest
+from journal_rows import a_failure, a_round, an_answer, final, make_file, provisional
+
+from journal import compare
+from journal.figures import open_data
+
+FULL, NONE = final(2), final(0)
+
+
+def set_against(older, newer, before=0, after=1, others=(), **view):
+    """The comparison of two rounds of one shop, given by their answers, and the rows with the names of questions."""
+    data = make_file(a_round(1, *older), a_round(2, *newer), *others)
+    book = open_data(data)
+    found = compare.compare(book, view, before, after)
+    names = data["answers"]["question_id"]
+    rows = [
+        (row["kind"], *(None if row[side] is None else names[row[side]] for side in ("before", "after")), row["moved"])
+        for row in found["rows"]
+    ]
+    return found, rows
+
+
+@pytest.mark.parametrize(
+    ("older", "newer", "kind", "moved"),
+    [
+        pytest.param(NONE, FULL, "better", ["answer"], id="right now"),
+        pytest.param(FULL, final(2, ["price"]), "worse", ["answer", "harm"], id="a fault in a full answer"),
+        pytest.param(FULL, a_failure(), "worse", ["answer"], id="a failure"),
+        pytest.param(FULL, FULL, "same", [], id="nothing moved"),
+        pytest.param(final(1), NONE, "same", ["answer"], id="another grade, right in neither"),
+        pytest.param(NONE, final(0, ["rule"]), "same", ["harm"], id="another fault, right in neither"),
+        pytest.param(FULL, {}, "not_compared", [], id="no grade in one round"),
+        pytest.param(provisional(2), provisional(2, None), "not_compared", [], id="faults that nobody named"),
+        pytest.param(provisional(0), provisional(0, None), "same", [], id="not answered, faults that nobody named"),
+    ],
+)
+def test_a_question_asked_in_both_rounds_says_what_became_of_it(older, newer, kind, moved):
+    graded = provisional(2) if "provisional_answered" in older else FULL  # it gives each round the same source
+    found, rows = set_against(
+        [an_answer("Q0", **graded), an_answer("Q1", **older)], [an_answer("Q0", **graded), an_answer("Q1", **newer)]
+    )
+    assert (kind, "Q1", "Q1", moved) in rows
+    assert found["counts"][kind] == (2 if kind == "same" else 1)
+
+
+def test_a_question_that_is_new_changed_or_removed_is_listed_apart_and_never_tested():
+    older = [
+        an_answer("Q1", **FULL),
+        an_answer("Q2", question_key="the old key", **FULL),
+        an_answer("Q3", question="the old words", **FULL),
+        an_answer("Q4", question_key="the old key of a question that gets another name", **FULL),
+        an_answer("Q5", **FULL),
+    ]
+    newer = [
+        an_answer("Q1", **NONE),
+        an_answer("Q2", question_key="the new key", **NONE),
+        an_answer("Q3", question="the new words", **NONE),
+        an_answer("Q40", question="INVENTED question Q4", **NONE),
+        an_answer("Q6", **NONE),
+    ]
+    found, rows = set_against(older, newer)
+    assert rows == [
+        ("worse", "Q1", "Q1", ["answer"]),
+        ("changed", "Q2", "Q2", []),
+        ("changed", "Q3", "Q3", []),
+        ("changed", "Q4", "Q40", []),
+        ("new", None, "Q6", []),
+        ("removed", "Q5", None, []),
+    ]
+    assert found["counts"] == {
+        **{"worse": 1, "better": 0, "same": 0, "not_compared": 0},
+        **{"changed": 3, "new": 1, "removed": 1},
+    }
+    assert found["test"]["p"] == 1
+
+
+@pytest.mark.parametrize(
+    ("older", "newer"),
+    [
+        pytest.param(provisional(2), NONE, id="provisional and final"),
+        pytest.param(final(2, by="persons"), NONE, id="persons and the AI graders"),
+        pytest.param(final(2, rule="s"), NONE, id="two rules"),
+    ],
+)
+def test_two_sources_of_grades_give_the_rows_without_a_count_or_a_test(older, newer):
+    found, rows = set_against([an_answer(**older)], [an_answer(**newer)])
+    assert (found["is_comparable"], found["counts"], found["test"]) == (False, None, None)
+    assert None not in found["sources"]
+    assert rows == [("not_compared", "Q1", "Q1", [])]
+
+
+def test_the_first_answer_of_the_first_series_is_compared():
+    again = a_round(2, an_answer(**FULL), run_id="run2-again", series="INVENTED-again")
+    tries = [an_answer(**NONE), an_answer(attempt=2, **FULL)]
+    assert set_against([an_answer(**FULL)], tries, others=[again])[1] == [("worse", "Q1", "Q1", ["answer"])]
+
+
+def test_a_filter_on_the_outcome_keeps_rows_by_the_newer_answer_and_changes_no_count():
+    older = [an_answer("Q1", **NONE), an_answer("Q2", **FULL), an_answer("Q3", **NONE)]
+    newer = [an_answer("Q1", **FULL), an_answer("Q2", **NONE)]
+    whole, _ = set_against(older, newer)
+    found, rows = set_against(older, newer, outcome={"result": ["none"]})
+    assert rows == [("worse", "Q2", "Q2", ["answer"])]
+    assert (found["counts"], found["test"]) == (whole["counts"], whole["test"])
+
+
+def test_a_filter_on_the_questions_changes_the_count():
+    older = [an_answer("Q1", question_kind="need", **NONE), an_answer("Q2", **NONE)]
+    newer = [an_answer("Q1", question_kind="need", **FULL), an_answer("Q2", **FULL)]
+    found, _ = set_against(older, newer, filters={"question_kind": ["need"]})
+    assert found["counts"]["better"] == 1
+
+
+def test_two_models_ask_for_a_choice():
+    large = a_round(2, an_answer(**FULL), run_id="large", model_id="INVENTED/large")
+    found, rows = set_against([an_answer(**FULL)], [an_answer(**FULL)], others=[large])
+    assert (found["ask"], rows) == ("one model", [])
+
+
+@pytest.mark.parametrize(
+    ("better", "worse", "p", "result"),
+    [
+        (5, 0, 0.0625, "cannot tell"),
+        (6, 0, 0.03125, "better"),
+        (7, 1, 0.0703125, "cannot tell"),
+        (8, 1, 0.0390625, "better"),
+        (9, 2, 0.0654296875, "cannot tell"),
+        (10, 2, 0.03857421875, "better"),
+        (0, 6, 0.03125, "worse"),
+        (0, 0, 1, "cannot tell"),
+        (3, 3, 1, "cannot tell"),
+    ],
+)
+def test_the_exact_test_says_nothing_below_the_smallest_clear_result(better, worse, p, result):
+    assert compare.weigh(better, worse) == {"p": pytest.approx(p), "result": result}
