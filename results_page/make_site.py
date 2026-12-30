@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 
 from benchmarks.stop import Stop
-from results_page import check_site, tables, viewer
+from results_page import charts, check_site, tables, viewer
 from results_page.data import make_data, write_json
 from results_page.invented.story import tell_story
 
@@ -68,6 +68,7 @@ def see(tables_folder, port):
     with tempfile.TemporaryDirectory(prefix="results-page-see-") as folder:
         site = Path(folder, "site")
         make_site(site, data)
+        charts.write_charts(site / "charts")  # the forms as they are now, before `charts` writes them to be committed
         with serve(site, port) as server:
             print(f"The page is at http://127.0.0.1:{server.server_port}/  Press Ctrl-C to stop it")
             previous = signal.signal(signal.SIGTERM, stop_as_ctrl_c)

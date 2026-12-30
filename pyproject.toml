@@ -23,9 +23,11 @@ dependencies = ["fastapi>=0.119.0", "pydantic>=2.13.0", "starlette>=0.48.0", "uv
 # Lowest versions: duckdb 2.0.1 is the first that reads a date with its time zone without pytz, pydantic 2.13 is the
 # lowest that inspect-ai accepts, and zstandard 0.23 is the first with wheels for Python 3.13.
 bench = ["duckdb>=2.0.1", "huggingface-hub>=2.0", "inspect-ai==0.3.298", "pydantic>=2.13", "zstandard>=0.23.0"]
-# The page of the results: what `python -m results_page` needs is what benchmarks/ needs.
+# The page of the results: what `python -m results_page` needs is what benchmarks/ needs, and altair for the forms of
+# its charts. altair: one version, because 6.4.0 writes for Vega-Lite 6.4.1, the one in results_page/site/vendor/.
 page = [
     { include-group = "bench" },
+    "altair==6.4.0",
     "playwright==1.66.1",
     "pytest-playwright==0.10.0",
 ]

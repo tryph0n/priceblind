@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide these tests
-    pytest.importorskip("inspect_ai", reason="needs: uv sync --group bench")
+    pytest.importorskip("altair", reason="needs: uv sync --group page")
 
 import test_bench_backup as sending
 from test_bench_backup import SHOP_MAIL

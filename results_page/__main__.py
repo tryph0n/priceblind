@@ -1,7 +1,8 @@
-"""The commands of the page: see it, and build it for the server.
+"""The commands of the page: see it, build it for the server, write the forms of its charts, and check its code.
 
 uv run --group page python -m results_page see
 uv run --group page python -m results_page build --tables T --logs L --commit HASH --out OUT
+uv run --group page python -m results_page charts
 uv run --group page python -m results_page check
 """
 
@@ -9,7 +10,7 @@ import argparse
 import re
 
 from benchmarks.stop import Stop, whole_path
-from results_page import check_code, make_site
+from results_page import charts, check_code, make_site
 
 LOCAL = "local"
 
@@ -28,6 +29,8 @@ def main():
     try:
         if given.command == "see":
             make_site.see(given.tables, given.port)
+        elif given.command == "charts":
+            charts.write_charts(charts.COMMITTED)
         else:
             make_site.build(given.tables, given.logs, given.commit, given.out)
     except Stop as problem:
@@ -47,6 +50,7 @@ def read_command():
         "--commit", type=read_commit, required=True, help=f"the commit of the dataset, 40 signs, or {LOCAL}"
     )
     build.add_argument("--out", type=whole_path, required=True, help="the folder to write: it must not be there")
+    commands.add_parser("charts", help="write the forms of charts.py in site/charts/, to commit them")
     check = commands.add_parser(
         "check", help="run everything that the CI checks for the page: its code, weights, tests"
     )

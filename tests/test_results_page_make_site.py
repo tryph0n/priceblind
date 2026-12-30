@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide these tests
-    pytest.importorskip("duckdb", reason="needs: uv sync --group bench")
+    pytest.importorskip("altair", reason="needs: uv sync --group page")
 
 from test_results_page_data import folder  # noqa: F401 (a fixture)
 
