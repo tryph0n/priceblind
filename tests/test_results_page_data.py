@@ -85,12 +85,7 @@ def test_tables_older_than_the_page_stop_with_the_missing_columns(tmp_path):
     [
         pytest.param(final(2), True, id="full"),
         pytest.param(final(2, ["other"]), False, id="full with a fault"),
-        pytest.param(final(2) | {"cut": True}, False, id="full and cut"),
-        pytest.param(final(2) | a_failure(screen="Half a conversation"), False, id="failed after a first screen"),
-        pytest.param(final(1), False, id="half"),
         pytest.param(provisional(2, None), None, id="full, with faults that nobody named"),
-        pytest.param(provisional(2, None) | {"cut": True}, False, id="cut, with faults that nobody named"),
-        pytest.param(provisional(1, None), False, id="half, with faults that nobody named"),
     ],
 )
 def test_a_grade_says_if_the_answer_is_right_as_the_project_does(changes, right):

@@ -35,12 +35,12 @@ def describe_field(type_, means, empty=None):
 RESULT = describe_field(
     "VARCHAR",
     "What the answer became: failed, right, flawed, half or wrong, as `final_result` of the table answers says",
-    "no grade, or a full answer, not cut, whose grader did not say if it has a fault",
+    "a full answer, not cut, whose grader did not name the faults",
 )
 FAULT_GROUP = describe_field(
     "VARCHAR",
     "The worst group of faults: danger, price_or_rule, other or none, as `final_fault_group` of the table answers says",
-    "no grade, or the grader did not say",
+    "the grader did not name the faults",
 )
 FIELDS = {
     "": {
@@ -76,8 +76,9 @@ FIELDS = {
         "changed": describe_field(
             "STRUCT[]",
             "What changed, for each word: its value now, against the last earlier value that this model had in the same"
-            " shop. A model with no earlier value in a shop has no change there. Everything that begins a new round,"
-            " but the questions that the page counts. An empty list: nothing, or no earlier round",
+            " shop. A model with no earlier value in a shop has no change there. The words hold all that begins a new"
+            " round, but the questions, which the page counts, and also the prices, the rule and who graded. An empty"
+            " list: nothing, or no earlier round",
         ),
     },
     "changes.changed": {

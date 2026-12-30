@@ -105,6 +105,8 @@ def find_final_sources(answers):
 # begins a new round (SAME_TEST, and `served`), but the questions, which the page counts with its pairs of questions,
 # and they hold the prices and who graded, which do not begin one.
 WORDS = ("program", "options", "provider", "asked", "serves", "catalogue", "prices", "rule", "graders")
+# The prices of a run, each with its word: the start of the name of its column.
+PRICES = (("input", "in"), ("output", "out"), ("cache_read", "cache read"), ("cache_write", "cache write"))
 
 
 def find_changes(runs, sources):
@@ -142,7 +144,7 @@ def describe_state(runs, sources):
         "options": join(
             join_parts(
                 run["model_options"],
-                run["timeout"] and f"timeout {run['timeout']} s",
+                run["timeout"] and f"timeout {run['timeout']:g} s",
                 run["serving"] and f"serving {run['serving']}",
             )
             for run in runs
@@ -155,10 +157,9 @@ def describe_state(runs, sources):
             join_parts(
                 *(
                     f"{run[f'{name}_usd_per_mtok']} {word}"
-                    for name, word in (("input", "in"), ("output", "out"), ("cache_read", "cache read"))
+                    for name, word in PRICES
                     if run[f"{name}_usd_per_mtok"] is not None
-                ),
-                run["cache_write_usd_per_mtok"] is not None and f"{run['cache_write_usd_per_mtok']} cache write",
+                )
             )
             for run in runs
         ),

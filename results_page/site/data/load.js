@@ -4,13 +4,14 @@
 export const FORMAT = 2;
 
 /**
- * What an answer became, as `final_result` of the table answers says. Null: it has a grade that holds it, or it came and
- * has none.
+ * What an answer became, as `final_result` of the table answers says. Null on an answer: it has a grade that holds it,
+ * or it came and has none. Null in a grade: a full answer, not cut, whose grader did not name the faults.
  * @typedef {"failed" | "right" | "flawed" | "half" | "wrong" | null} Result
  */
 
 /**
- * The worst group of faults, as `final_fault_group` of the table answers says. Null as for a result.
+ * The worst group of faults, as `final_fault_group` of the table answers says. Null on an answer: as for a result. Null
+ * in a grade: the grader did not name the faults.
  * @typedef {"danger" | "price_or_rule" | "other" | "none" | null} FaultGroup
  */
 
@@ -26,7 +27,7 @@ export const FORMAT = 2;
 
 /**
  * What changed for a model in a round since `since`, the last earlier round that asked it (null for its first).
- * @typedef {{ round: number, model_id: string, since: number | null, changed: { word: string, shop_id: string | null, before: string | null, after: string | null }[] }} Change
+ * @typedef {{ round: number, model_id: string, since: number | null, changed: { word: string, shop_id: string | null, before: string, after: string }[] }} Change
  */
 
 /**

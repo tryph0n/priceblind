@@ -122,7 +122,10 @@ def changed_in(number, *runs):
             id="options",
         ),
         pytest.param(
-            "options", {"timeout": 30}, '{"max_tokens":4000}', '{"max_tokens":4000}, timeout 30 s', id="timeout"
+            "options", {"timeout": 30.0}, '{"max_tokens":4000}', '{"max_tokens":4000}, timeout 30 s', id="timeout"
+        ),
+        pytest.param(
+            "options", {"serving": "eu"}, '{"max_tokens":4000}', '{"max_tokens":4000}, serving eu', id="serving"
         ),
         pytest.param(
             "provider", {"host": "other.example"}, "maker, api.maker.example", "maker, other.example", id="host"
@@ -142,8 +145,7 @@ def changed_in(number, *runs):
     ],
 )
 def test_each_word_gives_its_two_values_when_it_changed_from_the_round_before(word, now, before, after):
-    [change] = [one for one in changed_in(1, shown(0), shown(1, **now)) if one[0] == word]
-    assert change == (word, None, before, after)
+    assert changed_in(1, shown(0), shown(1, **now)) == [(word, None, before, after)]
 
 
 @pytest.mark.parametrize(
@@ -154,7 +156,6 @@ def test_each_word_gives_its_two_values_when_it_changed_from_the_round_before(wo
         pytest.param([shown(0, sources=[0]), shown(1, sources=[]), shown(2, sources=[0])], id="no grade between two"),
         pytest.param([shown(0), shown(0, "flowers"), shown(1)], id="a shop that is not asked again"),
         pytest.param([shown(0), shown(1), shown(1, "flowers", model_options="{}")], id="a shop that is new"),
-        pytest.param([shown(0), shown(1, model="large"), shown(2)], id="a model that comes back"),
     ],
 )
 def test_no_change_when_there_is_no_earlier_value_to_differ_from(runs):
@@ -166,6 +167,13 @@ def test_a_value_is_compared_with_the_last_earlier_one_that_exists():
     assert changed_in(2, *runs) == [("rule", None, "r" * 64, "s" * 64)]
     [_, between, last] = find_changes(runs, SOURCES)
     assert between["changed"] == [] and last["since"] == 1
+
+
+def test_a_model_that_skipped_a_round_is_compared_with_the_last_one_that_asked_it():
+    [_, _, last] = find_changes([shown(0), shown(1, model="large"), shown(2, timeout=5.0)], SOURCES)
+    before = '{"max_tokens":4000}'
+    options = {"word": "options", "shop_id": None, "before": before, "after": f"{before}, timeout 5 s"}
+    assert last == {"round": 2, "model_id": "small", "since": 0, "changed": [options]}
 
 
 @pytest.mark.parametrize(

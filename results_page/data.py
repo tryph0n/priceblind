@@ -1,7 +1,8 @@
 """Writes the data file of the page, from the tables and with the commit of the dataset that holds them.
 
-The file holds the rows and no figure: a visitor filters as they like, so the page
-calculates. What does not depend on a filter is decided here, once: the rounds, who graded, which answer is right.
+The file holds the rows and no figure: a visitor filters as they like, so the page calculates. What does not depend on a
+filter is not left to the page: the rounds and who graded come from rounds.py, and what each answer became is copied
+from the tables.
 """
 
 import json
@@ -138,16 +139,11 @@ def pick_language(run, answer, found):
 
 
 def describe(answer, final, sources):
-    """An answer as the page needs it. removed_sentences: each sentence that the program took away, with the reason.
+    """An answer as the page needs it. final: from `find_final_sources` of rounds.py, for the round of this answer.
 
-    is_shortened: did the program choose to take a sentence away? Not when the safety check failed: it then took all of
-    them without a look, so this says nothing on its choice, and `count_rules` of benchmarks/figures.py says the same.
-    final: from `find_final_sources` of rounds.py, for the round of this answer.
-    grades: at most one that counts and one that is provisional. Their `result` and `fault_group` are the columns of the
-    tables, made by benchmarks/meaning.py. `right` is None when a full answer has a grader who did not say which faults
-    it holds: nobody can call it right, or wrong.
-    result, fault_group: of the answer itself, only when it has no grade: an answer that never came is failed, with no
-    fault. With a grade, the grade holds them, so that a dangerous first message of a conversation that stopped counts.
+    is_shortened leaves out a failed safety check, as `count_rules` of benchmarks/figures.py does.
+    The result and the fault group are on the grade when there is one, so that a dangerous first message of a
+    conversation that stopped counts.
     """
     grades = []
     if answer["final_answered"] is not None:
