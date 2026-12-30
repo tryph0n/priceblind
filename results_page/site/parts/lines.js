@@ -60,7 +60,9 @@ export function layLines({ rounds, lines, axis, chosen, meaning }, place, sizes,
     names.reduce((sum, { rows }) => sum + rows * leading + GAP, 0),
   );
   const step = width / rounds.length;
-  const apart = Math.min(7, step / lines.length); // from the point of a line to that of the next one, in a round
+  // From the point of a line to that of the next one, in a round. Between two rounds it is twice as long, or more: else
+  // the point of the next round is as near as the one of the same round, and covers it.
+  const apart = Math.min(7, step / (lines.length + 1));
   const points = lines.map((line, index) => drawLine(line, (index - (lines.length - 1) / 2) * apart));
   const places = { words: width + beside, mark: EDGE - left, widest: place - 2 * EDGE };
   const under = layRounds(

@@ -255,15 +255,16 @@ def test_on_a_phone_thirty_rounds_and_four_long_names_fit_and_nothing_scrolls_to
     assert find_outside(texts, page.locator(".lines").bounding_box()) == []
 
 
-def test_on_a_phone_no_point_of_4_models_with_equal_figures_over_12_rounds_is_hidden(open_page):
-    models = "&".join(f"models=INVENTED%2F{index}" for index in range(4))
+@pytest.mark.parametrize(("count", "width"), [(2, 320), (4, 375)])
+def test_on_a_phone_no_point_of_models_with_equal_figures_over_12_rounds_is_hidden(open_page, count, width):
+    models = "&".join(f"models=INVENTED%2F{index}" for index in range(count))
     visitor = open_page(f"#explore?{models}&measure=danger", EQUAL)
-    visitor.resize(375)
+    visitor.resize(width)
     lines = visitor.page.locator(".lines")
     expect(lines.locator("svg")).to_be_visible()
     lines.scroll_into_view_if_needed()
 
     uncovered = lines.evaluate(READ_UNCOVERED)
 
-    assert len(uncovered) == 4 * 12 + 1  # with the ring of the shown point
+    assert len(uncovered) == count * 12 + 1  # with the ring of the shown point
     assert min(uncovered) > 0.1
