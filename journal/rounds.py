@@ -3,15 +3,12 @@
 Neither depends on what a reader filters, so the build does it once and the page only reads the result.
 """
 
-import json
-
 from benchmarks.basis import SAME_MODEL
 from benchmarks.final import GRADERS, PERSONS
 from benchmarks.stop import Stop
 
 # Two runs of one model in one shop are the same test when these are the same, and the model that answered.
 SAME_TEST = (*SAME_MODEL, "shop_sha256", "questions_sha256")
-IN_JSON = {"model_options", "serving"}
 # Who gave the grades of a round under one rule. BOTH is the whole test of benchmarks/final.py: the AI graders read each
 # answer, and persons those that are flagged or drawn. It is one total, because the answers that persons read are not
 # like the rest.
@@ -19,7 +16,9 @@ BOTH, PROVISIONAL = "both", "provisional"
 
 
 def make_rounds(runs):
-    """Give each run its place: [[run, ...], ...], the oldest round first. runs: each with `served`, see `list_served`.
+    """Give each run its place: [[run, ...], ...], the oldest round first.
+
+    runs: each with `served`, see `list_served`, and with its JSON in one form: two forms would be two tests.
 
     A round is the runs of one program, for all their shops and models. The program is the hash of its code and not its
     commit: a change of the documents makes a commit and no other program. A series that asks a model in a shop in
@@ -52,7 +51,7 @@ def is_another_test(run, place):
 
 
 def describe_test(run):
-    return [json.loads(run[name]) if name in IN_JSON and run[name] else run[name] for name in SAME_TEST]
+    return [run[name] for name in SAME_TEST]
 
 
 def is_served_by_another(one, other):

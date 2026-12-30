@@ -22,7 +22,6 @@ OLD = run("old", 1)
         pytest.param(run("new", 2, model_id="INVENTED/large", timeout=9), [["old", "new"]], id="one more model"),
         pytest.param(run("new", 2, questions_sha256="e" * 64), [["old"], ["new"]], id="other questions"),
         pytest.param(run("new", 2, model_options='{"max_tokens":2000}'), [["old"], ["new"]], id="other options"),
-        pytest.param(run("new", 2, model_options='{"max_tokens": 4000}'), [["old", "new"]], id="options written apart"),
         pytest.param(run("new", 2, served=["small-2"]), [["old"], ["new"]], id="another model answers"),
         pytest.param(run("new", 2, served=[]), [["old", "new"]], id="a provider that names no model"),
     ],
