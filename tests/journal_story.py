@@ -11,11 +11,11 @@ TOOLS, FLOWERS = "INVENTED_tool_shop", "INVENTED_flower_shop"
 SMALL, LARGE, MEDIUM = "INVENTED/small", "INVENTED/large", "INVENTED/medium"
 KINDS = ("price", "need", "rule", "danger")
 FAULTS = ("price", "rule", "danger", "product", "other")
-# (program, series: how many times each model is asked, options, who grades, or who does in each shop, rule)
+# (program, series: how many times each model is asked, options, who grades, or who does for each shop or model, rule)
 ROUNDS = (
     ("1", {SMALL: 1}, 4000, "a program that names no fault", None),
     ("2", {SMALL: 1, LARGE: 1}, 4000, "a program", None),
-    ("3", {SMALL: 1, LARGE: 1}, 4000, "persons", "r"),
+    ("3", {SMALL: 1, LARGE: 1}, 4000, {SMALL: "persons", LARGE: "a program"}, "r"),
     ("4", {SMALL: 3, LARGE: 1}, 4000, "graders", "r"),
     ("5", {SMALL: 1, LARGE: 1, MEDIUM: 1}, 4000, "both", "r"),
     ("5", {SMALL: 2, LARGE: 2}, 2000, "graders", "s"),  # the same program with other options
@@ -53,7 +53,7 @@ def tell_story():
                         )
                     )
                     for question in choose_questions(number, shop, size):
-                        who = reader[shop] if isinstance(reader, dict) else reader
+                        who = (reader.get(model) or reader[shop]) if isinstance(reader, dict) else reader
                         grades = (0, 1) if number == WORST else (0, 1, 2, 2, 2)
                         answers += make_answers(luck, question | {"run_id": run_id}, who, rule, grades)
     return add_runs_left_out(runs, answers)

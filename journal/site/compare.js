@@ -68,10 +68,13 @@ export function compare(book, given) {
   };
 }
 
-/** The source that the reader chose, or that of the second side. A side without it has its own. */
+/** The source that the reader chose, or that of the newer side: see `find_sources` in journal/compare.py. */
 function findSources(book, view, both, sides) {
   const own = both.map((filters) => findSource(book, { source: null, filters }));
-  const wanted = view.source ?? own[1];
+  const [first, second] = both;
+  const isOneRound = first.round[0] === second.round[0];
+  const newer = isOneRound ? { ...second, model_id: [...first.model_id, ...second.model_id] } : second;
+  const wanted = findSource(book, { source: view.source, filters: newer });
   return sides.map((tests, side) => (tests.some((test) => isGradedBy(test, wanted)) ? wanted : own[side]));
 }
 

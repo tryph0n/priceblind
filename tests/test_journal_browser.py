@@ -107,6 +107,9 @@ def test_the_invented_rounds_hold_each_case(data):
     of_large = {"filters": {"model_id": [LARGE], "round": [ROUND[11]]}, "against_model": SMALL}
     models = [compare.compare(book, of_large | {"against": ROUND[place]}) for place in (11, 10)]
     assert [one["test"]["result"] for one in models] == ["cannot tell", "better"]  # in one round, then in two
+    of_one_round = [{"model_id": [model], "round": [ROUND[2]]} for model in (SMALL, LARGE)]
+    small, large = (figures.find_source(book, {"source": None, "filters": filters}) for filters in of_one_round)
+    assert small != large  # the default source of each model in one round
 
 
 def test_the_invented_rounds_say_that_they_are_invented(data):

@@ -86,12 +86,16 @@ def compare(book, view):
 
 
 def find_sources(book, view, both, sides):
-    """The source that the reader chose, or that of the second side. A side without it has its own.
+    """The source that the reader chose, or that of the newer side. A side without it has its own.
 
+    In one round neither side is newer: the two models together give the source, whichever `against_model` names.
     both: the filters of each side. sides: the tests that they keep.
     """
+    first, newer = both
+    if first["round"] == newer["round"]:
+        newer = newer | {"model_id": first["model_id"] + newer["model_id"]}
     own = [figures.find_source(book, {"source": None, "filters": filters}) for filters in both]
-    wanted = own[1] if view["source"] is None else view["source"]
+    wanted = figures.find_source(book, {"source": view["source"], "filters": newer})
     return [
         wanted if any(figures.is_graded_by(test, wanted) for test in tests) else its_own
         for tests, its_own in zip(sides, own, strict=True)

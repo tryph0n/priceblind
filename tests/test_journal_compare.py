@@ -201,6 +201,19 @@ def test_each_side_of_a_comparison_is_one_model_in_one_round(against, filters, s
     assert {name: count for name, count in found["counts"].items() if count} == {kind: 1}
 
 
+@pytest.mark.parametrize("against", [SMALL, LARGE])
+def test_two_models_of_one_round_have_the_same_source_whichever_is_named_first(against):
+    graded = [an_answer(f"Q{number}", **FULL | provisional(2)) for number in range(7)]
+    provisional_only = [an_answer(f"Q{number}", **provisional(0)) for number in range(7)]
+    rounds = a_round(1, *graded), a_round(1, *provisional_only, run_id="run1-large", **OF_LARGE)
+    [other] = {SMALL, LARGE} - {against}
+    view = {"against": "run1", "against_model": against, "filters": {"model_id": [other]}}
+    found = compare.compare(open_data(make_file(*rounds)), view)
+    by_model = dict(zip(found["models"], found["sources"], strict=True))
+    assert by_model == {SMALL: "graders:" + "r" * 64, LARGE: "provisional:INVENTED/reader"}
+    assert (found["is_comparable"], found["test"]) == (False, None)
+
+
 def test_a_side_is_not_compared_with_itself():
     view = {"against": "run2", "against_model": SMALL, "filters": {"round": ["run2"], "model_id": [SMALL]}}
     assert compare.compare(open_data(make_file(*TWO_MODELS)), view)["ask"] == "another round"
