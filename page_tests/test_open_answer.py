@@ -101,6 +101,21 @@ def test_with_the_keyboard_the_panel_follows_the_filtered_list_and_gives_the_foc
     visitor.expect_total("30 questions")
 
 
+def test_next_reads_the_new_question_and_its_result_to_a_screen_reader_up_to_the_last_one(open_list):
+    panel = find_panel(open_list(MANY, choices=write_choice("Q28")))
+    button = panel.get_by_role("button", name="Next")
+
+    button.press("Enter")
+    expect(button).to_be_focused()
+    expect(button).to_have_accessible_description("30 of 31 INVENTED question Q29 Right")
+    button.press("Enter")
+
+    expect(button).to_be_disabled()
+    expect(panel).to_be_focused()
+    expect(panel).to_have_accessible_name("INVENTED question Q30")
+    expect(panel).to_have_accessible_description("Right 31 of 31")
+
+
 def test_a_filter_changes_the_place_of_the_open_answer_then_closes_it_when_the_list_has_it_no_longer(open_list):
     visitor = open_list(MANY, choices=write_choice("Q1"))
     panel = find_panel(visitor)

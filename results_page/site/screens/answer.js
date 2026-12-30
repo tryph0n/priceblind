@@ -18,6 +18,7 @@ import { describeRow } from "./answer-words.js";
 const PANEL = "open-answer";
 const TITLE = "open-answer-question";
 const PLACE = "open-answer-place";
+const RESULT = "open-answer-result";
 
 /** The `id` of the row of the answer that the page showed last, as long as it is open. */
 let shown = "";
@@ -43,7 +44,9 @@ export function openAnswer(state, line) {
 }
 
 /**
- * The panel of a line of the list.
+ * The panel of a line of the list. "Next" keeps the focus on its button, which is drawn again, so a screen reader reads
+ * the button and what describes it: the place, the question and the result of the new answer. The panel takes the focus
+ * when it opens and has the question as its name, so its description is the rest.
  * @param {Opened} opened
  * @param {{ lines: QuestionLine[], source: string | null }} listed the list, in its order
  * @param {QuestionLine} line
@@ -56,7 +59,13 @@ export function drawAnswer(opened, { lines, source }, line, { state, show }) {
   const body = el("div", {}, el("p", { class: "loading" }, say(words, "answer.loading")));
   const panel = el(
     "section",
-    { id: PANEL, class: "open-answer", tabindex: "-1", "aria-labelledby": TITLE },
+    {
+      id: PANEL,
+      class: "open-answer",
+      tabindex: "-1",
+      "aria-labelledby": TITLE,
+      "aria-describedby": `${RESULT} ${PLACE}`,
+    },
     drawSteps(words, lines, line, (next, isStep) => show(openAnswer(state, next), { isStep })),
     el("p", { class: "quiet" }, say(words, "answer.which", which)),
     el(
@@ -65,7 +74,7 @@ export function drawAnswer(opened, { lines, source }, line, { state, show }) {
       el("span", { lang: row.language }, row.question),
       ...(row.more === null ? [] : [" ", el("span", { class: "quiet" }, row.more)]),
     ),
-    drawSign(row),
+    el("div", { id: RESULT }, drawSign(row)),
     body,
   );
   const id = nameRow(line);
@@ -96,7 +105,12 @@ function drawSteps(words, lines, line, go) {
   const step = (/** @type {string} */ name, /** @type {QuestionLine | undefined} */ next) => {
     const button = el(
       "button",
-      { type: "button", id: `${PANEL}-${name}`, "aria-describedby": PLACE, ...(next ? {} : { disabled: "" }) },
+      {
+        type: "button",
+        id: `${PANEL}-${name}`,
+        "aria-describedby": `${PLACE} ${TITLE} ${RESULT}`,
+        ...(next ? {} : { disabled: "" }),
+      },
       say(words, `answer.${name}`),
     );
     if (next) button.addEventListener("click", () => go(next, false));
