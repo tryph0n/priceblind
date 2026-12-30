@@ -1,0 +1,69 @@
+"""What changed for a model since the round before: site/calc/changes.js, run in Node."""
+
+import pytest
+from page_bridge import call, run_page
+
+from results_page.invented.rows import a_round, an_answer, make_file
+
+SMALL, LARGE = "INVENTED/small", "INVENTED/large"
+TOOLS, FLOWERS = "INVENTED_tool_shop", "INVENTED_flower_shop"
+SAME = {"changed": [], "added": [], "removed": []}
+
+
+def list_changes(data, **filters):
+    (found,) = run_page([call("calc/changes.js", "listChanges", filters, opened=True)], data)
+    return found
+
+
+# The second round has other options, and the third one another provider and other prices in the shop of flowers.
+OTHER_OPTIONS = {"model_options": '{"max_tokens":9}'}
+OTHER_PROVIDER = OTHER_OPTIONS | {"provider": "INVENTED other provider"}
+FLOWERS_RUN = {"run_id": "flowers", "shop_id": FLOWERS}
+WORDS = make_file(
+    a_round(1, an_answer()),
+    a_round(1, an_answer("Q2"), **FLOWERS_RUN | {"run_id": "flowers1"}),
+    a_round(2, an_answer(), **OTHER_OPTIONS),
+    a_round(3, an_answer(), **OTHER_PROVIDER),
+    a_round(3, an_answer("Q2"), shop_sha256="e" * 64, **OTHER_PROVIDER, **FLOWERS_RUN),
+)
+FIRST, SECOND, THIRD = (one["key"] for one in WORDS["rounds"])
+
+
+@pytest.mark.parametrize(
+    ("filters", "said"),
+    [
+        pytest.param(
+            {"shop": [TOOLS]},
+            [(SECOND, FIRST, ["program", "options"]), (THIRD, SECOND, ["program", "provider"])],
+            id="one shop, without the change of the other",
+        ),
+        pytest.param(
+            {"shop": [FLOWERS]},
+            [(THIRD, FIRST, ["program", "options", "provider", "catalogue"])],
+            id="a shop that a round left out",
+        ),
+        pytest.param({"round": [SECOND]}, [], id="one round"),
+    ],
+)
+def test_the_words_are_those_since_the_round_before_that_the_filters_keep(filters, said):
+    assert [(one["at"], one["since"], one["words"]) for one in list_changes(WORDS, **filters)] == said
+
+
+def test_each_model_has_the_questions_that_changed_since_its_own_last_round():
+    data = make_file(
+        a_round(1, *map(an_answer, ("Q1", "Q2", "Q3"))),
+        a_round(2, an_answer("Q1"), run_id="large2", model_id=LARGE),
+        a_round(3, an_answer("Q1"), an_answer("Q2", question_key="another key"), an_answer("Q4")),
+        a_round(3, an_answer("Q1"), run_id="large3", model_id=LARGE),
+    )
+    names = [one["question_key"] for one in data["questions"]]
+
+    found = {
+        one["model"]: {key: [names[line] for line in lines] for key, lines in one["questions"].items()}
+        for one in list_changes(data)
+    }
+
+    assert found == {
+        SMALL: {"changed": ["another key"], "added": ["The key of Q4"], "removed": ["The key of Q3"]},
+        LARGE: SAME,
+    }
