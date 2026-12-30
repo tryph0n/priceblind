@@ -67,7 +67,7 @@ export function readRun(run, column) {
  * @param {Answer} answer
  * @returns {string}
  */
-function readColumn({ reads, column }, cell, answer) {
+export function readColumn({ reads, column }, cell, answer) {
   return reads === "run" ? readRun(cell.run, column) : /** @type {Record<string, any>} */ (answer)[column];
 }
 
