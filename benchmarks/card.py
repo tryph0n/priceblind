@@ -3,7 +3,8 @@
 A count, a day, a name of a model or of a shop, and each sentence that a later round can make false are calculated
 here from the files of the dataset, so nobody has to edit the page after a round. One thing is not in them: the names
 of the AI graders of the final grades, read from graders.toml. With many rounds the page stays short: the detail is in
-the tables. The texts that go with a table or a folder are in dataset_card/parts.toml.
+the tables. The texts that go with a table or a folder are in dataset_card/parts.toml, and those that the results page
+shows too are in credit.py.
 
 In card.md, `$name` is a calculated part, and what is between the lines `public only` and `end` is left out of the page
 of a private dataset.
@@ -17,7 +18,7 @@ from itertools import product
 from pathlib import Path
 from string import Template
 
-from benchmarks import figures, final, graders, rounds, schema
+from benchmarks import credit, figures, final, graders, rounds, schema
 from benchmarks.stop import Stop, read
 
 FOLDER = Path(__file__).with_name("dataset_card")
@@ -51,6 +52,11 @@ def write(name, is_public, tables, folder):
     page = PUBLIC_ONLY.sub(r"\1" if is_public else "", (FOLDER / "card.md").read_text(encoding="utf-8"))
     return Template(page).substitute(
         dataset=name,
+        space=credit.SPACE,
+        author=credit.AUTHOR,
+        title=credit.TITLE,
+        warning=credit.WARNING,
+        provisional=credit.PROVISIONAL,
         configs=list_subsets([table.name for table in tables if table.rows]),
         counted=counted,
         shops=describe_shops(runs, answers),
@@ -72,13 +78,17 @@ def write(name, is_public, tables, folder):
             [[f"`{form}/`", text] for form, text in parts["folders"].items() if any(folder.glob(form))],
         ),
         year=max(map(day_of, rows["runs"])).year,
-        licence=f"\n{LICENCE.read_text(encoding='utf-8')}",
+        licence=f"\n{read_licence()}",
     )
 
 
 def write_licence():
     """The file that `license_link` names, with the words of the page."""
-    return f"# Licence of this dataset\n\n{LICENCE.read_text(encoding='utf-8')}"
+    return f"# Licence of this dataset\n\n{read_licence()}"
+
+
+def read_licence():
+    return Template(LICENCE.read_text(encoding="utf-8")).substitute(author=credit.AUTHOR)
 
 
 def list_subsets(filled):

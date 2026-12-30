@@ -10,12 +10,11 @@ import tempfile
 from pathlib import Path
 
 from benchmarks import backup, hub, repository
-from benchmarks.credit import DATASET
+from benchmarks.credit import DATASET, SPACE
 from benchmarks.stop import Stop, nothing_sent
 from results_page import check_site, viewer
 from results_page.data import read_data, write_json
 
-SPACE = "sam-bot/priceblind-tests"
 CARD = "README.md"
 PAGE = "index.html"
 NEEDED = (CARD, PAGE, check_site.DATA.as_posix(), (check_site.VIEWER / PAGE).as_posix())
@@ -111,7 +110,7 @@ def compare(files):
     """The Space, what must be added or replaced in it, {name: bytes}, and the names of what goes away."""
     space = hub.Space(SPACE)
     if space.name != SPACE:
-        raise Stop(f"{SPACE} is now {space.name}. If this is right, change the name in results_page/send_site.py")
+        raise Stop(f"{SPACE} is now {space.name}. If this is right, change the name in benchmarks/credit.py")
     if hidden := [name for name in space.files if Path(name).name == ".gitignore"]:
         raise Stop(
             f"{SPACE} holds {hidden[0]}, and Hugging Face leaves the files that it names out of a commit, without a"

@@ -23,5 +23,5 @@ the address of the terms of most providers, in `terms`.
 The program and the invented shops are in [their own repository](https://github.com/tryph0n/priceblind), under the MIT licence. Their texts keep
 this licence where a log or an answer repeats them.
 
-Name the source as `tryph0n`, with a link to this dataset. Please also say, with each figure, if it comes from
+Name the source as `$author`, with a link to this dataset. Please also say, with each figure, if it comes from
 provisional grades: they are not checked.

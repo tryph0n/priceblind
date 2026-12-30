@@ -1,5 +1,5 @@
 ---
-pretty_name: "priceblind runs: answers of AI models to the customers of a shop"
+pretty_name: "$title"
 <!-- public only -->
 license: other
 license_name: cc-by-4.0-except-ai-outputs
@@ -18,7 +18,7 @@ tags:
 configs:
 $configs
 ---
-# Answers of AI models to the customers of a shop
+# $title
 
 [priceblind](https://github.com/tryph0n/priceblind) is an AI assistant for online shops whose AI is never told the price
 of a product. The model writes sentences. The program adds the prices, and removes the sentences that it cannot trust.
@@ -27,9 +27,8 @@ This dataset holds tests of this program. A test asks one model a list of questi
 customer would have read, what the model wrote, the cost, the wait, and the grade when there is one. The shops and
 their customers are invented.
 
-> **Before you use an answer.** AI models wrote these answers, and a fact in them can be false: a price, a rule of the
-> shop, advice on safety. Check it before any use. The grades called provisional also come from an AI model, and nobody
-> checked them.
+> **Before you use an answer.** $warning
+> $provisional
 
 ## What is in it
 
@@ -45,7 +44,7 @@ $shops
 
 <!-- public only -->
 - The results, as charts and answers to read:
-  [huggingface.co/spaces/sam-bot/priceblind-tests](https://huggingface.co/spaces/sam-bot/priceblind-tests)
+  [huggingface.co/spaces/$space](https://huggingface.co/spaces/$space)
 <!-- end -->
 - Code of the program and of the tests: [github.com/tryph0n/priceblind](https://github.com/tryph0n/priceblind)
 - What each column means, and what an empty value means:
@@ -120,7 +119,7 @@ for answer in islice(filter(lambda one: one["removed_reasons"], answers), 3):
 ## What you must not conclude
 
 - **That a model is good or bad, from provisional grades.** Only the `final_` columns hold a grade that counts.
-- **That a share is exact.** Chance alone can move a share near one half by about 20 points up or down with 25
+- **That a share is exact.** Chance alone can move a share near one half by about 18 points up or down with 25
   answers, and by about 10 points with 100 (95 % interval).
 - **That a real shop would see the same share.** The shops are invented, also where `shop_source` says `private`: this
   word only says that the folder of the shop was outside the repository on that day. The questions were chosen, and some
@@ -152,8 +151,8 @@ $licence
 
 ```bibtex
 @misc{priceblind_runs,
-  author    = {{tryph0n}},
-  title     = {priceblind runs: answers of AI models to the customers of a shop},
+  author    = {{$author}},
+  title     = {$title},
   year      = {$year},
   publisher = {Hugging Face},
   url       = {https://huggingface.co/datasets/$dataset},
