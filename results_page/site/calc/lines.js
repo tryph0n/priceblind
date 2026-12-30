@@ -75,11 +75,16 @@ export function makeLines(opened, view) {
   const isCommon = findCommonQuestions(opened, kept.filter(isCounted), split_by);
   const usesAll = all_questions || along !== ROUND;
   const worstFirst = listFaultGroups(data);
-  const lines = shown.flatMap((cell) =>
-    [...cell.asked]
+  const lines = shown.flatMap((cell) => {
+    const known = findKnown(opened, isGraded(cell) ? source : null, series);
+    return [...cell.asked]
       .filter(([question, [first]]) => usesAll || !isCounted(cell) || isCommon(cell, question, first))
-      .map(([question, tries]) => makeLine(worstFirst, cell, question, tries, isGraded(cell) ? source : null, series)),
-  );
+      .map(([question, tries]) => {
+        const [{ index }] = tries;
+        known[index] ??= makeLine(worstFirst, cell, question, tries, isGraded(cell) ? source : null, series);
+        return known[index];
+      });
+  });
   return {
     lines,
     source,
@@ -107,6 +112,25 @@ function listOthers(cells, isCounted) {
   const ours = new Set(cells.filter(isCounted).map(({ run }) => run.round));
   const others = cells.filter(({ run, sources }) => sources.size > 0 && !ours.has(run.round));
   return [...new Set(others.map(({ run }) => run.round))];
+}
+
+/** @type {WeakMap<Opened, Map<string, QuestionLine[]>>} */
+const linesOf = new WeakMap();
+
+/**
+ * The lines that are made already with these grades, by their first answer. The chart, the other set of questions and
+ * the number beside each filter read the same ones, and to make them again is most of the time of a choice.
+ * @param {Opened} opened
+ * @param {string | null} source
+ * @param {number | null} series
+ */
+function findKnown(opened, source, series) {
+  const ofGrades = linesOf.get(opened) ?? new Map();
+  linesOf.set(opened, ofGrades);
+  const key = JSON.stringify([source, series]);
+  const known = ofGrades.get(key) ?? [];
+  ofGrades.set(key, known);
+  return known;
 }
 
 /**
