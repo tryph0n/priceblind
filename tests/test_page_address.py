@@ -3,7 +3,7 @@
 from urllib.parse import urlencode
 
 import pytest
-from page_bridge import call, run_page
+from page_bridge import a_view, call, run_page
 
 from results_page.invented.rows import a_round, an_answer, final, make_file, provisional
 
@@ -14,11 +14,13 @@ TOOLS, FLOWERS = "INVENTED_tool_shop", "INVENTED_flower_shop"
 GRADERS, READER = f"graders:{'r' * 64}", "provisional:INVENTED/reader"
 
 
-def ask(day, model, shop):
-    """A run that asks two questions, a price and a need. The runs of one day are one round, whose key is the first."""
+TWO = an_answer("Q1", **final(2), **provisional(2)), an_answer("Q2", question_kind="need", **final(0))
+
+
+def ask(day, model, shop, *answers):
+    """A run that asks a price and a need, or these. The runs of one day are one round, whose key is the first."""
     run_id = f"{day}-{model}-{shop}"
-    answers = an_answer("Q1", **final(2), **provisional(2)), an_answer("Q2", question_kind="need", **final(0))
-    return a_round(day, *answers, run_id=run_id, series=run_id, model_id=model, shop_id=shop)
+    return a_round(day, *(answers or TWO), run_id=run_id, series=run_id, model_id=model, shop_id=shop)
 
 
 # Eight rounds of the small model in two shops. The others were asked in the last round only.
@@ -289,6 +291,49 @@ def test_a_line_keeps_its_mark_when_another_goes_and_a_new_one_takes_the_first_f
 def test_a_point_opens_the_answers_of_its_model_its_round_and_its_filter(chart, figure, filters):
     seen = open_answers(change(CHART, **chart), **figure)
     assert (seen["tab"], seen["model"], seen["round"], seen["filters"]) == ("answers", SMALL, ROUND[3], filters)
+
+
+def view_of(state, models):
+    """What the calculations read of a state: the models are one of the filters."""
+    names = "measure", "along", "split_by", "all_questions", "round", "series"
+    return a_view(**{name: state[name] for name in names}, filters={**state["filters"], "model": models})
+
+
+@pytest.mark.parametrize(
+    ("along", "split_by"), [("round", "model"), ("round", "shop"), ("round", "kind"), ("shop", "kind")]
+)
+def test_each_point_of_a_state_opens_as_many_answers_as_it_counts(along, split_by):
+    """The two chosen rounds have Q2 to Q4 in common, and the three only Q3 and Q4. Another model is there too."""
+    q1, q2, q3 = (an_answer(f"Q{number}", **final(grade)) for number, grade in ((1, 2), (2, 0), (3, 2)))
+    q4, q5 = (an_answer(name, question_kind="need", **final(0)) for name in ("Q4", "Q5"))
+    data = make_file(
+        *(ask(0, model, TOOLS, q1, q2, q3, q4) for model in (SMALL, LARGE)),
+        *(ask(1, model, TOOLS, q2, q3, q4, q5) for model in (SMALL, LARGE)),
+        ask(1, SMALL, FLOWERS, q1, q5),
+        ask(2, SMALL, TOOLS, q3, q4),
+    )
+    chosen = {"round": [one["key"] for one in data["rounds"][:2]]}
+    choice = {"models": [SMALL], "along": along, "split_by": split_by, "filters": chosen}
+    [state] = run_page([call("state/change.js", "change", data, OPENING, choice)])
+    [chart] = run_page([call("calc/points.js", "makeChart", view_of(state, state["models"]), opened=True)], data)
+
+    points = [(line["key"], point) for line in chart["lines"] for point in line["points"]]
+    choices = [{"point": {"line": line, "at": point["at"]}} for line, point in points]
+    with_point = run_page([call("state/change.js", "change", data, state, one) for one in choices])
+    source = {"source": [chart["source"]]}
+    figures = [
+        {"round": chart["round"], "series": chart["series"], "filters": filters}
+        for filters in (source, source | {"result": ["right"]})
+    ]
+    readings = run_page(
+        [call("state/change.js", "openAnswers", data, one, figure) for figure in figures for one in with_point]
+    )
+    views = [view_of(reading, [reading["model"]]) for reading in readings]
+    lists = run_page([call("calc/list.js", "listQuestions", view, opened=True) for view in views], data)
+
+    expected = [point["questions"] for _, point in points] + [point["seen"] for _, point in points]
+    assert expected
+    assert [len(asked["lines"]) for asked in lists] == expected
 
 
 @pytest.mark.parametrize(
