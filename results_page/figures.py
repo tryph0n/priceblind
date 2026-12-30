@@ -9,7 +9,7 @@ from statistics import mean, median, quantiles
 
 from benchmarks.final import PERSONS
 from benchmarks.sheet import HARMS
-from journal.rounds import PROVISIONAL
+from results_page.rounds import PROVISIONAL
 
 # What a reader chose, whole: the address of the page holds it, and each function takes it. A round and a source have
 # their keys there, which stay the same in the next data file.

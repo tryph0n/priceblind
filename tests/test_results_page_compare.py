@@ -1,8 +1,8 @@
 import pytest
-from journal_rows import a_failure, a_round, an_answer, final, make_file, provisional
 
-from journal import compare
-from journal.figures import open_data
+from results_page import compare
+from results_page.figures import open_data
+from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file, provisional
 
 FULL, NONE = final(2), final(0)
 

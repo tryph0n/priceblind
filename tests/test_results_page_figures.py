@@ -1,8 +1,8 @@
 import pytest
-from journal_rows import a_failure, a_round, an_answer, final, make_file, provisional
 
-from journal.figures import list_answers, make_chart, open_data, share
 from priceblind import advice
+from results_page.figures import list_answers, make_chart, open_data, share
+from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file, provisional
 
 SEEN = ("seen", "total", "ungraded")
 FULL, FALSE = final(2), final(0, ["price"])

@@ -10,14 +10,14 @@ if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide t
     pytest.importorskip("inspect_ai", reason="needs: uv sync --group bench")
 
 import test_bench_backup as sending
-from journal_rows import a_round, a_run, an_answer, final, provisional
 from test_bench_backup import SHOP_MAIL
 from test_bench_repository import commit, git
 
 from benchmarks import basis, logs
 from benchmarks.stop import Stop
-from journal import private, viewer
-from journal.data import make_data, write_json
+from results_page import check_site, viewer
+from results_page.data import make_data, write_json
+from results_page.invented.rows import a_round, a_run, an_answer, final, provisional
 
 folder, answered, here = sending.folder, sending.answered, sending.here
 published, run = sending.published, sending.run
@@ -42,7 +42,7 @@ class Site:
         viewer.make_viewer(self.data, [self.name], self.folder / "viewer")
         self.log = (self.folder / "viewer/logs" / self.name).with_suffix(".json")
         for source, name, content in (
-            ("journal/site", "index.html", f"<p>By {OF_THE_PAGE}</p>".encode()),
+            ("results_page/site", "index.html", f"<p>By {OF_THE_PAGE}</p>".encode()),
             ("docs", "fonts/one.woff2", b"\x00\x01"),
         ):
             for path in (here / source / name, self.folder / name):
@@ -85,7 +85,7 @@ def site(folder, here, run):
 
 
 def test_a_site_with_only_the_page_the_public_logs_and_their_viewer_is_accepted(site):
-    files = private.check_site(site.folder, site.data)
+    files = check_site.check_site(site.folder, site.data)
     there = {path.relative_to(site.folder): path.read_bytes() for path in site.folder.rglob("*") if path.is_file()}
     assert files == there
 
@@ -101,7 +101,7 @@ def test_a_log_that_only_older_versions_of_the_models_and_of_the_limits_explain_
     limits.write_text(limits.read_text(encoding="utf-8").replace("2027-06-01", "2027-06-02"), encoding="utf-8")
     commit(here, "newer")
     git(here, "push", "-q", "origin", "main")
-    assert site.log.relative_to(site.folder) in private.check_site(site.folder, site.data)
+    assert site.log.relative_to(site.folder) in check_site.check_site(site.folder, site.data)
 
 
 def replace_by_a_file(site):
@@ -115,7 +115,7 @@ def commit_a_shop_that_was_never_sent(site):
 
 def commit_a_page_that_was_never_sent(site):
     """With a tag that git reads before the branch of the server, when it gets the short name."""
-    for folder in (site.here / "journal/site", site.folder):
+    for folder in (site.here / "results_page/site", site.folder):
         (folder / "index.html").write_text("<p>New</p>", encoding="utf-8")
     commit(site.here, "new page")
     git(site.here, "tag", "origin/main")
@@ -225,7 +225,7 @@ REFUSED = {
 def test_a_site_with_anything_else_or_that_cannot_be_read_is_refused(site, change, said):
     change(site)
     with pytest.raises(Stop) as stop:
-        private.check_site(site.folder, Path(os.path.relpath(site.data)))
+        check_site.check_site(site.folder, Path(os.path.relpath(site.data)))
     shown = str(stop.value)
     assert said in shown
     assert not [one for one in (SOMEBODY, OF_THE_PAGE, os.environ["EXAMPLE_API_KEY"]) if one in shown]

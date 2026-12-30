@@ -2,7 +2,8 @@ import json
 import os
 
 import pytest
-from journal_rows import a_failure, a_run, an_answer, final, provisional
+
+from results_page.invented.rows import a_failure, a_run, an_answer, final, provisional
 
 if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide these tests
     pytest.importorskip("duckdb", reason="needs: uv sync --group bench")
@@ -11,7 +12,7 @@ import duckdb
 
 from benchmarks import schema
 from benchmarks.stop import Stop
-from journal import data, tables
+from results_page import data, tables
 
 COMMIT = "0123456789" * 4
 

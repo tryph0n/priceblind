@@ -6,7 +6,7 @@ The same questions are asked twice, so only those that moved say something: the 
 """
 
 from benchmarks import advice
-from journal import figures
+from results_page import figures
 
 # What became of a question, in the order of the page. The first three are compared, and the first two decide.
 KINDS = ("worse", "better", "same", "not_compared", "changed", "new", "removed")

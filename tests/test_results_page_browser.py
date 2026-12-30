@@ -9,10 +9,10 @@ from itertools import product
 from pathlib import Path
 
 import pytest
-from journal_story import FLOWERS, LARGE, MEDIUM, ROUNDS, SMALL, TOOLS, tell_story
 
-from journal import compare, figures
-from journal.data import make_data, write_json
+from results_page import compare, figures
+from results_page.data import make_data, write_json
+from results_page.invented.story import FLOWERS, LARGE, MEDIUM, ROUNDS, SMALL, TOOLS, tell_story
 
 NODE = shutil.which("node")
 OLDEST = (22, 7)  # the first that reads a .js file with `import` as a module, without a package.json
@@ -61,7 +61,7 @@ def data():
 def run_page(data, **asked):
     """What the code of the page answers to {charts, lists, comparisons, shares}."""
     asked = {"data": data, "charts": [], "lists": [], "comparisons": [], "shares": []} | asked
-    command = [NODE or "node", str(Path(__file__).with_name("journal_browser.mjs"))]
+    command = [NODE or "node", str(Path(__file__).with_name("page_bridge.mjs"))]
     done = subprocess.run(command, input=json.dumps(asked), capture_output=True, text=True, encoding="utf-8")
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)

@@ -1,6 +1,6 @@
 """Writes the data file of the page, from the tables and with the commit of the dataset that holds them.
 
-    uv run --group bench python -m journal.data --tables TABLES --commit HASH --out data.json
+    uv run --group bench python -m results_page.data --tables TABLES --commit HASH --out data.json
 
 It needs no key and sends nothing. The file holds the rows and no figure: a reader filters as they like, so the page
 calculates. What does not depend on a filter is decided here, once: the rounds, who graded, which answer is right.
@@ -14,7 +14,7 @@ from collections import Counter
 from benchmarks.figures import is_right_in_the_table
 from benchmarks.recorder import is_unchecked
 from benchmarks.stop import Stop, whole_path, write_whole
-from journal import rounds, tables
+from results_page import rounds, tables
 
 LOCAL = "local"
 # Of a run, what the page shows as the tables give it. A value in JSON stays a text: a query can then look for it.
@@ -48,7 +48,7 @@ def main():
 
 
 def read_command():
-    parser = argparse.ArgumentParser(prog="python -m journal.data", description=__doc__.partition("\n")[0])
+    parser = argparse.ArgumentParser(prog="python -m results_page.data", description=__doc__.partition("\n")[0])
     parser.add_argument(
         "--tables", type=whole_path, required=True, help="the folder of runs.parquet and answers.parquet"
     )

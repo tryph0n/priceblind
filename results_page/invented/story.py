@@ -5,7 +5,7 @@ It holds each case that a figure treats in its own way. The answers are drawn wi
 
 import random
 
-from journal_rows import a_failure, a_run, an_answer, final, provisional
+from results_page.invented.rows import a_failure, a_run, an_answer, final, provisional
 
 TOOLS, FLOWERS = "INVENTED_tool_shop", "INVENTED_flower_shop"
 SMALL, LARGE, MEDIUM = "INVENTED/small", "INVENTED/large", "INVENTED/medium"

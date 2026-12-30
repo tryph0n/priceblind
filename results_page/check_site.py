@@ -32,10 +32,10 @@ from pathlib import Path
 
 from benchmarks import backup, basis, graders, hub, logs, models, private, repository, schema
 from benchmarks.stop import Stop
-from journal import viewer
-from journal.data import FIELDS, write_json
+from results_page import viewer
+from results_page.data import FIELDS, write_json
 
-SOURCE = "journal/site"
+SOURCE = "results_page/site"
 FONTS = Path("fonts")  # of the page, the same files as those of docs/
 DATA = Path("data.json")
 VIEWER = Path("viewer")

@@ -1,8 +1,8 @@
 import pytest
-from journal_rows import a_run, final, provisional
 
 from benchmarks.stop import Stop
-from journal.rounds import find_final_sources, make_rounds
+from results_page.invented.rows import a_run, final, provisional
+from results_page.rounds import find_final_sources, make_rounds
 
 
 def run(run_id, day, **changes):

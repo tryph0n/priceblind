@@ -15,7 +15,7 @@ import test_bench_grade as grading
 
 from benchmarks import logs
 from benchmarks.stop import Stop
-from journal import viewer
+from results_page import viewer
 
 folder, answered = grading.folder, grading.answered
 NODE = shutil.which("node")

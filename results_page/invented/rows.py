@@ -3,7 +3,7 @@
 import json
 from datetime import UTC, datetime, timedelta
 
-from journal.data import make_data, write_json
+from results_page.data import make_data, write_json
 
 FIRST_DAY = datetime(2027, 1, 5, 9, tzinfo=UTC)
 

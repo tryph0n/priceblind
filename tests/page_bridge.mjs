@@ -6,8 +6,8 @@
 
 import { readFileSync } from "node:fs";
 
-import { compare } from "../journal/site/compare.js";
-import { listAnswers, makeChart, openData, share } from "../journal/site/figures.js";
+import { compare } from "../results_page/site/compare.js";
+import { listAnswers, makeChart, openData, share } from "../results_page/site/figures.js";
 
 const asked = JSON.parse(readFileSync(0, "utf8"));
 const book = openData(asked.data);
