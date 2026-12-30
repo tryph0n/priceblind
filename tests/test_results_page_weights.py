@@ -61,7 +61,7 @@ def test_the_opening_is_what_the_page_names_and_imports_at_once_and_nothing_that
     imports = 'import { a } from "./parts/a.js";\nimport {\n  b,\n} from "./parts/b.js";\n'
     later = '/** @typedef {import("../type.js").Type} Type */\nconst load = () => import("./later.js");\n'
     texts = {"main.js": imports, "parts/a.js": later, "parts/b.js": 'export { a } from "./a.js";\n'}
-    left_out = dict.fromkeys(["data.json", "README.md", "type.js", "parts/later.js", "charts/lines.json"], 1)
+    left_out = dict.fromkeys(["data.json.gz.txt", "README.md", "type.js", "parts/later.js", "charts/lines.json"], 1)
     make_site(tmp_path, **texts, **left_out)
     opening = {str(file.relative_to(tmp_path)) for file in weights.list_opening(tmp_path)}
     assert opening == {"index.html", "a.css", "main.js", "parts/a.js", "parts/b.js"}

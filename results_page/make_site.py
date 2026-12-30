@@ -18,7 +18,7 @@ from pathlib import Path
 
 from benchmarks.stop import Stop
 from results_page import charts, check_site, viewer, weights
-from results_page.data import make_data, read_data, write_json
+from results_page.data import make_data, pack, read_data, write_json
 from results_page.invented.story import tell_story
 from results_page.rounds import PERSONS
 
@@ -47,7 +47,7 @@ def make_site(out, data, logs=None):
     """
     shutil.copytree(ROOT / check_site.SOURCE, out, ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(ROOT / "docs" / check_site.FONTS, out / check_site.FONTS)
-    (out / check_site.DATA).write_text(write_json(data), encoding="utf-8")
+    (out / check_site.DATA).write_bytes(pack(write_json(data)))
     if logs is None:
         (out / check_site.VIEWER).mkdir()
         (out / check_site.VIEWER / "index.html").write_text(NO_LOGS, encoding="utf-8")
