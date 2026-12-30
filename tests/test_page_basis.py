@@ -262,7 +262,8 @@ P1, P2, P3 = [one["key"] for one in PARTLY["rounds"]]
         ),
         pytest.param(
             {"models": [SMALL, LARGE], "all_questions": True},
-            f"On the questions of each round, 2 for {LARGE} and 3 for {SMALL} in its last round with a figure",
+            "On the questions of each round. In the last round of each line with a figure:"
+            f" 2 for {LARGE} and 3 for {SMALL}",
             "use only those that can be compared",
             id="all the questions of two lines",
         ),

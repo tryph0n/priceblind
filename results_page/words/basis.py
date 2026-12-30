@@ -12,7 +12,7 @@ WORDS = {
     "part_of_round": "On {questions} of round {round}",
     "one_round_each": "On the questions of round {round}, {each}",
     "each_round": "On the questions of each round, {total} in round {round}",
-    "each_round_each": "On the questions of each round, {each} in its last round with a figure",
+    "each_round_each": "On the questions of each round. In the last round of each line with a figure: {each}",
     "all": "On all {questions}",
     "all_any": "On all the questions",
     "all_each": "On all the questions, {each}",
