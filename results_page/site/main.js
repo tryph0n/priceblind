@@ -2,6 +2,7 @@
 
 import { loadData } from "./data/load.js";
 import { byId } from "./parts/dom.js";
+import { say } from "./parts/words.js";
 import { answers } from "./screens/answers.js";
 import { dataset } from "./screens/data.js";
 import { explore } from "./screens/explore.js";
@@ -19,14 +20,14 @@ async function run() {
     return;
   }
   const { data } = loaded;
-  const mark = drawTabs(nav, SCREENS);
+  const mark = drawTabs(nav, SCREENS, data);
   band.replaceChildren(...drawBand(data));
   start(
     SCREENS.map(({ name }) => name),
     ({ tab }) => {
       const screen = SCREENS.find(({ name }) => name === tab) ?? SCREENS[0];
       mark(tab);
-      document.title = `${screen.label} - priceblind tests`;
+      document.title = say(data.words, "frame.page_title", { screen: say(data.words, screen.title) });
       main.replaceChildren(...screen.draw(data));
     },
   );

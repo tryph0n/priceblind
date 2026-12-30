@@ -10,7 +10,7 @@ from collections import Counter
 
 from benchmarks.recorder import is_unchecked
 from benchmarks.stop import Stop
-from results_page import rounds
+from results_page import rounds, words
 from results_page.fields import FIELDS, FORMAT, OF_A_RUN, OF_AN_ANSWER
 
 # The fields of a question that its key holds: the number at its end is for a shop that asks it twice.
@@ -89,6 +89,7 @@ def make_data(runs, answers, commit, is_invented=False):
         ],
         "answers": {name: [row[name] for row in rows] for name in FIELDS["answers"]},
         "changes": rounds.find_changes(shown_runs, shown_sources),
+        "words": words.load(),
     }
 
 

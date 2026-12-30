@@ -161,7 +161,10 @@ def test_a_question_of_another_shop_in_the_same_words_has_the_language_of_that_s
 
 def test_the_form_of_data_json_changes_with_the_fields_that_describe_it():
     """FORMAT goes up with each change of the names or the types of FIELDS: add the new pair here."""
-    known = {2: "aed7b141d522707b04e01a2150245c5741b75b20bb84e3867659cb3a812b4bf9"}
+    known = {
+        2: "aed7b141d522707b04e01a2150245c5741b75b20bb84e3867659cb3a812b4bf9",
+        3: "213c45b5aab2b3b85b7fae707baf89aa79df99bafba4522c26fe8698c5af3fb2",
+    }
     shape = {where: {name: field["type"] for name, field in fields.items()} for where, fields in fields.FIELDS.items()}
     made = hashlib.sha256(json.dumps(shape, sort_keys=True).encode()).hexdigest()
     assert known[fields.FORMAT] == made

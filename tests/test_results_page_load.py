@@ -5,7 +5,7 @@ import json
 import pytest
 from page_bridge import REFUSED, call, export, fetched, run_page
 
-from results_page import data, fields
+from results_page import data, fields, words
 from results_page.invented.rows import a_round, an_answer, final
 
 
@@ -60,5 +60,6 @@ def test_the_page_says_how_many_rounds_and_models_there_are(days, models, senten
         "format": fields.FORMAT,
         "rounds": [{"started_at": f"2027-01-{day}T09:00:00+00:00"} for day in days],
         "runs": [{"model_id": model} for model in models],
+        "words": words.load(),
     }
-    assert run_page([call("calc/summary.js", "describeSize", made)]) == [sentence]
+    assert run_page([call("screens/frame.js", "describeSize", made)]) == [sentence]

@@ -1,4 +1,4 @@
-/* What the data say of their size, in words. It uses no page, so a test runs it with Node. */
+/* What the data say of their size. It uses no page, so a test runs it with Node. */
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -17,17 +17,6 @@ export function formatDay(time) {
  */
 export function summarise(data) {
   const models = new Set(data.runs.map((run) => run.model_id));
-  const days = data.rounds.map((round) => formatDay(round.started_at));
-  return { rounds: data.rounds.length, models: models.size, first: days[0], last: days.at(-1) };
-}
-
-/**
- * "8 rounds so far, from 5 Jan 2027 to 16 Mar 2027, and 5 models."
- * @param {import("../data/load.js").Data} data
- */
-export function describeSize(data) {
-  const { rounds, models, first, last } = summarise(data);
-  const of = `${models} ${models === 1 ? "model" : "models"}`;
-  if (rounds === 1) return `One round so far, ${first}, and ${of}.`;
-  return `${rounds} rounds so far, from ${first} to ${last}, and ${of}.`;
+  const [first, ...others] = data.rounds.map((round) => formatDay(round.started_at));
+  return { rounds: data.rounds.length, models: models.size, first, last: others.at(-1) ?? first };
 }

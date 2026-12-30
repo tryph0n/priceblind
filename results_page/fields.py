@@ -9,7 +9,7 @@ from results_page import rounds
 
 # The number of the form of data.json. A test fails when the names or the types of FIELDS change and this number does
 # not. Change it with them: a page that reads another form says so.
-FORMAT = 2
+FORMAT = 3
 # Of a run, what the page shows as the tables give it. A value in JSON stays a text: a query can then look for it.
 OF_A_RUN = (
     *("run_id", "series", "started_at", "log_file", "model_id", "model_asked", "model_options", "timeout"),
@@ -63,6 +63,11 @@ FIELDS = {
             "STRUCT", "One list for each column, all in the same order: the entry at an index is one answer"
         ),
         "changes": describe_field("STRUCT[]", "For each model in each round it was asked: what changed for it"),
+        "words": describe_field("STRUCT[]", "The words of the page, from the files of results_page/words/"),
+    },
+    "words": {
+        "key": describe_field("VARCHAR", "The file of the word and its name, such as `explore.lead`"),
+        "text": describe_field("VARCHAR", "The text. The page fills each hole, such as `{models}`"),
     },
     "changes": {
         "round": describe_field("BIGINT", "The index of the round in `rounds`"),
