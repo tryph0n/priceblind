@@ -57,9 +57,10 @@ WORDS = {
     " after a failure: a model asked more often would else have more faults.",
     "same": "A line over the rounds counts only the questions that can be compared between its rounds, unless you"
     " choose all the questions. A question cannot be compared when one of these rounds did not ask it, or asked it in"
-    " other words or with another expected answer. For a figure that needs grades, its shop must also have grades from"
-    " the same source in each of them. A round where the line has no question, or no such grade, takes no question"
-    " away.",
+    " other words or with another expected answer, or, for a line or a filter on the kind of question, gave it another"
+    " kind. For a figure that needs grades, its shop must also have grades from the same source in each of them. A"
+    " round where the line has no question, or no such grade, takes no question away. The list of Answers follows the"
+    " same rule, with the other rounds of its model.",
     "range": "The range of a share is its Wilson interval at 95%.",
     "few": "With fewer than {few} questions, a share is written as two numbers and not as a percentage. With fewer than"
     " {fewest}, a chart has no point; along the shops, a point needs {few}.",
