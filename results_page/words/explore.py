@@ -59,6 +59,11 @@ WORDS = {
     "see_answers": "See these {number} answers",
     "see_question": "See this question",
     "see_questions": "See these {number} questions",
+    # The table of the measures.
+    "every_measure": "Every measure, for the same questions. Choose one to draw it",
+    "round_to": "round {first} to {last}",
+    "to": "to",
+    "count_of": "{count}: {measure}, {name}, {place}",
     # What can change between two rounds: WORDS of rounds.py.
     "change_program": "program",
     "change_options": "options",

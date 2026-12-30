@@ -136,7 +136,26 @@ function findQuantile(sorted, part) {
 export function writeFigure(measure, { few }, { value, seen, total }) {
   if (value === null) return null;
   if (seen === null) return fillForm(measure, value.toFixed(measure.decimals));
-  return total < few ? `${seen} of ${total}` : writeShare(measure, value);
+  return total < few ? writeCount({ seen, total }) : writeShare(measure, value);
+}
+
+/**
+ * "3 of 6".
+ * @param {{ seen: number | null, total: number }} figure of a share
+ */
+export function writeCount({ seen, total }) {
+  return `${seen} of ${total}`;
+}
+
+/**
+ * The two ends of the range of a share: "58" and "92%". null: an amount has none.
+ * @param {Measure} measure
+ * @param {Pick<Figure, "low" | "high">} figure
+ */
+export function writeRange(measure, { low, high }) {
+  if (low === null || high === null) return null;
+  const percent = (/** @type {number} */ share) => (100 * share).toFixed(measure.decimals);
+  return { low: percent(low), high: fillForm(measure, percent(high)) };
 }
 
 /**

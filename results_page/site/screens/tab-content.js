@@ -22,7 +22,8 @@ import { say } from "../parts/words.js";
 // results_page/weights.py reads these lines, to weigh what each tab adds.
 /** @type {Record<Tab, { code: () => Promise<Content>, styles: string[] }>} */
 const LATER = {
-  explore: { code: () => import("./explore.js"), styles: ["../styles/signs.css", "../styles/explore.css"] },
+  // biome-ignore format: weights.py needs the whole entry on one line
+  explore: { code: () => import("./explore.js"), styles: ["../styles/signs.css", "../styles/explore.css", "../styles/measures.css"] },
   // biome-ignore format: weights.py needs the whole entry on one line
   answers: { code: () => import("./answers.js"), styles: ["../styles/signs.css", "../styles/answers.css", "../styles/answer.css"] },
   data: { code: () => import("./dataset.js"), styles: ["../styles/dataset.css"] },

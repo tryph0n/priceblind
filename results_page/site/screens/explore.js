@@ -15,6 +15,7 @@ import { describeBasis, drawBasis } from "./basis.js";
 import { makeFigures } from "./chart-figures.js";
 import { explainNoChart, listNotes } from "./chart-notes.js";
 import { drawPoint } from "./chosen-point.js";
+import { drawMeasureTable } from "./measure-table.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
@@ -31,8 +32,8 @@ const place = el("div", { class: "lines" });
 let redraw;
 
 /**
- * The ticked models: what is measured and what it stands on, the chart with what it does not show by itself, then the
- * box of one point. When no question can be compared, no line has a point, and the head says it.
+ * The ticked models: what is measured and what it stands on, the chart with what it does not show by itself, the box of
+ * one point, then every measure. When no question can be compared, no line has a point, and the head says it.
  * @param {Opened} opened
  * @param {State} state
  * @param {Show} show
@@ -63,6 +64,7 @@ export function draw(opened, state, show) {
     ...(drawn ? [place] : []),
     ...notes.map((note) => el("p", { class: "aside" }, note)),
     drawPoint(opened, state, chartView, changes, show),
+    drawMeasureTable(opened, state, chartView),
   ];
 }
 

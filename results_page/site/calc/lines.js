@@ -169,6 +169,15 @@ function makeLine(worstFirst, { run, runs }, question, tries, source, series) {
 }
 
 /**
+ * Can a measure count this question? A shop that the source did not grade gives none, when the measure needs a grade.
+ * @param {import("../data/load.js").Measure} measure
+ * @param {QuestionLine} line
+ */
+export function isCountable({ needs_grade }, { is_graded }) {
+  return is_graded || !needs_grade;
+}
+
+/**
  * What this source says of an answer. undefined: it did not grade it.
  * @param {Answer} answer
  * @param {string | null} source
@@ -246,4 +255,21 @@ export function pickLines(data, lines, filters, reads = "answer") {
 export function readLine(line, column) {
   if (!(column in line)) throw new Error(`A question line has no column "${column}"`);
   return /** @type {Record<string, any>} */ (line)[column];
+}
+
+/**
+ * The lines by their value in a column.
+ * @param {QuestionLine[]} lines
+ * @param {string} column one that holds one value
+ */
+export function groupBy(lines, column) {
+  /** @type {Map<string, QuestionLine[]>} */
+  const groups = new Map();
+  for (const line of lines) {
+    const value = /** @type {string} */ (readLine(line, column));
+    const group = groups.get(value);
+    if (group) group.push(line);
+    else groups.set(value, [line]);
+  }
+  return groups;
 }

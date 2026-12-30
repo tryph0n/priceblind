@@ -2,6 +2,7 @@
 
 import { findSource } from "../calc/cells.js";
 import { listGaps } from "../calc/gaps.js";
+import { filterCounted } from "../calc/list.js";
 import { makeChart } from "../calc/points.js";
 import { findMeasure, ROUND, SOURCE } from "../calc/view.js";
 import { openAnswers } from "./change.js";
@@ -73,12 +74,37 @@ export function findPoint({ chart }, { line, at }) {
  * @param {ChartView} chartView
  * @param {Place} place
  */
-export function openPoint(opened, state, { view, chart }, place) {
+export function openPoint(opened, state, chartView, place) {
+  return openFigure(opened, { ...state, point: place }, chartView, { measure: state.measure });
+}
+
+/**
+ * The view of the answers that a share counts, for one line in one round: as many questions as its count.
+ * @param {Opened} opened
+ * @param {State} state
+ * @param {ChartView} chartView
+ * @param {{ measure: string, line: string, round: string }} count
+ */
+export function openCount(opened, state, chartView, { measure, line, round }) {
+  const filters = filterCounted(opened.data, measure);
+  // Along the kinds, it is the count of all of them, and not of one point.
+  const point = state.along === ROUND ? { line, at: round } : null;
+  return openFigure(opened, { ...state, point }, chartView, { measure, line, filters });
+}
+
+/**
+ * The answers behind a figure, read with the grades and the series of the chart.
+ * @param {Opened} opened
+ * @param {State} state
+ * @param {ChartView} chartView
+ * @param {{ measure: string, line?: string, filters?: State["filters"] }} figure
+ */
+function openFigure(opened, state, { chart }, { measure, line, filters = {} }) {
   const { data } = opened;
   const { source, series, round } = chart;
-  const next = openAnswers(data, { ...state, point: place }, { round, series });
+  const next = openAnswers(data, state, { line, round, series, filters });
   // The answers of one round are read by its own grader, when the visitor names none.
   const isOther = source !== null && findSource(opened, makeView(data, next).filters, next.round) !== source;
-  if (!isOther || !findMeasure(data, view.measure).needs_grade) return next;
-  return openAnswers(data, { ...state, point: place }, { round, series, filters: { [SOURCE]: [source] } });
+  if (!isOther || !findMeasure(data, measure).needs_grade) return next;
+  return openAnswers(data, state, { line, round, series, filters: { ...filters, [SOURCE]: [source] } });
 }

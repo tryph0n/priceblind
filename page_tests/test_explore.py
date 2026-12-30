@@ -238,3 +238,34 @@ def test_on_a_phone_thirty_rounds_and_four_long_names_fit_and_nothing_scrolls_to
     assert visitor.sideways_scroll() <= 0
     assert find_covered(texts) == []
     assert find_outside(texts, page.locator(".lines").bounding_box()) == []
+
+
+def ask_two_kinds(day, model, faults):
+    """Six questions on a price, the first ones with this number of false prices, then two on safety with one each."""
+    wrong = final(0, harm=["price"])
+    prices = [
+        an_answer(f"Q{index}", question_kind="price", **(wrong if index < faults else final(2))) for index in range(6)
+    ]
+    others = [an_answer(f"S{index}", question_kind="safety", **wrong) for index in range(2)]
+    return a_round(day, *prices, *others, run_id=f"{day} {model}", series=f"{day} {model}", model_id=model)
+
+
+def test_a_count_of_faults_opens_these_answers_under_the_filters_and_back_gives_the_whole_view(open_page):
+    data = make_file(*(ask_two_kinds(day, model, 5 - day) for day in (0, 1, 2) for model in (SMALL, LARGE)))
+    visitor = open_page(f"{TICKED}&filter.kind=price", data)
+    page = visitor.page
+    visitor.expect_total("6 questions")
+    expect_chart(page, f"{SMALL}: 3 of 6 in round 3; {LARGE}: 3 of 6 in round 3. Shown: {LARGE}, round 3.")
+    row = page.get_by_role("row", name="False price or shop rule")
+    expect(row.get_by_role("cell")).to_have_text(["5 of 6 to 3 of 6", "5 of 6 to 3 of 6"])
+    chart = visitor.read_view()
+
+    row.get_by_role("link", name=f"3 of 6: False price or shop rule, {SMALL}, round 3").click()
+
+    expect(visitor.find_answers()).to_have_count(3)
+    visitor.expect_total("3 questions")
+    expect(page.get_by_role("heading", level=1)).to_contain_text(f"{SMALL}, round 3")
+    visitor.go_back()
+    expect_chart(page, f"{SMALL}: 3 of 6 in round 3; {LARGE}: 3 of 6 in round 3. Shown: {LARGE}, round 3.")
+    visitor.expect_total("6 questions")
+    assert visitor.read_view() == chart

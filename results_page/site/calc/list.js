@@ -86,14 +86,14 @@ export function countQuestions(opened, view) {
 }
 
 /**
- * The list behind a point, with only the questions that the share counts.
+ * The filter that keeps, in the list behind a share, only the questions that the share counts.
  * @param {Data} data
- * @param {View} view of the list behind a point
- * @returns {View}
+ * @param {string} measure the key of a share
+ * @returns {View["filters"]}
  */
-export function openCount(data, view) {
-  const { column, values } = findMeasure(data, view.measure);
+export function filterCounted(data, measure) {
+  const { column, values } = findMeasure(data, measure);
   const filter = data.filters.find((one) => one.reads === "answer" && one.column === column);
-  if (!filter) throw new Error(`The measure "${view.measure}" counts no question`);
-  return { ...view, filters: { ...view.filters, [filter.key]: values } };
+  if (!filter) throw new Error(`The measure "${measure}" counts no question`);
+  return { [filter.key]: values };
 }

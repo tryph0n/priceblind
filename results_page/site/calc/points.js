@@ -1,7 +1,7 @@
 /* The lines of a chart and their points, for one measure. A chart without lines says why. */
 
 import { isShare, measureLines } from "./figure.js";
-import { listOf, makeLines, readLine } from "./lines.js";
+import { groupBy, isCountable, listOf, makeLines } from "./lines.js";
 import { findFilter, findMeasure, listChosen, MODEL, ROUND, SHOP } from "./view.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -112,8 +112,8 @@ function makePoints({ data, answers }, { along, measure: key }, asked) {
  * @param {Measure} measure
  * @param {QuestionLine[]} lines
  */
-function listCounted({ needs_grade }, lines) {
-  const counted = lines.filter(({ is_graded }) => is_graded || !needs_grade);
+function listCounted(measure, lines) {
+  const counted = lines.filter((line) => isCountable(measure, line));
   return new Set(counted.map(({ question_index }) => question_index));
 }
 
@@ -123,23 +123,6 @@ function listCounted({ needs_grade }, lines) {
  */
 function areSame(one, other) {
   return one.size === other.size && [...one].every((question) => other.has(question));
-}
-
-/**
- * The lines by their value in a column.
- * @param {QuestionLine[]} lines
- * @param {string} column one that holds one value
- */
-function groupBy(lines, column) {
-  /** @type {Map<string, QuestionLine[]>} */
-  const groups = new Map();
-  for (const line of lines) {
-    const value = /** @type {string} */ (readLine(line, column));
-    const group = groups.get(value);
-    if (group) group.push(line);
-    else groups.set(value, [line]);
-  }
-  return groups;
 }
 
 /**
