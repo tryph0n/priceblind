@@ -79,7 +79,12 @@ FIELDS = {
         "form": describe_field("VARCHAR", "How a figure is written: the page fills `{value}`. A share is in percent"),
         "decimals": describe_field("BIGINT", "How many decimals a figure has"),
         "better": describe_field("VARCHAR", "Which direction is better: higher or lower"),
-        "needs_grade": describe_field("BOOLEAN", "Whether an answer needs a grade to be counted"),
+        "needs_grade": describe_field(
+            "BOOLEAN",
+            "Whether it reads the grades. In a cell (one model, one shop, one round) that the source did not grade,"
+            " each question is then not graded. In a graded cell, an answer that never came is counted with no grade:"
+            " it is not right",
+        ),
         "calculation": describe_field("VARCHAR", "What the page works out: a name of CALCULATIONS in measures.py"),
         "column": describe_field("VARCHAR", "The column of `answers` that it reads, or of the grade of the answer"),
         "values": describe_field("VARCHAR[]", "For a share, the values of the column that count. Else an empty list"),

@@ -33,6 +33,7 @@ AMOUNTS = {
     "slowest_tenth": "The limit of the slowest tenth of the first tries",
 }
 CALCULATIONS = SHARES | AMOUNTS
+HIGHER, LOWER = "higher", "lower"  # which direction is better
 
 FEWEST = 6  # questions: with fewer, no point, because its range would cover most of the chart
 FEW = 20  # questions: with fewer, no percentage, because one answer would move it by more than 5 points
@@ -62,7 +63,7 @@ SECONDS = Unit("Seconds", "{value} s", 1)
 class Measure:
     """A line of the table of measures, and what a chart can draw.
 
-    better: higher or lower. calculation: one of CALCULATIONS. column: a column of the answers.
+    better: HIGHER or LOWER. calculation: one of CALCULATIONS. column: a column of the answers.
     values: for a share, the values of this column that count, from the closed list of its filter. Else none.
     """
 
@@ -210,25 +211,23 @@ FILTERS = (
 CHOSEN = tuple(group for group in meaning.REMOVED_GROUPS if group != meaning.NOT_CHECKED)
 # In the order of the table.
 MEASURES = (
-    Measure("right", "Right answers", SHARE, "higher", "share_of_first", "result", ("right",)),
+    Measure("right", "Right answers", SHARE, HIGHER, "share_of_first", "result", ("right",)),
     *(
-        Measure(group, words, SMALL_SHARE, "lower", "share_of_worst", "fault_group", (group,))
+        Measure(group, words, SMALL_SHARE, LOWER, "share_of_worst", "fault_group", (group,))
         for group, words in FAULTS.items()
     ),
     Measure(
         "removed",
         "Answers where the program removed a sentence",
         SHARE,
-        "lower",
+        LOWER,
         "share_of_first",
         "removed_reasons",
         CHOSEN,
     ),
-    Measure("cost", "Cost of 1,000 questions", DOLLARS, "lower", "mean_of_1000", "cost_usd"),
-    Measure("wait", "Wait: half of the answers take longer than", SECONDS, "lower", "middle", "wait_seconds"),
-    Measure(
-        "slow_wait", "Wait: one answer in ten takes longer than", SECONDS, "lower", "slowest_tenth", "wait_seconds"
-    ),
+    Measure("cost", "Cost of 1,000 questions", DOLLARS, LOWER, "mean_of_1000", "cost_usd"),
+    Measure("wait", "Wait that half of the answers exceed", SECONDS, LOWER, "middle", "wait_seconds"),
+    Measure("slow_wait", "Wait that 10% of the answers exceed", SECONDS, LOWER, "slowest_tenth", "wait_seconds"),
 )
 # A title joins the three: "Right answers", "over the rounds", one line for each "model".
 ALONG = (Way("round", "over the rounds"), Way("kind", "by kind of question", True), Way("shop", "by shop"))
@@ -264,12 +263,21 @@ def check_filters():
 
 
 def check_measures():
+    check_keys("measure", MEASURES)
     closed = {one.column: one.values for one in FILTERS if not callable(one.values)}
     for one in MEASURES:
         who = f"The measure {one.key}"
         if one.calculation not in CALCULATIONS:
             raise Stop(f"{who} asks for the calculation {one.calculation}. There are: {', '.join(CALCULATIONS)}")
+        if one.better not in (HIGHER, LOWER):
+            raise Stop(f"{who} says that {one.better} is better. It can be: {HIGHER}, {LOWER}")
         check_column(who, one.column, "answers")
+        if one.calculation in AMOUNTS and FIELDS["answers"][one.column]["type"] not in ("DOUBLE", "BIGINT"):
+            raise Stop(f"{who} asks for {one.calculation} of {one.column}, which holds no number")
+        if one.calculation == "share_of_worst" and one.column != "fault_group":
+            raise Stop(
+                f"{who} asks for the worst value of {one.column}: only fault_group has its values the worst first"
+            )
         if (one.calculation in SHARES) != bool(one.values):
             raise Stop(f"{who} must name the values that count for a share, and none for another calculation")
         for value in one.values:

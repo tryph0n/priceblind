@@ -44,9 +44,11 @@ def test_a_filter_that_names_what_does_not_exist_stops_the_command(monkeypatch, 
         make_file(a_round(0, an_answer()))
 
 
-def test_two_filters_with_one_key_stop_the_command(monkeypatch):
-    monkeypatch.setattr(measures, "FILTERS", (SHOP, dataclasses.replace(SHOP, column="provider")))
-    with pytest.raises(Stop, match="The filter shop is there twice"):
+@pytest.mark.parametrize(("entries", "key"), [("FILTERS", "The filter model"), ("MEASURES", "The measure right")])
+def test_two_entries_with_one_key_stop_the_command(monkeypatch, entries, key):
+    held = getattr(measures, entries)
+    monkeypatch.setattr(measures, entries, (*held, dataclasses.replace(held[0], label="A copy")))
+    with pytest.raises(Stop, match=f"{key} is there twice"):
         make_file(a_round(0, an_answer()))
 
 
@@ -77,6 +79,21 @@ def test_two_filters_with_one_key_stop_the_command(monkeypatch):
             dataclasses.replace(COST, values=("right",)),
             "The measure cost must name .* none for another calculation",
             id="a mean of a value",
+        ),
+        pytest.param(
+            dataclasses.replace(COST, column="question_kind"),
+            "The measure cost asks for mean_of_1000 of question_kind, which holds no number",
+            id="a mean of a text",
+        ),
+        pytest.param(
+            dataclasses.replace(RIGHT, calculation="share_of_worst"),
+            "The measure right asks for the worst value of result: only fault_group",
+            id="the worst of values with no order",
+        ),
+        pytest.param(
+            dataclasses.replace(RIGHT, better="hihger"),
+            "The measure right says that hihger is better. It can be: higher, lower",
+            id="direction",
         ),
     ],
 )
@@ -118,8 +135,8 @@ def test_a_question_with_no_kind_stops_the_command_and_its_shop_is_named():
         make_file(*rounds)
 
 
-def test_each_group_that_the_tables_can_write_has_its_words():
-    assert measures.FAULTS.keys() == meaning.FAULT_GROUPS.keys()
+def test_each_group_that_the_tables_can_write_has_its_words_and_the_faults_the_worst_first():
+    assert list(measures.FAULTS) == list(meaning.FAULT_GROUPS)
     assert measures.REMOVED.keys() == {*meaning.REMOVED_GROUPS, measures.NOTHING}
 
 
