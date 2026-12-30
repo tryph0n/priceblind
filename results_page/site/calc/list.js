@@ -1,0 +1,84 @@
+/* The list of the answers and the number beside each value of a filter. */
+
+import { listFaultGroups, listOf, makeLines, pickLines } from "./lines.js";
+import { findFilter } from "./view.js";
+
+/** @typedef {import("../data/load.js").Data} Data */
+/** @typedef {import("../data/opened.js").Opened} Opened */
+/** @typedef {import("./lines.js").Asked} Asked */
+/** @typedef {import("./lines.js").QuestionLine} QuestionLine */
+/** @typedef {import("./view.js").View} View */
+
+/**
+ * The questions that all the filters keep, the worst first.
+ * @param {Opened} opened
+ * @param {View} view
+ * @returns {Asked}
+ */
+export function listQuestions(opened, view) {
+  const { lines, ...found } = makeLines(opened, view);
+  return { ...found, lines: sortWorstFirst(opened.data, pickLines(opened.data, lines, view.filters)) };
+}
+
+/**
+ * By the worst group of faults, then by the result (no answer, then from wrong to right), then in the order of the
+ * tables. What nobody graded goes last.
+ * @template {Pick<QuestionLine, "fault_group" | "result" | "index">} T
+ * @param {Data} data
+ * @param {T[]} lines
+ * @returns {T[]}
+ */
+export function sortWorstFirst(data, lines) {
+  /** @type {(string | null)[]} */
+  const groups = [...listFaultGroups(data), "none"];
+  /** @type {(string | null)[]} */
+  const results = ["failed", ...listOf(data, "result").filter((key) => key !== "failed")];
+  const rank = (/** @type {(string | null)[]} */ order, /** @type {string | null} */ value) =>
+    value === null ? order.length : order.indexOf(value);
+  return [...lines].sort(
+    (one, other) =>
+      rank(groups, one.fault_group) - rank(groups, other.fault_group) ||
+      rank(results, one.result) - rank(results, other.result) ||
+      one.index - other.index,
+  );
+}
+
+/**
+ * The number beside each value of a filter: how many questions the view has after a click on it, in its last round. A
+ * question counts once, whatever the number of models. In a view of one round and one model, it is the length of the
+ * list.
+ * @param {Opened} opened
+ * @param {View} view
+ * @param {string} key of the filter
+ * @returns {Record<string, number>}
+ */
+export function countValues(opened, view, key) {
+  const { values } = findFilter(opened.data, key);
+  return Object.fromEntries(
+    values.map((value) => [value.key, countQuestions(opened, chooseValue(view, key, value.key))]),
+  );
+}
+
+/**
+ * The view after a click on a value. The number of series of a figure goes with the first change of a filter.
+ * @param {View} view
+ * @param {string} key of the filter
+ * @param {string} value
+ * @returns {View}
+ */
+function chooseValue(view, key, value) {
+  const chosen = view.filters[key] ?? [];
+  if (chosen.length === 1 && chosen[0] === value) return view;
+  return { ...view, series: null, filters: { ...view.filters, [key]: [value] } };
+}
+
+/**
+ * How many questions a view has in its last round, each one once.
+ * @param {Opened} opened
+ * @param {View} view
+ */
+export function countQuestions(opened, view) {
+  const { lines, last_round } = makeLines(opened, view);
+  const ofLast = pickLines(opened.data, lines, view.filters).filter(({ round }) => round === last_round);
+  return new Set(ofLast.map(({ question_index }) => question_index)).size;
+}
