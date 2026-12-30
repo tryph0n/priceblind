@@ -106,14 +106,17 @@ def test_back_gives_the_list_again_with_all_the_rows_that_were_shown(open_answer
     visitor = open_answers(MANY)
     visitor.page.get_by_role("button", name="Show the 70 other answers").click()
     expect(visitor.find_answers()).to_have_count(92)
+    visitor.expect_number("Price", 92)
     before = visitor.read_view()
 
     visitor.pick("Wrong or missing")
     expect(visitor.find_answers()).to_have_count(1)
+    visitor.expect_number("Price", 1)  # the page counts one list after the other, and this one is the last
     visitor.go_back()
 
     expect(visitor.find_answers()).to_have_count(92)
     visitor.expect_total("92 questions")
+    visitor.expect_number("Price", 92)
     assert visitor.read_view() == before
 
 
