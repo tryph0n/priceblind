@@ -96,6 +96,12 @@ def test_the_legend_stays_at_the_top_and_never_covers_the_row_with_the_focus(ope
     assert visitor.sideways_scroll() <= 0
 
 
+def test_on_a_phone_a_screen_reader_gets_one_head_for_each_cell_of_a_row(open_answers):
+    visitor = open_answers(PROVISIONAL, 375)
+    cells = visitor.find_answers().first.get_by_role("cell")
+    assert visitor.page.get_by_role("columnheader").count() == cells.count() == 5
+
+
 def test_back_gives_the_list_again_with_all_the_rows_that_were_shown(open_answers):
     visitor = open_answers(MANY)
     visitor.page.get_by_role("button", name="Show the 70 other answers").click()

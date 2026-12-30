@@ -154,7 +154,7 @@ section#answer-list:focus {
   .answer-list td.of-question {
     margin-block: 0.15rem;
   }
-  .answer-list td.of-removed {
+  .answer-list :is(th, td).of-removed {
     display: none;
   }
   .answer-list td:is(.of-shop, .of-kind, .of-wait) {
