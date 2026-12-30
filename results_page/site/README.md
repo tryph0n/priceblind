@@ -13,7 +13,7 @@ datasets:
 # priceblind tests
 
 This page shows the results of the tests of [priceblind](https://github.com/tryph0n/priceblind), an AI shop assistant
-whose AI never gets a price: the program writes the prices. Each round asks several AI models the same questions.
+whose AI never gets a price: the program writes the prices. Each round asks one or more AI models the same questions.
 
 - AI models wrote the answers, and a fact in them can be false. The shops, their products and their prices are invented.
 - A provisional grade is what one AI said of an answer. No person checked it, and it proves nothing about a model.
