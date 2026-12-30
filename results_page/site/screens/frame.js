@@ -4,28 +4,47 @@ import { summarise } from "../calc/summary.js";
 import { DATASET, PROBLEMS } from "../data/load.js";
 import { el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
+import { write } from "../state/address.js";
+import { goToTab } from "../state/change.js";
+
+/** @typedef {import("../data/load.js").Data} Data */
+/** @typedef {import("../state/state.js").State} State */
 
 /**
- * A tab. `name` is in the address, and `title` is the word of its link and of its title.
- * @typedef {{ name: string, title: string, draw: (data: import("../data/load.js").Data) => Node[] }} Screen
+ * A tab. `title` is the word of its link and of its title. `draw` gets the choices of the visitor, and the function that
+ * shows the page with other ones.
+ * @typedef {{ name: State["tab"], title: string, draw: (data: Data, state: State, show: import("../state/store.js").Show) => Node[] }} Screen
  */
 
 /**
- * Put the links of the tabs in the header, and give back a function that marks the present one.
+ * Put the links of the tabs in the header, and give back a function that brings them up to date with a state. The links
+ * stay, so that the one just used keeps the focus. Each one is the address of its tab with the present choices, so that
+ * it also opens in a new window.
  * @param {HTMLElement} nav
  * @param {Screen[]} screens
- * @param {import("../data/load.js").Data} data
+ * @param {Data} data
  */
-export function drawTabs(nav, screens, { words }) {
-  nav.replaceChildren(
-    ...screens.map(({ name, title }) => el("a", { href: `#${name}`, "data-tab": name }, say(words, title))),
-  );
-  return (/** @type {string} */ name) => {
-    for (const link of nav.querySelectorAll("a")) {
-      if (link.dataset.tab === name) link.setAttribute("aria-current", "page");
+export function drawTabs(nav, screens, data) {
+  const tabs = screens.map(({ name, title }) => ({ name, link: el("a", {}, say(data.words, title)) }));
+  nav.replaceChildren(...tabs.map(({ link }) => link));
+  return (/** @type {State} */ state) => {
+    for (const { name, link } of tabs) {
+      link.setAttribute("href", write(data, goToTab(data, state, name)));
+      if (name === state.tab) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
   };
+}
+
+/**
+ * What the page could not follow in the address, one sentence for each.
+ * @param {Data} data
+ * @param {import("../state/settle.js").Problem[]} problems
+ */
+export function drawLinkProblems({ words }, problems) {
+  if (problems.length === 0) return [];
+  const sentences = problems.map(({ word, values }) => el("p", {}, say(words, `address.${word}`, values)));
+  return [el("div", { role: "alert" }, ...sentences)];
 }
 
 /**
