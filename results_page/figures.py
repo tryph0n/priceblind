@@ -18,10 +18,10 @@ from results_page.rounds import PROVISIONAL
 # source: the key of a source of grades, or None for the one of the last round.
 # against, against_model: of a comparison only, the round and the model to compare with. The filters give the other
 # side. No against_model: the model of the other side.
-# measure, along, by, shared: of a chart only. along, by: the name of a filter. along can also be "harm".
+# measure, along, split_by, shared: of a chart only. along, split_by: the name of a filter. along can also be "harm".
 VIEW = {
     **{"filters": {}, "outcome": {}, "source": None, "against": None, "against_model": None},
-    **{"measure": "right", "along": "round", "by": "model_id", "shared": True},
+    **{"measure": "right", "along": "round", "split_by": "model_id", "shared": True},
 }
 RUN_FILTERS = ("round", "model_id", "shop_id", "program_sha256", "model_options", "provider")
 RESULTS = ("failed", "none", "half", "flawed", "right", "ungraded")  # the worst first. flawed: full, but false or cut
@@ -165,7 +165,11 @@ def make_chart(book, view):
     the chart is along the rounds. A round and a source are given by their keys.
     """
     view = VIEW | view
-    along, by, is_graded = view["along"], view["by"], view["measure"] not in UNGRADED or view["along"] == "harm"
+    along, split_by, is_graded = (
+        view["along"],
+        view["split_by"],
+        view["measure"] not in UNGRADED or view["along"] == "harm",
+    )
     source, cells = find_source(book, view), keep_cells(book, view)
 
     def counts(cell):
@@ -177,12 +181,12 @@ def make_chart(book, view):
         cells = [cell for cell in cells if cell["run"]["round"] == chart["round"]]
     counted = list(filter(counts, cells))
     chart["series"] = min((len(cell["runs"]) for cell in counted), default=None)
-    shared = find_shared(counted, by) if along == "round" and view["shared"] else None
+    shared = find_shared(counted, split_by) if along == "round" and view["shared"] else None
     lines, models = {}, {}
     for cell in cells:
         for question, answers in cell["asked"].items():
-            name = read_name(by, cell, answers)
-            if shared is not None and counts(cell) and question not in shared[name_group(name, by)]:
+            name = read_name(split_by, cell, answers)
+            if shared is not None and counts(cell) and question not in shared[name_group(name, split_by)]:
                 continue
             at = None if along == "harm" else read_name(along, cell, answers)
             lines.setdefault(name, {}).setdefault(at, []).append((question, cell, answers))
@@ -213,17 +217,17 @@ def read_name(name, cell, answers):
     return kind_of(answers) if name == "question_kind" else cell["run"][name]
 
 
-def name_group(name, by):
+def name_group(name, split_by):
     """Lines of programs all hold the same questions: each program has its own rounds, and a reader compares them."""
-    return None if by == "program_sha256" else name
+    return None if split_by == "program_sha256" else name
 
 
-def find_shared(cells, by):
+def find_shared(cells, split_by):
     """{line: the questions that it has in each of its rounds}. A round without the line takes no question away."""
     rounds = {}
     for cell in cells:
         for question, answers in cell["asked"].items():
-            group = rounds.setdefault(name_group(read_name(by, cell, answers), by), {})
+            group = rounds.setdefault(name_group(read_name(split_by, cell, answers), split_by), {})
             group.setdefault(cell["run"]["round"], set()).add(question)
     return {name: set.intersection(*some.values()) for name, some in rounds.items()}
 

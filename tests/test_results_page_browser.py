@@ -30,7 +30,7 @@ if "CI" not in os.environ and (NODE is None or read_version(NODE) < OLDEST):
 
 MEASURES = ("right", "not_right", "harm", *figures.HARMS, "removed", *figures.AMOUNTS)
 ALONG = ("round", "question_kind", "shop_id", "model_id", "program_sha256", "harm")
-BY = ("model_id", "shop_id", "question_kind", "program_sha256")
+SPLIT_BY = ("model_id", "shop_id", "question_kind", "program_sha256")
 # The key of each round: its first run. The first round asks nothing in the shop of flowers.
 ROUND = [f"{index}-{min(line[1])}-0-{FLOWERS if index else TOOLS}" for index, line in enumerate(ROUNDS)]
 FILTERS = (
@@ -123,8 +123,8 @@ def test_the_invented_rounds_say_that_they_are_invented(data):
 
 def test_the_page_gives_each_measure_along_each_choice_and_for_each_line(data):
     views = [
-        {"measure": measure, "along": along, "by": by, "shared": shared, "filters": filters}
-        for measure, along, by, shared, filters in product(MEASURES, ALONG, BY, (True, False), FILTERS)
+        {"measure": measure, "along": along, "split_by": split_by, "shared": shared, "filters": filters}
+        for measure, along, split_by, shared, filters in product(MEASURES, ALONG, SPLIT_BY, (True, False), FILTERS)
     ]
     book = figures.open_data(data)
     page = run_page(data, charts=views)["charts"]

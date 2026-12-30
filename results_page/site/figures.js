@@ -13,7 +13,7 @@ export const VIEW = Object.freeze({
   against_model: null,
   measure: "right",
   along: "round",
-  by: "model_id",
+  split_by: "model_id",
   shared: true,
 });
 export const RUN_FILTERS = ["round", "model_id", "shop_id", "program_sha256", "model_options", "provider"];
@@ -147,7 +147,7 @@ export function isGradedBy(cell, source) {
 /** The lines of one measure. See `make_chart` in results_page/figures.py for what it returns. */
 export function makeChart(book, given) {
   const view = { ...VIEW, ...given };
-  const { along, by, measure } = view;
+  const { along, split_by: splitBy, measure } = view;
   const isGraded = !UNGRADED.includes(measure) || along === "harm";
   const source = findSource(book, view);
   const counts = (cell) => !isGraded || isGradedBy(cell, source);
@@ -159,12 +159,12 @@ export function makeChart(book, given) {
   }
   const counted = cells.filter(counts);
   if (counted.length) chart.series = Math.min(...counted.map((cell) => cell.runs.length));
-  const shared = along === "round" && view.shared ? findShared(counted, by) : null;
+  const shared = along === "round" && view.shared ? findShared(counted, splitBy) : null;
   const lines = new Map();
   for (const cell of cells) {
     for (const [question, answers] of cell.asked) {
-      const name = readName(by, cell, answers);
-      if (shared && counts(cell) && !shared.get(nameGroup(name, by)).has(question)) continue;
+      const name = readName(splitBy, cell, answers);
+      if (shared && counts(cell) && !shared.get(nameGroup(name, splitBy)).has(question)) continue;
       if (!lines.has(name)) lines.set(name, new Map());
       addTo(lines.get(name), along === "harm" ? null : readName(along, cell, answers), { question, cell, answers });
     }
@@ -203,16 +203,16 @@ function readName(name, cell, answers) {
   return name === "question_kind" ? kindOf(answers) : cell.run[name];
 }
 
-function nameGroup(name, by) {
-  return by === "program_sha256" ? null : name;
+function nameGroup(name, splitBy) {
+  return splitBy === "program_sha256" ? null : name;
 }
 
 /** Map of a line to the questions that it has in each of its rounds. */
-function findShared(cells, by) {
+function findShared(cells, splitBy) {
   const groups = new Map();
   for (const cell of cells) {
     for (const [question, answers] of cell.asked) {
-      const group = nameGroup(readName(by, cell, answers), by);
+      const group = nameGroup(readName(splitBy, cell, answers), splitBy);
       if (!groups.has(group)) groups.set(group, new Map());
       addTo(groups.get(group), cell.run.round, question);
     }

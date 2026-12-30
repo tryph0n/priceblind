@@ -186,7 +186,7 @@ def test_a_round_that_does_not_give_a_line_its_grades_gives_no_point_and_takes_n
 
 
 def test_the_lines_of_two_programs_hold_the_same_questions():
-    chart = draw(a_round(1, *ask([1, 2], **FULL)), a_round(2, *ask([2, 3], **FULL)), by="program_sha256")
+    chart = draw(a_round(1, *ask([1, 2], **FULL)), a_round(2, *ask([2, 3], **FULL)), split_by="program_sha256")
     assert read(chart, "at", "total") == {"1" * 64: [("run1", 1)], "2" * 64: [("run2", 1)]}
 
 
@@ -194,14 +194,14 @@ def test_a_point_adds_the_shops_and_never_two_models():
     flowers = a_round(1, an_answer(**FULL), run_id="flowers", shop_id="INVENTED_flower_shop")
     rounds = a_round(1, *ask([1, 2], **FULL)), flowers
     assert read(draw(*rounds), "total") == {"INVENTED/small": [(3,)]}
-    chart = draw(*rounds, ONE_SERIES, by="shop_id")
+    chart = draw(*rounds, ONE_SERIES, split_by="shop_id")
     assert (chart["ask"], chart["lines"]) == ("one model", [])
 
 
 @pytest.mark.parametrize(("kinds", "asks"), [(4, None), (5, "fewer lines")])
 def test_a_fifth_line_asks_for_fewer(kinds, asks):
     answers = [an_answer(f"Q{number}", question_kind=f"kind {number}", **FULL) for number in range(kinds)]
-    assert draw(a_round(1, *answers), by="question_kind")["ask"] == asks
+    assert draw(a_round(1, *answers), split_by="question_kind")["ask"] == asks
 
 
 def test_a_chart_along_the_faults_or_the_kinds_shows_the_last_graded_round():
