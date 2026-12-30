@@ -126,7 +126,10 @@ def test_filters_that_leave_no_answer_are_named_and_a_link_clears_them(open_answ
     sentence = "No answer for these filters: Result: Right; False or dangerous: Dangerous advice."
     expect(visitor.page.get_by_text(sentence)).to_be_visible()
 
-    visitor.page.get_by_role("link", name="Clear the filters").press("Enter")
+    link = visitor.page.get_by_role("link", name="Clear the filters")
+    link.focus()
+    expect(link).not_to_have_css("outline-style", "none")
+    link.press("Enter")
 
     expect(visitor.find_answers()).to_have_count(3)
     expect(visitor.page.get_by_role("region", name="The answers")).to_be_focused()

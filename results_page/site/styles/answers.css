@@ -16,8 +16,8 @@
 .ways {
   margin: 0 0 0.75rem;
 }
-#answer-list:focus {
-  outline: none; /* it only holds the list, and nothing can be done with it */
+section#answer-list:focus {
+  outline: none; /* it only holds the list. The links of an empty list have the same id and keep their outline */
 }
 .nothing {
   max-width: 60ch;
