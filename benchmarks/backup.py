@@ -413,7 +413,7 @@ def read_log(path, data, kept, is_public):
     if is_public:
         content = logs.without_machine(content)  # first: what is searched below is what leaves
     texts = read_archive(content)
-    if is_public and any(re.search(r'"deployment"\s*:\s*(?!\s|null)', text) for text in texts.values()):
+    if is_public and any(map(private.names_machine, texts.values())):
         raise Refusal("it still describes this machine: Inspect AI wrote these facts in a new place")
     run, answers = logs.read_run(path, content)
     if not run["finished"] or len({answer["question_id"] for answer in answers}) != run["questions"]:
@@ -492,11 +492,15 @@ def list_values(run):
 
 def list_keys(name, block):
     """The values that connect to the model of this block, with their kind."""
-    variables = [*re.findall(models.VARIABLE, block["url"]), *filter(None, [block.get("key_env")])]
     try:
-        return {models.read_variable(name, variable): f"the value of {variable}" for variable in variables}
+        return {models.read_variable(name, variable): f"the value of {variable}" for variable in list_variables(block)}
     except Stop as problem:
         raise Refusal(f"what is not known cannot be searched. {problem}") from None
+
+
+def list_variables(block):
+    """The names of what connects to the model of this block: its key, and the parts of its address."""
+    return [*re.findall(models.VARIABLE, block["url"]), *filter(None, [block.get("key_env")])]
 
 
 def read_withdrawal(path, data):

@@ -1,7 +1,8 @@
-"""The only module that knows Inspect AI: it runs the questions of a test, and gives a log back as plain rows.
+"""Runs the questions of a test with Inspect AI, and gives a log back as plain rows.
 
-A run is one model in one shop, each question asked once: one log file in the folder of its series. A question that
-the provider did not answer is asked again at the next start, and the log keeps each try.
+The other modules of benchmarks/ see these rows, and nothing of Inspect. A run is one model in one shop, each question
+asked once: one log file in the folder of its series. A question that the provider did not answer is asked again at the
+next start, and the log keeps each try.
 """
 
 import asyncio

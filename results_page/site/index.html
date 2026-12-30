@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<title>priceblind tests</title>
+<link rel="stylesheet" href="styles/tokens.css">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="modulepreload" href="main.js">
+<link rel="modulepreload" href="data/load.js">
+<link rel="modulepreload" href="state/store.js">
+<link rel="modulepreload" href="calc/summary.js">
+<link rel="modulepreload" href="parts/dom.js">
+<link rel="modulepreload" href="screens/frame.js">
+<link rel="modulepreload" href="screens/explore.js">
+<link rel="modulepreload" href="screens/answers.js">
+<link rel="modulepreload" href="screens/data.js">
+<link rel="preload" href="fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#explore"><span class="label" aria-hidden="true"></span>priceblind tests</a>
+  <nav id="tabs" aria-label="Pages"></nav>
+  <p class="about">An AI shop assistant whose AI never gets a price. We ask it the same questions at each round.</p>
+</header>
+<div id="band" class="band"></div>
+<main id="main">
+  <p>This page draws the results of priceblind tests: an AI shop assistant whose AI never gets a price, asked the same
+  questions at each round. It needs JavaScript. The same rounds are in
+  <a href="https://huggingface.co/datasets/sam-bot/priceblind-runs">the dataset</a>.</p>
+</main>
+</body>
+</html>

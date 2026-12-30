@@ -94,6 +94,7 @@ class Table:
     def write(self, base, path):
         """One Parquet file for all the rows. base: a connection of DuckDB."""
         types = {name: facts["type"] for name, facts in self.columns.items()}
+        # Sorted keys: the results page compares the options of two runs as text, for its rounds and a filter.
         rows = base.sql(
             "SELECT row.* FROM (SELECT unnest(from_json_strict(?, ?)) AS row)",
             params=[json.dumps(self.rows, sort_keys=True), json.dumps([types])],
