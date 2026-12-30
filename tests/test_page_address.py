@@ -336,6 +336,28 @@ def test_each_point_of_a_state_opens_as_many_answers_as_it_counts(along, split_b
     assert [len(asked["lines"]) for asked in lists] == expected
 
 
+def test_a_point_of_a_round_without_a_grade_opens_its_answers_when_it_has_fewer_series_than_the_graded_one():
+    q1, ungraded = an_answer("Q1", **final(2)), an_answer("Q1")
+    data = make_file(
+        ask(0, SMALL, TOOLS, q1),
+        a_round(0, q1, run_id="again", series="again", model_id=SMALL),
+        ask(1, SMALL, TOOLS, ungraded),
+    )
+    graded, last = [one["key"] for one in data["rounds"]]
+    costs = OPENING | {"measure": "cost", "models": [SMALL], "marks": {SMALL: 0}}
+    [chart] = run_page([call("calc/points.js", "makeChart", view_of(costs, [SMALL]), opened=True)], data)
+    assert [point["at"] for point in chart["lines"][0]["points"]] == [graded, last]
+
+    states = [costs | {"point": {"line": SMALL, "at": at}} for at in (graded, last)]
+    figure = {"series": chart["series"], "filters": {"source": [chart["source"]]}}
+    readings = run_page([call("state/change.js", "openAnswers", data, state, figure) for state in states])
+
+    assert [(one["model"], one["round"], one["series"]) for one in readings] == [
+        (SMALL, graded, 2),
+        (SMALL, last, None),
+    ]
+
+
 @pytest.mark.parametrize(
     ("models", "model"),
     [pytest.param([SMALL], SMALL, id="one model"), pytest.param([SMALL, LARGE], None, id="two models")],

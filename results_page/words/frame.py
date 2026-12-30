@@ -1,7 +1,7 @@
 """What is round the three tabs, and what each of them says of the rounds."""
 
 WORDS = {
-    "page_title": "{screen} - priceblind tests",
+    "page_title": "{view} - priceblind tests",
     "invented": "Invented rounds:",
     "invented_why": "nothing here was measured",
     "one_round": "One round so far, {day}, and {models}.",

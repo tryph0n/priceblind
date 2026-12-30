@@ -23,7 +23,7 @@
 export const ROUND = "round";
 export const MODEL = "model";
 export const SHOP = "shop";
-const SOURCE = "source";
+export const SOURCE = "source";
 
 /** The value of a filter for an empty list. */
 const NOTHING = "none";
@@ -57,6 +57,16 @@ export function findMeasure(data, key) {
  */
 export function findFilter(data, key) {
   return findEntry(data.filters, key, "filter");
+}
+
+/**
+ * The words of a value of a filter: the number of a round, the name of a shop.
+ * @param {Data} data
+ * @param {string} key of the filter
+ * @param {string} value
+ */
+export function findLabel(data, key, value) {
+  return findEntry(findFilter(data, key).values, value, `value of the filter ${key}`).label;
 }
 
 /**

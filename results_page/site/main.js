@@ -1,12 +1,14 @@
 /* Starts the page: loads the data, then draws the tab that the address names. */
 
 import { loadData } from "./data/load.js";
-import { byId } from "./parts/dom.js";
+import { openData } from "./data/opened.js";
+import { byId, setChildren } from "./parts/dom.js";
 import { say } from "./parts/words.js";
 import { answers } from "./screens/answers.js";
 import { dataset } from "./screens/dataset.js";
 import { explore } from "./screens/explore.js";
 import { drawBand, drawLinkProblems, drawLoading, drawProblem, drawTabs } from "./screens/frame.js";
+import { describeView } from "./screens/view-name.js";
 import { start } from "./state/store.js";
 
 const SCREENS = [explore, answers, dataset];
@@ -20,13 +22,14 @@ async function run() {
     return;
   }
   const { data } = loaded;
+  const opened = openData(data);
   const updateTabs = drawTabs(nav, SCREENS, data);
   band.replaceChildren(...drawBand(data));
   start(data, (state, problems, show) => {
     const screen = SCREENS.find(({ name }) => name === state.tab) ?? SCREENS[0];
     updateTabs(state);
-    document.title = say(data.words, "frame.page_title", { screen: say(data.words, screen.title) });
-    main.replaceChildren(...drawLinkProblems(data, problems), ...screen.draw(data, state, show));
+    document.title = say(data.words, "frame.page_title", { view: describeView(data, state, screen.title) });
+    setChildren(main, [...drawLinkProblems(data, problems), ...screen.draw(data, state, show, opened)]);
   });
 }
 

@@ -2,5 +2,6 @@
 
 WORDS = {
     "title": "Explore",
-    "lead": "Right answers round by round, one line for each model, and every measure in a table.",
+    "lead": "Tick a model to see its right answers round by round, and every measure in a table.",
+    "one_round": "A model shows one point. Its curve starts with round 2.",
 }

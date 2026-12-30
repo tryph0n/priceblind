@@ -24,6 +24,9 @@ READ_COLOURS = """place => [...place.querySelectorAll("svg path, svg text, svg l
     .flatMap(mark => [getComputedStyle(mark).fill, getComputedStyle(mark).stroke])
     .filter(colour => colour !== "none" && colour !== "rgba(0, 0, 0, 0)")"""
 
+READ_INPUTS = """inputs => inputs.map(({ name, checked, disabled, ariaDisabled }) =>
+    [name, checked, disabled, ariaDisabled])"""
+
 
 class Visitor:
     """One browser page of the site at `base`, that remembers what a visitor must never see go wrong."""
@@ -50,12 +53,39 @@ class Visitor:
     def open(self, address=""):
         """Open the page, at an address that follows the site, and wait until the rounds are no longer loading."""
         self.page.goto(self.base + address)
-        expect(self.page.get_by_role("status")).to_have_count(0)
+        expect(self.page.get_by_text("Loading the rounds")).to_have_count(0)
 
     def go_to_tab(self, name):
-        """Click the tab with this name, and wait for its title."""
-        self.page.get_by_role("link", name=name, exact=True).click()
-        expect(self.page.get_by_role("heading", level=1, name=name)).to_be_visible()
+        """Click the tab with this name, and wait until it is the present one."""
+        tab = self.page.get_by_role("link", name=name, exact=True)
+        tab.click()
+        expect(tab).to_have_attribute("aria-current", "page")
+
+    def find_row(self, name):
+        """The row of the column with this name, or the cell of a round: "Round 1, 5 Jan 2027"."""
+        return self.page.locator("label").filter(has=self.page.get_by_text(name, exact=True))
+
+    def find_option(self, name):
+        """The box or the round button of a row."""
+        return self.find_row(name).locator("input")
+
+    def pick(self, name):
+        """Click a row."""
+        self.find_row(name).click()
+
+    def expect_number(self, name, number):
+        """Wait until this number is beside the name of a row."""
+        expect(self.find_row(name).locator(".note")).to_have_text(str(number))
+
+    def expect_heard(self, text):
+        """Wait until a screen reader is told this text."""
+        expect(self.page.get_by_role("status")).to_have_text(text)
+
+    def read_view(self):
+        """The address, the title of the window, the text of the page and the state of each box: what an undo gives."""
+        texts = self.page.locator(".intro, .column, .result").all_inner_texts()
+        inputs = self.page.locator("main input").evaluate_all(READ_INPUTS)
+        return self.read_address(), self.page.title(), texts, inputs
 
     def go_back(self):
         """Use the Back button of the browser."""
@@ -66,10 +96,8 @@ class Visitor:
         self.page.go_forward()
 
     def read_tab(self):
-        """The name of the present tab, once its title is there."""
-        name = self.page.get_by_role("navigation").locator("[aria-current=page]").inner_text()
-        expect(self.page.get_by_role("heading", level=1, name=name)).to_be_visible()
-        return name
+        """The name of the present tab."""
+        return self.page.get_by_role("navigation").locator("[aria-current=page]").inner_text()
 
     def read_address(self):
         """The address of the view, from its "#"."""

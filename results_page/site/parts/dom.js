@@ -17,6 +17,48 @@ export function el(tag, attributes = {}, ...children) {
 }
 
 /**
+ * One element of a drawing.
+ * @param {string} tag
+ * @param {Record<string, string>} attributes
+ * @param {...Node} children
+ */
+export function svg(tag, attributes, ...children) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  node.append(...children);
+  return node;
+}
+
+/**
+ * Give an element these children. One that is there already is never moved, so what has the focus in it keeps it.
+ * @param {HTMLElement} parent
+ * @param {Node[]} children
+ */
+export function setChildren(parent, children) {
+  for (const old of [...parent.childNodes]) if (!children.includes(old)) old.remove();
+  for (const [index, child] of children.entries()) {
+    if (parent.childNodes[index] !== child) parent.insertBefore(child, parent.childNodes[index] ?? null);
+  }
+}
+
+/**
+ * A text whose names and addresses can go to the next line after a "/". A copy of it has the same characters.
+ * @param {string} text
+ */
+export function breakAfterSlashes(text) {
+  return text.split(/(?<=\/)/).flatMap((part, index) => (index === 0 ? [part] : [el("wbr"), part]));
+}
+
+/**
+ * Do something once the browser has drawn what changed, so that the visitor does not wait for it.
+ * @param {() => void} task
+ */
+export function afterDrawing(task) {
+  // A frame is drawn just after its callback, so the task that follows it comes after the drawing.
+  requestAnimationFrame(() => setTimeout(task));
+}
+
+/**
  * @param {string} id
  * @returns {HTMLElement}
  */

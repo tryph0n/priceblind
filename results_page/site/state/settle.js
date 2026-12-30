@@ -160,7 +160,7 @@ function settleReading(data, { model, round, series, against, answer }, tell) {
  * @param {Data} data
  * @param {{ model: string | null, round: string | null }} side
  */
-function countSeries(data, { model, round }) {
+export function countSeries(data, { model, round }) {
   const shops = openRuns(data)
     .filter((run) => run.model_id === model && run.round === round)
     .map((run) => run.shop_id);
