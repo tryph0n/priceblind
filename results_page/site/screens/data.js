@@ -2,6 +2,7 @@ import { describeSize } from "../calc/summary.js";
 import { DATASET } from "../data/load.js";
 import { el } from "../parts/dom.js";
 
+/** @type {import("./frame.js").Screen} */
 export const dataset = {
   name: "data",
   label: "Data",

@@ -1,6 +1,7 @@
 import { describeSize } from "../calc/summary.js";
 import { el } from "../parts/dom.js";
 
+/** @type {import("./frame.js").Screen} */
 export const explore = {
   name: "explore",
   label: "Explore",

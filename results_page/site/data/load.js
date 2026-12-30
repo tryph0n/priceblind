@@ -3,6 +3,11 @@
 /** The number of the form of data.json that this page reads: `FORMAT` of results_page/data.py. */
 export const FORMAT = 1;
 
+/**
+ * What the page reads of the data, for now.
+ * @typedef {{ format: number, is_invented?: boolean, rounds: { started_at: string }[], runs: { model_id: string }[] }} Data
+ */
+
 export const DATASET = "https://huggingface.co/datasets/sam-bot/priceblind-runs";
 
 /** The sentence for each reason. A sentence that is not about a mismatch is followed by a link to the dataset. */
@@ -14,7 +19,7 @@ export const PROBLEMS = {
 
 /**
  * @param {(address: string) => Promise<Response>} fetchFile
- * @returns {Promise<{ data: any } | { problem: keyof typeof PROBLEMS }>}
+ * @returns {Promise<{ data: Data, problem?: undefined } | { problem: keyof typeof PROBLEMS, data?: undefined }>}
  */
 export async function loadData(fetchFile = (address) => fetch(address)) {
   let response;
@@ -24,6 +29,7 @@ export async function loadData(fetchFile = (address) => fetch(address)) {
     return { problem: "missing" };
   }
   if (!response.ok) return { problem: "missing" };
+  /** @type {any} */
   let data;
   try {
     data = await response.json();
