@@ -15,6 +15,15 @@ import { say } from "./words.js";
  */
 
 /**
+ * "1 question", or "24 questions".
+ * @param {Words} words
+ * @param {number} number
+ */
+export function nameQuestions(words, number) {
+  return number === 1 ? say(words, "choices.one_question") : say(words, "choices.questions", { number });
+}
+
+/**
  * "On the 92 questions that every round asked in the same words", or "On all 97 questions". "On 90 of the 92 ..." when
  * some have no figure. When the lines do not have the same numbers, those of each.
  * @param {Words} words
@@ -25,8 +34,10 @@ export function describeQuestions(words, totals, { kind, rounds }) {
   const values = { rounds: nameRounds(words, rounds) };
   const word = `basis.${kind}`;
   if (!areEqual(totals)) return say(words, `${word}_each`, { ...values, each: countEach(words, totals) });
-  const [one] = totals;
-  return say(words, isWhole(one) ? word : `${word}_of`, { ...values, ...one });
+  const [{ total, asked }] = totals;
+  const questions = nameQuestions(words, asked);
+  if (total < asked) return say(words, `${word}_of`, { ...values, total, questions });
+  return say(words, kind === "all" && asked === 1 ? "basis.some" : word, { ...values, questions }); // no "all 1 question"
 }
 
 /**

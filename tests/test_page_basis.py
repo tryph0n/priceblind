@@ -224,8 +224,17 @@ def test_a_shop_that_another_source_graded_is_not_said_to_have_the_common_questi
             "On 1 of 2 questions",
             "use all 3",
             "The other one has no grade for this from the same source.",
-            "Graded by two AI graders. In round 2, a person read none of these 1.",
+            "Graded by two AI graders. In round 2, no person read the answer.",
         )
+    ]
+
+
+def test_one_question_is_in_the_singular():
+    data = make_file(a_round(0, Q1, an_answer("Q2", question_kind="need", **final(2, graded_by="persons"))))
+    said = describe(*({"models": [SMALL], "filters": {"kind": [kind]}} for kind in ("price", "need")), data=data)
+    assert said == [
+        ("On 1 question", None, None, "Graded by two AI graders. No person read the answer."),
+        ("On 1 question", None, None, "Graded by two AI graders. A person read the answer."),
     ]
 
 

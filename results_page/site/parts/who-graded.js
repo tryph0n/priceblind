@@ -55,6 +55,7 @@ function findCompany(name) {
 function countPersons(words, { persons, total, isOneEach, round }) {
   const values = { persons: persons === 0 ? say(words, "basis.none") : persons, total };
   if (round === null) return say(words, "basis.read_answers_last", values);
-  const word = isOneEach ? "basis.read_questions" : "basis.read_answers";
+  const one = persons === 0 ? "basis.read_no_one" : "basis.read_one";
+  const word = total === 1 ? one : isOneEach ? "basis.read_questions" : "basis.read_answers";
   return round === undefined ? say(words, word, values) : say(words, `${word}_in`, { ...values, round });
 }

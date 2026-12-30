@@ -4,6 +4,7 @@
 
 import { countQuestions, countValues } from "../calc/list.js";
 import { afterDrawing, el } from "../parts/dom.js";
+import { nameQuestions } from "../parts/question-set.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
 import { openPage } from "../state/state.js";
@@ -55,7 +56,7 @@ export function buildFilters(opened, tab, { choose, announce }) {
     if (groups.some(({ isMore, key }) => isMore && state.filters[key])) more.open = true;
     afterDrawing(() => {
       if (state !== present) return;
-      const questions = countWords(data, countQuestions(opened, makeView(data, state)));
+      const questions = nameQuestions(words, countQuestions(opened, makeView(data, state)));
       showTotal(questions);
       if (news) announce(say(words, "choices.filtered", { change: news, questions }));
       countGroups(state);
@@ -145,12 +146,4 @@ function buildMore({ words }, groups) {
   const summary = el("summary", {}, el("span", { class: "as-link" }, say(words, "choices.more")));
   summary.append(el("span", { class: "more-names" }, names.charAt(0).toUpperCase() + names.slice(1)));
   return /** @type {HTMLDetailsElement} */ (el("details", { class: "more" }, summary, ...some.map(({ node }) => node)));
-}
-
-/**
- * @param {Data} data
- * @param {number} number
- */
-function countWords({ words }, number) {
-  return number === 1 ? say(words, "choices.one_question") : say(words, "choices.questions", { number });
 }
