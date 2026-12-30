@@ -145,6 +145,18 @@ def test_filters_that_leave_no_answer_are_named_and_a_link_clears_them(open_answ
     expect(visitor.find_option("Round 1, 5 Jan 2027")).to_be_checked()
 
 
+def test_a_round_that_shares_no_question_says_it_once_and_does_not_blame_the_filters(open_answers):
+    data = make_file(ask(0, RIGHT, WRONG), a_round(1, an_answer("Q9", **RIGHT), series="INVENTED-0"))
+    visitor = open_answers(data, choices="&filter.result=right")
+    result = visitor.page.locator(".result")
+    expect(result).to_contain_text("No question can be compared with the other rounds (use all 2).")
+    expect(result).not_to_contain_text("No answer for these filters")
+
+    visitor.page.get_by_role("link", name="use all 2").click()
+
+    expect(visitor.find_answers()).to_have_count(1)
+
+
 def test_a_title_on_a_phone_never_leaves_the_last_character_of_a_model_alone(serve, visit):
     data = make_file(a_round(0, an_answer(), model_id="anthropic/claude-haiku-5-5"))
     visitor = visit(serve(data))

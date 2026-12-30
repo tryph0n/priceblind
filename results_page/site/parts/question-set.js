@@ -46,15 +46,15 @@ export function describeQuestions(words, totals, kind) {
  * "use all 33", or "use only the 21 that can be compared". Without the number for several lines, and when it is the one
  * that the sentence has already.
  * @param {Words} words
- * @param {Total[]} totals the questions of each line in the other set, which has one line or more
+ * @param {Total[]} totals the questions of each line in the other set. None: it has too many lines for a chart
  * @param {{ isAll: boolean, present: Total[] }} set is the other set the one of all the questions?
  */
 export function nameOtherSet(words, totals, { isAll, present }) {
   const word = isAll ? "basis.use_all" : "basis.use_compared";
+  if (totals.length !== 1) return say(words, `${word}_any`);
   const [{ total, asked }] = totals;
   const number = isAll ? asked : total;
-  const isSaid = present.some((one) => one.total === number);
-  const isTelling = totals.length === 1 && !isSaid && !(isAll && number === 1); // no "all 1"
+  const isTelling = !present.some((one) => one.total === number) && !(isAll && number === 1); // no "all 1"
   return isTelling ? say(words, word, { number }) : say(words, `${word}_any`);
 }
 

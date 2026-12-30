@@ -4,7 +4,6 @@
  */
 
 import { listChanges } from "../calc/changes.js";
-import { makeChart } from "../calc/points.js";
 import { findMeasure, findWay, ROUND } from "../calc/view.js";
 import { drawChart, prepareLibrary } from "../parts/chart.js";
 import { afterDrawing, el } from "../parts/dom.js";
@@ -12,7 +11,7 @@ import { drawPickList } from "../parts/pick-list.js";
 import { say } from "../parts/words.js";
 import { change } from "../state/change.js";
 import { openChart } from "../state/chart.js";
-import { drawBasis } from "./basis.js";
+import { describeBasis, drawBasis } from "./basis.js";
 import { makeFigures } from "./chart-figures.js";
 import { explainNoChart, listNotes } from "./chart-notes.js";
 import { buildTicks } from "./choices.js";
@@ -52,7 +51,7 @@ let redraw;
 
 /**
  * The ticked models: what is measured and what it stands on, the chart with what it does not show by itself, then the
- * box of one point.
+ * box of one point. When no question can be compared, no line has a point, and the head says it.
  * @param {Opened} opened
  * @param {State} state
  * @param {Show} show
@@ -63,16 +62,15 @@ function drawResult(opened, state, show) {
   const measure = findMeasure(data, state.measure);
   const chartView = openChart(opened, state);
   const { rest, title } = nameChart(data, state);
-  const basis = drawBasis(opened, state, chartView.chart);
+  const described = describeBasis(opened, state, chartView.chart);
+  const basis = drawBasis(data, state, described);
   const unit = say(words, `explore.${measure.better}`, { unit: measure.unit });
   const head = [
     el("h1", {}, drawMeasures(data, state, show), rest),
     el("p", { class: "basis" }, [unit, ...(basis.length > 0 ? [" "] : [])].join(""), ...basis),
   ];
-  if (chartView.chart.reason) {
-    const all = state.all_questions ? null : makeChart(opened, { ...chartView.view, all_questions: true });
-    return [...head, el("p", { class: "aside" }, ...explainNoChart(data, state, chartView, all?.reason === null))];
-  }
+  if (described.isNoneCompared) return head;
+  if (chartView.chart.reason) return [...head, el("p", { class: "aside" }, explainNoChart(data, state, chartView))];
   const changes = listChanges(opened, chartView.view.filters);
   const drawn = state.along === ROUND ? makeFigures(data, state, chartView, changes, title) : null;
   if (drawn && redraw) redraw(drawn.figures);

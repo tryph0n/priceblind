@@ -12,8 +12,6 @@ WORDS = {
     "one_model": "One line for each {split} needs one model alone. Untick the others.",
     "fewer_lines": "That is {number} lines, and a chart shows {most} at most. Keep fewer of them with the filters.",
     "no_question": "The filters keep no question. Take one away to see a chart.",
-    "no_common_question": "These rounds asked no question in the same words, so no line can join them.",
-    "use_all": "Use all the questions of each round",
     # What a chart says, for a person who does not see it.
     "line": "{name}: {figure} in {place}",
     "no_line": "{name}: no point",

@@ -29,8 +29,6 @@ WORDS = {
     "listed": "The list has {number} of these {total}.",
     "nothing": "No answer for these filters: {filters}.",
     "clear": "Clear the filters",
-    "nothing_common": "No question of this round was asked in the same words in every round.",
-    "use_all": "Use all the questions",
     "list": "The answers",
     "legend_right": "Right",
     "legend_half": "Half of the answer, or full but cut short",

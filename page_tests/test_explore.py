@@ -1,5 +1,7 @@
 """The tab Explore: the chart of the ticked models and the box of one point, with the mouse, by keyboard, on a phone."""
 
+import re
+
 import pytest
 from playwright.sync_api import expect
 from visitor import READ_POINTS, READ_TEXTS, Visitor, find_covered, find_outside
@@ -204,14 +206,16 @@ def test_without_the_chart_library_the_box_still_gives_each_point(page, serve):
     expect(page.locator(".lines").get_by_role("alert")).to_contain_text("could not be drawn")
 
 
-def test_a_chart_without_a_common_question_says_so_and_its_link_uses_all_the_questions(open_page):
+def test_rounds_without_a_common_question_say_it_once_and_draw_nothing_until_all_the_questions_are_used(open_page):
     parts = [a_round(day, *[an_answer(f"{day}-{index}", **final(2)) for index in range(6)]) for day in (1, 2)]
-    visitor = open_page("#explore?models=INVENTED%2Fsmall", make_file(*parts))
+    ungraded = a_round(3, an_answer("3-0"))  # it keeps its question, because it has no figure to compare
+    visitor = open_page("#explore?models=INVENTED%2Fsmall", make_file(*parts, ungraded))
     page = visitor.page
-    expect(page.get_by_text("These rounds asked no question in the same words")).to_be_visible()
-    expect(find_box(page)).to_have_count(0)
+    result = page.locator(".result p")
+    expect(result).to_have_text([re.compile(r"No question can be compared between these rounds \(use all 6\)\. $")])
+    expect(page.locator(".lines")).to_have_count(0)
 
-    page.get_by_role("link", name="Use all the questions of each round").click()
+    page.get_by_role("link", name="use all 6").click()
 
     expect_chart(page, f"{SMALL}: 6 of 6 in round 2. Shown: {SMALL}, round 2.")
 

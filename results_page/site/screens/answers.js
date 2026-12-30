@@ -10,7 +10,7 @@ import { dropAnswerFilters, makeView } from "../state/view.js";
 import { drawAnswer, leavePanel, openAnswer, prepareAnswer } from "./answer.js";
 import { drawTable } from "./answer-table.js";
 import { describeLanguages, describeResult } from "./answer-words.js";
-import { drawBasis } from "./basis.js";
+import { describeBasis, drawBasis } from "./basis.js";
 import { buildReading } from "./choices.js";
 import { makeScreen } from "./layout.js";
 import { findDay } from "./rounds.js";
@@ -76,16 +76,18 @@ function drawResult(opened, state, show) {
   if (state.answer) queueMicrotask(() => show(openAnswer(state, null), { isStep: false }));
   if (listed.lines.length > 0) prepareAnswer();
   const { phrases, notes } = describeResult(opened, all);
+  const basis = describeBasis(opened, state);
+  const isEmpty = basis.isNoneCompared && all.lines.length === 0; // the basis says why, with its link
   const language = describeLanguages(data, all.lines);
   return [
     title,
-    el("p", { class: "seen" }, ...phrases.flatMap(drawPhrase)),
+    ...(phrases.length > 0 ? [el("p", { class: "seen" }, ...phrases.flatMap(drawPhrase))] : []),
     ...(notes.length > 0 ? [el("p", { class: "basis" }, notes.join(" "))] : []),
-    el("p", { class: "basis" }, ...drawBasis(opened, state)),
+    el("p", { class: "basis" }, ...drawBasis(data, state, basis)),
     el("p", { class: "ways" }, drawLink(data, goToTab(data, state, "explore"), "answers.back")),
     el("p", { class: "count" }, [...(language === null ? [] : [language]), say(words, "answers.warning")].join(" ")),
     ...filters,
-    listed.lines.length > 0 ? drawList(opened, state, listed) : drawNothing(data, state),
+    ...(isEmpty ? [] : [listed.lines.length > 0 ? drawList(opened, state, listed) : drawNothing(data, state)]),
   ];
 }
 
@@ -159,23 +161,15 @@ function drawList(opened, state, listed, present = null) {
 }
 
 /**
- * Why the list is empty, and the way out. The model and the round stay: the visitor chose them to read this list.
+ * The filters that empty the list, and the way out. The model and the round stay: the visitor chose them to read this list.
  * @param {Data} data
  * @param {State} state
  */
 function drawNothing(data, state) {
   const { words } = data;
   const named = nameFilters(data, { filters: state.filters, all_questions: false });
-  const [sentence, link] =
-    named.length > 0
-      ? [
-          say(words, "answers.nothing", { filters: named.join("; ") }),
-          drawLink(data, change(data, state, { filters: {} }), "answers.clear", { id: LIST }),
-        ]
-      : [
-          say(words, "answers.nothing_common"),
-          drawLink(data, change(data, state, { all_questions: true }), "answers.use_all", { id: LIST }),
-        ];
+  const sentence = say(words, "answers.nothing", { filters: named.join("; ") });
+  const link = drawLink(data, change(data, state, { filters: {} }), "answers.clear", { id: LIST });
   return el("p", { class: "nothing" }, sentence, " ", link);
 }
 

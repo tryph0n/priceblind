@@ -19,17 +19,27 @@ import { dropAnswerFilters, makeView } from "../state/view.js";
 /** @typedef {import("../state/state.js").State} State */
 
 /**
+ * What the sentences say. `other`: the words of the link to the other set. null: there is nothing to say, or no other set
+ * with a figure. `isNoneCompared`: only the other set has figures, so the link is the way to have some.
+ * @typedef {object} Described
+ * @property {string | null} questions
+ * @property {string | null} other
+ * @property {string | null} rest
+ * @property {string | null} graders
+ * @property {boolean} isNoneCompared
+ */
+
+/**
  * The sentences, to put in one paragraph. Nothing when the choices give no line in either set of questions.
- * @param {Opened} opened
- * @param {State} state one that has its choice
- * @param {Chart} [chart] the one of this state, in Explore
+ * @param {Opened["data"]} data
+ * @param {State} state
+ * @param {Described} described
  * @returns {(string | Node)[]}
  */
-export function drawBasis(opened, state, chart) {
-  const { questions, other, rest, graders } = describeBasis(opened, state, chart);
+export function drawBasis(data, state, { questions, other, rest, graders }) {
   const said = [rest, graders].flatMap((sentence) => (sentence === null ? [] : [sentence])).join(" ");
   if (questions === null) return said === "" ? [] : [said];
-  const href = write(opened.data, takeOtherSet(opened.data, state));
+  const href = write(data, takeOtherSet(data, state));
   const link = other === null ? [". "] : [" (", el("a", { id: "other-questions", href }, other), "). "];
   return [questions, ...link, said];
 }
@@ -55,10 +65,11 @@ export function sayQuestions(opened, state) {
 }
 
 /**
- * The words of the sentences, and those of the link. null: there is nothing to say, or no other set with a figure.
+ * The words of the sentences, and those of the link.
  * @param {Opened} opened
- * @param {State} state
- * @param {Chart} [chart]
+ * @param {State} state one that has its choice
+ * @param {Chart} [chart] the one of this state, in Explore
+ * @returns {Described}
  */
 export function describeBasis(opened, state, chart) {
   const { data } = opened;
@@ -74,19 +85,21 @@ export function describeBasis(opened, state, chart) {
   const isGraded = isList || findMeasure(data, view.measure).needs_grade; // a list shows each grade
   const graders = isGraded ? nameGraders(opened, { ...basis, lines }) : null;
 
-  const hasOther = !isSame && other.hasCountable && other.lines.length > 0;
+  const isNoneCompared = !basis.hasCountable && other.hasCountable; // the other set can still have too many lines
+  const hasOther = isNoneCompared || (!isSame && other.hasCountable && other.lines.length > 0);
   const link = hasOther ? nameOtherSet(words, other.lines, { isAll: !view.all_questions, present: lines }) : null;
-  if (hasOther && (lines.length === 0 || !basis.hasCountable)) {
+  if (hasOther && (lines.length === 0 || isNoneCompared)) {
     const why = say(words, `basis.${findReason(basis, isList, isAll)}`);
-    return { questions: why, other: link, rest: null, graders: basis.hasCountable ? graders : null };
+    return { questions: why, other: link, rest: null, graders: isNoneCompared ? null : graders, isNoneCompared };
   }
-  if (lines.length === 0) return { questions: null, other: null, rest: null, graders };
+  if (lines.length === 0) return { questions: null, other: null, rest: null, graders, isNoneCompared };
   const kind = isList ? (isAll ? "all" : "compared_list") : findKind(lines, isAll, isSame);
   return {
     questions: describeQuestions(words, lines, kind),
     other: link,
     rest: isList ? null : describeRest(words, lines, { isGraded }), // a list says itself what it does not count
     graders,
+    isNoneCompared,
   };
 }
 
