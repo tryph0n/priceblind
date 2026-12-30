@@ -51,12 +51,14 @@ def make_site(out, data, logs=None):
         viewer.make_viewer(logs, sorted({run["log_file"] for run in data["runs"]}), out / check_site.VIEWER)
 
 
+def invented_data():
+    """The data file of the invented rounds, which nobody measured: what `see` shows, and the tests in a browser."""
+    return make_data(*tell_story(), None, is_invented=True)
+
+
 def see(tables_folder, port):
     """Show the page on this machine until the person stops it. Without tables, it shows invented rounds."""
-    if tables_folder is None:
-        data = make_data(*tell_story(), None, is_invented=True)
-    else:
-        data = make_data(*tables.load(tables_folder), None)
+    data = invented_data() if tables_folder is None else make_data(*tables.load(tables_folder), None)
     with tempfile.TemporaryDirectory(prefix="results-page-see-") as folder:
         site = Path(folder, "site")
         make_site(site, data)
