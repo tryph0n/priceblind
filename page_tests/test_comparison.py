@@ -214,6 +214,13 @@ def test_a_try_that_nobody_graded_is_said_beside_what_the_other_one_has(open_com
     expect(cells.nth(4).locator(".sign")).to_contain_text(said)
 
 
+def test_a_first_try_without_an_answer_does_not_hide_that_nobody_read_the_other_one(open_comparison):
+    older = [an_answer("Q1", error="INVENTED failure"), an_answer("Q1", attempt=2), an_answer("Q2", **RIGHT)]
+    visitor = open_comparison(make_file(a_round(1, *older), a_round(2, an_answer("Q1", **DANGER), older[2])))
+    cells = find_table(visitor).get_by_role("row", name="INVENTED question Q1").get_by_role("cell")
+    expect(cells.nth(3).locator(".sign")).to_have_text("No answer came, another try was not read")
+
+
 def test_a_round_button_changes_the_first_side_and_its_names_and_the_other_side_stays(open_comparison):
     data = make_file(*[a_round(day, an_answer(**grade)) for day, grade in enumerate([RIGHT, WRONG, HALF], 1)])
     visitor = open_comparison(data, first=(SMALL, 3))

@@ -172,7 +172,8 @@ function drawRow(words, columns, described, way) {
  * What a side says of a question. null: nobody asked it there.
  *
  * A try that nobody read can hide a fault. The row says it beside "in 1 of 2 tries", which would else tell that the
- * other try has none, and on a question right on both sides, which counts as the same.
+ * other try has none, on a question right on both sides, which counts as the same, and after a first try that says
+ * nothing of the others, such as an answer that never came.
  * @param {Opened} opened
  * @param {Row} row
  * @param {NamedSide} side
@@ -184,7 +185,8 @@ function describe(opened, row, { place, source }) {
   const said = describeRow(opened, line, source);
   const unread = listUnread(opened, line, source);
   const isRight = row.group === "same" && line.result === "right";
-  if (unread.length === 0 || (!isRight && said.tries === null)) return said;
+  const isHidden = said.note === null && unread.some(({ index }) => index !== line.index);
+  if (unread.length === 0 || (!isRight && said.tries === null && !isHidden)) return said;
   const hasNoGrade = unread.some((answer) => findGrade(answer, source) === undefined);
   return {
     ...said,
