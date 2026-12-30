@@ -34,8 +34,10 @@ import { checkFilters, findChosenSource, listChosen, MODEL, ROUND } from "./view
 /**
  * What became of a question. `worse` and `better`: right on one side only, and `better` is always right on the side
  * `after`. `moved`: right on neither, but the result or the group of faults is not the same. `not_compared`: one side
- * has no grade from the compared source. `changed`: other words, or another expected answer. `only_after` and
- * `only_before`: asked on one side only, which is new or no longer asked when the two rounds are not the same.
+ * has no grade from the compared source. Or the results are the same, one side has a known fault, and nobody named the
+ * faults of the other: nobody knows that the two answers are the same. `changed`: other words, or another expected
+ * answer. `only_after` and `only_before`: asked on one side only. It is new, or no longer asked, only when the two sides
+ * are the same model in two rounds.
  * @typedef {typeof GROUPS[number]} Group
  */
 
@@ -203,9 +205,10 @@ function findGroup(before, after, isCounted) {
   const [wasRight, isRight] = [before.result === "right", after.result === "right"];
   if (wasRight !== isRight) return isRight ? "better" : "worse";
   if (isRight) return "same";
-  const isFaultKnown = before.fault_group !== null && after.fault_group !== null;
-  const hasOtherFault = isFaultKnown && before.fault_group !== after.fault_group;
-  return before.result !== after.result || hasOtherFault ? "moved" : "same";
+  if (before.result !== after.result) return "moved";
+  if (before.fault_group === after.fault_group) return "same";
+  if (before.fault_group !== null && after.fault_group !== null) return "moved";
+  return (before.fault_group ?? after.fault_group) === "none" ? "same" : "not_compared";
 }
 
 /**
