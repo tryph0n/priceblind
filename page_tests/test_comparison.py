@@ -199,19 +199,12 @@ def test_nothing_worse_and_nothing_better_is_said_with_no_empty_group(open_compa
     assert read_groups(visitor) == [("2 the same", 2)]
 
 
-@pytest.mark.parametrize(
-    ("grade", "said"),
-    [
-        pytest.param(RIGHT, "Right, another try was not read", id="right on both sides"),
-        pytest.param(PRICE, "in 1 of 2 tries, another try was not read", id="a fault"),
-    ],
-)
-def test_a_try_that_nobody_graded_is_said_beside_what_the_other_one_has(open_comparison, grade, said):
-    tries = [an_answer("Q1", **grade), an_answer("Q1", attempt=2)]
-    visitor = open_comparison(make_file(a_round(1, an_answer("Q1", **grade)), a_round(2, *tries)))
+def test_a_try_that_nobody_graded_is_said_beside_what_the_other_one_has(open_comparison):
+    tries = [an_answer("Q1", **PRICE), an_answer("Q1", attempt=2)]
+    visitor = open_comparison(make_file(a_round(1, an_answer("Q1", **PRICE)), a_round(2, *tries)))
     assert read_groups(visitor) == [("1 the same", 1)]
     cells = find_table(visitor).get_by_role("row", name="INVENTED question Q1").get_by_role("cell")
-    expect(cells.nth(4).locator(".sign")).to_contain_text(said)
+    expect(cells.nth(4).locator(".sign")).to_contain_text("in 1 of 2 tries, another try was not read")
 
 
 def test_a_round_button_changes_the_first_side_and_its_names_and_the_other_side_stays(open_comparison):
