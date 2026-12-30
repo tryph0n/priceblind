@@ -2,7 +2,8 @@
  *
  * The tab, then a query as in any address (`URLSearchParams` writes and reads it). It is after the "#", so a link to a
  * view is a plain link and the page does not load again. A filter is "filter." and its key, so a filter that is added in
- * Python never takes the name of another choice.
+ * Python never takes the name of another choice. "chart." and its key is what the chart had in place of a filter that its
+ * figure set, with no value when it had none.
  */
 
 import { settle } from "./settle.js";
@@ -36,6 +37,9 @@ export function write(data, state) {
   add("point_at", state.point?.at);
   for (const [key, values] of Object.entries(state.filters)) {
     for (const value of values) add(`filter.${key}`, value);
+  }
+  for (const [key, values] of Object.entries(state.chart_filters)) {
+    for (const value of values.length > 0 ? values : [""]) add(`chart.${key}`, value);
   }
   if (state.all_questions) add("all_questions", YES);
   add("model", state.model);
@@ -80,6 +84,12 @@ export function read(data, hash) {
     point: point && { line: point[0], at: point[1] },
     filters: Object.fromEntries(data.filters.map(({ key }) => [key, query.takeAll(`filter.${key}`)])),
     all_questions: query.takeOnly("all_questions", YES),
+    chart_filters: Object.fromEntries(
+      data.filters.flatMap(({ key }) => {
+        const values = query.takeAll(`chart.${key}`);
+        return values.length > 0 ? [[key, values.filter((value) => value !== "")]] : [];
+      }),
+    ),
     model: query.take("model"),
     round: query.take("round"),
     series: series !== null && isSeries ? Number(series) : null,

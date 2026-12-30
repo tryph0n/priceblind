@@ -3,7 +3,7 @@
 import { findFilter, MODEL, ROUND } from "../calc/view.js";
 import { openRuns } from "../data/opened.js";
 import { giveMarks, listShown, listValues } from "./lines.js";
-import { NOT_READING, TABS } from "./state.js";
+import { listChartFilters, NOT_READING, TABS } from "./state.js";
 
 /** @typedef {import("./state.js").Data} Data */
 /** @typedef {import("./state.js").State} State */
@@ -39,14 +39,16 @@ export function settle(data, wanted) {
     if (wanted.round === null || wanted.round === reading.round) tell("other_rounds");
     delete filters[ROUND];
   }
-  const chart = settleChart(data, { ...wanted, filters }, tell);
+  const chart_filters = isReading ? settleChartFilters(data, wanted, tell) : NOT_READING.chart_filters;
+  const chart = settleChart(data, { ...wanted, filters: listChartFilters({ filters, chart_filters }) }, tell);
   const { model, round, series, against, answer } = wanted;
-  if (!isReading && [model, round, series, against, answer].some((one) => one !== null)) tell("choice");
+  const isOfAnswers = [model, round, series, against, answer].some((one) => one !== null);
+  if (!isReading && (isOfAnswers || Object.keys(wanted.chart_filters).length > 0)) tell("choice");
   // After another fault, the lines are no longer those of the link: its marks go with them, and one sentence is enough.
   const isLost = (/** @type {string} */ line) => !Object.hasOwn(chart.marks, line);
   if (problems.length === 0 && Object.keys(wanted.marks).some(isLost)) tell("choice");
   const { numbers, all_questions } = wanted;
-  return { state: { tab, numbers, all_questions, filters, ...chart, ...reading }, problems };
+  return { state: { tab, numbers, all_questions, filters, ...chart, ...reading, chart_filters }, problems };
 }
 
 /**
@@ -68,7 +70,7 @@ function pick(known, value, word, tell) {
  * The filters of the tab, with their known values in the order of the page. Answers keeps those of Explore: it does not
  * show the rounds, but they gave the set of questions.
  * @param {Data} data
- * @param {Wanted} wanted
+ * @param {Pick<Wanted, "tab" | "filters">} wanted
  * @param {Tell} tell
  */
 function settleFilters(data, { tab, filters }, tell) {
@@ -91,6 +93,18 @@ function settleFilters(data, { tab, filters }, tell) {
     if (known.length > 0) kept.push([key, known]);
   }
   return Object.fromEntries(kept);
+}
+
+/**
+ * The values that the chart had for each filter that its figure set. They are filters of Explore, and an empty list is
+ * one that the chart did not have.
+ * @param {Data} data
+ * @param {Wanted} wanted
+ * @param {Tell} tell
+ */
+function settleChartFilters(data, { chart_filters }, tell) {
+  const known = settleFilters(data, { tab: "explore", filters: chart_filters }, tell);
+  return Object.fromEntries(Object.keys(chart_filters).map((key) => [key, known[key] ?? []]));
 }
 
 /**
