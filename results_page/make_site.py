@@ -69,9 +69,9 @@ def see(tables_folder, port):
         site = Path(folder, "site")
         make_site(site, data)
         with serve(site, port) as server:
-            print(f"The page is at http://127.0.0.1:{server.server_port}/  Press Ctrl-C to stop it")
             previous = signal.signal(signal.SIGTERM, stop_as_ctrl_c)
             try:
+                print(f"The page is at http://127.0.0.1:{server.server_port}/  Press Ctrl-C to stop it")
                 server.serve_forever()
             except KeyboardInterrupt:
                 print()
