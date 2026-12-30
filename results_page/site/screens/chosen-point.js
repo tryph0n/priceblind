@@ -2,7 +2,7 @@
  * keyboard, and without the drawing, each figure that the chart shows.
  */
 
-import { fillForm, isShare, writeFigure } from "../calc/figure.js";
+import { isShare, writeFigure, writeShare } from "../calc/figure.js";
 import { findLabel, findMeasure, MODEL, ROUND } from "../calc/view.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
 import { drawMark } from "../parts/marks.js";
@@ -122,11 +122,12 @@ function countPoint({ words }, measure, { seen, total, answers }) {
  * @param {import("../calc/points.js").Point} point
  */
 function describeRest({ words }, measure, { low, high, persons, total, left_out }) {
-  const percent = (/** @type {number} */ share) => (100 * share).toFixed(measure.decimals);
   const isRange = low !== null && high !== null;
   const left = isShare(measure) ? "explore.left_out" : "explore.left_out_amount";
   return [
-    ...(isRange ? [say(words, "explore.range", { low: percent(low), high: fillForm(measure, percent(high)) })] : []),
+    ...(isRange
+      ? [say(words, "explore.range", { low: writeShare(measure, low), high: writeShare(measure, high) })]
+      : []),
     ...(persons ? [say(words, "basis.read_questions", { persons, total })] : []),
     ...(left_out > 0 ? [say(words, left, { number: left_out })] : []),
   ];

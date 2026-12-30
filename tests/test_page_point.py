@@ -1,5 +1,6 @@
 """The shown point of the chart and what the page says of it: state/chart.js and the words of Explore, run in Node."""
 
+import pytest
 from page_bridge import call, run_page
 
 from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file, provisional
@@ -69,11 +70,25 @@ def test_a_share_is_said_with_its_count_its_range_and_what_changed():
 
     assert (figure, count, see) == ("80%", "16 right of 20.", "See these 23 answers")
     assert more == [
-        "The true share is likely between 58 and 92%.",
+        "The true share is likely between 58% and 92%.",
         "3 more without a grade.",
         "Asked on 7 Jan 2027.",
         "Changed since round 1: program, 1 new.",
     ]
+
+
+@pytest.mark.parametrize(
+    ("right", "total", "said"),
+    [
+        pytest.param(91, 92, "between 94% and >99%", id="nearly all"),
+        pytest.param(1, 92, "between <1% and 6%", id="nearly none"),
+        pytest.param(41, 41, "between 91% and 100%", id="all"),
+        pytest.param(0, 41, "between 0% and 9%", id="none"),
+    ],
+)
+def test_the_range_of_a_share_ends_at_0_or_100_only_for_none_or_all(right, total, said):
+    answers = *ask(range(right), **FULL), *ask(range(right, total), **WRONG)
+    assert describe(a_round(1, *answers))[2][0] == f"The true share is likely {said}."
 
 
 def test_an_amount_is_said_with_the_answers_that_gave_it():

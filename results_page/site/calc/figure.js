@@ -140,11 +140,12 @@ export function writeFigure(measure, { few }, { value, seen, total }) {
 }
 
 /**
- * "0%" and "100%" are only for none and all of the questions. Next to them: "<0.1%", or ">99%".
+ * A share, or a limit of its range. "0%" and "100%" are only for none and all of the questions. Next to them: "<0.1%",
+ * or ">99%".
  * @param {Measure} measure
  * @param {number} share
  */
-function writeShare(measure, share) {
+export function writeShare(measure, share) {
   const percent = 100 * share;
   const written = percent.toFixed(measure.decimals);
   const step = 10 ** -measure.decimals;
