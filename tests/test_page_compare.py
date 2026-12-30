@@ -12,7 +12,7 @@ from results_page.invented.rows import a_failure, a_round, an_answer, final, mak
 from results_page.invented.story import FLOWERS, LARGE, SMALL, tell_story
 
 FULL, NONE = final(2), final(0)
-DANGER = provisional(0, ["danger"])
+DANGER, UNREAD = provisional(0, ["danger"]), provisional(0, None)
 OF_LARGE = {"model_id": LARGE, "provider": "INVENTED other provider", "model_options": '{"max_tokens":2000}'}
 
 
@@ -62,9 +62,10 @@ def count(found):
         pytest.param(final(0, ["price"]), final(0, ["rule"]), "same", id="another fault of the same group"),
         pytest.param(FULL, {}, "not_compared", id="no grade in one round"),
         pytest.param(provisional(2), provisional(2, None), "not_compared", id="full, with faults that nobody named"),
-        pytest.param(provisional(0), provisional(0, None), "same", id="wrong, with faults that nobody named"),
-        pytest.param(DANGER, provisional(0, None), "not_compared", id="a known fault, then faults that nobody named"),
-        pytest.param(provisional(0, None), DANGER, "not_compared", id="faults that nobody named, then a known one"),
+        pytest.param(DANGER, UNREAD, "not_compared", id="a known fault, then faults that nobody named"),
+        pytest.param(UNREAD, DANGER, "not_compared", id="faults that nobody named, then a known one"),
+        pytest.param(provisional(0), UNREAD, "not_compared", id="no fault, then faults that nobody named"),
+        pytest.param(UNREAD, UNREAD, "not_compared", id="faults that nobody named, on both sides"),
         pytest.param(DANGER, provisional(1, None), "moved", id="another result, with faults that nobody named"),
     ],
 )
@@ -94,11 +95,13 @@ def test_a_question_right_on_both_sides_with_a_fault_in_another_try_is_the_same_
     assert [(row["group"], row["has_fault_in_another_try"]) for row in found["rows"]] == [("same", has_fault)]
 
 
-def test_a_known_fault_against_a_second_series_without_a_grade_is_not_compared():
-    """Both first answers are wrong, and nobody read the second one of the side after: it can have a fault too."""
-    answers = {"run1": DANGER, "run1-again": DANGER, "run2": provisional(0), "run2-again": {}}
+@pytest.mark.parametrize(("answered", "group"), [(0, "not_compared"), (2, "same")], ids=["wrong", "right"])
+def test_a_second_series_without_a_grade_hides_a_fault_only_when_the_first_answers_are_not_right(answered, group):
+    """The group of faults comes from all the series, and what is right from the first answer only."""
+    read = provisional(answered)
+    answers = {"run1": read, "run1-again": read, "run2": read, "run2-again": {}}
     series = [a_round(int(name[3]), an_answer(**grade), run_id=name, series=name) for name, grade in answers.items()]
-    assert count(compare(make_file(*series), side("run2"), side("run1"))) == {"not_compared": 1}
+    assert count(compare(make_file(*series), side("run2"), side("run1"))) == {group: 1}
 
 
 def test_a_question_that_is_changed_or_asked_on_one_side_is_apart_and_never_tested():
