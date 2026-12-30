@@ -11,7 +11,7 @@ TOOLS, FLOWERS = "INVENTED_tool_shop", "INVENTED_flower_shop"
 SMALL, LARGE, MEDIUM = "INVENTED/small", "INVENTED/large", "INVENTED/medium"
 KINDS = ("price", "need", "rule", "danger")
 FAULTS = ("price", "rule", "danger", "product", "other")
-# (program, series: how many times each model is asked, options, who grades, or who does for each shop or model, rule)
+# (program, series: how many times each model is asked, options and who grades, or those of each shop or model, rule)
 ROUNDS = (
     ("1", {SMALL: 1}, 4000, "a program that names no fault", None),
     ("2", {SMALL: 1, LARGE: 1}, 4000, "a program", None),
@@ -23,8 +23,8 @@ ROUNDS = (
     ("7", {SMALL: 1, LARGE: 1}, 2000, "nobody", None),
     ("8", {SMALL: 1, MEDIUM: 2}, 2000, "graders", "s"),
     ("9", {SMALL: 2, LARGE: 2}, 2000, {TOOLS: "both", FLOWERS: "a program"}, "s"),
-    ("a", {SMALL: 1, LARGE: 1}, 2000, "both", "s"),
-    ("b", {SMALL: 1, LARGE: 1}, 2000, "both", "s"),
+    ("a", {SMALL: 1, LARGE: 1}, {TOOLS: 4000, FLOWERS: 2000}, "both", "s"),
+    ("b", {SMALL: 1, LARGE: 1}, {TOOLS: 4000, FLOWERS: 2000}, "both", "s"),
 )
 WORST = 10  # the place of a round without one full answer: clearly worse than the one before and than the next one
 LEFT_OUT = ({"finished": False}, {"mark": "uncommitted"}, {"withdrawn_on": None, "withdrawn_reason": "INVENTED"})
@@ -40,6 +40,7 @@ def tell_story():
                     if shop == FLOWERS and number == 0:
                         continue
                     run_id = f"{number}-{model}-{time}-{shop}"
+                    most = options[shop] if isinstance(options, dict) else options
                     runs.append(
                         a_run(
                             run_id,
@@ -48,7 +49,7 @@ def tell_story():
                             shop_id=shop,
                             program_sha256=program * 64,
                             program_commit=str(number) * 40,
-                            model_options=f'{{"max_tokens":{options}}}',
+                            model_options=f'{{"max_tokens":{most}}}',
                             provider="INVENTED other provider" if model == LARGE else "INVENTED provider",
                         )
                     )

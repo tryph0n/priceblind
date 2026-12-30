@@ -33,11 +33,16 @@ export function compare(book, given) {
   const last = findLastRound(book, others);
   const findPlace = (key) => book.rounds.get(key).place;
   found.rounds = [view.against, last].sort((one, other) => findPlace(one) - findPlace(other));
-  const [model, ...more] = new Set(others.filter(({ run }) => run.round === last).map(({ run }) => run.model_id));
+  const kept = others.filter(({ run }) => run.round === last);
+  const [model, ...more] = new Set(kept.map(({ run }) => run.model_id));
   if (more.length) return { ...found, ask: "one model" };
+  const side = { round: [last], model_id: [model] };
+  const shown = listShops(kept);
+  const hidden = [...listShops(keepTests(book, { filters: side }))].filter((shop) => !shown.has(shop));
+  const shops = [...listShops(book.tests)].filter((shop) => !hidden.includes(shop) && isKept(runs.shop_id, shop));
   const both = [
-    { shop_id: runs.shop_id, round: [view.against], model_id: [view.against_model ?? model] },
-    { ...runs, round: [last], model_id: [model] },
+    { shop_id: shops, round: [view.against], model_id: [view.against_model ?? model] },
+    { shop_id: shops, ...side },
   ].sort((one, other) => findPlace(one.round[0]) - findPlace(other.round[0]));
   found.models = both.flatMap((filters) => filters.model_id);
   const sides = both.map((filters) => keepTests(book, { filters }));
@@ -76,6 +81,10 @@ function findSources(book, view, both, sides) {
   const newer = isOneRound ? { ...second, model_id: [...first.model_id, ...second.model_id] } : second;
   const wanted = findSource(book, { source: view.source, filters: newer });
   return sides.map((tests, side) => (tests.some((test) => isGradedBy(test, wanted)) ? wanted : own[side]));
+}
+
+function listShops(tests) {
+  return new Set(tests.map(({ run }) => run.shop_id));
 }
 
 function listFirsts(tests) {

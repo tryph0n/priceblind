@@ -15,8 +15,9 @@ KINDS = ("worse", "better", "same", "not_compared", "changed", "new", "removed")
 def compare(book, view):
     """Compare the side of `against` and `against_model` with the last other round that the filters keep.
 
-    Of the filters, only the shop and the kind of question hold for the side of `against`: its round and its model say
-    which program, options and provider it has.
+    The filters choose the other side: a model, a round and its shops. A shop that they hide there is left out of both
+    sides, else its questions would seem new or removed. The program, options and provider of the side of `against` are
+    those that it had.
 
     rounds, models: of each side, the older round first. "better" is always better on the second side: in the newer
     round, whichever of them `against` names. In one round, the side of `against` is the first.
@@ -48,14 +49,15 @@ def compare(book, view):
         return found | {"ask": "another round"}
     last = figures.find_last_round(book, others)
     found["rounds"] = sorted((view["against"], last), key=find_place)
-    model, *more = {test["run"]["model_id"] for test in others if test["run"]["round"] == last}
+    kept = [test for test in others if test["run"]["round"] == last]
+    model, *more = {test["run"]["model_id"] for test in kept}
     if more:
         return found | {"ask": "one model"}
     other = model if view["against_model"] is None else view["against_model"]
-    both = [
-        {"shop_id": runs.get("shop_id"), "round": [view["against"]], "model_id": [other]},
-        runs | {"round": [last], "model_id": [model]},
-    ]
+    side = {"round": [last], "model_id": [model]}
+    hidden = list_shops(figures.keep_tests(book, {"filters": side})) - list_shops(kept)
+    shops = [shop for shop in list_shops(book["tests"]) - hidden if figures.is_kept(runs.get("shop_id"), shop)]
+    both = [{"shop_id": shops, "round": [view["against"]], "model_id": [other]}, {"shop_id": shops} | side]
     both.sort(key=lambda filters: find_place(*filters["round"]))
     found["models"] = [name for filters in both for name in filters["model_id"]]
     sides = [figures.keep_tests(book, {"filters": filters}) for filters in both]
@@ -100,6 +102,10 @@ def find_sources(book, view, both, sides):
         wanted if any(figures.is_graded_by(test, wanted) for test in tests) else its_own
         for tests, its_own in zip(sides, own, strict=True)
     ]
+
+
+def list_shops(tests):
+    return {test["run"]["shop_id"] for test in tests}
 
 
 def list_firsts(tests):

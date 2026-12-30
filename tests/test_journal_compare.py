@@ -201,6 +201,20 @@ def test_each_side_of_a_comparison_is_one_model_in_one_round(against, filters, s
     assert {name: count for name, count in found["counts"].items() if count} == {kind: 1}
 
 
+def test_a_shop_that_the_filters_hide_on_one_side_is_left_out_of_both():
+    questions = [an_answer(f"Q{number}", **FULL) for number in range(3)]
+    in_flowers = {"shop_id": "INVENTED_flower_shop", "model_options": '{"max_tokens":2000}'}
+    rounds = [
+        a_round(day, *questions, run_id=f"run{day}{name}", **facts)
+        for day in (1, 2)
+        for name, facts in (("", {}), ("-flowers", in_flowers))
+    ]
+    data = make_file(*rounds)
+    [options] = {run["model_options"] for run in data["runs"]} - {in_flowers["model_options"]}
+    found = compare.compare(open_data(data), {"against": "run1", "filters": {"model_options": [options]}})
+    assert {name: count for name, count in found["counts"].items() if count} == {"same": 3}
+
+
 @pytest.mark.parametrize("against", [SMALL, LARGE])
 def test_two_models_of_one_round_have_the_same_source_whichever_is_named_first(against):
     graded = [an_answer(f"Q{number}", **FULL | provisional(2)) for number in range(7)]

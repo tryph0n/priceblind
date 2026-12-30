@@ -110,6 +110,8 @@ def test_the_invented_rounds_hold_each_case(data):
     of_one_round = [{"model_id": [model], "round": [ROUND[2]]} for model in (SMALL, LARGE)]
     small, large = (figures.find_source(book, {"source": None, "filters": filters}) for filters in of_one_round)
     assert small != large  # the default source of each model in one round
+    options = {run["model_options"] for run in runs if run["round"] == ROUND[11] and run["model_id"] == LARGE}
+    assert options > set(FILTERS[6]["model_options"])  # this filter hides one shop of the last round
 
 
 def test_the_invented_rounds_say_that_they_are_invented(data):
