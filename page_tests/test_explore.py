@@ -11,6 +11,7 @@ from results_page.invented.rows import a_round, an_answer, final, make_file
 SMALL, LARGE = "INVENTED/small", "INVENTED/large"
 LONG = [f"INVENTED-maker/Model-{index}-Large-Mixture-4-1T-A52B-Instruct-2703" for index in range(4)]
 BLUE, GREEN = "var(--line-1)var(--page)", "var(--line-2)var(--page)"
+KINDS = "Right answers by kind of question, one column for each model"
 # Notes if the lines leave the screen, even between two drawings.
 WATCH_LINES = """() => {
     window.isGone = false;
@@ -31,6 +32,7 @@ TWO = make_file(
     *(ask(day, LARGE, right) for day, right in enumerate((3, 5, 8))),
 )
 ONE = make_file(ask(0, SMALL, 20, count=25))
+SIXTY = make_file(*(ask(0, name, 30 + index, count=60) for index, name in enumerate(LONG)))
 MANY = make_file(*(ask(day, name, 4 + (day + index) % 5) for day in range(30) for index, name in enumerate(LONG)))
 
 
@@ -252,6 +254,9 @@ def ask_two_kinds(day, model, faults):
     return a_round(day, *prices, *others, run_id=f"{day} {model}", series=f"{day} {model}", model_id=model)
 
 
+TWO_KINDS = make_file(ask_two_kinds(0, SMALL, 3), ask_two_kinds(0, LARGE, 1))
+
+
 def test_a_count_of_faults_opens_these_answers_under_the_filters_and_back_gives_the_whole_view(open_page):
     data = make_file(*(ask_two_kinds(day, model, 5 - day) for day in (0, 1, 2) for model in (SMALL, LARGE)))
     visitor = open_page(f"{TICKED}&filter.kind=price", data)
@@ -260,6 +265,9 @@ def test_a_count_of_faults_opens_these_answers_under_the_filters_and_back_gives_
     expect_chart(page, f"{SMALL}: 3 of 6 in round 3; {LARGE}: 3 of 6 in round 3. Shown: {LARGE}, round 3.")
     row = page.get_by_role("row", name="False price or shop rule")
     expect(row.get_by_role("cell")).to_have_text(["5 of 6 to 3 of 6", "5 of 6 to 3 of 6"])
+    none = page.get_by_role("row", name="Dangerous advice").get_by_role("cell")
+    expect(none).to_have_text(["0 of 6 to 0 of 6", "0 of 6 to 0 of 6"])
+    expect(none.get_by_role("link")).to_have_count(0)
     chart = visitor.read_view()
 
     row.get_by_role("link", name=f"3 of 6: False price or shop rule, {SMALL}, round 3").click()
@@ -274,8 +282,7 @@ def test_a_count_of_faults_opens_these_answers_under_the_filters_and_back_gives_
 
 
 def test_by_kind_the_weakest_comes_first_and_the_box_gives_each_kind_with_the_keyboard_alone(open_page):
-    data = make_file(ask_two_kinds(0, SMALL, 3), ask_two_kinds(0, LARGE, 1))
-    visitor = open_page(TICKED, data)
+    visitor = open_page(TICKED, TWO_KINDS)
     page = visitor.page
     box = find_box(page)
     expect_chart(page, f"{SMALL}: 3 of 8 in round 1; {LARGE}: 5 of 8 in round 1. Shown: {LARGE}, round 1.")
@@ -284,7 +291,7 @@ def test_by_kind_the_weakest_comes_first_and_the_box_gives_each_kind_with_the_ke
     ways = page.get_by_role("combobox", name="Over the rounds, or by kind of question")
     ways.focus()
     page.keyboard.press("ArrowDown")
-    kinds = page.get_by_role("table", name="Right answers by kind of question, one column for each model")
+    kinds = page.get_by_role("table", name=KINDS)
     expect(kinds.get_by_role("rowheader")).to_have_text(["Safety", "Price"])
     expect(ways).to_be_focused()
     price = kinds.get_by_role("row", name="Price").get_by_role("cell")
@@ -292,18 +299,11 @@ def test_by_kind_the_weakest_comes_first_and_the_box_gives_each_kind_with_the_ke
     expect(price.nth(0).locator(".square")).to_have_count(6)
     expect(box).to_contain_text("0 right of 2.")
 
-    after = box.get_by_role("button", name="After Safety")
-    after.focus()
+    box.get_by_role("button", name="After Safety").focus()
     page.keyboard.press("Enter")
     expect(box).to_contain_text("5 right of 6.")
     expect(box.get_by_role("link")).to_have_text(["See these 6 answers"])
-    chosen = visitor.read_view()
-    price.nth(0).click()
-    expect(box).to_contain_text("3 right of 6.")
 
-    visitor.go_back()
-    expect(box).to_contain_text("5 right of 6.")
-    assert visitor.read_view() == chosen
     for _ in range(2):
         visitor.go_back()
     expect_chart(page, f"{SMALL}: 3 of 8 in round 1; {LARGE}: 5 of 8 in round 1. Shown: {LARGE}, round 1.")
@@ -311,14 +311,37 @@ def test_by_kind_the_weakest_comes_first_and_the_box_gives_each_kind_with_the_ke
     assert visitor.read_view() == opening
 
 
+def test_a_click_on_a_kind_shows_it_in_the_box_and_back_gives_the_whole_view_again(open_page):
+    visitor = open_page(f"{TICKED}&along=kind", TWO_KINDS)
+    page = visitor.page
+    box = find_box(page)
+    expect(box).to_contain_text("0 right of 2.")
+    opening = visitor.read_view()
+
+    page.get_by_role("table", name=KINDS).get_by_role("cell", name="3 of 6").click()
+    expect(box).to_contain_text("3 right of 6.")
+
+    visitor.go_back()
+    expect(box).to_contain_text("0 right of 2.")
+    assert visitor.read_view() == opening
+
+
 @pytest.mark.webkit
 @pytest.mark.parametrize("width", [320, 375])
-def test_on_a_phone_the_squares_of_four_long_names_fit_and_nothing_scrolls_to_the_side(open_page, width):
-    data = make_file(*(ask(0, name, 30 + index, count=60) for index, name in enumerate(LONG)))
+@pytest.mark.parametrize(
+    ("choices", "data", "last"),
+    [
+        pytest.param("along=kind", SIXTY, ".kinds tr:last-child td:last-child .square:nth-child(60)", id="squares"),
+        pytest.param("numbers=yes", MANY, ".numbers tbody:nth-of-type(30) tr:nth-child(4) .of-value", id="numbers"),
+    ],
+)
+def test_on_a_phone_a_table_of_four_long_names_fits_and_nothing_scrolls_to_the_side(
+    open_page, width, choices, data, last
+):
     models = "&".join(f"models={name.replace('/', '%2F')}" for name in LONG)
-    visitor = open_page(f"#explore?{models}&along=kind", data)
+    visitor = open_page(f"#explore?{models}&{choices}", data)
     visitor.resize(width)
-    expect(visitor.page.locator(".kinds td .square")).to_have_count(240)
+    expect(visitor.page.locator(last)).to_be_visible()
     assert visitor.sideways_scroll() <= 0
 
 
@@ -345,13 +368,3 @@ def test_numbers_takes_the_place_of_the_chart_with_the_same_figures_and_chart_gi
     address, *after = visitor.read_view()
     assert after == opening
     assert "numbers" not in address
-
-
-@pytest.mark.webkit
-@pytest.mark.parametrize("width", [320, 375])
-def test_on_a_phone_the_numbers_of_four_long_names_fit_and_nothing_scrolls_to_the_side(open_page, width):
-    models = "&".join(f"models={name.replace('/', '%2F')}" for name in LONG)
-    visitor = open_page(f"#explore?{models}&numbers=yes", MANY)
-    visitor.resize(width)
-    expect(visitor.page.locator(".numbers td.of-value")).to_have_count(120)
-    assert visitor.sideways_scroll() <= 0
