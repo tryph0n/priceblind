@@ -335,7 +335,7 @@ def test_a_share_has_its_range(seen, total, low, high):
         pytest.param("danger", (1 / 2500, 1, 2500), "<0.1%", id="nearly no fault"),
         pytest.param("danger", (2499 / 2500, 2499, 2500), ">99.9%", id="nearly all with a fault"),
         pytest.param("cost", (1.416, None, 6), "$1.42", id="cost"),
-        pytest.param("wait", (3.44, None, 6), "3.4 s", id="wait"),
+        pytest.param("wait", (3.44, None, 6), "3.4\N{NO-BREAK SPACE}s", id="wait"),
         pytest.param("right", (None, 0, 0), None, id="nothing"),
     ],
 )
