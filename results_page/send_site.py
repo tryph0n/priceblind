@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 from benchmarks import backup, hub, repository
-from benchmarks.credit import DATASET, SPACE
+from benchmarks.credit import ADDRESS, DATASET, SPACE
 from benchmarks.stop import Stop, nothing_sent
 from results_page import check_site, viewer
 from results_page.data import read_data, write_json
@@ -46,7 +46,7 @@ def send(site, logs, is_public):
         number = space.send(changed, gone, f"Show the dataset at {commit}")
     except Stop as problem:
         raise SystemExit(f"\n{problem}") from None
-    print(f"\nThe site is in https://huggingface.co/spaces/{space.name}, in the commit {number}")
+    print(f"\nThe site is in {ADDRESS}, in the commit {number}")
 
 
 def check_whole(files):
