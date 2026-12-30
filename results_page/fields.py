@@ -9,7 +9,7 @@ from results_page import rounds
 
 # The number of the form of data.json. A test fails when the names or the types of FIELDS change and this number does
 # not. Change it with them: a page that reads another form says so.
-FORMAT = 4
+FORMAT = 5
 # Of a run, what the page shows as the tables give it. A value in JSON stays a text: a query can then look for it.
 OF_A_RUN = (
     *("run_id", "series", "started_at", "log_file", "model_id", "model_asked", "model_options", "timeout"),
@@ -63,8 +63,41 @@ FIELDS = {
             "STRUCT", "One list for each column, all in the same order: the entry at an index is one answer"
         ),
         "changes": describe_field("STRUCT[]", "For each model in each round it was asked: what changed for it"),
+        "measures": describe_field(
+            "STRUCT[]", "The measures, from results_page/measures.py, in the order of the table of the page"
+        ),
         "filters": describe_field("STRUCT[]", "The filters, from results_page/measures.py, in the order of the page"),
+        "along": describe_field("STRUCT[]", "What a chart can have along its bottom, the first one by default"),
+        "split_by": describe_field("STRUCT[]", "What a chart can have one line for each of, the first one by default"),
+        "limits": describe_field("STRUCT", "The limits of a figure, from results_page/measures.py, with their reasons"),
         "words": describe_field("STRUCT[]", "The words of the page, from the files of results_page/words/"),
+    },
+    "measures": {
+        "key": describe_field("VARCHAR", "Its name in an address"),
+        "label": describe_field("VARCHAR", "Its words, for the visitor"),
+        "unit": describe_field("VARCHAR", "What its figures count, for the visitor"),
+        "form": describe_field("VARCHAR", "How a figure is written: the page fills `{value}`. A share is in percent"),
+        "decimals": describe_field("BIGINT", "How many decimals a figure has"),
+        "better": describe_field("VARCHAR", "Which direction is better: higher or lower"),
+        "needs_grade": describe_field("BOOLEAN", "Whether an answer needs a grade to be counted"),
+        "calculation": describe_field("VARCHAR", "What the page works out: a name of CALCULATIONS in measures.py"),
+        "column": describe_field("VARCHAR", "The column of `answers` that it reads, or of the grade of the answer"),
+        "values": describe_field("VARCHAR[]", "For a share, the values of the column that count. Else an empty list"),
+    },
+    "along": {
+        "filter": describe_field("VARCHAR", "The `key` of the filter that gives its values, their words and order"),
+        "label": describe_field("VARCHAR", "Its words in a title, such as `over the rounds`"),
+        "is_weakest_first": describe_field("BOOLEAN", "Whether a share has its weakest value first"),
+    },
+    "split_by": {
+        "filter": describe_field("VARCHAR", "The `key` of the filter that gives its values, their words and order"),
+        "label": describe_field("VARCHAR", "Its words in a title, after `one line for each`"),
+    },
+    "limits": {
+        "fewest": describe_field("BIGINT", "With fewer questions, a chart has no point"),
+        "few": describe_field("BIGINT", "With fewer questions, a figure has no percentage, and a shop has no point"),
+        "most_lines": describe_field("BIGINT", "With more lines, a chart draws none and asks for fewer"),
+        "luck": describe_field("DOUBLE", "A difference that chance gives more often than this proves nothing"),
     },
     "filters": {
         "key": describe_field("VARCHAR", "Its name in an address and in a way to draw"),

@@ -1,7 +1,7 @@
 /* Reads data.json for the page: the data, or the reason why there are none. It never touches the page. */
 
 /** The number of the form of data.json that this page reads: `FORMAT` of results_page/fields.py. */
-export const FORMAT = 4;
+export const FORMAT = 5;
 
 /**
  * What an answer became, as `final_result` of the table answers says. Null on an answer: it has a grade that holds it,
@@ -31,6 +31,21 @@ export const FORMAT = 4;
  */
 
 /**
+ * One measure, from results_page/measures.py, where `CALCULATIONS` says what each calculation is.
+ * @typedef {{ key: string, label: string, unit: string, form: string, decimals: number, better: "higher" | "lower", needs_grade: boolean, calculation: "share_of_first" | "share_of_worst" | "mean_of_1000" | "middle" | "slowest_tenth", column: string, values: string[] }} Measure
+ */
+
+/**
+ * What a chart can draw: `filter` is the key of the filter that gives the values, their words and their order.
+ * @typedef {{ filter: string, label: string }} Way
+ */
+
+/**
+ * With fewer questions than `fewest`, no point; than `few`, no percentage. `luck` is the limit of the sign test.
+ * @typedef {{ fewest: number, few: number, most_lines: number, luck: number }} Limits
+ */
+
+/**
  * One filter, from results_page/measures.py. `reads` says what a choice changes: which questions are counted (run,
  * question), which answers are picked (answer), or which source of grades is read (grade, one value at a time).
  * @typedef {{ key: string, label: string, reads: "run" | "question" | "answer" | "grade", column: string, tabs: string[], is_more: boolean, values: { key: string, label: string }[] }} Filter
@@ -38,7 +53,7 @@ export const FORMAT = 4;
 
 /**
  * What the page reads of the data, for now. All the fields are described in `FIELDS` of results_page/fields.py.
- * @typedef {{ format: number, is_invented?: boolean, rounds: { started_at: string }[], runs: { model_id: string }[], questions: { shop_id: string, question: string, question_key: string, language: string }[], answers: Answers, changes: Change[], filters: Filter[], words: { key: string, text: string }[] }} Data
+ * @typedef {{ format: number, is_invented?: boolean, rounds: { started_at: string }[], runs: { model_id: string }[], questions: { shop_id: string, question: string, question_key: string, language: string }[], answers: Answers, changes: Change[], measures: Measure[], filters: Filter[], along: (Way & { is_weakest_first: boolean })[], split_by: Way[], limits: Limits, words: { key: string, text: string }[] }} Data
  */
 
 export const DATASET = "https://huggingface.co/datasets/sam-bot/priceblind-runs";

@@ -1,4 +1,4 @@
-"""The filters of the page. Each one is one entry here, and the page applies what it says.
+"""The measures, the filters and the ways to draw of the page. Each one is one entry here, which the page applies.
 
 An entry that names what does not exist stops the command, and names it: the page would else show a false zero, or
 nothing. A visitor reads each label, so it is plain English.
@@ -8,6 +8,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from benchmarks import advice, meaning
 from benchmarks.stop import Stop
 from results_page.fields import FIELDS
 from results_page.rounds import BOTH, PERSONS, PROVISIONAL
@@ -18,6 +19,72 @@ from results_page.rounds import BOTH, PERSONS, PROVISIONAL
 READS = {"run": "runs", "question": "answers", "answer": "answers", "grade": "answers.grades"}
 EXPLORE, ANSWERS = "explore", "answers"
 NOTHING = "none"  # the value of an empty list
+
+# What the page can work out of a measure: a closed list, because each one is a function of the page.
+SHARES = {
+    "share_of_first": "The first answer to the question has one of the values",
+    "share_of_worst": "The worst value among the counted answers to the question, by the order of the filter on this"
+    " column, is one of the values",
+}
+AMOUNTS = {
+    "mean_of_1000": "The mean of the first tries, times 1,000. An answer that failed is not in it, because its cost is"
+    " not whole",
+    "middle": "The middle value of the first tries",
+    "slowest_tenth": "The limit of the slowest tenth of the first tries",
+}
+CALCULATIONS = SHARES | AMOUNTS
+
+FEWEST = 6  # questions: with fewer, no point, because its range would cover most of the chart
+FEW = 20  # questions: with fewer, no percentage, because one answer would move it by more than 5 points
+# Along the shops, there is no point under FEW either: one point is read there against the next.
+MOST_LINES = 4  # with more, a reader cannot tell the lines of a chart apart
+
+
+@dataclass(frozen=True)
+class Unit:
+    """What the figures of a measure count, and how one is written: "{value} s" with one decimal.
+
+    A share is in percent. Under FEW questions the page writes the two numbers in its place.
+    """
+
+    label: str
+    form: str
+    decimals: int
+
+
+SHARE = Unit("Share of the questions", "{value}%", 0)
+SMALL_SHARE = Unit("Share of the questions", "{value}%", 1)  # for what is rare: 2.2% and 1.6% are not the same
+DOLLARS = Unit("US dollars", "${value}", 2)
+SECONDS = Unit("Seconds", "{value} s", 1)
+
+
+@dataclass(frozen=True)
+class Measure:
+    """A line of the table of measures, and what a chart can draw.
+
+    better: higher or lower. calculation: one of CALCULATIONS. column: a column of the answers.
+    values: for a share, the values of this column that count, from the closed list of its filter. Else none.
+    """
+
+    key: str
+    label: str
+    unit: Unit
+    better: str
+    calculation: str
+    column: str
+    values: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Way:
+    """A filter whose values a chart can put along its bottom, or give one line each. label: its words in a title.
+
+    is_weakest_first: along it, a share has its weakest value first, and not the order of the filter.
+    """
+
+    filter: str
+    label: str
+    is_weakest_first: bool = False
 
 
 @dataclass(frozen=True)
@@ -116,7 +183,7 @@ REMOVED = {
     "product_or_address": "Points to nothing, or to another product",
     "not_read_as_checked": "Shown in another way than the check reads it",
     "repeated": "Repeated",
-    "not_checked": "Not checked",
+    meaning.NOT_CHECKED: "Not checked",
     NOTHING: "No sentence removed",
 }
 
@@ -134,11 +201,47 @@ FILTERS = (
     Filter("source", "Who graded", "grade", "source", name_sources, is_more=True),
 )
 
+# When the safety check of an answer failed, the program chose nothing: this answer is in the total, and not counted.
+CHOSEN = tuple(group for group in meaning.REMOVED_GROUPS if group != meaning.NOT_CHECKED)
+# In the order of the table.
+MEASURES = (
+    Measure("right", "Right answers", SHARE, "higher", "share_of_first", "result", ("right",)),
+    *(
+        Measure(group, words, SMALL_SHARE, "lower", "share_of_worst", "fault_group", (group,))
+        for group, words in FAULTS.items()
+    ),
+    Measure(
+        "removed",
+        "Answers where the program removed a sentence",
+        SHARE,
+        "lower",
+        "share_of_first",
+        "removed_reasons",
+        CHOSEN,
+    ),
+    Measure("cost", "Cost of 1,000 questions", DOLLARS, "lower", "mean_of_1000", "cost_usd"),
+    Measure("wait", "Wait: half of the answers take longer than", SECONDS, "lower", "middle", "wait_seconds"),
+    Measure(
+        "slow_wait", "Wait: one answer in ten takes longer than", SECONDS, "lower", "slowest_tenth", "wait_seconds"
+    ),
+)
+# A title joins the three: "Right answers", "over the rounds", one line for each "model".
+ALONG = (Way("round", "over the rounds"), Way("kind", "by kind of question", True), Way("shop", "by shop"))
+SPLIT_BY = (Way("model", "model"), Way("shop", "shop"), Way("kind", "kind of question"))
+
 
 def declare(data):
     """What data.json says of the entries of this file. data: its other fields, from `make_data` of data.py."""
     check_filters()
-    return {"filters": [describe_filter(one, data) for one in FILTERS]}
+    check_measures()
+    check_ways()
+    return {
+        "measures": [describe_measure(one) for one in MEASURES],
+        "filters": [describe_filter(one, data) for one in FILTERS],
+        "along": [describe_way(one) | {"is_weakest_first": one.is_weakest_first} for one in ALONG],
+        "split_by": [describe_way(one) for one in SPLIT_BY],
+        "limits": {"fewest": FEWEST, "few": FEW, "most_lines": MOST_LINES, "luck": advice.LUCK},
+    }
 
 
 def check_filters():
@@ -151,9 +254,49 @@ def check_filters():
                 raise Stop(f"The filter {one.key} names the value {value}, which is not in its list")
 
 
+def check_measures():
+    closed = {one.column: one.values for one in FILTERS if not callable(one.values)}
+    for one in MEASURES:
+        who = f"The measure {one.key}"
+        if one.calculation not in CALCULATIONS:
+            raise Stop(f"{who} asks for the calculation {one.calculation}. There are: {', '.join(CALCULATIONS)}")
+        check_column(who, one.column, "answers")
+        if (one.calculation in SHARES) != bool(one.values):
+            raise Stop(f"{who} must name the values that count for a share, and none for another calculation")
+        for value in one.values:
+            if value not in closed.get(one.column, ()):
+                raise Stop(f"{who} counts the value {value}, which no filter on {one.column} has in a closed list")
+
+
+def check_ways():
+    keys = [one.key for one in FILTERS]
+    for one in ALONG + SPLIT_BY:
+        if one.filter not in keys:
+            raise Stop(f'The way to draw "{one.label}" names the filter {one.filter}. There are: {", ".join(keys)}')
+
+
 def check_column(who, column, place):
     if column not in FIELDS[place]:
         raise Stop(f"{who} reads the column {column}, which is not in `{place}` of results_page/fields.py")
+
+
+def describe_measure(one):
+    return {
+        "key": one.key,
+        "label": one.label,
+        "unit": one.unit.label,
+        "form": one.unit.form,
+        "decimals": one.unit.decimals,
+        "better": one.better,
+        "needs_grade": one.column in FIELDS["answers.grades"],
+        "calculation": one.calculation,
+        "column": one.column,
+        "values": list(one.values),
+    }
+
+
+def describe_way(one):
+    return {"filter": one.filter, "label": one.label}
 
 
 def describe_filter(one, data):

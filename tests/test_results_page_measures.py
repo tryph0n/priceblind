@@ -1,4 +1,4 @@
-"""What the page can filter: declared in Python, and refused when it names what does not exist."""
+"""What the page can measure, filter and draw: declared in Python, and refused when it names what does not exist."""
 
 import dataclasses
 
@@ -10,6 +10,7 @@ from results_page import measures
 from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file, provisional
 
 SHOP = next(one for one in measures.FILTERS if one.key == "shop")
+RIGHT, COST = (next(one for one in measures.MEASURES if one.key == key) for key in ("right", "cost"))
 
 
 def values_of(key, *rounds):
@@ -34,6 +35,54 @@ def test_a_filter_that_names_what_does_not_exist_stops_the_command(monkeypatch, 
     monkeypatch.setattr(measures, "FILTERS", (dataclasses.replace(SHOP, **wrong),))
     with pytest.raises(Stop, match=problem):
         make_file(a_round(0, an_answer()))
+
+
+@pytest.mark.parametrize(
+    ("measure", "problem"),
+    [
+        pytest.param(
+            dataclasses.replace(RIGHT, column="odd"),
+            "The measure right reads the column odd, which is not in `answers`",
+            id="column",
+        ),
+        pytest.param(
+            dataclasses.replace(RIGHT, calculation="odd"),
+            "The measure right asks for the calculation odd. There are: share_of_first",
+            id="calculation",
+        ),
+        pytest.param(
+            dataclasses.replace(RIGHT, values=("right", "odd")),
+            "The measure right counts the value odd, which no filter on result has",
+            id="value",
+        ),
+        pytest.param(
+            dataclasses.replace(RIGHT, values=()),
+            "The measure right must name the values that count for a share",
+            id="a share of no value",
+        ),
+        pytest.param(
+            dataclasses.replace(COST, values=("right",)),
+            "The measure cost must name .* none for another calculation",
+            id="a mean of a value",
+        ),
+    ],
+)
+def test_a_measure_that_names_what_does_not_exist_stops_the_command(monkeypatch, measure, problem):
+    monkeypatch.setattr(measures, "MEASURES", (measure,))
+    with pytest.raises(Stop, match=problem):
+        make_file(a_round(0, an_answer()))
+
+
+@pytest.mark.parametrize("ways", ["ALONG", "SPLIT_BY"])
+def test_a_way_to_draw_that_names_no_filter_stops_the_command(monkeypatch, ways):
+    monkeypatch.setattr(measures, ways, (measures.Way("odd", "by odd"),))
+    with pytest.raises(Stop, match='The way to draw "by odd" names the filter odd'):
+        make_file(a_round(0, an_answer()))
+
+
+def test_a_measure_needs_a_grade_when_its_column_is_in_the_grade():
+    needs = {one["key"]: one["needs_grade"] for one in make_file(a_round(0, an_answer()))["measures"]}
+    assert (needs["right"], needs["removed"]) == (True, False)
 
 
 @pytest.mark.parametrize(
