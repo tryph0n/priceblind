@@ -109,11 +109,20 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         """No line for each request."""
 
 
+class Server(http.server.ThreadingHTTPServer):
+    """A server that says nothing when a browser closes before it has a whole file: this is no fault."""
+
+    def handle_error(self, request, client_address):
+        """Print any other error, as the server of Python does."""
+        if not isinstance(sys.exception(), ConnectionError):
+            super().handle_error(request, client_address)
+
+
 def serve(site, port):
     """A server of this folder, on this machine only. It does not run until `serve_forever`."""
     handler = functools.partial(Quiet, directory=str(site))
     try:
-        return http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+        return Server(("127.0.0.1", port), handler)
     except OSError as problem:
         if problem.errno != errno.EADDRINUSE:
             raise

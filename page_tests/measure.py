@@ -111,9 +111,7 @@ def time_opening(page, base, address, selector):
     """The ms from the start of the page at this address until what matches the selector is drawn."""
     page.add_init_script(f"({WATCH})({json.dumps(selector)})")
     page.goto(base + address)
-    shown = page.evaluate("window.shown")
-    page.wait_for_load_state("networkidle")  # a browser that closes during a load makes the server print an error
-    return shown
+    return page.evaluate("window.shown")
 
 
 def time_drawing(page, base):
