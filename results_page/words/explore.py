@@ -1,7 +1,48 @@
-"""The tab Explore."""
+"""The tab Explore: its chart, and what the chart does not show by itself."""
 
 WORDS = {
     "title": "Explore",
     "lead": "Tick a model to see its right answers round by round, and every measure in a table.",
     "one_round": "A model shows one point. Its curve starts with round 2.",
+    "first_round": "One round so far: a model shows one point. Its curve starts with round 2.",
+    "measure": "Measure",
+    "higher": "{unit}, higher is better.",
+    "lower": "{unit}, lower is better.",
+    # Why there is no chart at all.
+    "one_model": "One line for each {split} needs one model alone. Untick the others.",
+    "fewer_lines": "That is {number} lines, and a chart shows {most} at most. Keep fewer of them with the filters.",
+    "no_question": "The filters keep no question. Take one away to see a chart.",
+    "no_common_question": "These rounds asked no question in the same words, so no line can join them.",
+    "use_all": "Use all the questions of each round",
+    # What a chart says, for a person who does not see it.
+    "line": "{name}: {figure} in {place}",
+    "no_line": "{name}: no point",
+    "shown": "Shown: {name}, {place}",
+    # Under the chart.
+    "changed_since": "changed since",
+    "round_before": "the round before",
+    "mark": "A mark: a change since the round before",
+    "cut_axis": "The axis stops at {top}, not at 100%.",
+    "breaks": "Where a line breaks, its questions are not the same as before.",
+    "gap": "No point in {holes}.",
+    "gap_of": "{names}: no point in {holes}.",
+    "hole": "{places} ({why})",
+    "rounds": "rounds {rounds}",
+    "from_to": "{first} to {last}",
+    "why_not_asked": "not asked",
+    "why_other_grader": "graded by others only",
+    "why_no_grade": "not graded",
+    "why_not_common": "no question that all its rounds asked in the same words",
+    "why_no_value": "not measured",
+    "why_few": "fewer than {fewest} questions",
+    # What can change between two rounds: WORDS of rounds.py.
+    "change_program": "program",
+    "change_options": "options",
+    "change_provider": "provider",
+    "change_asked": "model asked",
+    "change_serves": "model served",
+    "change_catalogue": "catalogue",
+    "change_prices": "prices",
+    "change_rule": "grading rule",
+    "change_graders": "graders",
 }
