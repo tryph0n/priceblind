@@ -5,6 +5,7 @@ WORDS = {
     "open_round": "All the conditions of the round",
     "condition": "Condition",
     "differ": "Not the same",
+    "unknown": "Not known, so not compared",
     "alike": "The same",
     "asked": "Model asked",
     "served": "Model served",

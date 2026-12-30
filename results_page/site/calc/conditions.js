@@ -67,16 +67,22 @@ export function readConditions(opened, { model, round, source }) {
 }
 
 /**
- * The conditions that are not the same on the two sides. A provider that names no model says nothing, so it is no
- * difference: `is_served_by_another` of results_page/rounds.py has the same rule.
+ * The conditions of two sides, in three parts. `unknown`: a side does not know its value, so nobody can compare it. Only
+ * the model that a provider names is ever so: `is_served_by_another` of results_page/rounds.py has the same rule.
  * @param {Record<Condition, string[]>} one
  * @param {Record<Condition, string[]>} other
+ * @returns {{ differ: Condition[], unknown: Condition[], alike: Condition[] }}
  */
-export function listDifferent(one, other) {
-  return CONDITIONS.filter((name) => {
-    if (name === "served" && (one.served.length === 0 || other.served.length === 0)) return false;
-    return one[name].join("\n") !== other[name].join("\n");
-  });
+export function sortConditions(one, other) {
+  const isUnknown = (/** @type {Condition} */ name) =>
+    name === "served" && (one.served.length === 0 || other.served.length === 0);
+  const isAlike = (/** @type {Condition} */ name) => one[name].join("\n") === other[name].join("\n");
+  const known = CONDITIONS.filter((name) => !isUnknown(name));
+  return {
+    differ: known.filter((name) => !isAlike(name)),
+    unknown: CONDITIONS.filter(isUnknown),
+    alike: known.filter(isAlike),
+  };
 }
 
 /**

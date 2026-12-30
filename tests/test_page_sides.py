@@ -62,20 +62,22 @@ def ask_served(day, run_id, served="small-1", **changes):
 
 
 @pytest.mark.parametrize(
-    ("newer", "names"),
+    ("newer", "differ", "unknown"),
     [
-        pytest.param({}, ["program"], id="the program alone"),
-        pytest.param({"model_options": "{}", "timeout": 9.0}, ["options", "timeout", "program"], id="the settings"),
-        pytest.param({"shop_sha256": "e" * 64}, ["program", "catalogue"], id="the catalogue"),
-        pytest.param({"served": "small-2"}, ["served", "program"], id="the model that answered"),
-        pytest.param({"served": None}, ["program"], id="a provider that names no model says nothing"),
+        pytest.param({}, ["program"], [], id="the program alone"),
+        pytest.param({"model_options": "{}", "timeout": 9.0}, ["options", "timeout", "program"], [], id="the settings"),
+        pytest.param({"shop_sha256": "e" * 64}, ["program", "catalogue"], [], id="the catalogue"),
+        pytest.param({"served": "small-2"}, ["served", "program"], [], id="the model that answered"),
+        pytest.param({"served": None}, ["program"], ["served"], id="a provider that names no model says nothing"),
     ],
 )
-def test_the_conditions_that_differ_are_named(newer, names):
+def test_the_conditions_that_differ_and_those_that_are_not_known_are_named(newer, differ, unknown):
     data = make_file(ask_served(1, "r1"), ask_served(2, "r2", **newer))
     sides = [side(round_) | {"source": data["sources"][0]["key"]} for round_ in ("r1", "r2")]
     conditions = run_page([call("calc/conditions.js", "readConditions", one, opened=True) for one in sides], data)
-    assert run_page([call("calc/conditions.js", "listDifferent", *conditions)]) == [names]
+    (found,) = run_page([call("calc/conditions.js", "sortConditions", *conditions)])
+    assert (found["differ"], found["unknown"]) == (differ, unknown)
+    assert not {*differ, *unknown} & {*found["alike"]}
 
 
 def test_a_number_beside_a_filter_is_the_number_of_rows_after_the_click():

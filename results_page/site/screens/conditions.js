@@ -1,6 +1,6 @@
 /* The conditions of a side, or of two beside each other: all that can change a result, but for the model itself. */
 
-import { CONDITIONS, listDifferent, readCatalogue, readConditions, readGrader, SETTINGS } from "../calc/conditions.js";
+import { CONDITIONS, readCatalogue, readConditions, readGrader, SETTINGS, sortConditions } from "../calc/conditions.js";
 import { findFilter, findLabel, MODEL } from "../calc/view.js";
 import { breakAfterSlashes, el, loadInHead } from "../parts/dom.js";
 import { nameQuestions } from "../parts/question-set.js";
@@ -35,7 +35,7 @@ const NONE = { graders: "no_grade", rule: "no_rule" };
 export function describeDifference(opened, sides) {
   const { words } = opened.data;
   const [one, other] = sides.map((side) => readConditions(opened, side));
-  const differ = listDifferent(one, other);
+  const { differ } = sortConditions(one, other);
   const isSame = sides[0].model === sides[1].model && !SETTINGS.some((name) => differ.includes(name));
   const names = differ.map((name) => say(words, `conditions.${name}`).toLowerCase());
   return [
@@ -53,12 +53,10 @@ export function drawConditions(opened, sides) {
   const { words } = opened.data;
   const reads = sides.map((side) => readConditions(opened, side));
   const [one, other] = reads;
-  const differ = other ? listDifferent(one, other) : [];
-  const alike = CONDITIONS.filter((name) => !differ.includes(name));
   const drawRows = (/** @type {Condition[]} */ names) => names.map((name) => drawRow(opened, name, reads));
   const head = (/** @type {string} */ text) => el("th", { scope: "col" }, ...breakAfterSlashes(text));
   const width = String(sides.length + 1);
-  const part = (/** @type {string} */ name, /** @type {Condition[]} */ names) => {
+  const drawPart = (/** @type {[string, Condition[]]} */ [name, names]) => {
     if (names.length === 0) return [];
     const title = el("th", { scope: "rowgroup", colspan: width }, say(words, `conditions.${name}`));
     return [el("tbody", {}, el("tr", {}, title), ...drawRows(names))];
@@ -70,7 +68,9 @@ export function drawConditions(opened, sides) {
     "table",
     {},
     el("thead", {}, el("tr", {}, ...heads.map(head))),
-    ...(other ? [...part("differ", differ), ...part("alike", alike)] : [el("tbody", {}, ...drawRows(alike))]),
+    ...(other
+      ? Object.entries(sortConditions(one, other)).flatMap(drawPart)
+      : [el("tbody", {}, ...drawRows([...CONDITIONS]))]),
     el("tbody", {}, last),
   );
   const name = say(words, other ? "conditions.open" : "conditions.open_round");

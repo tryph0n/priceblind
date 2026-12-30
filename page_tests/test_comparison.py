@@ -35,13 +35,14 @@ def ask(place, *more):
     return [an_answer(row[0], **row[place]) for row in ASKED] + list(more)
 
 
+UNNAMED = {"model_served": None}  # the provider does not say which model answered
 TWO_ROUNDS = make_file(
     a_round(1, *ask(1, an_answer("changed", **RIGHT), an_answer("gone", **WRONG))),
     a_round(2, *ask(2, an_answer("changed", **RIGHT | OTHER_WORDS), an_answer("new", **WRONG))),
 )
 TWO_MODELS = make_file(
     a_round(1, *ask(1, an_answer("of-small", **RIGHT))),
-    a_round(1, *ask(2), run_id="run-large", **OF_LARGE),
+    a_round(1, *[one | UNNAMED for one in ask(2)], run_id="run-large", **OF_LARGE),
 )
 
 
@@ -285,6 +286,8 @@ def test_the_conditions_that_differ_come_first_and_an_answer_gives_those_of_its_
     visitor.page.get_by_text("All the conditions", exact=True).click()
     names = visitor.page.locator(".conditions tbody").first.get_by_role("rowheader")
     assert names.all_inner_texts() == ["Not the same", "Model asked", "Options", "Provider", "Questions"]
+    parts = visitor.page.locator(".conditions th[scope=rowgroup]")
+    expect(parts).to_have_text(["Not the same", "Not known, so not compared", "The same"])
 
     find_table(visitor).get_by_role("link", name="INVENTED question better", exact=True).click()
     visitor.page.get_by_text("All the conditions of the round").click()
