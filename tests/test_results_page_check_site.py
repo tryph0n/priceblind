@@ -150,15 +150,15 @@ REFUSED = {
     "the-machine-in-the-data": (lambda site: site.put_data(deployment=MACHINE), f"data.json: {DESCRIBED}"),
     "a-new-field-in-the-data": (
         lambda site: site.put_data(rounds=[MACHINE]),
-        "data.json: it does not have the fields that journal.data writes",
+        "data.json: it does not have the fields that results_page.data writes",
     ),
     "a-field-that-is-missing-in-the-data": (
         lambda site: site.put("data.json", "{}"),
-        "data.json: it does not have the fields that journal.data writes",
+        "data.json: it does not have the fields that results_page.data writes",
     ),
     "another-thing-than-the-data": (
         lambda site: site.put("data.json", '["a laptop"]'),
-        "data.json: it does not have the fields that journal.data writes",
+        "data.json: it does not have the fields that results_page.data writes",
     ),
     "a-mail-that-only-the-page-shows": (
         lambda site: site.put_data(dataset_commit=OF_THE_PAGE),
@@ -166,7 +166,7 @@ REFUSED = {
     ),
     "a-mail-in-the-first-of-two-fields": (
         lambda site: site.put("data.json", f'{{"dataset_commit":"{SOMEBODY}","dataset_commit":1}}'),
-        "data.json: journal.data does not write the same text from it",
+        "data.json: results_page.data does not write the same text from it",
     ),
     "a-card-as-a-decimal-number": (lambda site: site.put_data(dataset_commit=4111111111111111.0), "it holds number"),
     "a-key": (lambda site: site.put_data(dataset_commit=os.environ["EXAMPLE_API_KEY"]), "the value of EXAMPLE_API_KEY"),

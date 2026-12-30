@@ -31,7 +31,7 @@ LEFT_OUT = ({"finished": False}, {"mark": "uncommitted"}, {"withdrawn_on": None,
 
 
 def tell_story():
-    """(runs, answers), as `load` of journal/tables.py gives them."""
+    """(runs, answers), as `load` of results_page/tables.py gives them."""
     luck, runs, answers = random.Random(14), [], []
     for number, (program, models, options, reader, rule) in enumerate(ROUNDS):
         for model, times in models.items():

@@ -1,4 +1,4 @@
-"""Rows of the tables, as journal/ reads them. Each test says only what it changes. All is INVENTED."""
+"""Rows of the tables, as results_page/ reads them. Each test says only what it changes. All is INVENTED."""
 
 import json
 from datetime import UTC, datetime, timedelta

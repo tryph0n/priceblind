@@ -1,4 +1,4 @@
-/* Runs the code of the page without a page, for test_journal_browser.py.
+/* Runs the code of the page without a page, for test_results_page_browser.py.
  *
  * It reads {data, charts, lists, comparisons, shares} on its input, where each question is a view, or [seen, total] for
  * a share, and writes the answers in the same form.

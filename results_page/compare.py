@@ -1,4 +1,4 @@
-"""Compares two sides, question by question: the reference that journal/site/compare.js must give again.
+"""Compares two sides, question by question: the reference that results_page/site/compare.js must give again.
 
 A side is one model in one round: the same model in two rounds, or two models, in one round or in two.
 

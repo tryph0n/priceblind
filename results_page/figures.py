@@ -1,7 +1,7 @@
-"""The figures of the page: the reference that journal/site/figures.js must give again, for any filter.
+"""The figures of the page: the reference that results_page/site/figures.js must give again, for any filter.
 
-Both read the same data file, see `make_data` of data.py, and the same view, see VIEW. tests/test_journal_browser.py
-compares them, so a change here goes there too, under the same names.
+Both read the same data file, see `make_data` of data.py, and the same view, see VIEW.
+tests/test_results_page_browser.py compares them, so a change here goes there too, under the same names.
 """
 
 import math

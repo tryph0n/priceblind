@@ -23,14 +23,14 @@ LARGEST = 10_000_000
 
 
 def make_viewer(folder, names, out):
-    """Write in `out` a static viewer of these logs only. It checks none of them: see `check_site` of private.py.
+    """Write in `out` a static viewer of these logs only. It checks none of them: see `check_site` of check_site.py.
 
     names: the logs, as the column log_file of the tables names them in `folder`.
 
     The viewer holds them as text. Hugging Face answers a request for a larger archive with a redirect to another host,
     which the viewer refuses to follow, and serves a text itself.
     """
-    with tempfile.TemporaryDirectory(prefix="journal-") as place:
+    with tempfile.TemporaryDirectory(prefix="results-page-") as place:
         for name in names:
             path = (folder / name).resolve()
             if not path.is_relative_to(folder.resolve()) or not path.is_file():
@@ -49,7 +49,7 @@ def make_viewer(folder, names, out):
 
 def convert(content, old, new):
     """The bytes of a log in another form of Inspect AI: `eval` is an archive, and `json` a text."""
-    with tempfile.TemporaryDirectory(prefix="journal-") as folder:
+    with tempfile.TemporaryDirectory(prefix="results-page-") as folder:
         path = Path(folder, f"log.{new}")
         write_eval_log(read_eval_log(io.BytesIO(content), format=old), str(path), format=new)
         return path.read_bytes()
@@ -71,5 +71,5 @@ def check_policy(text):
     if [re.sub(r"'sha256-[^']*'", "'sha256'", policy) for policy in found] != [POLICY]:
         raise Stop(
             "viewer/index.html: the viewer of Inspect AI has another content policy than the one that was read for this"
-            " page. Read the new one, then change POLICY in journal/viewer.py"
+            " page. Read the new one, then change POLICY in results_page/viewer.py"
         )

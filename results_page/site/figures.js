@@ -1,10 +1,10 @@
-/* The figures of the page, for any filter. This gives the same as journal/figures.py, which says what each one means.
+/* The figures of the page, for any filter. This gives the same as results_page/figures.py, which says what each one means.
  *
- * tests/test_journal_browser.py compares the two, so a change here goes there too, under the same names. Nothing here
+ * tests/test_results_page_browser.py compares the two, so a change here goes there too, under the same names. Nothing here
  * touches the page: each function takes the data file and a view, and returns plain values.
  */
 
-/** What a reader chose, whole: see VIEW in journal/figures.py. */
+/** What a reader chose, whole: see VIEW in results_page/figures.py. */
 export const VIEW = Object.freeze({
   filters: {},
   outcome: {},
@@ -28,7 +28,7 @@ const PERSONS = "persons";
 const PROVISIONAL = "provisional";
 const Z = 1.959963984540054;
 
-/** The data file ready for the other functions: see `open_data` in journal/figures.py. rounds, sources: by key. */
+/** The data file ready for the other functions: see `open_data` in results_page/figures.py. rounds, sources: by key. */
 export function openData(data) {
   const [rounds, sources] = [data.rounds, data.sources].map((lines) => {
     return new Map(lines.map((line, place) => [line.key, { ...line, place }]));
@@ -144,7 +144,7 @@ export function isGradedBy(test, source) {
   return test.sources.has(source);
 }
 
-/** The lines of one measure. See `make_chart` in journal/figures.py for what it returns. */
+/** The lines of one measure. See `make_chart` in results_page/figures.py for what it returns. */
 export function makeChart(book, given) {
   const view = { ...VIEW, ...given };
   const { along, by, measure } = view;

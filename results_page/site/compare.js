@@ -1,7 +1,7 @@
-/* Two sides, question by question: each is one model in one round. This gives the same as journal/compare.py, which
+/* Two sides, question by question: each is one model in one round. This gives the same as results_page/compare.py, which
  * says what each thing means.
  *
- * tests/test_journal_browser.py compares the two, so a change here goes there too, under the same names.
+ * tests/test_results_page_browser.py compares the two, so a change here goes there too, under the same names.
  */
 
 import {
@@ -21,7 +21,7 @@ import {
 export const KINDS = ["worse", "better", "same", "not_compared", "changed", "new", "removed"];
 const LUCK = 0.05;
 
-/** The side of `against` and `against_model`, and the last other round that the filters keep: see journal/compare.py. */
+/** The side of `against` and `against_model`, and the last other round that the filters keep: see results_page/compare.py. */
 export function compare(book, given) {
   const view = { ...VIEW, ...given };
   const found = { ask: null, rounds: null, models: null, sources: [null, null], is_comparable: false };
@@ -74,7 +74,7 @@ export function compare(book, given) {
   };
 }
 
-/** The source that the reader chose, or that of the newer side: see `find_sources` in journal/compare.py. */
+/** The source that the reader chose, or that of the newer side: see `find_sources` in results_page/compare.py. */
 function findSources(book, view, both, sides) {
   const own = both.map((filters) => findSource(book, { source: null, filters }));
   const [first, second] = both;

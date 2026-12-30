@@ -217,7 +217,7 @@ def make_viewer_again(held):
     """All that Inspect AI writes for these logs, {place: bytes}. held: the logs of the site, {place: bytes}."""
     if not held:
         return {}
-    with tempfile.TemporaryDirectory(prefix="journal-") as folder:
+    with tempfile.TemporaryDirectory(prefix="results-page-") as folder:
         source, out = Path(folder, "logs"), Path(folder, "site")
         for place, content in held.items():
             copy = source / place.relative_to(OF_LOGS)
@@ -239,9 +239,9 @@ def check_data(content, values, public):
         raise backup.Refusal(DESCRIBED)
     data = json.loads(text)
     if write_json(data) != text:  # of two fields with one name, a parser keeps the last only
-        raise backup.Refusal("journal.data does not write the same text from it")
+        raise backup.Refusal("results_page.data does not write the same text from it")
     if not isinstance(data, dict) or set(data) != set(FIELDS[""]) or list(find_unknown(data, FIELDS)):
-        raise backup.Refusal("it does not have the fields that journal.data writes")
+        raise backup.Refusal("it does not have the fields that results_page.data writes")
     # Without the digits after the point: a cost has those of a bank account. A card that a program read as a decimal
     # number has all of its own before it.
     whole = json.loads(text, parse_float=lambda digits: int(float(digits)))

@@ -1,4 +1,4 @@
-"""The code of the page gives the figures of the Python reference, on the INVENTED rounds of journal_story.py."""
+"""The code of the page gives the figures of the Python reference, on the INVENTED rounds of invented/story.py."""
 
 import json
 import math
