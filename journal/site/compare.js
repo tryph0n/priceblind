@@ -46,6 +46,7 @@ export function compare(book, given) {
   ].sort((one, other) => findPlace(one.round[0]) - findPlace(other.round[0]));
   found.models = both.flatMap((filters) => filters.model_id);
   const sides = both.map((filters) => keepTests(book, { filters }));
+  if (sides.some((tests) => !tests.length)) return { ...found, ask: "not asked" };
   const sources = findSources(book, view, both, sides);
   const isChosen = view.source === null || view.source === sources[0];
   const isComparable = sources[0] !== null && sources[0] === sources[1] && isChosen;

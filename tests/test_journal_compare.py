@@ -201,6 +201,25 @@ def test_each_side_of_a_comparison_is_one_model_in_one_round(against, filters, s
     assert {name: count for name, count in found["counts"].items() if count} == {kind: 1}
 
 
+@pytest.mark.parametrize(
+    ("view", "rounds", "models"),
+    [
+        pytest.param({"against": "run1"}, ["run1", "run2-large"], [LARGE, LARGE], id="the model of the last round"),
+        pytest.param(
+            {"against": "run1", "against_model": LARGE, "filters": {"model_id": [SMALL]}},
+            ["run1", "run1"],
+            [LARGE, SMALL],
+            id="the model that the reader chose",
+        ),
+    ],
+)
+def test_a_model_that_was_not_asked_in_the_round_gives_no_question_as_new(view, rounds, models):
+    data = make_file(TWO_MODELS[0], TWO_MODELS[3])
+    found = compare.compare(open_data(data), view)
+    assert (found["ask"], found["rounds"], found["models"]) == ("not asked", rounds, models)
+    assert (found["rows"], found["counts"]) == ([], None)
+
+
 def test_a_shop_that_the_filters_hide_on_one_side_is_left_out_of_both():
     questions = [an_answer(f"Q{number}", **FULL) for number in range(3)]
     in_flowers = {"shop_id": "INVENTED_flower_shop", "model_options": '{"max_tokens":2000}'}

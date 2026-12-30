@@ -21,8 +21,9 @@ def compare(book, view):
 
     rounds, models: of each side, the older round first. "better" is always better on the second side: in the newer
     round, whichever of them `against` names. In one round, the side of `against` is the first.
-    ask: "another round" when there are not two sides, "one model" when the filters keep several in the last round.
-    There is then nothing else, but the rounds for "one model".
+    ask: "another round" when there are not two sides, "one model" when the filters keep several in the last round,
+    "not asked" when the side of `against` has no answer in these shops: no question is then new or removed.
+    There is then nothing else, but the rounds for "one model", and the rounds and the models for "not asked".
     sources: that of each side. When they differ, or when neither side has the one that the reader chose, nothing is
     counted or tested, and is_comparable is False.
     counts: {kind: how many questions}. test: see `weigh`. Both are on all the questions: a filter on the outcome
@@ -61,6 +62,8 @@ def compare(book, view):
     both.sort(key=lambda filters: find_place(*filters["round"]))
     found["models"] = [name for filters in both for name in filters["model_id"]]
     sides = [figures.keep_tests(book, {"filters": filters}) for filters in both]
+    if not all(sides):
+        return found | {"ask": "not asked"}
     sources = find_sources(book, view, both, sides)
     is_comparable = sources[0] is not None and sources[0] == sources[1] and view["source"] in (None, sources[0])
     graded = [test for tests in sides for test in tests if is_comparable and figures.is_graded_by(test, sources[0])]
