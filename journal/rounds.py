@@ -18,7 +18,7 @@ BOTH, PROVISIONAL = "both", "provisional"
 def make_rounds(runs):
     """Give each run its place: [[run, ...], ...], the oldest round first.
 
-    runs: each with `served`, see `list_served`, and with its JSON in one form: two forms would be two tests.
+    runs: each with `served`, see `list_served`, and its JSON as the tables write it, with sorted names.
 
     A round is the runs of one program, for all their shops and models. The program is the hash of its code and not its
     commit: a change of the documents makes a commit and no other program. A series that asks a model in a shop in

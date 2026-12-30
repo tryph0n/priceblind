@@ -121,11 +121,3 @@ def test_a_question_is_the_same_while_its_shop_its_words_and_its_key_stay():
     ]
     made = data.make_data(runs, answers, None)
     assert made["answers"]["question"] == [0, 1, 0, 2, 3]
-
-
-def test_options_written_in_two_ways_are_one_round_and_one_value_of_the_filter():
-    options = '{"max_tokens":4000,"top_p":1}', '{"top_p": 1, "max_tokens": 4000}'
-    runs = [a_run(f"run{day}", day, model_options=text, serving=text) for day, text in enumerate(options)]
-    made = data.make_data(runs, [], None)
-    assert [run["round"] for run in made["runs"]] == [0, 0]
-    assert [(run["model_options"], run["serving"]) for run in made["runs"]] == [(options[0], options[0])] * 2

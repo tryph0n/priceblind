@@ -17,13 +17,12 @@ from benchmarks.stop import Stop, whole_path, write_whole
 from journal import rounds, tables
 
 LOCAL = "local"
-# Of a run, what the page shows as the tables give it.
+# Of a run, what the page shows as the tables give it. A value in JSON stays a text: a query can then look for it.
 OF_A_RUN = (
     *("run_id", "series", "started_at", "log_file", "model_id", "model_asked", "model_options", "timeout"),
     *("provider", "host", "serving", "input_usd_per_mtok", "output_usd_per_mtok", "program_commit", "program_sha256"),
     *("shop_id", "shop_sha256", "shop_type", "shop_language", "shop_products", "questions", "questions_sha256"),
 )
-IN_JSON = ("model_options", "serving")  # each stays a text, for the filters and for a query on the tables
 OF_AN_ANSWER = ("question_id", "attempt", "question_kind", "screen", "error", "cut", "cost_usd", "wait_seconds")
 
 
@@ -84,8 +83,7 @@ def make_data(runs, answers, commit):
         of_run.setdefault(answer["run_id"], []).append(answer)
     kept, left_out = [], []
     for run in sorted(runs, key=rounds.by_start):
-        run = run | {name: write_one_form(run[name]) for name in IN_JSON}
-        run["served"] = rounds.list_served(of_run.get(run["run_id"], ()))
+        run = run | {"served": rounds.list_served(of_run.get(run["run_id"], ()))}
         reason = rounds.why_left_out(run)
         if reason:
             left_out.append(pick(run, OF_A_RUN) | {"reason": reason})
@@ -127,13 +125,6 @@ def make_data(runs, answers, commit):
             for name in ("run", "question", *OF_AN_ANSWER, "removed", "is_shortened", "grades")
         },
     }
-
-
-def write_one_form(text):
-    """The same value is then the same text, for the rounds and for the filters. It is the form of the tables."""
-    if text is None:
-        return None
-    return json.dumps(json.loads(text), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
 def describe_source(by, rule, reader):
