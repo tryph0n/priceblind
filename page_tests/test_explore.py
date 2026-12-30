@@ -31,9 +31,24 @@ TWO = make_file(
     *(ask(day, LARGE, right) for day, right in enumerate((3, 5, 8))),
 )
 ONE = make_file(ask(0, SMALL, 20, count=25))
+EQUAL = make_file(*(ask(day, f"INVENTED/{index}", 8) for day in range(12) for index in range(4)))
 MANY = make_file(*(ask(day, name, 4 + (day + index) % 5) for day in range(30) for index, name in enumerate(LONG)))
 
 
+# The share of each point that no other point covers, on a grid of quarters of a pixel.
+READ_UNCOVERED = """place => {
+    const points = [...place.querySelectorAll("svg .mark-symbol path")];
+    return points.map(point => {
+        const { left, right, top, bottom } = point.getBoundingClientRect();
+        let [all, seen] = [0, 0];
+        for (let x = left; x < right; x += 0.25) for (let y = top; y < bottom; y += 0.25) {
+            const here = document.elementsFromPoint(x, y).filter(element => points.includes(element));
+            if (here.includes(point)) all += 1;
+            if (here[0] === point) seen += 1;
+        }
+        return seen / all;
+    });
+}"""
 TICKED = "#explore?models=INVENTED%2Fsmall&models=INVENTED%2Flarge"
 
 
@@ -238,3 +253,17 @@ def test_on_a_phone_thirty_rounds_and_four_long_names_fit_and_nothing_scrolls_to
     assert visitor.sideways_scroll() <= 0
     assert find_covered(texts) == []
     assert find_outside(texts, page.locator(".lines").bounding_box()) == []
+
+
+def test_on_a_phone_no_point_of_4_models_with_equal_figures_over_12_rounds_is_hidden(open_page):
+    models = "&".join(f"models=INVENTED%2F{index}" for index in range(4))
+    visitor = open_page(f"#explore?{models}&measure=danger", EQUAL)
+    visitor.resize(375)
+    lines = visitor.page.locator(".lines")
+    expect(lines.locator("svg")).to_be_visible()
+    lines.scroll_into_view_if_needed()
+
+    uncovered = lines.evaluate(READ_UNCOVERED)
+
+    assert len(uncovered) == 4 * 12 + 1  # with the ring of the shown point
+    assert min(uncovered) > 0.1

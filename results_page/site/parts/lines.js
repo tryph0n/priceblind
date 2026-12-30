@@ -60,9 +60,8 @@ export function layLines({ rounds, lines, axis, chosen, meaning }, place, sizes,
     names.reduce((sum, { rows }) => sum + rows * leading + GAP, 0),
   );
   const step = width / rounds.length;
-  const points = lines.map((line, index) =>
-    drawLine(line, (index - (lines.length - 1) / 2) * Math.min(7, step / lines.length)),
-  );
+  const apart = Math.min(7, step / lines.length); // from the point of a line to that of the next one, in a round
+  const points = lines.map((line, index) => drawLine(line, (index - (lines.length - 1) / 2) * apart));
   const places = { words: width + beside, mark: EDGE - left, widest: place - 2 * EDGE };
   const under = layRounds(
     rounds,
@@ -79,6 +78,7 @@ export function layLines({ rounds, lines, axis, chosen, meaning }, place, sizes,
     signals: {
       ...showAxis(axis),
       rounds: rounds.map(({ at }) => at),
+      apart,
       band: chosen?.byReader ? "var(--chosen-band)" : "var(--shown-band)",
       ring: chosen?.byReader ? "var(--chosen)" : "var(--shown)",
     },
