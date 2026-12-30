@@ -1,10 +1,10 @@
-/* The ways in to a comparison: from the point of the chart, and from a list of answers. */
+/* The way in to a comparison from a list of answers. The one from the point of the chart is in its box. */
 
-import { findLabel, ROUND } from "../calc/view.js";
 import { el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
-import { compareWith, findOther, listSides } from "../state/sides.js";
+import { findOther } from "../state/other-side.js";
+import { compareWith } from "../state/sides.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../state/state.js").State} State */
@@ -20,22 +20,4 @@ export function drawOpening(data, state) {
   if (other === null) return el("span", { class: "quiet" }, say(data.words, "comparison.none_to_open"));
   const href = write(data, compareWith(data, state, other));
   return el("a", { id: "compare", href }, say(data.words, "comparison.open"));
-}
-
-/**
- * "Compare with round 7", for a point of the chart: the round before that has its line. Nothing for its first one.
- * @param {Data} data
- * @param {State} state that of the answers of the point
- * @param {string | undefined} since the round before
- */
-export function drawRoundOpening(data, state, since) {
-  const { model, round } = state;
-  if (model === null || round === null || since === undefined) return [];
-  const canCompare = listSides(data, { model, round }).some((side) => {
-    return side.model === model && side.round === since && side.why === null;
-  });
-  if (!canCompare) return [];
-  const href = write(data, compareWith(data, state, { model, round: since }));
-  const name = say(data.words, "comparison.open_round", { round: findLabel(data, ROUND, since) });
-  return [el("a", { class: "action", id: "compare-rounds", href }, name)];
 }

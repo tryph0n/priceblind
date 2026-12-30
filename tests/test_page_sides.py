@@ -53,7 +53,7 @@ def test_each_side_that_cannot_be_compared_says_why():
     ],
 )
 def test_a_comparison_begins_with_the_nearest_side(own, other):
-    assert run_page([call("state/sides.js", "findOther", THREE_MODELS, own)]) == [other]
+    assert run_page([call("state/other-side.js", "findOther", THREE_MODELS, own)]) == [other]
 
 
 def ask_served(day, run_id, served="small-1", **changes):

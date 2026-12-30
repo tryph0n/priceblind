@@ -13,8 +13,8 @@ import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
 import { change } from "../state/change.js";
 import { openPoint } from "../state/chart.js";
+import { compareWith, listSides } from "../state/sides.js";
 import { nameReason } from "./chart-notes.js";
-import { drawRoundOpening } from "./compare-link.js";
 import { findDay, namePlace } from "./rounds.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -61,6 +61,24 @@ export function drawPoint(opened, state, chartView, changes, show) {
         : drawRoundOpening(data, answers, findChange(shown, changes)?.since)),
     ),
   );
+}
+
+/**
+ * "Compare with round 7", for a point of the chart: the round before that has its line. Nothing for its first one.
+ * @param {Data} data
+ * @param {State} state that of the answers of the point
+ * @param {string | undefined} since the round before
+ */
+function drawRoundOpening(data, state, since) {
+  const { model, round } = state;
+  if (model === null || round === null || since === undefined) return [];
+  const canCompare = listSides(data, { model, round }).some((side) => {
+    return side.model === model && side.round === since && side.why === null;
+  });
+  if (!canCompare) return [];
+  const href = write(data, compareWith(data, state, { model, round: since }));
+  const name = say(data.words, "comparison.open_round", { round: findLabel(data, ROUND, since) });
+  return [el("a", { class: "action", id: "compare-rounds", href }, name)];
 }
 
 /**
