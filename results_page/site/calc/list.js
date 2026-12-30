@@ -22,7 +22,8 @@ export function listQuestions(opened, view) {
 
 /**
  * By the worst group of faults, then by the result (no answer, then from wrong to right), then in the order of the
- * tables. What nobody graded goes last.
+ * tables. What nobody graded goes last. A result that is known counts as one without a fault as long as nobody can say
+ * its fault, because a later try has no grade: a wrong answer stays before the right ones.
  * @template {Pick<QuestionLine, "fault_group" | "result" | "index">} T
  * @param {Data} data
  * @param {T[]} lines
@@ -35,9 +36,10 @@ export function sortWorstFirst(data, lines) {
   const results = ["failed", ...listOf(data, "result").filter((key) => key !== "failed")];
   const rank = (/** @type {(string | null)[]} */ order, /** @type {string | null} */ value) =>
     value === null ? order.length : order.indexOf(value);
+  const findGroup = (/** @type {T} */ { fault_group, result }) => fault_group ?? (result === null ? null : "none");
   return [...lines].sort(
     (one, other) =>
-      rank(groups, one.fault_group) - rank(groups, other.fault_group) ||
+      rank(groups, findGroup(one)) - rank(groups, findGroup(other)) ||
       rank(results, one.result) - rank(results, other.result) ||
       one.index - other.index,
   );

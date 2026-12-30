@@ -27,6 +27,9 @@ READ_COLOURS = """place => [...place.querySelectorAll("svg path, svg text, svg l
 READ_INPUTS = """inputs => inputs.map(({ name, checked, disabled, ariaDisabled }) =>
     [name, checked, disabled, ariaDisabled])"""
 
+# The names are those of a real Space, and the test answers in their place: no request leaves the machine.
+FRAMED = "https://invented-page.hf.space/"
+
 
 class Visitor:
     """One browser page of the site at `base`, that remembers what a visitor must never see go wrong."""
@@ -86,6 +89,18 @@ class Visitor:
         texts = self.page.locator(".intro, .column, .result").all_inner_texts()
         inputs = self.page.locator("main input").evaluate_all(READ_INPUTS)
         return self.read_address(), self.page.title(), texts, inputs
+
+    def expect_total(self, questions):
+        """Wait until the column says that the choices give this number: "37 questions"."""
+        expect(self.page.locator("#filters h2")).to_have_text(questions)
+
+    def find_answers(self):
+        """The rows of the list of Answers, without its heads."""
+        return self.page.get_by_role("table", name="The answers").locator("tbody").get_by_role("row")
+
+    def read_place(self, found):
+        """The top and the bottom of an element in the window."""
+        return found.evaluate("one => [one.getBoundingClientRect().top, one.getBoundingClientRect().bottom]")
 
     def go_back(self):
         """Use the Back button of the browser."""
@@ -155,6 +170,18 @@ class ChartsVisitor(Visitor):
     def read_colours(self, form):
         """The colours that the browser gives to the marks and to the texts of a chart."""
         return set(self.find_chart(form).evaluate(READ_COLOURS))
+
+
+def open_in_frame(page, site, host, address=""):
+    """Open the site in the frame of a page of another site, as a Space is on huggingface.co."""
+    frame = f'<!doctype html><iframe src="{FRAMED}{address}" title="page" width="1280" height="800"></iframe>'
+    page.route(f"{host}/", lambda route: route.fulfill(content_type="text/html", body=frame))
+    page.route(
+        f"{FRAMED}**",
+        lambda route: route.fulfill(response=route.fetch(url=route.request.url.replace(FRAMED, site))),
+    )
+    page.goto(f"{host}/")
+    return page.frame_locator("iframe")
 
 
 def find_covered(texts):

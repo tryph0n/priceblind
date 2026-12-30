@@ -44,6 +44,7 @@ FULL = {
     "marks": {TOOLS: 2, FLOWERS: 1},
     "point": {"line": FLOWERS, "at": "need"},
     "filters": {"round": [ROUND[2], ROUND[7]], "result": ["wrong", "right"], "source": [GRADERS]},
+    "chart_filters": {"source": [], "shop": [FLOWERS, TOOLS]},
     "all_questions": True,
     "model": SMALL,
     "round": ROUND[7],
@@ -69,6 +70,10 @@ def change(state, **choice):
 
 def open_answers(state, **figure):
     return run_page([call("state/change.js", "openAnswers", DATA, state, figure)])[0]
+
+
+def go_to_tab(state, tab):
+    return run_page([call("state/change.js", "goToTab", DATA, state, tab)])[0]
 
 
 def link(tab, *choices):
@@ -435,18 +440,56 @@ def test_an_open_answer_closes_with_no_error(choice):
 )
 def test_the_chart_opens_with_the_model_that_was_read(ticked, read_model, models):
     reading = change(READING, models=ticked, model=read_model)
-    [seen] = run_page([call("state/change.js", "goToTab", DATA, reading, "explore")])
+    seen = go_to_tab(reading, "explore")
     assert (seen["tab"], seen["models"], seen["model"], seen["round"]) == ("explore", models, None, None)
+
+
+BY_SHOP = {"split_by": "shop", "point": {"line": FLOWERS, "at": ROUND[3]}}
+
+
+@pytest.mark.parametrize(
+    ("chart", "figure"),
+    [
+        pytest.param(BY_SHOP, {}, id="a filter that the chart did not have"),
+        pytest.param(BY_SHOP | {"filters": {"shop": [FLOWERS, TOOLS]}}, {}, id="one of the two shops of the chart"),
+        pytest.param(BY_SHOP, {"filters": {"source": [GRADERS], "fault": ["danger"]}}, id="the filters of a figure"),
+    ],
+)
+def test_the_return_to_the_chart_gives_it_as_it_was(chart, figure):
+    before = change(CHART, **chart)
+    [link_to_answers] = send(open_answers(before, **figure))
+    answers = link_to_answers["state"]
+
+    assert answers["filters"]["shop"] == [FLOWERS]
+    assert go_to_tab(answers, "explore") == before
+    assert go_to_tab(go_to_tab(answers, "data"), "explore") == before
+
+
+@pytest.mark.parametrize(
+    ("chosen", "on_chart"),
+    [
+        pytest.param(
+            {"shop": [FLOWERS], "kind": ["need"]},
+            {"shop": [FLOWERS, TOOLS], "kind": ["need"]},
+            id="a filter beside that of the point",
+        ),
+        pytest.param({"shop": [TOOLS]}, {"shop": [TOOLS]}, id="other values in place of that of the point"),
+        pytest.param({}, {}, id="no filter"),
+    ],
+)
+def test_a_filter_that_the_visitor_chose_in_answers_stays_on_the_chart(chosen, on_chart):
+    before = change(CHART, **BY_SHOP, filters={"shop": [FLOWERS, TOOLS]})
+    returned = go_to_tab(change(open_answers(before), filters=chosen), "explore")
+    assert returned["filters"] == on_chart
 
 
 def test_the_tab_of_the_answers_leaves_out_chosen_rounds_that_did_not_ask_the_model():
     chart = change(OPENING, models=[LARGE], filters={"round": [ROUND[3], ROUND[5]]})
-    [reading] = run_page([call("state/change.js", "goToTab", DATA, chart, "answers")])
+    reading = go_to_tab(chart, "answers")
     assert (reading["model"], reading["round"], reading["filters"]) == (LARGE, ROUND[7], {})
     # The visitor clicked and followed no link, so no sentence speaks of one.
     assert send(reading) == [{"state": reading, "problems": []}]
 
 
 def test_the_answers_come_back_as_they_were_after_the_page_of_the_data():
-    [data_page] = run_page([call("state/change.js", "goToTab", DATA, READING, "data")])
-    assert run_page([call("state/change.js", "goToTab", DATA, data_page, "answers")]) == [READING]
+    assert go_to_tab(go_to_tab(READING, "data"), "answers") == READING

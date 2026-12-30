@@ -50,6 +50,7 @@ def test_each_choice_changes_the_title():
         chart | {"point": {"line": SMALL, "at": LAST}},
         chart | {"filters": {"round": [FIRST]}},
         READING,
+        READING | {"answer": {"shop_id": "INVENTED_tool_shop", "question_id": "Q1", "is_against": False}},
         READING | {"round": FIRST},
         READING | {"filters": {"round": [FIRST]}},
         {"measure": "cost"},

@@ -161,6 +161,15 @@ def test_the_list_has_the_worst_first_and_a_filter_on_the_answers_keeps_some_of_
     assert list_names(data, a_view(filters={"fault": ["price_or_rule"], "result": ["wrong"]})) == ["rule"]
 
 
+def test_a_wrong_answer_whose_second_try_has_no_grade_stays_before_the_right_ones():
+    second = an_answer("right", **FULL), an_answer("wrong"), an_answer("no grade")
+    data = make_file(
+        a_round(1, an_answer("right", **FULL), an_answer("wrong", **final(0)), an_answer("no grade")),
+        a_round(1, *second, run_id="run2", series="INVENTED-2"),
+    )
+    assert list_names(data, a_view()) == ["wrong", "right", "no grade"]
+
+
 @pytest.mark.parametrize(("all_questions", "names"), [(False, ["Q1"]), (True, ["Q1", "Q2"])])
 def test_the_list_of_one_round_has_the_common_questions_of_the_rounds_of_its_chart(all_questions, names):
     data = make_file(a_round(1, an_answer("Q1", **FULL), an_answer("Q2", **FULL)), a_round(2, an_answer("Q1", **FULL)))

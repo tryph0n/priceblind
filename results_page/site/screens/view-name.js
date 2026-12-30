@@ -1,7 +1,7 @@
 /* The title of the window. It names the view, so that a visitor can tell two windows apart, and two steps of Back. */
 
 import { findFilter, findLabel, findMeasure, findWay, MODEL, ROUND } from "../calc/view.js";
-import { say } from "../parts/words.js";
+import { joinWords, say } from "../parts/words.js";
 import { namePlace } from "./chart-figures.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -44,8 +44,9 @@ function nameChart(data, state) {
  * @param {State} state
  */
 function nameList(data, state) {
-  const { model, round } = state;
+  const { model, round, answer } = state;
   return [
+    ...(answer === null ? [] : [say(data.words, "answer.question", { question: answer.question_id })]),
     ...(model === null ? [] : [findLabel(data, MODEL, model)]),
     ...(round === null ? [] : [say(data.words, "choices.round_number", { number: findLabel(data, ROUND, round) })]),
     ...nameFilters(data, state),
@@ -53,14 +54,14 @@ function nameList(data, state) {
 }
 
 /**
- * "Shop: Garden shop and Bike shop".
+ * "Shop: Garden shop and Bike shop", for each filter.
  * @param {Data} data
- * @param {State} state
+ * @param {Pick<State, "filters" | "all_questions">} state
  */
-function nameFilters(data, { filters, all_questions }) {
+export function nameFilters(data, { filters, all_questions }) {
   const named = Object.entries(filters).map(([key, values]) => {
     const names = values.map((value) => findLabel(data, key, value));
-    return `${findFilter(data, key).label}: ${new Intl.ListFormat("en-GB").format(names)}`;
+    return `${findFilter(data, key).label}: ${joinWords(names)}`;
   });
   return all_questions ? [...named, say(data.words, "choices.all_questions")] : named;
 }

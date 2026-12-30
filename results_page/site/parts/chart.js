@@ -6,7 +6,7 @@
  * names of styles/tokens.css: the browser changes them with the theme, and nothing is drawn again.
  */
 
-import { el } from "./dom.js";
+import { el, loadInHead } from "./dom.js";
 
 /** @typedef {{ form: "lines", label: string } & import("./lines.js").Lines} LinesFigures */
 /** @typedef {{ form: "shops", label: string } & import("./shops.js").Shops} ShopsFigures */
@@ -173,11 +173,7 @@ async function loadLibrary() {
 
 /** @param {string} path */
 function loadScript(path) {
-  return new Promise((resolve, reject) => {
-    const script = /** @type {HTMLScriptElement} */ (el("script", { src: findFile(path) }));
-    script.async = false; // keeps the order of the scripts
-    script.addEventListener("load", resolve);
-    script.addEventListener("error", () => reject(new Error(`${path} did not load`)));
-    document.head.append(script);
-  });
+  const script = /** @type {HTMLScriptElement} */ (el("script", { src: findFile(path) }));
+  script.async = false; // keeps the order of the scripts
+  return loadInHead(script);
 }

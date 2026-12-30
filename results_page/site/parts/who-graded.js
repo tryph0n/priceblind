@@ -24,10 +24,21 @@ import { say } from "./words.js";
  * @param {string[]} models the names of all the tested ones, "company/model"
  */
 export function describeGraders(words, { graded_by, grader }, read, models) {
+  const said = describeGrader(words, { graded_by, grader }, models);
+  return ["persons", "provisional"].includes(graded_by) ? said : `${said} ${countPersons(words, read)}`;
+}
+
+/**
+ * Who gave one grade: "Graded by two AI graders."
+ * @param {Words} words
+ * @param {{ graded_by: string, grader: string | null }} grade
+ * @param {string[]} models the names of all the tested ones, "company/model"
+ */
+export function describeGrader(words, { graded_by, grader }, models) {
   if (graded_by === "persons") return say(words, "basis.persons");
   if (graded_by === "provisional")
     return `${nameOne(words, String(grader), models)} ${say(words, "basis.provisional")}`;
-  return `${say(words, "basis.graders")} ${countPersons(words, read)}`;
+  return say(words, "basis.graders");
 }
 
 /**
