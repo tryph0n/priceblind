@@ -87,6 +87,7 @@
 }
 
 .row {
+  --ink: var(--text);
   display: flex;
   align-items: flex-start;
   gap: 0.55rem;
@@ -125,7 +126,7 @@
   width: 0.3rem;
   height: 0.6rem;
   margin-top: -0.15rem;
-  border: solid var(--on-chosen);
+  border: solid var(--ink);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
@@ -138,7 +139,7 @@
   margin: 0;
   border-width: 0;
   border-radius: 50%;
-  background: var(--on-chosen);
+  background: var(--ink);
   transform: none;
 }
 .row input[aria-disabled] {
@@ -147,8 +148,8 @@
 }
 .row input:checked {
   background: transparent;
-  border-color: var(--on-chosen);
-  outline-color: var(--on-chosen);
+  border-color: var(--ink);
+  outline-color: var(--ink);
 }
 .row input:checked::before {
   content: "";
@@ -158,14 +159,16 @@
   color: var(--quiet);
   cursor: auto;
 }
-.row:has(:checked) {
-  color: var(--on-chosen);
+/* `is-usual`: it is on although the reader chose nothing, so it has no yellow. */
+.row:not(.is-usual):has(:checked) {
+  --ink: var(--on-chosen);
+  color: var(--ink);
   background: var(--chosen);
 }
-.row:has(:checked) .name {
+.row:not(.is-usual):has(:checked) .name {
   font-weight: 600;
 }
-.row:has(:checked) .note {
+.row:not(.is-usual):has(:checked) .note {
   color: inherit;
 }
 .row:hover:not(.is-none, :has([aria-disabled])) .name {

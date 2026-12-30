@@ -95,6 +95,7 @@ function buildValues(data, { key, reads, values }) {
   if (!isOne) return { nodes: list.map(({ node }) => node), list };
   const label = say(words, "choices.usual_source");
   const usual = { key: "", label, ...makeRow("radio", key, label) };
+  usual.node.classList.add("is-usual");
   return { nodes: [usual, ...list].map(({ node }) => node), list, usual };
 }
 
