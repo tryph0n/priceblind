@@ -45,7 +45,7 @@ def open_page(serve, visit):
             MANY,
             "Explore",
             [
-                "Tick a model to see its right answers round by round, and every measure in a table.",
+                "Tick a model to see its right answers round by round.",
                 "3 rounds so far, from 5 Jan 2027 to 7 Jan 2027, and 5 models.",
             ],
             id="Explore, many rounds",
@@ -54,7 +54,7 @@ def open_page(serve, visit):
             ONE,
             "Explore",
             [
-                "Tick a model to see its right answers round by round, and every measure in a table.",
+                "Tick a model to see its right answers round by round.",
                 "One round so far, 5 Jan 2027, and 1 model. A model shows one point. Its curve starts with round 2.",
             ],
             id="Explore, one round and one model",

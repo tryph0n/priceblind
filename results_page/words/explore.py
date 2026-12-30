@@ -2,7 +2,7 @@
 
 WORDS = {
     "title": "Explore",
-    "lead": "Tick a model to see its right answers round by round, and every measure in a table.",
+    "lead": "Tick a model to see its right answers round by round.",
     "one_round": "A model shows one point. Its curve starts with round 2.",
     "first_round": "One round so far: a model shows one point. Its curve starts with round 2.",
     "measure": "Measure",
