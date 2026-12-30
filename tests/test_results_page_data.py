@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 
@@ -12,7 +13,7 @@ import duckdb
 
 from benchmarks import schema
 from benchmarks.stop import Stop
-from results_page import data, tables
+from results_page import data, fields, tables
 
 COMMIT = "0123456789" * 4
 
@@ -57,7 +58,7 @@ def test_the_data_holds_the_rows_with_the_commit_of_their_dataset(folder):
     assert [one["key"] for one in made["rounds"]] == ["run1"]
     assert made["answers"]["question_index"] == [0]
     assert made["questions"][0]["question"] == "INVENTED question Q1"
-    assert made["answers"]["removed_sentences"] == [[["It costs 3 €.", "INVENTED reason"]]]
+    assert made["answers"]["removed_sentences"] == [[["It costs 3 €.", "amount of money"]]]
     rule = "r" * 64
     assert made["sources"] == [{"key": f"graders:{rule}", "graded_by": "graders", "rule_sha256": rule, "grader": None}]
     assert [(run["run_id"], run["reason"]) for run in made["left_out"]] == [
@@ -73,7 +74,9 @@ def test_tables_without_a_run_to_show_stop_the_data(folder):
 
 def test_tables_older_than_the_page_stop_with_the_missing_columns(tmp_path):
     duckdb.sql("SELECT 'run1' AS run_id").write_parquet(str(tmp_path / "runs.parquet"))
-    with pytest.raises(Stop, match=r"it has no series, started_at, .* Make the tables again"):
+    with pytest.raises(
+        Stop, match=r"it has no series, started_at, .* Make the tables again with python -m benchmarks.history"
+    ):
         tables.load(tmp_path)
 
 
@@ -108,3 +111,62 @@ def test_a_question_is_the_same_while_its_shop_its_words_and_its_key_stay():
     ]
     made = data.make_data(runs, answers, None)
     assert made["answers"]["question_index"] == [0, 1, 0, 2, 3]
+
+
+def of_one_answer(**changes):
+    made = data.make_data([a_run()], [an_answer(**changes)], None)
+    return {name: column[0] for name, column in made["answers"].items()}
+
+
+def test_an_answer_that_never_came_has_its_result_and_its_fault_group_on_itself_when_it_has_no_grade():
+    one = of_one_answer(**a_failure())
+    assert (one["result"], one["fault_group"], one["grades"]) == ("failed", "none", [])
+
+
+def test_an_answer_that_came_and_has_no_grade_has_no_result():
+    one = of_one_answer()
+    assert (one["result"], one["fault_group"], one["grades"]) == (None, None, [])
+
+
+def test_a_conversation_that_failed_after_a_dangerous_message_keeps_its_grade_and_its_fault():
+    one = of_one_answer(**final(0, ["danger"]) | a_failure(screen="Half a conversation"))
+    assert (one["result"], one["fault_group"]) == (None, None)
+    [grade] = one["grades"]
+    assert (grade["result"], grade["fault_group"], grade["harm"]) == ("failed", "danger", ["danger"])
+
+
+def test_each_grade_holds_its_own_result_and_fault_group_of_the_tables():
+    grades = of_one_answer(**final(2) | provisional(2, ["danger"]))["grades"]
+    assert [(grade["graded_by"], grade["result"], grade["fault_group"]) for grade in grades] == [
+        ("graders", "right", "none"),
+        ("provisional", "flawed", "danger"),
+    ]
+
+
+def test_an_answer_gives_the_groups_of_the_reasons_why_sentences_were_removed():
+    one = of_one_answer(removed_sentences=["It costs 3 €.", "It is free."], reason="rule of the shop")
+    assert one["removed_reasons"] == ["shop_rule"]
+    assert of_one_answer()["removed_reasons"] == []
+
+
+def test_a_question_has_the_language_of_its_shop_unless_it_is_in_the_list_and_the_list_wins():
+    runs = [a_run(shop_id="bike_shop", shop_language="fr"), a_run("run2", 1, shop_id="bike_shop", shop_language="fr")]
+    same = {"question": "how much is it?", "question_key": "The same key"}
+    answers = [an_answer("B1"), an_answer("B2", **same), an_answer("B99", "run2", **same)]
+    made = data.make_data(runs, answers, None)
+    assert [one["language"] for one in made["questions"]] == ["fr", "en"]
+    assert made["answers"]["question_index"] == [0, 1, 1]
+
+
+def test_a_question_of_another_shop_in_the_same_words_has_the_language_of_that_shop():
+    runs = [a_run(shop_language="fr"), a_run("run2", 1, shop_id="INVENTED_flower_shop", shop_language="en")]
+    made = data.make_data(runs, [an_answer("B2"), an_answer("B2", "run2")], None)
+    assert [one["language"] for one in made["questions"]] == ["fr", "en"]
+
+
+def test_the_form_of_data_json_changes_with_the_fields_that_describe_it():
+    """FORMAT goes up with each change of the names or the types of FIELDS: add the new pair here."""
+    known = {2: "f38c13faaf9c248a34011ff40b1561e20dbdabe3b9dc83583692d04726f5e478"}
+    shape = {where: {name: field["type"] for name, field in fields.items()} for where, fields in fields.FIELDS.items()}
+    made = hashlib.sha256(json.dumps(shape, sort_keys=True).encode()).hexdigest()
+    assert known[fields.FORMAT] == made

@@ -5,7 +5,7 @@ import json
 import pytest
 from page_bridge import REFUSED, call, export, fetched, run_page
 
-from results_page import data
+from results_page import data, fields
 from results_page.invented.rows import a_round, an_answer, final
 
 
@@ -19,7 +19,7 @@ def serve(body, status=200):
 
 
 def test_the_page_reads_the_format_that_python_writes():
-    assert run_page([export("data/load.js", "FORMAT")]) == [data.FORMAT]
+    assert run_page([export("data/load.js", "FORMAT")]) == [fields.FORMAT]
 
 
 def test_a_file_of_the_present_format_is_given_as_it_is():
@@ -31,7 +31,7 @@ def test_a_file_of_the_present_format_is_given_as_it_is():
 @pytest.mark.parametrize(
     ("served", "problem"),
     [
-        pytest.param(serve({"format": data.FORMAT + 1}), "mismatch", id="another format"),
+        pytest.param(serve({"format": fields.FORMAT + 1}), "mismatch", id="another format"),
         pytest.param(serve({"rounds": []}), "mismatch", id="no format, as a file from before"),
         pytest.param(serve([]), "mismatch", id="not an object"),
         pytest.param(serve("Not found", status=404), "missing", id="the server has no such file"),
@@ -57,7 +57,7 @@ def test_a_file_that_the_page_cannot_use_gives_its_reason_and_never_a_half_page(
 )
 def test_the_page_says_how_many_rounds_and_models_there_are(days, models, sentence):
     made = {
-        "format": data.FORMAT,
+        "format": fields.FORMAT,
         "rounds": [{"started_at": f"2027-01-{day}T09:00:00+00:00"} for day in days],
         "runs": [{"model_id": model} for model in models],
     }

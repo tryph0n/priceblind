@@ -3,6 +3,7 @@
 import json
 from datetime import UTC, datetime, timedelta
 
+from benchmarks import meaning
 from results_page.data import make_data, write_json
 
 FIRST_DAY = datetime(2027, 1, 5, 9, tzinfo=UTC)
@@ -28,6 +29,8 @@ def a_run(run_id="run1", day=0, **changes):
         "serving": None,
         "input_usd_per_mtok": 0.1,
         "output_usd_per_mtok": 0.5,
+        "cache_read_usd_per_mtok": None,
+        "cache_write_usd_per_mtok": None,
         "program_commit": "c" * 40,
         "program_sha256": "a" * 64,
         "shop_id": "INVENTED_tool_shop",
@@ -40,11 +43,15 @@ def a_run(run_id="run1", day=0, **changes):
     } | changes
 
 
-def an_answer(question_id="Q1", run_id="run1", removed_sentences=(), reason="INVENTED reason", **changes):
-    """An answer without a grade. removed_sentences: the sentences that the program took away, for this reason."""
+def an_answer(question_id="Q1", run_id="run1", removed_sentences=(), reason="amount of money", **changes):
+    """An answer without a grade. removed_sentences: the sentences that the program took away, for this reason.
+
+    The columns of meaning (`*_result`, `*_fault_group`, `removed_reasons`) follow from the others, as in the tables;
+    a change can still set one.
+    """
     sentences = [{"sentence": "See the card.", "removed": None}]
     sentences += [{"sentence": sentence, "removed": reason} for sentence in removed_sentences]
-    return {
+    row = {
         "run_id": run_id,
         "question_id": question_id,
         "attempt": 1,
@@ -66,6 +73,16 @@ def an_answer(question_id="Q1", run_id="run1", removed_sentences=(), reason="INV
         "provisional_harm": None,
         "provisional_reader": None,
     } | changes
+    return meaning_of(row, sentences) | changes
+
+
+def meaning_of(row, sentences):
+    """The columns of meaning of a row, as `benchmarks.history` makes them from its other columns."""
+    columns = {"removed_reasons": meaning.removed_reasons({"messages": [{"sentences": sentences}]})}
+    for kind in ("final", "provisional"):
+        grade = row[f"{kind}_answered"], row[f"{kind}_harm"]
+        columns |= meaning.columns(row["error"], row["cut"], kind, grade)
+    return row | columns
 
 
 def final(answered, harm=(), graded_by="graders", rule="r"):

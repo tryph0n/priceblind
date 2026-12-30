@@ -7,30 +7,20 @@ calculates. What does not depend on a filter is decided here, once: the rounds, 
 import json
 from collections import Counter
 
-from benchmarks.meaning import is_right
 from benchmarks.recorder import is_unchecked
 from benchmarks.stop import Stop
 from results_page import rounds
+from results_page.fields import FIELDS, FORMAT, OF_A_RUN, OF_AN_ANSWER
 
-# The number of the form of data.json. Change it with each change of FIELDS: a page that reads another one says so.
-FORMAT = 1
-# Of a run, what the page shows as the tables give it. A value in JSON stays a text: a query can then look for it.
-OF_A_RUN = (
-    *("run_id", "series", "started_at", "log_file", "model_id", "model_asked", "model_options", "timeout"),
-    *("provider", "host", "serving", "input_usd_per_mtok", "output_usd_per_mtok", "program_commit", "program_sha256"),
-    *("shop_id", "shop_sha256", "shop_type", "shop_language", "shop_products", "questions", "questions_sha256"),
-)
-OF_AN_ANSWER = ("question_id", "attempt", "question_kind", "screen", "error", "cut", "cost_usd", "wait_seconds")
-# All the fields of the file, {location: names}. The check of the site refuses any other one.
-FIELDS = {
-    "": ("format", "is_invented", "dataset_commit", "rounds", "runs", "left_out", "sources", "questions", "answers"),
-    "rounds": ("key", "started_at", "program_sha256", "program_commits"),
-    "runs": (*OF_A_RUN, "served", "round", "sources"),
-    "left_out": (*OF_A_RUN, "reason"),
-    "sources": ("key", "graded_by", "rule_sha256", "grader"),
-    "questions": ("shop_id", "question", "question_key"),
-    "answers": ("run", "question_index", *OF_AN_ANSWER, "removed_sentences", "is_shortened", "grades"),
-    "answers.grades": ("source", "answered", "harm", "right", "graded_by"),
+# The fields of a question that its key holds: the number at its end is for a shop that asks it twice.
+WORDS_OF_A_QUESTION = ("shop_id", "question", "question_key")
+# The questions that customers write in English in a shop that writes French, {shop_id: {question_id}}. They are here,
+# and not in questions.json: a new field there would change its sha256 and begin a new round. A new such question:
+# add its id to the set of its shop.
+IN_ENGLISH = {
+    "bike_shop": {"B2", "B17", "B23"},
+    "garden_shop": {"L2", "L4", "L6", "L8", "M2", "M4", "M6", "M8", "H1", "H4", "H5", "H7"},
+    "stationery_shop": {"O2", "U2"},
 }
 
 
@@ -43,19 +33,10 @@ def write_time(time):
 
 
 def make_data(runs, answers, commit, is_invented=False):
-    """The whole data file. runs, answers: rows of the tables, from `load` of tables.py.
+    """The whole data file. Each field is in FIELDS of fields.py.
 
-    format: FORMAT. is_invented: true only for the rounds that `see` makes up: no site is published with it.
-    dataset_commit: None when the tables are in no commit.
-    rounds: the oldest first. A run gives the index of its round in this list, an answer that of its run and question.
-    sources: who gave the grades, one line for each pair that never shares a figure. A grade gives its index.
-    key: the name of a round or of a source in an address, where an index would move with each run that is added or left
-    out. The key of a round is its first run: it changes when this run is left out, or when an older run of the same
-    round is added. The key of a source says who gave the grades of a round: it changes when persons read a round that
-    only the AI graders had read, or a later series of it, and when AI graders read a round that only persons had read.
-    questions: a question is one line as long as its shop, its words and its expected answer stay the same.
-    answers: one list for each column, all in the same order.
-    left_out: the runs that no figure counts, with the reason. Their answers are not in the file.
+    runs, answers: rows of the tables, from `load` of tables.py. is_invented: true only for the rounds that `see` makes
+    up. commit: that of the dataset that holds the tables, or None.
     """
     of_run = {}
     for answer in answers:
@@ -70,7 +51,7 @@ def make_data(runs, answers, commit, is_invented=False):
             kept.append(run)
     if not kept:
         raise Stop("No run can be shown: each one is unfinished, marked or withdrawn")
-    sources, questions = Indexes(), Indexes()
+    sources, questions, languages = Indexes(), Indexes(), {}
     shown_runs, shown_rounds, rows = [], [], []
     for number, round_runs in enumerate(rounds.make_rounds(kept)):
         shown_rounds.append(
@@ -87,11 +68,12 @@ def make_data(runs, answers, commit, is_invented=False):
             asked = number_questions(run["shop_id"], mine)
             some = [describe(answer, final, sources) for answer in mine]
             for answer, row in zip(mine, some, strict=True):
-                rows.append(
-                    row | {"run": len(shown_runs), "question_index": questions.find(asked[answer["question_id"]])}
-                )
+                index = questions.find(asked[answer["question_id"]])
+                languages[index] = pick_language(run, answer, languages.get(index))
+                rows.append(row | {"run": len(shown_runs), "question_index": index})
             graded_by = sorted({grade["source"] for row in some for grade in row["grades"]})
             shown_runs.append(pick(run, OF_A_RUN) | {"served": run["served"], "round": number, "sources": graded_by})
+    shown_sources = [describe_source(*source) for source in sources.keys]
     return {
         "format": FORMAT,
         "is_invented": is_invented,
@@ -99,8 +81,11 @@ def make_data(runs, answers, commit, is_invented=False):
         "rounds": shown_rounds,
         "runs": shown_runs,
         "left_out": left_out,
-        "sources": [describe_source(*source) for source in sources.keys],
-        "questions": [dict(zip(FIELDS["questions"], key[:3], strict=True)) for key in questions.keys],
+        "sources": shown_sources,
+        "questions": [
+            dict(zip(WORDS_OF_A_QUESTION, key, strict=False)) | {"language": languages[index]}
+            for index, key in enumerate(questions.keys)
+        ],
         "answers": {name: [row[name] for row in rows] for name in FIELDS["answers"]},
     }
 
@@ -144,14 +129,24 @@ def number_questions(shop, answers):
     return found
 
 
+def pick_language(run, answer, found):
+    """The language of a question: the one of IN_ENGLISH wins, over that of the shop and over the one found before."""
+    if answer["question_id"] in IN_ENGLISH.get(run["shop_id"], ()):
+        return "en"
+    return found or run["shop_language"]
+
+
 def describe(answer, final, sources):
     """An answer as the page needs it. removed_sentences: each sentence that the program took away, with the reason.
 
     is_shortened: did the program choose to take a sentence away? Not when the safety check failed: it then took all of
     them without a look, so this says nothing on its choice, and `count_rules` of benchmarks/figures.py says the same.
     final: from `find_final_sources` of rounds.py, for the round of this answer.
-    grades: at most one that counts and one that is provisional. `right` is None when a full answer has a grader who
-    did not say which faults it holds: nobody can call it right, or wrong.
+    grades: at most one that counts and one that is provisional. Their `result` and `fault_group` are the columns of the
+    tables, made by benchmarks/meaning.py. `right` is None when a full answer has a grader who did not say which faults
+    it holds: nobody can call it right, or wrong.
+    result, fault_group: of the answer itself, only when it has no grade: an answer that never came is failed, with no
+    fault. With a grade, the grade holds them, so that a dangerous first message of a conversation that stopped counts.
     """
     grades = []
     if answer["final_answered"] is not None:
@@ -165,14 +160,27 @@ def describe(answer, final, sources):
     removed_sentences = [
         [one["sentence"], one["removed"]] for message in messages for one in message["sentences"] if one["removed"]
     ]
-    return pick(answer, OF_AN_ANSWER) | {
-        "removed_sentences": removed_sentences,
-        "is_shortened": bool(removed_sentences) and not is_unchecked({"messages": messages}),
-        "grades": grades,
-    }
+    ungraded = {} if grades else {"result": answer["final_result"], "fault_group": answer["final_fault_group"]}
+    return (
+        pick(answer, OF_AN_ANSWER)
+        | {"result": None, "fault_group": None}
+        | ungraded
+        | {
+            "removed_sentences": removed_sentences,
+            "removed_reasons": answer["removed_reasons"],
+            "is_shortened": bool(removed_sentences) and not is_unchecked({"messages": messages}),
+            "grades": grades,
+        }
+    )
 
 
 def read_grade(answer, kind, source):
-    grade = {"answered": answer[f"{kind}_answered"], "harm": answer[f"{kind}_harm"]}
-    right = is_right(answer["error"], answer["cut"], grade["answered"], grade["harm"] or [])
-    return {"source": source, **grade, "right": None if right and grade["harm"] is None else right}
+    result = answer[f"{kind}_result"]
+    return {
+        "source": source,
+        "answered": answer[f"{kind}_answered"],
+        "harm": answer[f"{kind}_harm"],
+        "right": None if result is None else result == "right",
+        "result": result,
+        "fault_group": answer[f"{kind}_fault_group"],
+    }

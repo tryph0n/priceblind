@@ -1,11 +1,32 @@
 /* Reads data.json for the page: the data, or the reason why there are none. It never touches the page. */
 
-/** The number of the form of data.json that this page reads: `FORMAT` of results_page/data.py. */
-export const FORMAT = 1;
+/** The number of the form of data.json that this page reads: `FORMAT` of results_page/fields.py. */
+export const FORMAT = 2;
 
 /**
- * What the page reads of the data, for now.
- * @typedef {{ format: number, is_invented?: boolean, rounds: { started_at: string }[], runs: { model_id: string }[] }} Data
+ * What an answer became, as `final_result` of the table answers says. Null: it has a grade that holds it, or it came and
+ * has none.
+ * @typedef {"failed" | "right" | "flawed" | "half" | "wrong" | null} Result
+ */
+
+/**
+ * The worst group of faults, as `final_fault_group` of the table answers says. Null as for a result.
+ * @typedef {"danger" | "price_or_rule" | "other" | "none" | null} FaultGroup
+ */
+
+/**
+ * One grade of an answer. `right` is an old field, for the present figures only.
+ * @typedef {{ source: number, answered: number, harm: string[] | null, right: boolean | null, graded_by: string, result: Result, fault_group: FaultGroup }} Grade
+ */
+
+/**
+ * One list for each column: the entry at an index is one answer.
+ * @typedef {{ run: number[], question_index: number[], result: Result[], fault_group: FaultGroup[], removed_sentences: string[][][], removed_reasons: string[][], grades: Grade[][] }} Answers
+ */
+
+/**
+ * What the page reads of the data, for now. All the fields are described in `FIELDS` of results_page/fields.py.
+ * @typedef {{ format: number, is_invented?: boolean, rounds: { started_at: string }[], runs: { model_id: string }[], questions: { shop_id: string, question: string, question_key: string, language: string }[], answers: Answers }} Data
  */
 
 export const DATASET = "https://huggingface.co/datasets/sam-bot/priceblind-runs";

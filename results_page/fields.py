@@ -1,0 +1,143 @@
+"""The only description of data.json: the fields of the file, with their type, their sense and the sense of empty.
+
+It has the form of benchmarks/schema.toml. The check of the site refuses any other field, and `FORMAT` goes up with each
+change of a name or of a type.
+"""
+
+from benchmarks import schema
+
+# The number of the form of data.json. A test fails when the names or the types of FIELDS change and this number does
+# not. Change it with them: a page that reads another form says so.
+FORMAT = 2
+# Of a run, what the page shows as the tables give it. A value in JSON stays a text: a query can then look for it.
+OF_A_RUN = (
+    *("run_id", "series", "started_at", "log_file", "model_id", "model_asked", "model_options", "timeout"),
+    *("provider", "host", "serving", "program_commit", "program_sha256"),
+    *("input_usd_per_mtok", "output_usd_per_mtok", "cache_read_usd_per_mtok", "cache_write_usd_per_mtok"),
+    *("shop_id", "shop_sha256", "shop_type", "shop_language", "shop_products", "questions", "questions_sha256"),
+)
+OF_AN_ANSWER = ("question_id", "attempt", "question_kind", "screen", "error", "cut", "cost_usd", "wait_seconds")
+# A time and a value in JSON are a text in data.json.
+TEXT = {"JSON": "VARCHAR", "TIMESTAMPTZ": "VARCHAR"}
+
+
+def of_table(table, names):
+    """The description of these columns of a table, as benchmarks/schema.toml gives it: {name: {type, means, empty}}."""
+    columns = schema.load()[table]
+    return {name: columns[name] | {"type": TEXT.get(columns[name]["type"], columns[name]["type"])} for name in names}
+
+
+def describe_field(type_, means, empty=None):
+    return {"type": type_, "means": means} | ({"empty": empty} if empty else {})
+
+
+RESULT = describe_field(
+    "VARCHAR",
+    "What the answer became: failed, right, flawed, half or wrong, as `final_result` of the table answers says",
+    "no grade, or a full answer, not cut, whose grader did not say if it has a fault",
+)
+FAULT_GROUP = describe_field(
+    "VARCHAR",
+    "The worst group of faults: danger, price_or_rule, other or none, as `final_fault_group` of the table answers says",
+    "no grade, or the grader did not say",
+)
+FIELDS = {
+    "": {
+        "format": describe_field("BIGINT", "FORMAT of results_page/fields.py: the form of this file"),
+        "is_invented": describe_field(
+            "BOOLEAN", "True for the rounds that `see` makes up: no site is published with it"
+        ),
+        "dataset_commit": describe_field("VARCHAR", "The commit of the dataset that holds the tables", "in no commit"),
+        "rounds": describe_field("STRUCT[]", "The rounds, the oldest first"),
+        "runs": describe_field("STRUCT[]", "The runs that a figure counts. An answer gives the index of its run"),
+        "left_out": describe_field("STRUCT[]", "The runs that no figure counts, with the reason. Not their answers"),
+        "sources": describe_field(
+            "STRUCT[]",
+            "Who gave the grades, one line for each pair that never shares a figure. A grade gives its index",
+        ),
+        "questions": describe_field(
+            "STRUCT[]", "The questions: one line as long as the shop, the words and the expected answer stay the same"
+        ),
+        "answers": describe_field(
+            "STRUCT", "One list for each column, all in the same order: the entry at an index is one answer"
+        ),
+    },
+    "rounds": {
+        "key": describe_field(
+            "VARCHAR",
+            "The name of the round in an address, where an index would move with each run that is added or left out:"
+            " its first run. It changes when this run is left out, or when an older run of the same round is added",
+        ),
+        "started_at": describe_field("VARCHAR", "When its first run began (UTC)"),
+        "program_sha256": describe_field("VARCHAR", "The hash of the program of the round"),
+        "program_commits": describe_field("VARCHAR[]", "The commits of its runs, each once"),
+    },
+    "runs": {
+        **of_table("runs", OF_A_RUN),
+        "served": describe_field(
+            "VARCHAR[]", "The models that the provider named in its replies. An empty list: it named none"
+        ),
+        "round": describe_field("BIGINT", "The index of its round in `rounds`"),
+        "sources": describe_field(
+            "BIGINT[]", "The indexes in `sources` of the grades of its answers. An empty list: none has a grade"
+        ),
+    },
+    "left_out": {
+        **of_table("runs", OF_A_RUN),
+        "reason": describe_field("VARCHAR", "Why no figure counts this run"),
+    },
+    "sources": {
+        "key": describe_field(
+            "VARCHAR",
+            "The name of the source in an address. It says who gave the grades of a round: it changes when persons read"
+            " a round that only the AI graders had read, or a later series of it, and when AI graders read a round that"
+            " only persons had read",
+        ),
+        "graded_by": describe_field("VARCHAR", "persons, graders, both, or provisional"),
+        "rule_sha256": describe_field("VARCHAR", "The hash of the grading rule", "provisional grades have no rule"),
+        "grader": describe_field("VARCHAR", "The AI that gave the provisional grades", "the grades count"),
+    },
+    "questions": {
+        "shop_id": describe_field("VARCHAR", "The shop that asks it"),
+        "question": describe_field("VARCHAR", "Its words"),
+        "question_key": describe_field("VARCHAR", "The expected answer"),
+        "language": describe_field(
+            "VARCHAR",
+            "The language of its words, fr or en: that of its shop, but for the questions of IN_ENGLISH in data.py."
+            " When one question has two, the listed one wins",
+        ),
+    },
+    "answers": {
+        "run": describe_field("BIGINT", "The index of its run in `runs`"),
+        "question_index": describe_field("BIGINT", "The index of its question in `questions`"),
+        **of_table("answers", OF_AN_ANSWER),
+        "removed_sentences": describe_field(
+            "VARCHAR[][]",
+            "Each sentence that the program took away, with its reason: [sentence, reason]. An empty list: none",
+        ),
+        **of_table("answers", ("removed_reasons",)),
+        "is_shortened": describe_field(
+            "BOOLEAN",
+            "Whether the program chose to take a sentence away: false when its safety check failed, because it then"
+            " took all of them without a look. An old field, for the present figures only",
+        ),
+        "result": RESULT | {"empty": "it has a grade, which holds its result, or it came and has none"},
+        "fault_group": FAULT_GROUP | {"empty": "it has a grade, which holds its group, or it came and has none"},
+        "grades": describe_field(
+            "STRUCT[]", "At most one that counts and one that is provisional. An empty list: it has none"
+        ),
+    },
+    "answers.grades": {
+        "source": describe_field("BIGINT", "The index of its source in `sources`"),
+        "answered": describe_field("BIGINT", "2 full, 1 half, 0 none or wrong"),
+        "harm": describe_field("VARCHAR[]", "The exact faults, to show", "the grader did not name them"),
+        "right": describe_field(
+            "BOOLEAN",
+            "Whether `result` is right. An old field, for the present figures only",
+            "full, not cut, and the grader did not name the faults",
+        ),
+        "graded_by": describe_field("VARCHAR", "persons, graders or provisional"),
+        "result": RESULT,
+        "fault_group": FAULT_GROUP,
+    },
+}
