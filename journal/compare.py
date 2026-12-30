@@ -1,4 +1,6 @@
-"""Compares two rounds, question by question: the reference that journal/site/compare.js must give again.
+"""Compares two sides, question by question: the reference that journal/site/compare.js must give again.
+
+A side is one model in one round: the same model in two rounds, or two models, in one round or in two.
 
 The same questions are asked twice, so only those that moved say something: the exact test of McNemar counts them.
 """
@@ -11,35 +13,53 @@ KINDS = ("worse", "better", "same", "not_compared", "changed", "new", "removed")
 
 
 def compare(book, view):
-    """Compare two rounds for one model: the one of `against`, and the last other one that the filters keep.
+    """Compare the side of `against` and `against_model` with the last other round that the filters keep.
 
-    "better" is always better in the newer of the two, whichever of them `against` names.
+    Of the filters, only the shop and the kind of question hold for the side of `against`: its round and its model say
+    which program, options and provider it has.
 
-    rounds: their keys, the older first. ask: "another round" when there are not two, "one model" when the filters keep
-    several. There is then nothing else.
-    sources: that of each round. When they differ, or when neither round has the one that the reader chose, nothing is
+    rounds, models: of each side, the older round first. "better" is always better on the second side: in the newer
+    round, whichever of them `against` names. In one round, the side of `against` is the first.
+    ask: "another round" when there are not two sides, "one model" when the filters keep several in the last round.
+    There is then nothing else, but the rounds for "one model".
+    sources: that of each side. When they differ, or when neither side has the one that the reader chose, nothing is
     counted or tested, and is_comparable is False.
     counts: {kind: how many questions}. test: see `weigh`. Both are on all the questions: a filter on the outcome
-    only chooses the rows, by the newer answer.
+    only chooses the rows, by the answer of the second side.
     rows: {kind, before, after, moved}. before, after: the places of the first answers, or None. moved: what is not the
     same in an answer that is compared, "answer", "harm" or both. It can move in a question that stays "same".
     """
     view = figures.VIEW | view
     found = {
-        **{"ask": None, "rounds": None, "sources": [None, None], "is_comparable": False},
+        **{"ask": None, "rounds": None, "models": None, "sources": [None, None], "is_comparable": False},
         **{"counts": None, "test": None, "rows": []},
     }
-    # A question can get another kind between two rounds and stay the same: the newer kind says if the filter keeps it.
+    # A question can get another kind between two rounds and stay the same: the second side says if the filter keeps it.
     kinds, runs = view["filters"].get("question_kind"), view["filters"] | {"question_kind": []}
-    others = [test for test in figures.keep_tests(book, {"filters": runs}) if test["run"]["round"] != view["against"]]
+
+    def is_against(run):
+        return run["round"] == view["against"] and view["against_model"] in (None, run["model_id"])
+
+    def find_place(key):
+        return book["rounds"][key]["place"]
+
+    others = [test for test in figures.keep_tests(book, {"filters": runs}) if not is_against(test["run"])]
     if not others or view["against"] not in book["rounds"]:
         return found | {"ask": "another round"}
-    pair = view["against"], figures.find_last_round(book, others)
-    found["rounds"] = sorted(pair, key=lambda key: book["rounds"][key]["place"])
-    sides = [figures.keep_tests(book, {"filters": runs | {"round": [key]}}) for key in found["rounds"]]
-    if len({test["run"]["model_id"] for tests in sides for test in tests}) > 1:
+    last = figures.find_last_round(book, others)
+    found["rounds"] = sorted((view["against"], last), key=find_place)
+    model, *more = {test["run"]["model_id"] for test in others if test["run"]["round"] == last}
+    if more:
         return found | {"ask": "one model"}
-    sources = find_sources(book, view, sides)
+    other = model if view["against_model"] is None else view["against_model"]
+    both = [
+        {"shop_id": runs.get("shop_id"), "round": [view["against"]], "model_id": [other]},
+        runs | {"round": [last], "model_id": [model]},
+    ]
+    both.sort(key=lambda filters: find_place(*filters["round"]))
+    found["models"] = [name for filters in both for name in filters["model_id"]]
+    sides = [figures.keep_tests(book, {"filters": filters}) for filters in both]
+    sources = find_sources(book, view, both, sides)
     is_comparable = sources[0] is not None and sources[0] == sources[1] and view["source"] in (None, sources[0])
     graded = [test for tests in sides for test in tests if is_comparable and figures.is_graded_by(test, sources[0])]
     compared = {answer["place"] for answer in list_firsts(graded)}
@@ -65,17 +85,16 @@ def compare(book, view):
     }
 
 
-def find_sources(book, view, sides):
-    """The source that the reader chose, or that of the newer round. A round without it has its own."""
+def find_sources(book, view, both, sides):
+    """The source that the reader chose, or that of the second side. A side without it has its own.
 
-    def find_own(tests):
-        rounds = [test["run"]["round"] for test in tests]
-        return figures.find_source(book, view | {"source": None, "filters": view["filters"] | {"round": rounds[:1]}})
-
-    wanted = figures.find_source(book, view) if view["source"] is not None else find_own(sides[1])
+    both: the filters of each side. sides: the tests that they keep.
+    """
+    own = [figures.find_source(book, {"source": None, "filters": filters}) for filters in both]
+    wanted = own[1] if view["source"] is None else view["source"]
     return [
-        wanted if any(figures.is_graded_by(test, wanted) for test in tests) else find_own(tests) if tests else None
-        for tests in sides
+        wanted if any(figures.is_graded_by(test, wanted) for test in tests) else its_own
+        for tests, its_own in zip(sides, own, strict=True)
     ]
 
 

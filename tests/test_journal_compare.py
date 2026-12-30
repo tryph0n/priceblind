@@ -153,10 +153,63 @@ def test_a_kind_of_question_that_the_last_round_does_not_ask_brings_no_older_rou
     assert compare.compare(open_data(make_file(*rounds)), view)["rounds"] == ["run1", "run3"]
 
 
+SMALL, LARGE = "INVENTED/small", "INVENTED/large"
+OF_LARGE = {"model_id": LARGE, "provider": "INVENTED other provider", "model_options": '{"max_tokens":2000}'}
+TWO_MODELS = [
+    a_round(1, an_answer(**FULL)),
+    a_round(1, an_answer(**FULL), run_id="run1-large", **OF_LARGE),
+    a_round(2, an_answer(**NONE)),
+    a_round(2, an_answer(**FULL), run_id="run2-large", **OF_LARGE),
+]
+
+
+@pytest.mark.parametrize(
+    ("against", "filters", "sides", "kind"),
+    [
+        pytest.param(
+            ("run2", SMALL), {"model_id": [LARGE]}, [("run2", SMALL), ("run2", LARGE)], "better", id="in one round"
+        ),
+        pytest.param(
+            ("run2", LARGE), {"model_id": [SMALL]}, [("run2", LARGE), ("run2", SMALL)], "worse", id="the other way"
+        ),
+        pytest.param(
+            ("run1", LARGE), {"model_id": [SMALL]}, [("run1", LARGE), ("run2", SMALL)], "worse", id="in two rounds"
+        ),
+        pytest.param(
+            ("run2", LARGE),
+            {"model_id": [SMALL], "round": ["run1"]},
+            [("run1", SMALL), ("run2", LARGE)],
+            "same",
+            id="against the newer round",
+        ),
+        pytest.param(
+            ("run2", SMALL),
+            {"provider": [OF_LARGE["provider"]], "model_options": [OF_LARGE["model_options"]]},
+            [("run2", SMALL), ("run2", LARGE)],
+            "better",
+            id="a filter that only one of the models passes",
+        ),
+        pytest.param(
+            ("run1", None), {"model_id": [SMALL]}, [("run1", SMALL), ("run2", SMALL)], "worse", id="the same model"
+        ),
+    ],
+)
+def test_each_side_of_a_comparison_is_one_model_in_one_round(against, filters, sides, kind):
+    view = dict(zip(("against", "against_model"), against, strict=True)) | {"filters": filters}
+    found = compare.compare(open_data(make_file(*TWO_MODELS)), view)
+    assert list(zip(found["rounds"], found["models"], strict=True)) == sides
+    assert {name: count for name, count in found["counts"].items() if count} == {kind: 1}
+
+
+def test_a_side_is_not_compared_with_itself():
+    view = {"against": "run2", "against_model": SMALL, "filters": {"round": ["run2"], "model_id": [SMALL]}}
+    assert compare.compare(open_data(make_file(*TWO_MODELS)), view)["ask"] == "another round"
+
+
 def test_two_models_ask_for_a_choice():
-    large = a_round(2, an_answer(**FULL), run_id="large", model_id="INVENTED/large")
+    large = a_round(2, an_answer(**FULL), run_id="run2-large", model_id=LARGE)
     found, rows = set_against([an_answer(**FULL)], [an_answer(**FULL)], others=[large])
-    assert (found["ask"], rows) == ("one model", [])
+    assert (found["ask"], found["rounds"], rows) == ("one model", ["run1", "run2"], [])
 
 
 @pytest.mark.parametrize(

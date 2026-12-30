@@ -104,6 +104,9 @@ def test_the_invented_rounds_hold_each_case(data):
     failed = [row for row in flowers if any(answers[row[side]]["error"] for side in ("before", "after"))]
     assert {row["kind"] for row in failed} == {"not_compared"}  # this shop has other grades in one of the two rounds
     assert [one["test"]["result"] for one in compared[1:]] == ["cannot tell", "cannot tell", "worse", "better"]
+    of_large = {"filters": {"model_id": [LARGE], "round": [ROUND[11]]}, "against_model": SMALL}
+    models = [compare.compare(book, of_large | {"against": ROUND[place]}) for place in (11, 10)]
+    assert [one["test"]["result"] for one in models] == ["cannot tell", "better"]  # in one round, then in two
 
 
 def test_the_invented_rounds_say_that_they_are_invented(data):
@@ -135,13 +138,18 @@ def test_the_page_gives_the_figures_for_each_source_of_grades_and_each_outcome(d
     assert_same([figures.list_answers(book, view) for view in views], page["lists"], views)
 
 
-def test_the_page_compares_each_pair_of_rounds_as_the_reference_does(data):
+def test_the_page_compares_two_rounds_and_two_models_as_the_reference_does(data):
     whole_test = next(source["key"] for source in data["sources"] if source["by"] == "both")
     sources = (None, whole_test, GONE)
-    choices = product(FILTERS, OUTCOMES, sources, (None, *ROUND), ([], *([key] for key in ROUND)))
+    choose_rounds = ([], *([key] for key in ROUND))
+    choices = product(FILTERS, OUTCOMES, sources, (None, *ROUND), choose_rounds)
     asked = [
         {"filters": filters | {"round": round_}, "outcome": outcome, "source": source, "against": against}
         for filters, outcome, source, against, round_ in choices
+    ]
+    asked += [
+        {"filters": filters | {"round": round_}, "against": against, "against_model": model}
+        for filters, against, model, round_ in product(FILTERS, ROUND, (SMALL, LARGE, "of no run"), choose_rounds)
     ]
     book = figures.open_data(data)
     page = run_page(data, comparisons=asked)["comparisons"]

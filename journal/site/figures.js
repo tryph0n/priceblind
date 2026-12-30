@@ -10,6 +10,7 @@ export const VIEW = Object.freeze({
   outcome: {},
   source: null,
   against: null,
+  against_model: null,
   measure: "right",
   along: "round",
   by: "model_id",

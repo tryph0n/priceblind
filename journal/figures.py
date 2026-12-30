@@ -16,10 +16,11 @@ from journal.rounds import PROVISIONAL
 # filters: {name: the values to keep}, for RUN_FILTERS and question_kind. One that is absent or empty keeps all.
 # outcome: the same on what the answer became: result (one of RESULTS), harm (one of HARMS), removed (true or false).
 # source: the key of a source of grades, or None for the one of the last round.
-# against: of a comparison only, the key of the round to compare with, or None.
+# against, against_model: of a comparison only, the round and the model to compare with. The filters give the other
+# side. No against_model: the model of the other side.
 # measure, along, by, shared: of a chart only. along, by: the name of a filter. along can also be "harm".
 VIEW = {
-    **{"filters": {}, "outcome": {}, "source": None, "against": None},
+    **{"filters": {}, "outcome": {}, "source": None, "against": None, "against_model": None},
     **{"measure": "right", "along": "round", "by": "model_id", "shared": True},
 }
 RUN_FILTERS = ("round", "model_id", "shop_id", "program_sha256", "model_options", "provider")

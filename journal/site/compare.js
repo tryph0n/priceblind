@@ -1,4 +1,5 @@
-/* Two rounds, question by question. This gives the same as journal/compare.py, which says what each thing means.
+/* Two sides, question by question: each is one model in one round. This gives the same as journal/compare.py, which
+ * says what each thing means.
  *
  * tests/test_journal_browser.py compares the two, so a change here goes there too, under the same names.
  */
@@ -20,19 +21,27 @@ import {
 export const KINDS = ["worse", "better", "same", "not_compared", "changed", "new", "removed"];
 const LUCK = 0.05;
 
-/** Compare the round of `against` with the last other one that the filters keep: see `compare` in journal/compare.py. */
+/** The side of `against` and `against_model`, and the last other round that the filters keep: see journal/compare.py. */
 export function compare(book, given) {
   const view = { ...VIEW, ...given };
-  const found = { ask: null, rounds: null, sources: [null, null], is_comparable: false };
+  const found = { ask: null, rounds: null, models: null, sources: [null, null], is_comparable: false };
   Object.assign(found, { counts: null, test: null, rows: [] });
   const runs = { ...view.filters, question_kind: [] };
-  const others = keepTests(book, { filters: runs }).filter((test) => test.run.round !== view.against);
+  const isAgainst = (run) => run.round === view.against && [null, run.model_id].includes(view.against_model);
+  const others = keepTests(book, { filters: runs }).filter((test) => !isAgainst(test.run));
   if (!others.length || !book.rounds.has(view.against)) return { ...found, ask: "another round" };
+  const last = findLastRound(book, others);
   const findPlace = (key) => book.rounds.get(key).place;
-  found.rounds = [view.against, findLastRound(book, others)].sort((one, other) => findPlace(one) - findPlace(other));
-  const sides = found.rounds.map((round) => keepTests(book, { filters: { ...runs, round: [round] } }));
-  if (new Set(sides.flat().map((test) => test.run.model_id)).size > 1) return { ...found, ask: "one model" };
-  const sources = findSources(book, view, sides);
+  found.rounds = [view.against, last].sort((one, other) => findPlace(one) - findPlace(other));
+  const [model, ...more] = new Set(others.filter(({ run }) => run.round === last).map(({ run }) => run.model_id));
+  if (more.length) return { ...found, ask: "one model" };
+  const both = [
+    { shop_id: runs.shop_id, round: [view.against], model_id: [view.against_model ?? model] },
+    { ...runs, round: [last], model_id: [model] },
+  ].sort((one, other) => findPlace(one.round[0]) - findPlace(other.round[0]));
+  found.models = both.flatMap((filters) => filters.model_id);
+  const sides = both.map((filters) => keepTests(book, { filters }));
+  const sources = findSources(book, view, both, sides);
   const isChosen = view.source === null || view.source === sources[0];
   const isComparable = sources[0] !== null && sources[0] === sources[1] && isChosen;
   const graded = sides.flat().filter((test) => isComparable && isGradedBy(test, sources[0]));
@@ -59,17 +68,11 @@ export function compare(book, given) {
   };
 }
 
-/** The source that the reader chose, or that of the newer round. A round without it has its own. */
-function findSources(book, view, sides) {
-  const findOwn = (tests) => {
-    const round = tests.slice(0, 1).map((test) => test.run.round);
-    return findSource(book, { ...view, source: null, filters: { ...view.filters, round } });
-  };
-  const wanted = view.source ?? findOwn(sides[1]);
-  return sides.map((tests) => {
-    if (tests.some((test) => isGradedBy(test, wanted))) return wanted;
-    return tests.length ? findOwn(tests) : null;
-  });
+/** The source that the reader chose, or that of the second side. A side without it has its own. */
+function findSources(book, view, both, sides) {
+  const own = both.map((filters) => findSource(book, { source: null, filters }));
+  const wanted = view.source ?? own[1];
+  return sides.map((tests, side) => (tests.some((test) => isGradedBy(test, wanted)) ? wanted : own[side]));
 }
 
 function listFirsts(tests) {
