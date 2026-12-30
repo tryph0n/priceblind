@@ -1,17 +1,25 @@
 /* What is round the three tabs: the tabs themselves, the band of invented rounds, and the sentence of a problem. */
 
+import { summarise } from "../calc/summary.js";
 import { DATASET, PROBLEMS } from "../data/load.js";
 import { el } from "../parts/dom.js";
+import { say } from "../parts/words.js";
 
-/** @typedef {{ name: string, label: string, draw: (data: import("../data/load.js").Data) => Node[] }} Screen */
+/**
+ * A tab. `name` is in the address, and `title` is the word of its link and of its title.
+ * @typedef {{ name: string, title: string, draw: (data: import("../data/load.js").Data) => Node[] }} Screen
+ */
 
 /**
  * Put the links of the tabs in the header, and give back a function that marks the present one.
  * @param {HTMLElement} nav
  * @param {Screen[]} screens
+ * @param {import("../data/load.js").Data} data
  */
-export function drawTabs(nav, screens) {
-  nav.replaceChildren(...screens.map(({ name, label }) => el("a", { href: `#${name}`, "data-tab": name }, label)));
+export function drawTabs(nav, screens, { words }) {
+  nav.replaceChildren(
+    ...screens.map(({ name, title }) => el("a", { href: `#${name}`, "data-tab": name }, say(words, title))),
+  );
   return (/** @type {string} */ name) => {
     for (const link of nav.querySelectorAll("a")) {
       if (link.dataset.tab === name) link.setAttribute("aria-current", "page");
@@ -24,8 +32,20 @@ export function drawTabs(nav, screens) {
  * The band that says that the rounds are made up. It is empty for real ones.
  * @param {import("../data/load.js").Data} data
  */
-export function drawBand(data) {
-  return data.is_invented ? [el("p", {}, el("b", {}, "Invented rounds:"), " nothing here was measured")] : [];
+export function drawBand({ is_invented, words }) {
+  if (!is_invented) return [];
+  return [el("p", {}, el("b", {}, say(words, "frame.invented")), " ", say(words, "frame.invented_why"))];
+}
+
+/**
+ * "8 rounds so far, from 5 Jan 2027 to 16 Mar 2027, and 5 models."
+ * @param {import("../data/load.js").Data} data
+ */
+export function describeSize(data) {
+  const { rounds, models: number, first, last } = summarise(data);
+  const models = number === 1 ? say(data.words, "frame.one_model") : say(data.words, "frame.models", { number });
+  if (rounds === 1) return say(data.words, "frame.one_round", { day: first, models });
+  return say(data.words, "frame.rounds", { rounds, first, last, models });
 }
 
 /** The line that shows while the rounds load: a status, which the tests wait to see go. */

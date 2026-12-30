@@ -17,6 +17,11 @@ POLICY = (
     "style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; media-src data:; font-src 'self'; "
     "connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
 )
+# The icons of the viewer are in fonts over 100 kB, and Hugging Face answers a request for a large binary file with a
+# redirect to a host of its own, which the policy of Inspect AI blocks. A font runs no code, and
+# `connect-src` stays closed.
+OWN_FONTS = "font-src 'self'"
+FONTS_OF_THE_SERVER = "font-src 'self' https://*.hf.co"
 HEADER = re.compile(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)"')
 # Hugging Face keeps a larger file apart: https://huggingface.co/docs/hub/repositories-getting-started
 LARGEST = 10_000_000
@@ -62,11 +67,21 @@ def bundle(folder, out):
     # Inspect writes in it where the logs were on this machine.
     text = first.read_text(encoding="utf-8").replace(json.dumps(str(folder)), '"logs"')
     check_policy(text)
-    first.write_text(text, encoding="utf-8")
+    first.write_text(let_the_icons_come(text), encoding="utf-8")
+
+
+def let_the_icons_come(text):
+    """The page of the viewer, with a policy that also lets a font come from the host where Hugging Face keeps it."""
+    if (found := text.count(OWN_FONTS)) != 1:
+        raise Stop(
+            f"viewer/index.html: the viewer of Inspect AI has {OWN_FONTS} {found} times, and not once: its icons would"
+            " be lost online. Read the page, then change let_the_icons_come in results_page/viewer.py"
+        )
+    return text.replace(OWN_FONTS, FONTS_OF_THE_SERVER)
 
 
 def check_policy(text):
-    """The viewer reads its own host only, and nobody would see that a new version of Inspect AI allows more."""
+    """As Inspect AI writes it, the viewer reads its own host only. Nobody would see that a new version allows more."""
     found = HEADER.findall(text)
     if [re.sub(r"'sha256-[^']*'", "'sha256'", policy) for policy in found] != [POLICY]:
         raise Stop(

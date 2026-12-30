@@ -113,7 +113,10 @@ def answered(folder):
     def write(series, name, *screens, **facts):
         shop, settings, left = shops.ShopFolder(folder / "tools"), models.load(), list(screens)
         usage = {"prompt_tokens": 1600, "completion_tokens": 125}
-        reply = {"choices": [{"message": {"content": "Yes."}, "finish_reason": "stop"}], "usage": usage}
+        reply = {
+            "choices": [{"message": {"content": "Yes."}, "finish_reason": facts.pop("stop", "stop")}],
+            "usage": usage,
+        }
         hour = {"morning": "08", "noon": "12", "evening": "18", "night": "22"}[series]
         call = {
             "started_at": f"{facts.pop('day', '2027-06-22')}T{hour}:00:00.000Z",

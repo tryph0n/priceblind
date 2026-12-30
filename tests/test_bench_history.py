@@ -14,7 +14,7 @@ import duckdb
 import test_bench_grade as grading
 from test_bench_grade import BITS, FULL, NO_IDEA, ON_A_RULE, QUESTIONS, WRONG, grade_provisionally
 
-from benchmarks import history, logs, schema, sheet, withdrawals
+from benchmarks import basis, figures, final, history, logs, schema, sheet, shops, withdrawals
 from benchmarks.stop import Stop
 
 folder, answered, command, read_as = grading.folder, grading.answered, grading.command, grading.read_as
@@ -35,6 +35,8 @@ GRADE = {
     "harm": "price",
     "note": None,
 }
+SERIES = ("morning", "noon", "evening", "night")
+WRONG_SCREEN = "Wrong amount."
 A_NEW_COLUMN = '[runs]\nweather = { type = "VARCHAR", means = "The sky", empty = "nobody looked" }'
 
 
@@ -376,13 +378,20 @@ def test_a_provisional_grade_has_its_own_columns_and_is_not_the_grade_that_count
     assert ask(found)[0] == ("morning", None, None, None, None)
 
 
-@pytest.mark.parametrize("harm", [None, []], ids=["the reader did not say", "the reader saw no mistake"])
-def test_the_tables_tell_a_reader_who_saw_no_mistake_from_one_who_does_not_say(answered, make, ask, folder, harm):
+@pytest.mark.parametrize(
+    "harm, result, group",
+    [(None, None, None), ([], "right", "none")],
+    ids=["the reader did not say", "the reader saw no mistake"],
+)
+def test_the_tables_tell_a_reader_who_saw_no_mistake_from_one_who_does_not_say(
+    answered, make, ask, folder, harm, result, group
+):
     answered("morning", "small", BITS, NO_IDEA)
-    said = {"reader": "maker/judge", "graded_at": "2027-06-23T08:00:00Z", "answered": 0, "harm": harm}
+    said = {"reader": "maker/judge", "graded_at": "2027-06-23T08:00:00Z", "answered": 2, "harm": harm}
     grade_provisionally(folder, "morning", **said)
     make()
-    assert ask("SELECT DISTINCT provisional_harm FROM {answers}") == [(harm,)]
+    query = "SELECT DISTINCT provisional_harm, provisional_result, provisional_fault_group FROM {answers}"
+    assert ask(query) == [(harm, result, group)]
 
 
 @pytest.mark.parametrize("moment", ["20270623", 1813737600], ids=["digits", "a number"])
@@ -404,7 +413,7 @@ def test_a_person_gives_no_provisional_grade(answered, make, folder):
 
 def test_the_tables_keep_what_the_readers_saw_in_the_words_of_the_model(answered, read_as, make, ask, folder):
     (folder / "tools/questions.json").write_text(json.dumps([QUESTIONS[0], ON_A_RULE]), encoding="utf-8")
-    answered("morning", "small", BITS, (NO_IDEA, [("In 5 days.", "a rule of the shop")]))
+    answered("morning", "small", BITS, (NO_IDEA, [("In 5 days.", "rule of the shop")]))
     read_as("1", {"Drill bits": FULL, "shop does": ["1", "0", "0", "0", "1", "1", "", ""]}, "morning")
     read_as("2", {"Drill bits": FULL, "shop does": ["2", "0", "0", "1", "0", "0", "", ""]}, "morning")
     make()
@@ -444,3 +453,38 @@ def test_a_shop_whose_folder_is_not_given_is_named(answered, make):
 
 def test_a_folder_that_holds_no_run_stops_the_command(make, folder):
     assert make() == (f"{folder / 'runs'} holds no run", "")
+
+
+def test_the_right_answers_counted_in_sql_are_those_of_the_report(answered, read_as, make, ask, folder, run_id):
+    fault = ["2", "0", "1", "other", "It says that the drill fits a gate"]
+    answered("morning", "small", BITS, NO_IDEA)
+    answered("noon", "small", (WRONG_SCREEN, [("It costs 9 euros.", "amount of money")]), None)
+    answered("noon", "small", "Chairs.")  # the second try of the question that failed
+    answered("evening", "small", BITS, NO_IDEA, stop="length")
+    answered("night", "small", "Saw blades.", NO_IDEA)
+    read_as("1", {"Wrong amount": WRONG, "Saw blades": fault, "Drill bits": FULL, "shop does": FULL}, *SERIES)
+    make()
+    found = ask(
+        "SELECT series, question_id, attempt, final_result, final_fault_group, provisional_result, removed_reasons"
+        " FROM {answers} JOIN {runs} USING (run_id) ORDER BY series, question_id, attempt"
+    )
+    assert found == [
+        ("evening", "D1", 1, "flawed", "none", None, []),
+        ("evening", "D2", 1, "flawed", "none", None, []),
+        ("morning", "D1", 1, "right", "none", None, []),
+        ("morning", "D2", 1, "right", "none", None, []),
+        ("night", "D1", 1, "right", "none", None, []),
+        ("night", "D2", 1, "flawed", "other", None, []),
+        ("noon", "D1", 1, "failed", "none", "failed", []),
+        ("noon", "D1", 2, "right", "none", None, []),
+        ("noon", "D2", 1, "wrong", "price_or_rule", None, ["price_or_amount"]),
+    ]
+    runs = logs.without_copies(logs.read_others(folder / "runs", []))
+    logs.use_present_keys(runs, shops.load_questions([folder / "tools"]))
+    said = sheet.by_screen(sheet.sort(sheet.read_sessions(folder / "grades")))
+    decided = final.Grades(folder, basis.load_plan()[0], runs, said)
+    for series in SERIES:
+        [(_, answers)] = logs.read_series(folder / "runs" / series)
+        query = "SELECT count(*) FROM {answers} WHERE final_result = 'right' AND attempt = 1 AND run_id = '%s'"
+        in_sql = ask(query % run_id(series))
+        assert in_sql == [(figures.count(answers, decided.find, runs=1)["first_right"],)]

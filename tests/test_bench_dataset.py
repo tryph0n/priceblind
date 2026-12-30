@@ -20,7 +20,7 @@ import httpx2
 import test_bench_backup as checking
 import test_bench_grade as grading
 import test_bench_graders as grading_by_ai
-from huggingface_hub import DatasetCard, HfApi
+from huggingface_hub import CommitOperationAdd, CommitOperationDelete, DatasetCard, HfApi
 from huggingface_hub.errors import GatedRepoError, HfHubHTTPError, RepositoryNotFoundError
 from inspect_ai.log import read_eval_log
 from test_bench_backup import NOTE, SHOP_MAIL, put_replies
@@ -41,11 +41,12 @@ WITHDRAWAL = {"withdrawn_on": "2027-07-01", "withdrawn_reason": "An old catalogu
 
 
 class Service:
-    """The false server: one dataset, the files of each of its commits, and the tokens that it was shown."""
+    """The false server: a dataset or a Space, the files of each of its commits, and the tokens that it was shown."""
 
-    def __init__(self):
+    def __init__(self, name=NAME, kind="dataset"):
         self.private, self.commits, self.tokens = True, [{".gitattributes": b""}], []
-        self.names = [NAME]  # the last one is that of today, and the server still answers to the others
+        self.kind = kind
+        self.names = [name]  # the last one is that of today, and the server still answers to the others
         # What takes place on the server or on the way, at four moments of a copy.
         self.when_asked = self.during_download = self.before_commit = self.after_commit = lambda: None
 
@@ -74,10 +75,20 @@ class FalseApi:
     ):
         self.token = token
 
-    def dataset_info(self, repo_id, *, revision=None, timeout=None, files_metadata=False, expand=None, token=None):
+    def repo_info(
+        self,
+        repo_id,
+        *,
+        revision=None,
+        repo_type=None,
+        timeout=None,
+        files_metadata=False,
+        expand=None,
+        token=None,
+    ):
         self.service.tokens.append(token or self.token)
         self.service.when_asked()
-        if repo_id not in self.service.names:
+        if repo_id not in self.service.names or repo_type != self.service.kind:
             raise fail(404, RepositoryNotFoundError)
         siblings = [SimpleNamespace(rfilename=name) for name in self.service.files]
         return SimpleNamespace(
@@ -103,7 +114,7 @@ class FalseApi:
         dry_run=False,
     ):
         self.service.tokens.append(token or self.token)
-        assert repo_id in self.service.names and (repo_type, revision) == ("dataset", self.service.head)
+        assert repo_id in self.service.names and (repo_type, revision) == (self.service.kind, self.service.head)
         for name, content in self.service.files.items():
             put(Path(local_dir) / name, content)
         self.service.during_download()
@@ -125,10 +136,14 @@ class FalseApi:
     ):
         self.service.tokens.append(token or self.token)
         self.service.before_commit()
-        assert repo_id in self.service.names and repo_type == "dataset"
+        assert repo_id in self.service.names and repo_type == self.service.kind
         if parent_commit != self.service.head:
             raise fail(412)
-        self.service.change({one.path_in_repo: one.path_or_fileobj for one in operations})
+        added = {one.path_in_repo: one.path_or_fileobj for one in operations if isinstance(one, CommitOperationAdd)}
+        gone = {one.path_in_repo for one in operations if isinstance(one, CommitOperationDelete)}
+        assert gone <= self.service.files.keys() and len(added) + len(gone) == len(operations)
+        kept = {name: content for name, content in self.service.files.items() if name not in gone}
+        self.service.commits.append(kept | added)
         self.service.after_commit()
         return SimpleNamespace(oid=self.service.head)
 
@@ -200,7 +215,7 @@ def ask(files, query):
         return duckdb.sql(query.format(**{name: f"'{folder}/{name}.parquet'" for name in history.TABLES})).fetchall()
 
 
-@pytest.mark.parametrize("name", ["__init__", "dataset_info", "snapshot_download", "create_commit"])
+@pytest.mark.parametrize("name", ["__init__", "repo_info", "snapshot_download", "create_commit"])
 def test_the_false_service_has_the_calls_of_the_real_one(name):
     false, real = (inspect.signature(getattr(api, name)).parameters.values() for api in (FalseApi, HfApi))
     public = [(one.name, one.kind, one.default) for one in real if not one.name.startswith("_")]
@@ -231,13 +246,19 @@ def test_a_copy_is_one_commit_of_the_bytes_that_were_read_and_of_tables_made_fro
     assert set(service.tokens) == {os.environ[hub.TOKEN]}
 
 
-def test_each_table_is_a_subset_in_the_card_of_the_dataset(run, send, service):
+def list_subsets(service):
+    card = DatasetCard(service.files["README.md"].decode())
+    return {one["config_name"]: one["data_files"] for one in card.data.to_dict()["configs"]}
+
+
+def test_a_table_is_a_subset_in_the_card_of_the_dataset_once_it_has_a_row(run, read_as, send, service):
     run()
     send("morning")
-    card = DatasetCard(service.files["README.md"].decode())
-    subsets = {one["config_name"]: one["data_files"] for one in card.data.to_dict()["configs"]}
-    assert subsets == {name: f"tables/{name}.parquet" for name in ("runs", "answers", "grades")}
-    assert set(subsets.values()) <= service.files.keys()
+    filled = {name: [{"split": "test", "path": f"tables/{name}.parquet"}] for name in ("runs", "answers")}
+    assert list_subsets(service) == filled and "tables/grades.parquet" in service.files
+    read_as("1", {"": FULL}, "morning")
+    send()
+    assert list_subsets(service) == filled | {"grades": [{"split": "test", "path": "tables/grades.parquet"}]}
 
 
 def read_all(files):
@@ -549,7 +570,9 @@ def test_the_next_public_copies_accept_the_logs_that_were_sent(graded, withdraw,
     ("private", "to", "problem"),
     [
         pytest.param(False, ("--send", NAME), "is public: everybody can read all", id="public without the word"),
-        pytest.param(True, PUBLICLY, "is private, and --public is for a dataset that", id="private with the word"),
+        pytest.param(
+            True, PUBLICLY, "is private, and this needs a dataset that everybody can read", id="private with the word"
+        ),
         pytest.param(None, PUBLICLY, "does not say if it is public", id="unknown with the word"),
     ],
 )
@@ -607,11 +630,14 @@ def test_a_public_copy_names_the_runs_that_stay_here(graded, run, send, service,
     assert stays == [f"runs/evening/{evening.name}: it is not in this copy, and nobody checked it"]
 
 
-def test_the_card_of_a_public_dataset_gives_its_licence_and_the_source_to_name(graded, send, service, public):
+def test_the_card_of_a_public_dataset_leads_to_its_licence_which_is_not_cc_by_for_all(graded, send, service, public):
     graded()
     send("morning", to=PUBLICLY)
     card = DatasetCard(service.files["README.md"].decode())
-    assert card.data.license == "cc-by-4.0" and "Name the source as `tryph0n`" in card.text
+    assert card.data.license == "other"
+    licence = service.files[card.data["license_link"]].decode()
+    assert "It does not cover what an AI model wrote" in licence and "Name the source as `tryph0n`" in licence
+    assert licence.partition("\n")[2] in card.text
 
 
 def test_a_public_copy_whose_answer_is_lost_is_not_said_to_be_absent(graded, send, service, public):
@@ -680,7 +706,9 @@ def test_with_no_series_only_what_was_written_since_is_sent_and_once(run, read_a
     name, before = withdraw("morning"), service.files
     assert send()[0] is None
     changed = {one for one, content in service.files.items() if content != before.get(one)}
-    assert changed == {name, f"grades/{session.name}", *(f"tables/{one}.parquet" for one in history.TABLES)}
+    tables = {f"tables/{one}.parquet" for one in history.TABLES}
+    # The card too: the table of the grades gets its first rows, and becomes a subset.
+    assert changed == {name, f"grades/{session.name}", "README.md", *tables}
     assert ask(service.files, "SELECT series, withdrawn_reason FROM {runs}") == [("morning", "An old catalogue")]
     assert ask(service.files, "SELECT count(*) FROM {grades}") == [(2,)]
     status, _ = send()

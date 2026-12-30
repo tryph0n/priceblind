@@ -9,6 +9,7 @@ from statistics import mean, median, quantiles
 
 from benchmarks.final import PERSONS
 from benchmarks.sheet import HARMS
+from results_page.measures import FEW, FEWEST, MOST_LINES
 from results_page.rounds import PROVISIONAL
 
 # What a visitor chose, whole: the address of the page holds it, and each function takes it. A round and a source have
@@ -31,7 +32,6 @@ UNGRADED = (
     "removed_sentences",
     *AMOUNTS,
 )  # the measures that need no grade. The others: right, not_right, harm, each of HARMS
-FEWEST, FEW, MOST_LINES = 6, 20, 4  # no line on fewer questions, no percentage on fewer, no chart with more lines
 Z = 1.959963984540054  # 95 % of a normal distribution is within Z standard deviations
 
 

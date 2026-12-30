@@ -1,7 +1,7 @@
 """Journey 11, first half: a data file that the page cannot use gives its sentence, never an empty page."""
 
 from results_page import make_site
-from results_page.data import FORMAT
+from results_page.fields import FORMAT
 
 
 def test_a_data_file_of_another_format_gives_its_sentence(serve, visit):

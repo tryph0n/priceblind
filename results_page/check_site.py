@@ -33,7 +33,8 @@ from pathlib import Path
 from benchmarks import backup, basis, graders, hub, logs, models, private, repository, schema
 from benchmarks.stop import Stop
 from results_page import viewer
-from results_page.data import FIELDS, write_json
+from results_page.data import write_json
+from results_page.fields import FIELDS
 
 SOURCE = "results_page/site"
 FONTS = Path("fonts")  # of the page, the same files as those of docs/

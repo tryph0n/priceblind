@@ -1,0 +1,29 @@
+[
+  {
+    "name": "vega",
+    "version": "6.4.6",
+    "file": "vega.min.js",
+    "source": "https://registry.npmjs.org/vega/-/vega-6.4.6.tgz",
+    "sha256": "9fbbb8d714450d6a7adbc782d21ce111edbb71ded408567508f6d0a815ff06ac"
+  },
+  {
+    "name": "vega-lite",
+    "version": "6.4.1",
+    "file": "vega-lite.min.js",
+    "source": "https://registry.npmjs.org/vega-lite/-/vega-lite-6.4.1.tgz",
+    "sha256": "6d5035fdd429b4bc6f91f3754426c3f516f3dbd8e08b105cfc2496bed4ebd254"
+  },
+  {
+    "name": "vega-interpreter",
+    "version": "2.3.6",
+    "file": "vega-interpreter.js",
+    "source": "https://registry.npmjs.org/vega-interpreter/-/vega-interpreter-2.3.6.tgz",
+    "sha256": "052d2e752401ba24d6a45672b72dba3ed7aa1b7822d4d2dae68b1c25d30034b6",
+    "changed": {
+      "why": "The published file imports vega-util by its name, which a page without a build cannot load. vega.min.js gives the same functions.",
+      "published_sha256": "9cd417557857e78867a3926e4d7c0c7151a0fbe47f8a39ac4f3c6fd49e8d3667",
+      "published_line": "import { isString, error, isFunction, ascending, isArray, DisallowedObjectProperties, hasOwnProperty, isBlockedValue } from 'vega-util';",
+      "our_line": "const { isString, error, isFunction, ascending, isArray, DisallowedObjectProperties, hasOwnProperty, isBlockedValue } = globalThis.vega;"
+    }
+  }
+]

@@ -469,7 +469,8 @@ END
 
 - **The grade** is [the one that counts](#grade), in the columns that begin with `final_`. They are empty while a person
   has not read a screen that waits for them, where the AI graders are not trusted for a model without a vote, and when
-  no answer came: `error` then says why. Three of them judge what the AI wrote on a shop rule, and are empty for the
+  no answer came: `error` then says why. Only `final_result` and `final_fault_group` are then filled: `failed`, and
+  `none` when nobody graded it. Three of them judge what the AI wrote on a shop rule, and are empty for the
   other questions. In a share of right answers, count an answer that never came as not right. The table `grades` keeps
   each grade of each person for these answers, and none of the AI graders.
 - **A question that was asked again** has one row for each try. The figures of a model count those where `attempt`
@@ -579,8 +580,14 @@ The person who grades must see no result before their grades, so a public datase
   person who will grade them must not see the figures of this one, wait for their grades first.
 
 **Before a run goes public, read the terms of the provider of its model**: they can limit the publication of results. The
-command cannot know that you did. [`models.toml`](models.toml) gives the address of most of them, in `terms`. The page
-of the dataset gives its licence, CC BY 4.0, and says that these terms apply to the answers too.
+command cannot know that you did. [`models.toml`](models.toml) gives the address of most of them, in `terms`.
+
+**The licence of a public dataset is in two parts**, on its page and in its file `LICENSE.md`. CC BY 4.0 covers the
+questions, the expected answers, the grades of a person and what the program counted. It does not cover what an AI model
+wrote, the answers and the grades of an AI: the dataset gives no licence on them, and the terms of the provider can
+limit their use. A licence of Creative Commons
+[cannot be taken back](https://creativecommons.org/faq/#what-if-i-change-my-mind-about-using-a-cc-license): read the
+page before the first copy.
 
 Tests that have nothing to do with each other can be in two folders (`--data`). The command cannot know that a person
 will read a series again: when one will, wait for them, and give it no provisional grade.
@@ -612,9 +619,9 @@ This sends the grades, provisional or not, and the withdrawals that you wrote si
 none is new, it says so and changes nothing, except after an update of DuckDB: the new version can write the same tables
 in other bytes, and they are sent again. A copy of a new series brings them too.
 
-After the check, one commit adds the files, the tables and the page of the dataset. The tables are made from the files
-of the dataset, not from your local tables, so the command first downloads all that is there. It never deletes a file
-and never changes who can see the dataset.
+After the check, one commit adds the files, the tables, the page of the dataset, and the licence of a public one. The
+tables are made from the files of the dataset, not from your local tables, so the command first downloads all that is
+there. It never deletes a file and never changes who can see the dataset.
 
 - **Send a series when it is complete.** The command refuses a series with a run that is there already, so a model
   or a way that you add later needs another series name. First ask again the questions without an answer: a new try gives the

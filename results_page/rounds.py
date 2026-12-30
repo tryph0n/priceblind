@@ -99,3 +99,95 @@ def find_final_sources(answers):
             )
         graders.setdefault(answer["final_rule_sha256"], set()).add(answer["final_by"])
     return {rule: BOTH if len(graded_by) > 1 else min(graded_by) for rule, graded_by in graders.items()}
+
+
+# What can change for a model between two rounds, each with its short word for the chart. Together they hold all that
+# begins a new round (SAME_TEST, and `served`), but the questions, which the page counts with its pairs of questions,
+# and they hold the prices and who graded, which do not begin one.
+WORDS = ("program", "options", "provider", "asked", "serves", "catalogue", "prices", "rule", "graders")
+# The prices of a run, each with its word: the start of the name of its column.
+PRICES = (("input", "in"), ("output", "out"), ("cache_read", "cache read"), ("cache_write", "cache write"))
+
+
+def find_changes(runs, sources):
+    """What changed for each model in each round, one entry for each model and each round that asked it.
+
+    runs, sources: as `make_data` of data.py writes them. For each shop of the round and each word, the value now is
+    compared with the last earlier value that this model had in this shop, also from a round before the last one when
+    the value was empty there (no grade, no model named). It is a change only when both exist and differ: a model with
+    no earlier value in a shop has no change there, because it was not asked the same thing before.
+    When each shop that has an earlier value gives the same change, there is one change with no shop; else one for each
+    shop concerned. `since`: the last earlier round that asked this model, None for its first.
+    """
+    asked = {}
+    for run in runs:
+        asked.setdefault((run["round"], run["model_id"]), []).append(run)
+    changes, known, last = [], {}, {}
+    for (number, model), some in sorted(asked.items()):
+        of_shop = {}
+        for run in some:
+            of_shop.setdefault(run["shop_id"], []).append(run)
+        now = {shop: describe_state(runs_of_shop, sources) for shop, runs_of_shop in of_shop.items()}
+        changed = [change for word in WORDS for change in list_changed(word, model, now, known)]
+        changes.append({"round": number, "model_id": model, "since": last.get(model), "changed": changed})
+        last[model] = number
+        known |= {(model, shop, word): value for shop, state in now.items() for word, value in state.items() if value}
+    return changes
+
+
+def describe_state(runs, sources):
+    """{word: its value as text, or None} for one model in one shop in one round. Two values: one text, with `; `."""
+    held = [sources[index] for run in runs for index in run["sources"]]
+    final = [one for one in held if one["graded_by"] != PROVISIONAL]
+    return {
+        "program": join(run["program_sha256"] for run in runs),
+        "options": join(
+            join_parts(
+                run["model_options"],
+                run["timeout"] and f"timeout {run['timeout']:g} s",
+                run["serving"] and f"serving {run['serving']}",
+            )
+            for run in runs
+        ),
+        "provider": join(join_parts(run["provider"], run["host"]) for run in runs),
+        "asked": join(run["model_asked"] for run in runs),
+        "serves": join(name for run in runs for name in run["served"]),
+        "catalogue": join(run["shop_sha256"] for run in runs),
+        "prices": join(
+            join_parts(
+                *(
+                    f"{run[f'{name}_usd_per_mtok']} {word}"
+                    for name, word in PRICES
+                    if run[f"{name}_usd_per_mtok"] is not None
+                )
+            )
+            for run in runs
+        ),
+        "rule": join(one["rule_sha256"] for one in final),
+        "graders": join(join_parts(one["graded_by"], one["grader"]) for one in final or held),
+    }
+
+
+def join_parts(*parts):
+    """The parts that exist, in one text."""
+    return ", ".join(str(part) for part in parts if part)
+
+
+def join(values):
+    """The values that exist, each once, in one text, or None when there is none."""
+    return "; ".join(sorted({value for value in values if value})) or None
+
+
+def list_changed(word, model, now, known):
+    """The changes of one word for one model: one with no shop when each shop that has an earlier value agrees."""
+    before = {shop: known[model, shop, word] for shop in now if (model, shop, word) in known}
+    moved = {shop: (before[shop], state[word]) for shop, state in now.items() if shop in before and state[word]}
+    moved = {shop: values for shop, values in moved.items() if values[0] != values[1]}
+    if moved and len(moved) == len(before) and len(set(moved.values())) == 1:
+        return [
+            {"word": word, "shop_id": None} | dict(zip(("before", "after"), next(iter(moved.values())), strict=True))
+        ]
+    return [
+        {"word": word, "shop_id": shop} | dict(zip(("before", "after"), values, strict=True))
+        for shop, values in sorted(moved.items())
+    ]

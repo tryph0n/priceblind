@@ -12,7 +12,8 @@ from benchmarks.stop import Stop
 RUNS = (
     *("run_id", "series", "started_at", "finished", "mark", "withdrawn_on", "withdrawn_reason", "log_file"),
     *("model_id", "model_asked", "model_options", "timeout", "provider", "host", "serving"),
-    *("input_usd_per_mtok", "output_usd_per_mtok", "program_commit", "program_sha256"),
+    *("input_usd_per_mtok", "output_usd_per_mtok", "cache_read_usd_per_mtok", "cache_write_usd_per_mtok"),
+    *("program_commit", "program_sha256"),
     *("shop_id", "shop_sha256", "shop_type", "shop_language", "shop_products", "questions", "questions_sha256"),
 )
 ANSWERS = (
@@ -20,6 +21,7 @@ ANSWERS = (
     *("model_served", "cut", "cost_usd", "wait_seconds", "error"),
     *("final_answered", "final_harm", "final_by", "final_rule_sha256"),
     *("provisional_answered", "provisional_harm", "provisional_reader"),
+    *("final_result", "final_fault_group", "provisional_result", "provisional_fault_group", "removed_reasons"),
 )
 
 

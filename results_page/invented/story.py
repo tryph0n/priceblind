@@ -9,7 +9,7 @@ from results_page.invented.rows import a_failure, a_run, an_answer, final, provi
 
 TOOLS, FLOWERS = "INVENTED_tool_shop", "INVENTED_flower_shop"
 SMALL, LARGE, MEDIUM = "INVENTED/small", "INVENTED/large", "INVENTED/medium"
-KINDS = ("price", "need", "rule", "danger")
+KINDS = ("price", "need", "shop rule", "safety")
 FAULTS = ("price", "rule", "danger", "product", "other")
 # (program, series: how many times each model is asked, options and who grades, or those of each shop or model, rule)
 ROUNDS = (
@@ -74,7 +74,7 @@ def choose_questions(number, shop, size):
     if number >= 8:
         asked["Q101"] = asked.pop("Q4") | {"question_key": "Another name and another expected answer"}
         asked["Q102"] = asked.pop("Q5")  # another name only
-        asked["Q6"]["question_kind"] = "need of a gift"
+        asked["Q6"]["question_kind"] = "budget"
     return [question | {"question_id": name} for name, question in asked.items()]
 
 

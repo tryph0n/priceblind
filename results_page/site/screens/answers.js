@@ -1,13 +1,14 @@
-import { describeSize } from "../calc/summary.js";
 import { el } from "../parts/dom.js";
+import { say } from "../parts/words.js";
+import { describeSize } from "./frame.js";
 
 /** @type {import("./frame.js").Screen} */
 export const answers = {
   name: "answers",
-  label: "Answers",
+  title: "answers.title",
   draw: (data) => [
-    el("h1", {}, "Answers"),
-    el("p", { class: "lead" }, "The answers of one model in one round: the result first, then each question."),
+    el("h1", {}, say(data.words, "answers.title")),
+    el("p", { class: "lead" }, say(data.words, "answers.lead")),
     el("p", { class: "count" }, describeSize(data)),
   ],
 };
