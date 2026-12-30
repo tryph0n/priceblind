@@ -28,39 +28,6 @@ const PERSONS = "persons";
 const PROVISIONAL = "provisional";
 const Z = 1.959963984540054;
 
-/** The data file ready for the other functions: see `open_data` in results_page/figures.py. rounds, sources: by key. */
-export function openData(data) {
-  const [rounds, sources] = [data.rounds, data.sources].map((lines) => {
-    return new Map(lines.map((line, index) => [line.key, { ...line, index }]));
-  });
-  const runs = data.runs.map((run) => ({
-    ...run,
-    round: data.rounds[run.round].key,
-    sources: run.sources.map((source) => data.sources[source].key),
-  }));
-  const names = Object.keys(data.answers);
-  const answers = data.answers.run.map((_, index) => {
-    const answer = Object.fromEntries(names.map((name) => [name, data.answers[name][index]]));
-    const grades = answer.grades.map((grade) => ({ ...grade, source: data.sources[grade.source].key }));
-    return { ...answer, grades, index };
-  });
-  const cells = new Map();
-  const findCell = (run) => cells.get(JSON.stringify([run.round, run.model_id, run.shop_id]));
-  runs.forEach((run, index) => {
-    if (!findCell(run)) {
-      const key = JSON.stringify([run.round, run.model_id, run.shop_id]);
-      cells.set(key, { run, runs: [], sources: new Set(), asked: new Map() });
-    }
-    const cell = findCell(run);
-    cell.runs.push(index);
-    run.sources.forEach((source) => cell.sources.add(source));
-  });
-  for (const answer of [...answers].sort((one, other) => one.run - other.run || one.attempt - other.attempt)) {
-    addTo(findCell(runs[answer.run]).asked, answer.question_index, answer);
-  }
-  return { data, runs, answers, cells: [...cells.values()], rounds, sources };
-}
-
 /** The key of the last round of these cells, or null. */
 export function findLastRound(opened, cells) {
   const indexes = cells.map((cell) => opened.rounds.get(cell.run.round).index);
