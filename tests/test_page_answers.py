@@ -126,6 +126,26 @@ def test_a_first_try_that_was_checked_is_not_called_unchecked_because_of_the_sec
     assert read_result(data)[1] == "Not every try checked for false statements: 1 of these answers."
 
 
+@pytest.mark.parametrize(
+    ("first", "second", "said"),
+    [
+        pytest.param(final(2), {}, ("Right", None, "another try was not read"), id="after a right one"),
+        pytest.param(
+            final(2, ["price"]), {}, ("Full", "in 1 of 2 tries", "another try was not read"), id="after a fault"
+        ),
+        pytest.param(
+            {}, final(2, ["price"]), ("Not graded", "in 1 of 2 tries", "another try was not read"), id="before a fault"
+        ),
+        pytest.param({}, final(2), ("Not graded", None, None), id="the first one, which its word says"),
+        pytest.param(a_failure(), {}, ("No answer came", None, "another try was not read"), id="after no answer"),
+        pytest.param(a_failure(), final(2), ("No answer came", None, None), id="none, with no answer"),
+    ],
+)
+def test_a_row_says_that_nobody_read_one_of_its_tries(first, second, said):
+    (row,) = read_rows(ask_again(an_answer(**first), an_answer(**second)))
+    assert (row["words"], row["tries"], row["note"]) == said
+
+
 def test_a_row_names_each_fault_that_a_grader_can_give_the_worst_first():
     (row,) = read_rows(make_file(a_round(1, an_answer(**final(1, reversed(HARMS))))))
     assert row["faults"] == [

@@ -54,7 +54,6 @@ WORDS = {
     "head_moved": "{number} moved and still not right",
     "head_same": "{number} the same",
     "head_not_compared": "{number} not compared: no result, or nobody looked for the faults",
-    "tries_not_read": "another try was not read",
     "head_not_counted": "{number} asked on both sides",
     "head_changed": "{number} not compared: other words, or another expected answer",
     "head_new": "{number} not compared: new in round {round}",
