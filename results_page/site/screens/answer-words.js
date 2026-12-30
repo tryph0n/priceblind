@@ -185,8 +185,9 @@ export function describeRow(opened, line, source) {
 }
 
 /**
- * What nobody said of the tries that count. A try that nobody read can hide a fault, also beside a right first try, a
- * first try without an answer or "in 1 of 2 tries". "Not graded" with no fault says it already.
+ * What nobody said of the tries that count: each one can hide a fault, also beside a right first try, a first try without
+ * an answer or "in 1 of 2 tries". An answer that never came has none, unless somebody graded what came before it stopped.
+ * "Not graded" says it of the first try, and of all of them when no fault is said beside it.
  * @param {Opened} opened
  * @param {QuestionLine} line
  * @param {string | null} source whose grades are read
@@ -194,11 +195,12 @@ export function describeRow(opened, line, source) {
  */
 function describeUnread({ data, answers }, line, source, named) {
   const { words } = data;
-  const unread = listUnread({ answers }, line, source).filter(({ error }) => !error); // no answer has no fault
+  const unread = listUnread({ answers }, line, source).filter((answer) => !answer.error || findGrade(answer, source));
   if (unread.length === 0) return null;
-  if (unread.every((answer) => findGrade(answer, source)))
+  if (unread.some((answer) => findGrade(answer, source)))
     return say(words, line.counted > 1 ? "answers.tries_not_checked" : "answers.not_checked");
-  return named === "not_graded" && line.with_fault === 0 ? null : say(words, "answers.tries_not_read");
+  const isSaid = named === "not_graded" && (unread.length === 1 || line.with_fault === 0);
+  return isSaid ? null : say(words, "answers.tries_not_read");
 }
 
 /**
