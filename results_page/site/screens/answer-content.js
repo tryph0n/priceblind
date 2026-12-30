@@ -6,6 +6,7 @@ import { writeFigure } from "../calc/figure.js";
 import { findGrade } from "../calc/lines.js";
 import { listQuestions } from "../calc/list.js";
 import { findFilter, findLabel, findMeasure, MODEL, ROUND } from "../calc/view.js";
+import { drawCopyLink } from "../parts/copy-link.js";
 import { el, loadInHead } from "../parts/dom.js";
 import { describeGrader } from "../parts/who-graded.js";
 import { say } from "../parts/words.js";
@@ -52,6 +53,11 @@ export function drawContent(opened, line, { source, state }) {
     ),
     drawPart(words, "other_rounds", drawOtherRounds(opened, line, state)),
     ...(isOne ? [drawRecord(opened, only)] : []),
+    drawCopyLink({
+      copy: say(words, "answer.copy"),
+      copied: say(words, "answer.copied"),
+      refused: say(words, "answer.copy_refused"),
+    }),
   ];
 }
 

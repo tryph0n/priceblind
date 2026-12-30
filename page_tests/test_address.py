@@ -2,11 +2,9 @@
 
 import pytest
 from playwright.sync_api import expect
+from visitor import FRAMED, open_in_frame
 
 VIEW = "?measure=cost&models=INVENTED%2Fsmall&mark.0=INVENTED%2Fsmall"
-# The names are those of a real Space, and the test answers in their place: no request leaves the machine.
-SPACE = "https://invented-page.hf.space/"
-FRAME = f'<!doctype html><iframe src="{SPACE}" title="page"></iframe>'
 LISTEN = "window.got = []; addEventListener('message', ({ data }) => got.push(data))"
 
 
@@ -40,19 +38,13 @@ def test_a_link_with_an_unknown_model_says_so_as_text_until_the_next_choice(visi
     ],
 )
 def test_only_hugging_face_gets_each_change_of_the_address_from_its_frame(page, site, host, messages):
-    page.route(f"{host}/", lambda route: route.fulfill(content_type="text/html", body=FRAME))
-    page.route(
-        f"{SPACE}**",
-        lambda route: route.fulfill(response=route.fetch(url=route.request.url.replace(SPACE, site))),
-    )
-    page.goto(f"{host}/")
+    framed = open_in_frame(page, site, host)
     page.evaluate(LISTEN)
-    framed = page.frame_locator("iframe")
     for tab in ("Answers", "Data"):
         framed.get_by_role("link", name=tab, exact=True).click()
         expect(framed.get_by_role("heading", level=1, name=tab)).to_be_visible()
     # The messages of one frame come in their order: once this one is there, all those of the page are.
-    page.frame(url=f"{SPACE}**").evaluate("parent.postMessage('end', '*')")
+    page.frame(url=f"{FRAMED}**").evaluate("parent.postMessage('end', '*')")
     page.wait_for_function("got.includes('end')")
     assert page.evaluate("got") == [*messages, "end"]
 

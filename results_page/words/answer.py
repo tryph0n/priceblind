@@ -28,6 +28,9 @@ WORDS = {
     "wait": "Wait",
     "cost": "Cost of 1,000 questions like this one",
     "record": "Full record, with every call (new tab)",
+    "copy": "Copy the link to this answer",
+    "copied": "The link is copied.",
+    "copy_refused": "The browser refused the copy. The link is",
     "other_rounds": "The same question in the other rounds",
     "no_other_round": "This model was asked this question, in the same words, in this round only.",
 }

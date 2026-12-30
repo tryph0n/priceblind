@@ -5,9 +5,10 @@ from urllib.parse import quote
 
 import pytest
 from playwright.sync_api import expect
-from visitor import Visitor
+from visitor import Visitor, open_in_frame
 
 from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file, provisional
+from results_page.send_site import SPACE
 
 RIGHT, WRONG = final(2), final(0)
 MANY = make_file(a_round(0, *[an_answer(f"Q{number}", **(RIGHT if number else WRONG)) for number in range(31)]))
@@ -261,3 +262,22 @@ def test_an_answer_whose_content_does_not_load_says_so_and_still_closes(page, se
 
     expect(visitor.find_answers()).to_have_count(22)
     expect(panel).to_have_count(0)
+
+
+def test_the_link_to_an_answer_is_copied(open_list, context):
+    context.grant_permissions(["clipboard-read", "clipboard-write"])
+    visitor = open_list(MANY, choices=write_choice())
+    visitor.page.get_by_role("button", name="Copy the link").click()
+    expect(visitor.page.get_by_text("The link is copied.")).to_be_visible()
+    assert visitor.page.evaluate("navigator.clipboard.readText()") == visitor.page.url
+
+
+def test_in_the_frame_of_hugging_face_a_refused_copy_gives_the_address_of_the_space_selected(page, serve):
+    address = write_address(MANY) + write_choice()
+    framed = open_in_frame(page, serve(MANY), "https://huggingface.co", address)
+
+    framed.get_by_role("button", name="Copy the link").click()
+
+    link = framed.get_by_role("textbox", name="The browser refused the copy. The link is")
+    expect(link).to_have_value(f"https://huggingface.co/spaces/{SPACE}{address}")
+    assert link.evaluate("one => one.value.slice(one.selectionStart, one.selectionEnd)") == link.input_value()

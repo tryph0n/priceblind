@@ -27,6 +27,9 @@ READ_COLOURS = """place => [...place.querySelectorAll("svg path, svg text, svg l
 READ_INPUTS = """inputs => inputs.map(({ name, checked, disabled, ariaDisabled }) =>
     [name, checked, disabled, ariaDisabled])"""
 
+# The names are those of a real Space, and the test answers in their place: no request leaves the machine.
+FRAMED = "https://invented-page.hf.space/"
+
 
 class Visitor:
     """One browser page of the site at `base`, that remembers what a visitor must never see go wrong."""
@@ -167,6 +170,18 @@ class ChartsVisitor(Visitor):
     def read_colours(self, form):
         """The colours that the browser gives to the marks and to the texts of a chart."""
         return set(self.find_chart(form).evaluate(READ_COLOURS))
+
+
+def open_in_frame(page, site, host, address=""):
+    """Open the site in the frame of a page of another site, as a Space is on huggingface.co."""
+    frame = f'<!doctype html><iframe src="{FRAMED}{address}" title="page" width="1280" height="800"></iframe>'
+    page.route(f"{host}/", lambda route: route.fulfill(content_type="text/html", body=frame))
+    page.route(
+        f"{FRAMED}**",
+        lambda route: route.fulfill(response=route.fetch(url=route.request.url.replace(FRAMED, site))),
+    )
+    page.goto(f"{host}/")
+    return page.frame_locator("iframe")
 
 
 def find_covered(texts):
