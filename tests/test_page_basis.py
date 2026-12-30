@@ -85,7 +85,7 @@ COMPARED_LIST = "On the 2 questions that can be compared with the other rounds"
         ),
         pytest.param(
             {"models": [SMALL, LARGE]},
-            f"On some of the questions, 2 for {SMALL} and 4 for {LARGE}",
+            f"On the questions that can be compared between the rounds of each line, 2 for {SMALL} and 4 for {LARGE}",
             "use all the questions",
             "In the last round of each line, a person read 2 of the 6 answers.",
             id="two lines, and one of them has a single round",
@@ -165,7 +165,7 @@ NO_PERSON = "Persons, rule ppppppp graded none of these answers."
         ),
         pytest.param(
             {"models": [SMALL, LARGE]},
-            f"On the questions that can be compared between these rounds, 5 for {LARGE} and 3 for {SMALL}",
+            f"On the questions that can be compared between the rounds of each line, 5 for {LARGE} and 3 for {SMALL}",
             "use all the questions",
             "Others have no grade for this yet.",
             id="two lines, one of them whole",

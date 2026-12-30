@@ -130,10 +130,8 @@ function findKind(lines, isAll, isSame) {
   if (lines.every((line) => line.round === undefined))
     return (!isAll && !isSame) || lines.some(({ total, asked }) => total < asked) ? "some" : "all";
   if (lines.every((line) => line.isAlone && line.round === round)) return "one_round";
-  const hasAlone = lines.some((line) => line.isAlone !== false);
-  if (isSame) return hasAlone ? "each_round" : "compared";
   if (isAll) return "each_round";
-  return hasAlone ? "some" : "compared";
+  return isSame && lines.some((line) => line.isAlone !== false) ? "each_round" : "compared";
 }
 
 /**

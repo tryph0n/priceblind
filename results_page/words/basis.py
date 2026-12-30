@@ -3,7 +3,7 @@
 WORDS = {
     # Why a question cannot be compared: "same" in dataset.py.
     "compared": "On the {questions} that can be compared between these rounds",
-    "compared_each": "On the questions that can be compared between these rounds, {each}",
+    "compared_each": "On the questions that can be compared between the rounds of each line, {each}",
     "compared_list": "On the {questions} that can be compared with the other rounds",
     "none_compared": "No question can be compared between these rounds",
     "none_compared_list": "No question can be compared with the other rounds",
