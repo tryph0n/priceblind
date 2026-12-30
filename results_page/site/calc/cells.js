@@ -9,7 +9,7 @@ import { findChosenSource, findFilter, isKept, listChosen } from "./view.js";
 /** @typedef {import("../data/opened.js").OpenedRun} OpenedRun */
 /** @typedef {import("./view.js").View} View */
 
-const PROVISIONAL = "provisional";
+export const PROVISIONAL = "provisional";
 
 /**
  * The cells that the filters keep, with the questions that they keep. The filters on the answers and the one on the

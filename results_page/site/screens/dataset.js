@@ -1,5 +1,6 @@
 /* The tab Data: the files, the method and the limits, in one place. It has no filter. */
 
+import { PROVISIONAL } from "../calc/cells.js";
 import { describeLastRound } from "../calc/last-round.js";
 import { formatDay } from "../calc/summary.js";
 import { DATASET } from "../data/load.js";
@@ -33,7 +34,7 @@ const LINKS = {
 };
 /** The columns that join a file to another. */
 const JOINS = { runs: ["run_id"], answers: ["run_id"], grades: ["screen_sha256", "question_key"] };
-const METHOD = ["right", "not_known", "tries", "same", "compare", "range", "few"];
+const METHOD = ["right", "not_known", "tries", "same", "range", "few"];
 const LIMITS = ["two_ways", "danger", "chance", "same_name", "unchecked"];
 
 /** @type {import("./frame.js").Screen} */
@@ -290,7 +291,7 @@ function drawLimits(data) {
 function describeGraders({ words, filters, sources }) {
   const graders = filters.find(({ column }) => column === "source")?.values.map(({ label }) => label) ?? [];
   if (graders.length === 0) return [say(words, "dataset.no_graders")];
-  const isProvisional = sources.some(({ graded_by }) => graded_by === "provisional");
+  const isProvisional = sources.some(({ graded_by }) => graded_by === PROVISIONAL);
   return [
     say(words, "dataset.graders", { graders: graders.join("; ") }),
     ...(isProvisional ? [say(words, "dataset.provisional")] : []),

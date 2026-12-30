@@ -57,10 +57,9 @@ WORDS = {
     " after a failure: a model asked more often would else have more faults.",
     "same": "A line over the rounds uses only the questions that each of its rounds asked in the same words, with"
     " the same expected answer, unless you choose all the questions.",
-    "compare": "Two rounds, or two models, are compared question by question, with the exact McNemar test.",
     "range": "The range of a share is its Wilson interval at 95%.",
     "few": "With fewer than {few} questions, a share is written as two numbers and not as a percentage. With fewer than"
-    " {fewest}, a chart has no point; the point of a shop needs {few}.",
+    " {fewest}, a chart has no point; along the shops, a point needs {few}.",
     "limits": "What the figures do not say",
     "graders": "Who graded: {graders}.",
     "no_graders": "Nobody graded these answers.",
