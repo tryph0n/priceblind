@@ -1,6 +1,6 @@
 /* The sentences on the questions that a figure counts, and the words of the link to the other set. */
 
-import { say } from "./words.js";
+import { joinWords, say } from "./words.js";
 
 /** @typedef {Parameters<typeof say>[0]} Words */
 
@@ -84,13 +84,8 @@ function countEach(words, totals) {
   if (most.length === totals.length) return say(words, "basis.each_line", most[0]);
   const others = most.length > 1 ? most : [];
   const alone = totals.filter((one) => !others.includes(one));
-  return join([
+  return joinWords([
     ...alone.map((one) => say(words, "basis.each", one)),
     ...others.slice(0, 1).map((one) => say(words, "basis.each_other", one)),
   ]);
-}
-
-/** @param {string[]} names */
-function join(names) {
-  return new Intl.ListFormat("en-GB").format(names);
 }

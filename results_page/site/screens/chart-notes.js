@@ -2,7 +2,7 @@
 
 import { findLabel, findWay } from "../calc/view.js";
 import { el } from "../parts/dom.js";
-import { say } from "../parts/words.js";
+import { joinWords, say } from "../parts/words.js";
 import { write } from "../state/address.js";
 import { change } from "../state/change.js";
 import { namePlace } from "./chart-figures.js";
@@ -84,13 +84,13 @@ function listGapsOf(data, { along, split_by }, gaps, lines, places) {
       const values = { places: namePlaces(data, along, places, at), why: nameReason(data, why) };
       return say(data.words, "explore.hole", values);
     });
-    const text = joinNames(holes);
+    const text = joinWords(holes);
     if (text) said.set(text, [...(said.get(text) ?? []), findLabel(data, split_by, line)]);
   }
   return [...said].map(([holes, names]) =>
     lines.length === 1
       ? say(data.words, "explore.gap", { holes })
-      : say(data.words, "explore.gap_of", { holes, names: joinNames(names) }),
+      : say(data.words, "explore.gap_of", { holes, names: joinWords(names) }),
   );
 }
 
@@ -112,10 +112,5 @@ function namePlaces(data, along, all, some) {
     if (part.length < 3) return part;
     return [say(data.words, "explore.from_to", { first: part[0], last: part[part.length - 1] })];
   });
-  return say(data.words, "explore.rounds", { rounds: joinNames(parts) });
-}
-
-/** @param {string[]} names */
-function joinNames(names) {
-  return new Intl.ListFormat("en-GB").format(names);
+  return say(data.words, "explore.rounds", { rounds: joinWords(parts) });
 }
