@@ -1,7 +1,7 @@
 /* Reads data.json for the page: the data, or the reason why there are none. It never touches the page. */
 
 /** The number of the form of data.json that this page reads: `FORMAT` of results_page/fields.py. */
-export const FORMAT = 6;
+export const FORMAT = 7;
 
 /**
  * What an answer became, as `final_result` of the table answers says. Null on an answer: it has a grade that holds it,
@@ -16,8 +16,8 @@ export const FORMAT = 6;
  */
 
 /**
- * One grade of an answer. `right` is an old field, for the present figures only.
- * @typedef {{ source: number, answered: number, harm: string[] | null, right: boolean | null, graded_by: string, result: Result, fault_group: FaultGroup }} Grade
+ * One grade of an answer.
+ * @typedef {{ source: number, answered: number, harm: string[] | null, graded_by: string, result: Result, fault_group: FaultGroup }} Grade
  */
 
 /**

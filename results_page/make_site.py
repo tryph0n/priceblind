@@ -12,11 +12,12 @@ import os
 import re
 import shutil
 import signal
+import sys
 import tempfile
 from pathlib import Path
 
 from benchmarks.stop import Stop
-from results_page import charts, check_site, viewer
+from results_page import charts, check_site, viewer, weights
 from results_page.data import make_data, read_data, write_json
 from results_page.invented.story import tell_story
 from results_page.rounds import PERSONS
@@ -123,7 +124,7 @@ def build(tables_folder, logs, commit, out):
     """Write the site that can be published in `out`, or stop and write nothing. It sends nothing.
 
     The site is made beside `out`, checked, and moved in one step: a refusal leaves no folder, and no
-    parent folder that it made.
+    parent folder that it made. A data file that makes the page slow to open gives a warning, and no refusal.
     """
     if out.exists():
         raise Stop(f"{out} is there already. Remove it, or give another folder")
@@ -142,3 +143,5 @@ def build(tables_folder, logs, commit, out):
                 folder.rmdir()
         raise
     print(f"{len(data['rounds'])} rounds, {len(data['runs'])} runs: {out}")
+    if too_heavy := weights.weigh_data(out / check_site.DATA):
+        print(f"Warning: {too_heavy}", file=sys.stderr)

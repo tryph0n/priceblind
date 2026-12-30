@@ -197,16 +197,18 @@ export function listOf(data, column) {
 }
 
 /**
- * The lines that the filters on the answers keep: those that a list shows.
+ * The lines that the filters on the answers keep: those that a list shows. With "question", the filters on the
+ * questions.
  * @template {Pick<QuestionLine, "fault_group" | "result" | "removed_reasons">} T
  * @param {Data} data
  * @param {T[]} lines
  * @param {View["filters"]} filters
+ * @param {"answer" | "question"} [reads]
  * @returns {T[]}
  */
-export function pickLines(data, lines, filters) {
-  const ofAnswers = listChosen(data, filters, "answer");
-  return lines.filter((line) => ofAnswers.every(({ key, column }) => isKept(filters[key], readLine(line, column))));
+export function pickLines(data, lines, filters, reads = "answer") {
+  const chosen = listChosen(data, filters, reads);
+  return lines.filter((line) => chosen.every(({ key, column }) => isKept(filters[key], readLine(line, column))));
 }
 
 /**

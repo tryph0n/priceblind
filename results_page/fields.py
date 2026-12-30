@@ -9,7 +9,7 @@ from results_page import rounds
 
 # The number of the form of data.json. A test fails when the names or the types of FIELDS change and this number does
 # not. Change it with them: a page that reads another form says so.
-FORMAT = 6
+FORMAT = 7
 # Of a run, what the page shows as the tables give it. A value in JSON stays a text: a query can then look for it.
 OF_A_RUN = (
     *("run_id", "series", "started_at", "log_file", "model_id", "model_asked", "model_options", "timeout"),
@@ -234,11 +234,6 @@ FIELDS = {
             "Each sentence that the program took away, with its reason: [sentence, reason]. An empty list: none",
         ),
         **of_table("answers", ("removed_reasons",)),
-        "is_shortened": describe_field(
-            "BOOLEAN",
-            "Whether the program chose to take a sentence away: false when its safety check failed, because it then"
-            " took all of them without a look. An old field, for the present figures only",
-        ),
         "result": RESULT | {"empty": "it has a grade, which holds its result, or it came and has none"},
         "fault_group": FAULT_GROUP | {"empty": "it has a grade, which holds its group, or it came and has none"},
         "grades": describe_field(
@@ -249,11 +244,6 @@ FIELDS = {
         "source": describe_field("BIGINT", "The index of its source in `sources`"),
         "answered": describe_field("BIGINT", "2 full, 1 half, 0 none or wrong"),
         "harm": describe_field("VARCHAR[]", "The exact faults, to show", "the grader did not name them"),
-        "right": describe_field(
-            "BOOLEAN",
-            "Whether `result` is right. An old field, for the present figures only",
-            "full, not cut, and the grader did not name the faults",
-        ),
         "graded_by": describe_field("VARCHAR", "persons, graders or provisional"),
         "result": RESULT,
         "fault_group": FAULT_GROUP,

@@ -87,10 +87,11 @@ export function checkView(data, { measure, along, split_by, filters, round = nul
 }
 
 /**
+ * Stops at a filter or a value that the data do not have, and at two sources of grades.
  * @param {Data} data
  * @param {View["filters"]} filters
  */
-function checkFilters(data, filters) {
+export function checkFilters(data, filters) {
   for (const [key, values] of Object.entries(filters)) {
     const filter = findFilter(data, key);
     for (const value of values) findEntry(filter.values, value, `value of the filter ${key}`);

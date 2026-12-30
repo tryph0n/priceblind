@@ -32,8 +32,8 @@ def test_a_node_that_does_not_answer_gives_the_sentence_that_says_what_to_instal
 @pytest.mark.parametrize(
     ("says", "is_refused"),
     [
-        pytest.param("v17.9.9", True, id="just before the oldest"),
-        pytest.param("v18.0.0", False, id="the oldest"),
+        pytest.param("v21.9.9", True, id="just before the oldest"),
+        pytest.param("v22.0.0", False, id="the oldest"),
         pytest.param("v26.0.1", False, id="a newer major"),
     ],
 )

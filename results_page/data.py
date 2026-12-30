@@ -8,7 +8,6 @@ comes from example.py, and what each answer became is copied from the tables.
 import json
 from collections import Counter
 
-from benchmarks.recorder import is_unchecked
 from benchmarks.stop import Stop
 from results_page import example, measures, rounds, tables, words
 from results_page.fields import FIELDS, FORMAT, OF_A_RUN, OF_AN_ANSWER
@@ -153,7 +152,6 @@ def pick_language(run, answer, found):
 def describe(answer, final, sources):
     """An answer as the page needs it. final: from `find_final_sources` of rounds.py, for the round of this answer.
 
-    is_shortened leaves out a failed safety check, as `count_rules` of benchmarks/figures.py does.
     The result and the fault group are on the grade when there is one, so that a dangerous first message of a
     conversation that stopped counts.
     """
@@ -165,9 +163,11 @@ def describe(answer, final, sources):
     if answer["provisional_answered"] is not None:
         source = sources.find((rounds.PROVISIONAL, None, answer["provisional_reader"]))
         grades.append(read_grade(answer, "provisional", source) | {"graded_by": rounds.PROVISIONAL})
-    messages = json.loads(answer["messages"])
     removed_sentences = [
-        [one["sentence"], one["removed"]] for message in messages for one in message["sentences"] if one["removed"]
+        [one["sentence"], one["removed"]]
+        for message in json.loads(answer["messages"])
+        for one in message["sentences"]
+        if one["removed"]
     ]
     ungraded = {} if grades else {"result": answer["final_result"], "fault_group": answer["final_fault_group"]}
     return (
@@ -177,19 +177,16 @@ def describe(answer, final, sources):
         | {
             "removed_sentences": removed_sentences,
             "removed_reasons": answer["removed_reasons"],
-            "is_shortened": bool(removed_sentences) and not is_unchecked({"messages": messages}),
             "grades": grades,
         }
     )
 
 
 def read_grade(answer, kind, source):
-    result = answer[f"{kind}_result"]
     return {
         "source": source,
         "answered": answer[f"{kind}_answered"],
         "harm": answer[f"{kind}_harm"],
-        "right": None if result is None else result == "right",
-        "result": result,
+        "result": answer[f"{kind}_result"],
         "fault_group": answer[f"{kind}_fault_group"],
     }
