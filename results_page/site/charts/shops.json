@@ -14,6 +14,37 @@
   "layer": [
     {
       "data": {
+        "name": "chosen"
+      },
+      "encoding": {
+        "x": {
+          "field": "x_px",
+          "scale": null,
+          "title": null,
+          "type": "quantitative"
+        },
+        "x2": {
+          "value": "width"
+        },
+        "y": {
+          "field": "y_px",
+          "scale": null,
+          "title": null,
+          "type": "quantitative"
+        },
+        "y2": {
+          "field": "end_px"
+        }
+      },
+      "mark": {
+        "color": {
+          "expr": "band"
+        },
+        "type": "rect"
+      }
+    },
+    {
+      "data": {
         "name": "rows"
       },
       "encoding": {
@@ -231,6 +262,9 @@
     },
     {
       "name": "step_texts"
+    },
+    {
+      "name": "band"
     },
     {
       "name": "size",

@@ -130,13 +130,15 @@ def describe_shops():
     # The height of a point in the row of a shop. It must follow `size`: with a larger text, the figures at the end of
     # the row cover each other.
     lane = 22
+    band = alt.Chart(alt.NamedData("chosen")).mark_rect(color=alt.expr("band"))
     return alt.layer(
+        band.encode(x=X_PX, x2=alt.value("width"), y=Y_PX, y2="end_px:Q"),
         alt.Chart(alt.NamedData("rows")).mark_rule(color=GRID).encode(x=X_PX, x2=alt.value("width"), y=Y_PX),
         points.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title=None), x2="high:Q", y=Y_PX, stroke=COLOUR),
         points.mark_point(**POINT).encode(x=x, y=Y_PX, **LOOK),
         write_texts("names", X_PX, "left"),
         write_texts("figures", X_PX, "left", weight=STRONG),
-    ).add_params(*name_params(lane=lane))
+    ).add_params(*name_params("band", lane=lane))
 
 
 FORMS = {"lines": describe_lines, "shops": describe_shops}

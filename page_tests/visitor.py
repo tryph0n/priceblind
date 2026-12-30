@@ -148,7 +148,7 @@ class ChartsVisitor(Visitor):
             self.page.locator(f"select[name={name}]").select_option(str(answer))
         self.answers |= answers
         shown = "Invented shares of {models} models "
-        for label in (shown + "over {rounds} rounds, chosen: {chosen}", shown + "in {shops} shops"):
+        for label in (shown + "over {rounds} rounds, chosen: {chosen}", shown + "in {shops} shops, chosen: {chosen}"):
             chart = self.page.get_by_role("img", name=label.format(**self.answers), exact=True)
             expect(chart).to_be_visible()
 

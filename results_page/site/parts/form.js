@@ -40,6 +40,14 @@ export function showPoint(look, hollow = false) {
   return { colour, shape, fill: hollow ? "var(--page)" : colour, edge: hollow ? colour : "var(--page)" };
 }
 
+/**
+ * What is behind the point that the page describes: yellow only when the visitor chose it.
+ * @param {{ byReader: boolean }} [chosen]
+ */
+export function showBand(chosen) {
+  return chosen?.byReader ? "var(--chosen-band)" : "var(--shown-band)";
+}
+
 /** @param {Axis} axis */
 export function showAxis({ limits, steps }) {
   return {

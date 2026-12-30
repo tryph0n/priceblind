@@ -67,6 +67,22 @@ def test_a_shop_with_too_few_questions_has_its_words_in_the_weight_of_a_name_and
     assert weights["12 questions"] == weights["invented tea shop"] != weights["90%"]
 
 
+@pytest.mark.parametrize(
+    ("chosen", "look", "colour"),
+    [
+        pytest.param("shown", HOLLOW, "var(--shown-band)", id="by the page"),
+        pytest.param("first", BLUE, "var(--chosen-band)", id="by the visitor"),
+    ],
+)
+def test_the_band_behind_a_shop_is_that_of_the_point_that_the_page_describes(charts, chosen, look, colour):
+    charts.open_charts(chosen=chosen)
+    band = charts.find_chart("shops").locator(".mark-rect path")
+    box = band.bounding_box()
+    behind = [one["look"] for one in charts.read_points("shops") if box["y"] < one["y"] < box["y"] + box["height"]]
+
+    assert (behind, band.get_attribute("fill")) == ([look], colour)
+
+
 @pytest.mark.parametrize("chosen", ["none", "shown", "first"])
 def test_the_rounds_and_the_lines_keep_the_order_that_the_page_gives(charts, chosen):
     charts.open_charts(chosen=chosen)
