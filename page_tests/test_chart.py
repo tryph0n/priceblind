@@ -187,6 +187,20 @@ def test_a_file_that_does_not_load_gives_a_sentence_in_place_of_the_chart(page, 
     expect(visitor.find_chart("lines").get_by_role("alert")).to_contain_text("could not be drawn")
 
 
+def test_a_chart_says_that_it_loads_until_it_is_drawn(page, site):
+    held = []
+    page.route("**/lines.json", held.append)
+    visitor = ChartsVisitor(page, site)
+    lines = visitor.find_chart("lines")
+
+    visitor.open("invented/charts.html")
+    expect(lines.get_by_text("Loading the chart")).to_be_visible()
+    held[0].continue_()
+
+    expect(lines.get_by_role("img", name="Invented shares")).to_be_visible()
+    expect(lines.get_by_text("Loading the chart")).to_have_count(0)
+
+
 def test_a_chart_that_fails_while_it_is_drawn_gives_a_sentence_that_stays(page, site):
     without_days = forms.write_form("lines").replace('"days"', '"other"')
     page.route("**/lines.json", lambda route: route.fulfill(body=without_days, content_type="application/json"))

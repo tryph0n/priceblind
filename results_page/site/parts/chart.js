@@ -17,6 +17,7 @@ import { layShops } from "./shops.js";
 /** @typedef {{ view: View, sizes: Sizes, measure: import("./names.js").Measure }} Opened */
 
 export const NOT_DRAWN = "The chart could not be drawn. Reload the page to try again.";
+const LOADING = "Loading the chart";
 const COLOURS = { text: "var(--text)", quiet: "var(--quiet)", grid: "var(--grid)", page: "var(--page)" };
 const findFile = (/** @type {string} */ path) => new URL(`../${path}`, import.meta.url).href;
 
@@ -32,15 +33,17 @@ export function prepareLibrary() {
 }
 
 /**
- * Draw these figures in a place, and again each time that its width changes. A chart that cannot be drawn gives a
- * sentence in its place. This sentence stays until the page is loaded again, whatever the next figures are.
- * @param {HTMLElement} place an element whose width the page decides
+ * Draw these figures in a place, and again each time that its width changes. A sentence is there until the first drawing.
+ * A chart that cannot be drawn gives another one in its place. That one stays until the page is loaded again, whatever
+ * the next figures are.
+ * @param {HTMLElement} place an element whose width the page decides. The page can take it away and put it back
  * @param {Figures} figures
  * @returns {(figures: Figures) => void} draws other figures in the same form
  */
 export function drawChart(place, figures) {
   const box = el("div", { class: "chart" });
-  place.replaceChildren(box);
+  const loading = el("p", { class: "loading" }, LOADING);
+  place.replaceChildren(loading, box);
   let present = figures;
   let width = 0;
   /** @type {Opened | undefined} */
@@ -50,44 +53,51 @@ export function drawChart(place, figures) {
     opened = undefined;
     place.replaceChildren(el("p", { role: "alert" }, NOT_DRAWN));
   };
-  const draw = () => {
-    if (opened && width > 0) showFigures(opened, box, present, width).catch(giveUp);
+  const draw = async () => {
+    width = box.clientWidth;
+    if (!opened || width === 0) return;
+    const drawn = present;
+    try {
+      await showFigures(opened, drawn, width);
+    } catch (problem) {
+      return giveUp(problem);
+    }
+    if (drawn !== present) return; // the label of an older choice never comes over that of the newer one
+    // The label comes once these figures are drawn, so a chart that is found by its label shows them.
+    box.setAttribute("aria-label", drawn.label);
+    loading.remove();
   };
   const followWidth = () => {
-    if (box.clientWidth === width) return;
-    width = box.clientWidth;
-    draw();
+    if (box.clientWidth !== width) draw();
   };
   // A drawing changes the height of the box. Done in the notice itself, it is an error of the page in WebKit.
   const watch = new ResizeObserver(() => requestAnimationFrame(followWidth));
   openForm(figures.form, box)
     .then((made) => {
       opened = made;
-      followWidth();
+      draw();
       watch.observe(box);
     })
     .catch(giveUp);
   return (changed) => {
     present = changed;
-    draw();
+    // After the page has put its elements in place, and before the browser shows them: the old lines are never seen.
+    queueMicrotask(draw);
   };
 }
 
 /**
- * The label comes once these figures are drawn, so a chart that is found by its label shows them.
  * @param {Opened} opened
- * @param {HTMLElement} box
  * @param {Figures} figures
  * @param {number} width
  */
-async function showFigures({ view, sizes, measure }, box, figures, width) {
+async function showFigures({ view, sizes, measure }, figures, width) {
   const layout =
     figures.form === "lines" ? layLines(figures, width, sizes, measure) : layShops(figures, width, sizes, measure);
   view.width(layout.width).height(layout.height).padding(layout.padding);
   for (const [name, value] of Object.entries({ ...COLOURS, ...layout.signals })) view.signal(name, value);
   for (const [name, rows] of Object.entries(layout.data)) view.data(name, rows);
   await view.runAsync();
-  box.setAttribute("aria-label", figures.label);
 }
 
 /**
