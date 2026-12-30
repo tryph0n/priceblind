@@ -1,0 +1,98 @@
+"""Puts the runs of the tables together in rounds, and says who graded each run.
+
+Neither depends on what a reader filters, so the build does it once and the page only reads the result.
+"""
+
+import json
+
+from benchmarks.basis import SAME_MODEL
+from benchmarks.final import GRADERS, PERSONS
+from benchmarks.stop import Stop
+
+# Two runs of one model in one shop are the same test when these are the same, and the model that answered.
+SAME_TEST = (*SAME_MODEL, "shop_sha256", "questions_sha256")
+IN_JSON = {"model_options", "serving"}
+# Who gave the grades of a run. BOTH is the whole test of benchmarks/final.py: the AI graders read each answer, and
+# persons those that are flagged or drawn. It is one total, because the answers that persons read are not like the rest.
+BOTH, PROVISIONAL = "both", "provisional"
+
+
+def make_rounds(runs):
+    """Give each run its place: [[run, ...], ...], the oldest round first. runs: each with `served`, see `list_served`.
+
+    A round is the runs of one program, for all their shops and models. The program is the hash of its code and not its
+    commit: a change of the documents makes a commit and no other program. A series that asks a model in a shop in
+    another way than the round did begins a new round, with all its runs: the round that it leaves is over.
+    """
+    runs, rounds, last = sorted(runs, key=by_start), [], {}
+    series = {}
+    for run in runs:
+        series.setdefault((run["program_sha256"], run["series"]), []).append(run)
+    for (program, _), some in series.items():
+        place = last.get(program)
+        if place is None or any(is_another_test(run, place) for run in some):
+            rounds.append(place := [])
+        for run in some:
+            if is_another_test(run, place):
+                rounds.append(place := [])
+            place.append(run)
+        last[program] = place
+    return sorted((sorted(place, key=by_start) for place in rounds), key=lambda place: by_start(place[0]))
+
+
+def by_start(run):
+    return run["started_at"], run["run_id"]
+
+
+def is_another_test(run, place):
+    """Does this round hold the same model in the same shop, asked in another way?"""
+    same = [one for one in place if (one["model_id"], one["shop_id"]) == (run["model_id"], run["shop_id"])]
+    return any(describe_test(one) != describe_test(run) or is_served_by_another(one, run) for one in same)
+
+
+def describe_test(run):
+    return [json.loads(run[name]) if name in IN_JSON and run[name] else run[name] for name in SAME_TEST]
+
+
+def is_served_by_another(one, other):
+    """A provider that names no model says nothing, so it is no change."""
+    return bool(one["served"] and other["served"] and one["served"] != other["served"])
+
+
+def list_served(answers):
+    """The models that the provider named in its replies, for one run."""
+    return sorted({answer["model_served"] for answer in answers if answer["model_served"]})
+
+
+def why_left_out(run):
+    """Why no figure counts this run, as in benchmarks/README.md, or None."""
+    if run["withdrawn_on"]:
+        return f"It was withdrawn on {write_date(run['withdrawn_on'])}: {run['withdrawn_reason']}"
+    if not run["finished"]:
+        return "It stopped before its last question"
+    if run["mark"]:
+        return f"Its program cannot be found again: {run['mark']}"
+    return None
+
+
+def write_date(day):
+    return f"{day.day} {day:%B %Y}"
+
+
+def find_final_source(run, answers):
+    """Who gave the grades that count in this run, and under which rule: (who, hash of the rule), or None.
+
+    The whole run decides, before any filter. Only final.py gives a grade of the AI graders that counts, so a run with
+    grades of both was graded in its way. The tables do not say which answers were flagged and which were drawn.
+    """
+    graded = [answer for answer in answers if answer["final_answered"] is not None]
+    if not graded:
+        return None
+    by = {answer["final_by"] for answer in graded}
+    rules = {answer["final_rule_sha256"] for answer in graded}
+    if len(rules) > 1 or not by <= {PERSONS, GRADERS}:
+        raise Stop(
+            f"The run {run['run_id']} has grades under {len(rules)} rules, by {', '.join(sorted(map(str, by)))}. Nobody"
+            " can add them: make the tables again with python -m benchmarks.history"
+        )
+    return BOTH if len(by) > 1 else by.pop(), rules.pop()
