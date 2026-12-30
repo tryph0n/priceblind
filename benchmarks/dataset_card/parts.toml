@@ -1,0 +1,25 @@
+# The fixed texts of the page of the dataset that are there only with what they describe. card.md is the page, and
+# benchmarks/card.py puts these texts in it. No model, day, count or shop here:
+# a later round would make it false.
+
+# The columns of `answers` that the page shows first, with the first sentence of their text in schema.toml.
+first_columns = [
+    "question", "screen", "messages", "removed_reasons", "final_result", "provisional_result", "cost_usd",
+    "wait_seconds", "attempt",
+]
+
+# What one row is. Each table of history.py needs its text.
+[tables]
+answers = "A question of a run. A question that failed and was asked again has one more row."
+runs = "A test: one model, one shop, one list of questions. `run_id` leads to its answers."
+grades = "What one person said of one screen. `screen_sha256` and `question_key` together lead to the answers."
+
+# Each folder, as a pattern: the page shows a line only when the dataset holds a folder of this form.
+[folders]
+"runs" = "One log for each run, in the format of [Inspect AI](https://inspect.aisi.org.uk/), with each call to the model and its reply."
+"runs/withdrawn" = "Why a run is wrong, one file for each withdrawn run."
+"runs/ways" = "The answers of two other ways to give the prices to the model. No customer would see them, and no table has them or their grades."
+"runs/ways/*/withdrawn" = "The same as `runs/withdrawn/`, for the runs of another way."
+"grades" = "The grades of the persons, one on each line."
+"provisional" = "The provisional grades, one on each line."
+"graders" = "Each reply of the AI graders, as it came, with the grade read from it. No table has them. A line with a name in `planted` is about an answer that was written to test the graders: no tested model gave it. `rounds.json` says what this test was, the kind of each planted fault, and if the graders passed. `drawn.json` names the screens that were drawn for a person among those where the graders saw nothing wrong, and `second-look.json` those that the person saw again beside the words of the graders."
