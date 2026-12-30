@@ -127,7 +127,7 @@ def test_up_to_12_rounds_have_their_words_and_more_rounds_have_marks_with_their_
 
 
 def test_the_rounds_keep_their_names_and_days_when_the_words_of_their_changes_do_not_fit(charts):
-    charts.resize(768)
+    charts.resize(860)  # far from the widths where the names begin to fit, and the words: they differ in each browser
     charts.open_charts(models=1, rounds=8)
     charts.wait_until_it_fits("lines")
     texts = charts.read_texts("lines")
