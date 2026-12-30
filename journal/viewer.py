@@ -1,5 +1,6 @@
 """Makes the viewer of Inspect AI over the logs that the page shows. The page opens one answer in it, in a new tab."""
 
+import io
 import json
 import re
 import tempfile
@@ -34,23 +35,34 @@ def make_viewer(folder, names, out):
             path = (folder / name).resolve()
             if not path.is_relative_to(folder.resolve()) or not path.is_file():
                 raise Stop(f"{name} is in the tables and not in {folder}")
-            write_text(path, Path(place, name).with_suffix(".json"), name)
-        bundle_log_dir(place, str(out))
-        first = out / "index.html"
-        # Inspect writes in it where the logs were on this machine.
-        text = first.read_text(encoding="utf-8").replace(json.dumps(place), '"logs"')
+            content = convert(path.read_bytes(), "eval", "json")
+            if len(content) > LARGEST:
+                raise Stop(
+                    f"{name} has more than {LARGEST // 1_000_000} MB as text. Hugging Face would keep it on another"
+                    " host, where the viewer cannot read it"
+                )
+            copy = Path(place, name).with_suffix(".json")
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            copy.write_bytes(content)
+        bundle(Path(place), out)
+
+
+def convert(content, old, new):
+    """The bytes of a log in another form of Inspect AI: `eval` is an archive, and `json` a text."""
+    with tempfile.TemporaryDirectory(prefix="journal-") as folder:
+        path = Path(folder, f"log.{new}")
+        write_eval_log(read_eval_log(io.BytesIO(content), format=old), str(path), format=new)
+        return path.read_bytes()
+
+
+def bundle(folder, out):
+    """Write in `out` the viewer of all the logs of this folder. The same logs give the same files, byte for byte."""
+    bundle_log_dir(str(folder), str(out))
+    first = out / "index.html"
+    # Inspect writes in it where the logs were on this machine.
+    text = first.read_text(encoding="utf-8").replace(json.dumps(str(folder)), '"logs"')
     check_policy(text)
     first.write_text(text, encoding="utf-8")
-
-
-def write_text(path, copy, name):
-    copy.parent.mkdir(parents=True, exist_ok=True)
-    write_eval_log(read_eval_log(str(path)), str(copy), format="json")
-    if copy.stat().st_size > LARGEST:
-        raise Stop(
-            f"{name} has more than {LARGEST // 1_000_000} MB as text. Hugging Face would keep it on another host, where"
-            " the viewer cannot read it"
-        )
 
 
 def check_policy(text):
