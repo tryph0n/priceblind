@@ -54,7 +54,7 @@ WORDS = {
     "left_out_amount": "{number} more without a value.",
     "asked_on": "Asked on {day}.",
     "since": "Changed since {place}: {changes}.",
-    "since_nothing": "Nothing changed since {place}.",
+    "since_nothing": "Nothing changed on our side since {place}.",
     "changed_1": "1 question changed",
     "changed_n": "{number} questions changed",
     "added_n": "{number} new",
