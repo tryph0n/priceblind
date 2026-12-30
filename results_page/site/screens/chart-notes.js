@@ -1,6 +1,7 @@
 /* What a chart does not show by itself, in sentences: why it has no line, a line has a hole or breaks, an axis is short. */
 
-import { findLabel, findMeasure } from "../calc/view.js";
+import { findFewest } from "../calc/points.js";
+import { findLabel, findMeasure, ROUND } from "../calc/view.js";
 import { el } from "../parts/dom.js";
 import { joinWords, say } from "../parts/words.js";
 import { leadToFilter } from "./filters.js";
@@ -31,7 +32,7 @@ export function explainNoChart(data, { split_by }, { chart, lines }) {
 }
 
 /**
- * The sentences under a chart along the rounds.
+ * The sentences under a chart along the rounds or the shops.
  * @param {Data} data
  * @param {State} state
  * @param {ChartView} chartView
@@ -41,7 +42,7 @@ export function listNotes(data, state, { chart, gaps, lines, places }, top) {
   const { words } = data;
   const breaks = chart.lines.some(({ points }) => points.some((point) => point.breaks));
   return [
-    ...(data.rounds.length === 1 ? [say(words, "explore.first_round")] : []),
+    ...(state.along === ROUND && data.rounds.length === 1 ? [say(words, "explore.first_round")] : []),
     ...(top === null ? [] : [say(words, "explore.cut_axis", { top })]),
     ...(breaks ? [say(words, "explore.breaks")] : []),
     ...listGapsOf(data, state, gaps, lines, places),
@@ -51,44 +52,49 @@ export function listNotes(data, state, { chart, gaps, lines, places }, top) {
 /**
  * The words of a reason, as they come in brackets.
  * @param {Data} data
- * @param {Pick<State, "measure">} state
+ * @param {Pick<State, "measure" | "along">} state
  * @param {Reason} why
  */
-export function nameReason(data, { measure }, why) {
+export function nameReason(data, { measure, along }, why) {
   const isFewGraded = why === "few" && findMeasure(data, measure).needs_grade;
-  return say(data.words, `explore.why_${isFewGraded ? "few_graded" : why.replaceAll(" ", "_")}`, data.limits);
+  return say(data.words, `explore.why_${isFewGraded ? "few_graded" : why.replaceAll(" ", "_")}`, {
+    fewest: findFewest(data.limits, along),
+  });
 }
 
 /**
  * A sentence for each line that has no point somewhere, or for the lines that have the same holes for the same reasons.
+ * When these are all the lines, it does not name them.
  * @param {Data} data
  * @param {State} state
  * @param {ChartView["gaps"]} gaps
  * @param {string[]} lines
  * @param {string[]} places
  */
-function listGapsOf(data, { along, split_by, measure }, gaps, lines, places) {
+function listGapsOf(data, state, gaps, lines, places) {
+  const { along, split_by } = state;
   /** @type {Map<string, string[]>} */
   const said = new Map();
   for (const line of lines) {
     const missing = gaps.filter((gap) => gap.line === line);
     const holes = [...new Set(missing.map(({ why }) => why))].map((why) => {
       const at = missing.filter((gap) => gap.why === why).map((gap) => gap.at);
-      const values = { places: namePlaces(data, along, places, at), why: nameReason(data, { measure }, why) };
+      const values = { places: namePlaces(data, along, places, at), why: nameReason(data, state, why) };
       return say(data.words, "explore.hole", values);
     });
     const text = joinWords(holes);
     if (text) said.set(text, [...(said.get(text) ?? []), findLabel(data, split_by, line)]);
   }
   return [...said].map(([holes, names]) =>
-    lines.length === 1
+    names.length === lines.length
       ? say(data.words, "explore.gap", { holes })
       : say(data.words, "explore.gap_of", { holes, names: joinWords(names) }),
   );
 }
 
 /**
- * "round 3", or "rounds 1 to 5 and 8": three rounds that follow each other are written with the first and the last.
+ * "round 3", or "rounds 1 to 5 and 8": three rounds that follow each other are written with the first and the last. The
+ * shops have no order to follow, so each has its name.
  * @param {Data} data
  * @param {string} along
  * @param {string[]} all the places of the chart
@@ -97,6 +103,7 @@ function listGapsOf(data, { along, split_by, measure }, gaps, lines, places) {
 function namePlaces(data, along, all, some) {
   if (some.length === 1) return namePlace(data, along, some[0]);
   const names = some.map((at) => findLabel(data, along, at));
+  if (along !== ROUND) return joinWords(names);
   const starts = some.flatMap((at, index) =>
     index > 0 && all.indexOf(at) === all.indexOf(some[index - 1]) + 1 ? [] : [index],
   );

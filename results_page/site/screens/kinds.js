@@ -71,7 +71,7 @@ export function introduceKinds(data, { view, chart }, hasSquares) {
   const measure = findMeasure(data, view.measure);
   const squares = measure.column === RESULT ? "explore.squares" : "explore.squares_of_result";
   return [
-    say(words, "explore.kinds_round", { round: findLabel(data, ROUND, chart.round ?? "") }),
+    say(words, "explore.one_round_of", { round: findLabel(data, ROUND, chart.round ?? "") }),
     ...(hasSquares ? [say(words, squares)] : []),
     ...(isShare(measure) ? [say(words, "explore.weakest_first")] : []),
   ].join(" ");

@@ -179,7 +179,7 @@ def test_along_the_kinds_the_box_opens_on_the_weakest_line_of_the_first_kind(mea
 
 
 def test_along_the_kinds_the_box_opens_on_the_weakest_one_and_says_when_its_questions_are_too_few():
-    warning = "Too few questions to compare two models on this kind alone."
+    warning = "Too few questions of this kind to compare."
     price = ask(range(20), **FULL)
     need = ask_need(19, **WRONG)
     small = a_round(1, *price, *need[:5])
@@ -205,7 +205,7 @@ def test_the_page_says_each_round_without_a_point_and_the_lines_with_the_same_ho
         "and round 4 (not asked).",
     ]
     assert list_notes(*rounds, small[0], large[0], **chosen) == [
-        f"{SMALL} and {LARGE}: no point in rounds 1 and 3 to 5 (not graded).",
+        "No point in rounds 1 and 3 to 5 (not graded).",
     ]
 
 

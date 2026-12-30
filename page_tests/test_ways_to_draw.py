@@ -1,8 +1,10 @@
 """The tab Explore: the other ways to split the chart into lines and to spread it, by shop and by kind of question."""
 
+import re
+
 import pytest
 from playwright.sync_api import expect
-from visitor import Visitor
+from visitor import READ_TEXTS, Visitor, find_covered, find_outside
 
 from results_page.invented.rows import a_round, an_answer, final, make_file
 
@@ -125,3 +127,66 @@ def test_the_point_of_a_shop_opens_its_questions_and_back_gives_the_whole_view_a
     expect(box).to_contain_text("10 right of 20.")
     visitor.expect_total("68 questions")
     assert visitor.read_view() == chart
+
+
+def test_a_point_along_the_shops_opens_its_questions_and_back_gives_the_whole_view_again(open_page):
+    visitor = open_page(TICKED)
+    page = visitor.page
+    box = find_box(page)
+    ways = page.get_by_role("combobox", name="Over the rounds, by kind of question or by shop")
+    ways.focus()
+    page.keyboard.press("End")
+    drawn = page.get_by_role("img", name="Right answers by shop, one point for each model. ")
+    expect(drawn).to_be_visible()
+    box.get_by_role("combobox", name="Line").select_option(SMALL)
+    box.get_by_role("button", name=f"After {FLOWERS}").focus()
+    page.keyboard.press("Enter")
+    expect(box).to_contain_text("16 right of 24.")
+    page.evaluate("document.activeElement.blur()")
+    chart = visitor.read_view()
+
+    box.get_by_role("link", name="See these 24 answers").click()
+
+    visitor.expect_total("24 questions")
+    expect(visitor.find_option(TOOLS)).to_be_checked()
+    expect(visitor.find_option(FLOWERS)).not_to_be_checked()
+    visitor.go_back()
+    expect(drawn.and_(page.get_by_role("img", name=f"Shown: {SMALL}, {TOOLS}."))).to_be_visible()
+    assert visitor.read_view() == chart
+
+
+def test_a_screen_of_the_shops_that_does_not_load_gives_a_sentence_and_the_rest_stays(page, serve):
+    page.route("**/screens/shops.js", lambda route: route.abort())
+    visitor = Visitor(page, serve(SHOPS))
+
+    visitor.open(f"{TICKED}&along=shop")
+
+    expect(page.get_by_role("alert")).to_have_text("The chart could not be drawn. Reload the page to try again.")
+    expect(find_box(page)).to_contain_text("right of")
+
+
+@pytest.mark.webkit
+@pytest.mark.parametrize("width", [320, 375, 768, 1280])
+def test_the_chart_of_the_shops_fits_and_no_name_covers_another(open_page, width):
+    visitor = open_page(f"{TICKED}&along=shop")
+    visitor.resize(width)
+    chart = visitor.page.locator(".shops .plot")
+    expect(chart.locator("svg")).to_have_attribute("width", str(chart.evaluate("place => place.clientWidth")))
+    texts = chart.evaluate(READ_TEXTS)
+
+    assert find_covered(texts) == []
+    assert find_outside(texts, chart.bounding_box()) == []
+    assert visitor.sideways_scroll() <= 0
+
+
+def test_the_last_two_pairs_of_the_lists_give_a_chart_or_say_why_there_is_none(open_page):
+    visitor = open_page(f"{SMALL_TICKED}&along=kind&split_by=shop")
+    page = visitor.page
+    kinds = page.get_by_role("table", name="Right answers by kind of question, one column for each shop")
+    expect(kinds.get_by_role("columnheader")).to_have_count(5)
+    expect(kinds.get_by_role("columnheader", name=TOOLS)).to_be_visible()
+
+    visitor.open(f"{SMALL_TICKED}&along=shop&split_by=kind&filter.kind=price&filter.kind=need")
+
+    expect(page.get_by_text(re.compile("^No point in .*fewer than 20 graded questions"))).to_be_visible()
+    expect(page.get_by_role("img", name="Right answers")).to_have_count(0)

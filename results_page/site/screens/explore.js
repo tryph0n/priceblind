@@ -4,7 +4,7 @@
  */
 
 import { findMeasure, findWay, KIND, ROUND } from "../calc/view.js";
-import { drawChart } from "../parts/chart.js";
+import { keepChart, LOADING, NOT_DRAWN } from "../parts/chart.js";
 import { el } from "../parts/dom.js";
 import { drawPickList } from "../parts/pick-list.js";
 import { say } from "../parts/words.js";
@@ -22,17 +22,15 @@ import { nameEach } from "./view-name.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
-/** @typedef {import("../parts/chart.js").LinesFigures} LinesFigures */
 /** @typedef {import("../state/state.js").State} State */
 /** @typedef {import("../state/store.js").Show} Show */
 
 export { prepareLibrary as prepare } from "../parts/chart.js";
 export { sayQuestions } from "./basis.js";
 
-/** The place of the chart. It stays from one drawing to the next, so that the lines never leave the screen. */
-const place = el("div", { class: "lines" });
-/** @type {((figures: LinesFigures) => void) | undefined} */
-let redraw;
+const drawLines = keepChart("lines");
+/** The screen of the shops, which comes the first time that a visitor chooses it. @type {typeof import("./shops.js").drawShops | undefined} */
+let drawShops;
 
 /**
  * The ticked models: what is measured and what it stands on, the chart or its numbers, the box of one point, then every
@@ -62,7 +60,8 @@ export function draw(opened, state, show) {
   const drawView = () => {
     if (state.numbers) return [drawNumbers(data, state, chartView, changes, title)];
     if (state.along === KIND) return [drawKinds(data, state, chartView, title, show)];
-    return state.along === ROUND ? drawRounds(data, state, chartView, changes, title) : [];
+    if (state.along === ROUND) return drawRounds(data, state, chartView, changes, title);
+    return [openShops(data, state, chartView, title)];
   };
   return [
     heading,
@@ -83,11 +82,32 @@ export function draw(opened, state, show) {
  */
 function drawRounds(data, state, chartView, changes, title) {
   const drawn = makeFigures(data, state, chartView, changes, title);
-  if (drawn && redraw) redraw(drawn.figures);
-  else if (drawn) redraw = /** @type {typeof redraw} */ (drawChart(place, drawn.figures));
   const top = drawn?.isCut ? (drawn.figures.axis.steps.at(-1)?.text ?? null) : null;
   const notes = listNotes(data, state, chartView, top);
-  return [...(drawn ? [place] : []), ...notes.map((note) => el("p", { class: "aside" }, note))];
+  return [...(drawn ? [drawLines(drawn.figures)] : []), ...notes.map((note) => el("p", { class: "aside" }, note))];
+}
+
+/**
+ * The chart along the shops. A sentence holds its place while its screen is on the way, and a newer choice takes this
+ * sentence away, so a screen that comes late never covers what the visitor chose since.
+ * @param {Data} data
+ * @param {State} state
+ * @param {import("../state/chart.js").ChartView} chartView
+ * @param {string} title
+ */
+function openShops(data, state, chartView, title) {
+  if (drawShops) return drawShops(data, state, chartView, title);
+  const waiting = el("div", { class: "shops" }, el("p", { class: "loading" }, LOADING));
+  import("./shops.js")
+    .then((screen) => {
+      drawShops = screen.drawShops;
+      if (waiting.isConnected) waiting.replaceWith(drawShops(data, state, chartView, title));
+    })
+    .catch((problem) => {
+      console.error(problem);
+      waiting.replaceChildren(el("p", { role: "alert" }, NOT_DRAWN));
+    });
+  return waiting;
 }
 
 /**
@@ -118,10 +138,9 @@ function drawSwitch(data, state) {
  * @param {Show} show
  */
 function drawTitle(data, state, show) {
-  const ways = data.along.filter(({ filter }) => [ROUND, KIND, state.along].includes(filter));
-  const along = el("span", { class: "is-whole" }, drawWays(data, state, show, "along", ways), ",");
+  const along = el("span", { class: "is-whole" }, drawWays(data, state, show, "along"), ",");
   const each = say(data.words, `choices.each_${state.along}`);
-  const split = drawWays(data, state, show, "split_by", data.split_by);
+  const split = drawWays(data, state, show, "split_by");
   return el("h1", {}, drawMeasures(data, state, show), " ", along, ` ${each} `, split);
 }
 
@@ -144,10 +163,9 @@ function drawMeasures(data, state, show) {
  * @param {State} state
  * @param {Show} show
  * @param {"along" | "split_by"} key
- * @param {{ filter: string, label: string }[]} ways the values of the list
  */
-function drawWays(data, state, show, key, ways) {
-  const { words } = data;
+function drawWays(data, state, show, key) {
+  const { words, [key]: ways } = data;
   const taken = state[key === "along" ? "split_by" : "along"];
   const why = (/** @type {string} */ filter) => (filter === taken ? say(words, "explore.taken") : null);
   const options = ways.map(({ filter, label }) => ({ value: filter, name: label, why: why(filter) }));

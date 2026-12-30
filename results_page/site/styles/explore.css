@@ -50,13 +50,25 @@
   }
 
   /* The chart, or a table in its place. */
-  :is(.lines, .kinds, .numbers) {
+  :is(.lines, .shops, .kinds, .numbers) {
     max-width: 68rem;
     margin: 1.25rem 0 0.75rem;
   }
   /* Until the chart is there, its place is as high as a small one, so that the box under it does not jump far. */
-  .lines:has(> .loading) {
+  :is(.lines, .shops):has(.loading) {
     min-height: 20rem;
+  }
+  .plot {
+    margin-bottom: 0.75rem;
+  }
+  /* The marks of the lines, over the shops: the end of a row has only its figure. */
+  .of-lines {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 1.25rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
   }
   .aside {
     max-width: 80ch;

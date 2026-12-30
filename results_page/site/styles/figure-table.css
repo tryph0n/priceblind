@@ -1,6 +1,6 @@
-/* What the tables of figures of Explore share: their rules, the heads of their lines, and the look of the shown point. */
+/* What the figures of Explore share: the rules of the tables, the names of the lines, and the look of the shown point. */
 
-:is(.kinds, .measures, .numbers) {
+:is(.kinds, .measures, .numbers, .shops) {
   container-type: inline-size;
 
   table {
@@ -15,7 +15,7 @@
     border-bottom: 2px solid var(--text);
     font-weight: 600;
   }
-  th .mark {
+  :is(th, .of-lines) .mark {
     margin-right: 0.4rem;
     vertical-align: -0.1em;
   }

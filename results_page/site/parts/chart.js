@@ -17,7 +17,7 @@ import { el, loadInHead } from "./dom.js";
 /** @typedef {{ view: View, lay: Lay, sizes: Sizes, measure: import("./names.js").Measure }} Opened */
 
 export const NOT_DRAWN = "The chart could not be drawn. Reload the page to try again.";
-const LOADING = "Loading the chart";
+export const LOADING = "Loading the chart";
 const COLOURS = { text: "var(--text)", quiet: "var(--quiet)", grid: "var(--grid)", page: "var(--page)" };
 /** @type {Record<Figures["form"], () => Promise<Lay>>} */
 const LAYOUTS = {
@@ -30,11 +30,29 @@ const findFile = (/** @type {string} */ path) => new URL(`../${path}`, import.me
 let library;
 
 /**
- * Ask for the library and the layouts, for a chart that comes later. A failure says nothing here: the first chart asks
- * again, and gives the sentence.
+ * Ask for the library and the layout of the lines, for a chart that comes later. A failure says nothing here: the first
+ * chart asks again, and gives the sentence.
  */
 export function prepareLibrary() {
-  Promise.all([findLibrary(), ...Object.values(LAYOUTS).map((load) => load())]).catch(() => {});
+  Promise.all([findLibrary(), LAYOUTS.lines()]).catch(() => {});
+}
+
+/**
+ * A chart that stays from one drawing of the page to the next, so that its figures never leave the screen.
+ * @param {string} name the class of its place
+ * @returns {(figures: Figures) => HTMLElement} its place, with these figures, always in the same form
+ */
+export function keepChart(name) {
+  /** @type {{ place: HTMLElement, redraw: (figures: Figures) => void } | undefined} */
+  let kept;
+  return (figures) => {
+    if (kept) kept.redraw(figures);
+    else {
+      const place = el("div", { class: name });
+      kept = { place, redraw: drawChart(place, figures) };
+    }
+    return kept.place;
+  };
 }
 
 /**

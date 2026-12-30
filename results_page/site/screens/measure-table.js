@@ -144,7 +144,7 @@ export function introduceLast(data, measure, told) {
 function describe(data, measure, figure) {
   return figure.why === null
     ? (writeFigure(measure, data.limits, figure) ?? "")
-    : nameReason(data, { measure: measure.key }, figure.why);
+    : nameReason(data, { measure: measure.key, along: ROUND }, figure.why);
 }
 
 /**

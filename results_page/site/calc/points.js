@@ -87,7 +87,7 @@ function findReason({ split_by, filters }, count) {
 function makePoints({ data, answers }, { along, measure: key }, asked) {
   const measure = findMeasure(data, key);
   const { column } = findFilter(data, along);
-  const fewest = along === SHOP ? data.limits.few : data.limits.fewest;
+  const fewest = findFewest(data.limits, along);
   const atPlaces = groupBy(asked, column);
   /** @type {Set<number> | null} */
   let before = null;
@@ -102,6 +102,15 @@ function makePoints({ data, answers }, { along, measure: key }, asked) {
       if (drawn) before = questions;
       return { at, ...figure, questions: some.length, drawn, breaks };
     });
+}
+
+/**
+ * How many questions a point needs. A shop has a place of its own, with the range of each point, so it needs a percentage.
+ * @param {import("../data/load.js").Limits} limits
+ * @param {string} along
+ */
+export function findFewest({ few, fewest }, along) {
+  return along === SHOP ? few : fewest;
 }
 
 /**
