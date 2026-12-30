@@ -469,7 +469,8 @@ END
 
 - **The grade** is [the one that counts](#grade), in the columns that begin with `final_`. They are empty while a person
   has not read a screen that waits for them, where the AI graders are not trusted for a model without a vote, and when
-  no answer came: `error` then says why. Three of them judge what the AI wrote on a shop rule, and are empty for the
+  no answer came: `error` then says why. Only `final_result` and `final_fault_group` are then filled: `failed`, and
+  `none` when nobody graded it. Three of them judge what the AI wrote on a shop rule, and are empty for the
   other questions. In a share of right answers, count an answer that never came as not right. The table `grades` keeps
   each grade of each person for these answers, and none of the AI graders.
 - **A question that was asked again** has one row for each try. The figures of a model count those where `attempt`
