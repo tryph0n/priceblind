@@ -11,8 +11,10 @@ import { drawAnswer, isShown, leavePanel, openAnswer, prepareAnswer } from "./an
 import { drawTable } from "./answer-table.js";
 import { describeLanguages, describeResult } from "./answer-words.js";
 import { describeBasis, drawBasis } from "./basis.js";
+import { drawOpening } from "./compare-link.js";
 import { describeFilters, drawLink, drawMissed, drawNothing, drawPhrase } from "./list-notes.js";
 import { findDay } from "./rounds.js";
+import { drawTab } from "./tab-content.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
@@ -37,6 +39,7 @@ let whole = "";
  * @param {Show} show
  */
 export function draw(opened, state, show) {
+  if (state.against !== null) return drawTab("comparison", opened, state, show);
   const { data } = opened;
   const { words } = data;
   const round = String(state.round);
@@ -66,7 +69,12 @@ export function draw(opened, state, show) {
     ...(phrases.length > 0 ? [el("p", { class: "seen" }, ...phrases.flatMap(drawPhrase))] : []),
     ...(notes.length > 0 ? [el("p", { class: "basis" }, notes.join(" "))] : []),
     el("p", { class: "basis" }, ...drawBasis(data, state, basis)),
-    el("p", { class: "ways" }, drawLink(data, goToTab(data, state, "explore"), "answers.back")),
+    el(
+      "p",
+      { class: "ways" },
+      drawLink(data, goToTab(data, state, "explore"), "answers.back"),
+      drawOpening(data, state),
+    ),
     el("p", { class: "count" }, [...(language === null ? [] : [language]), say(words, "answers.warning")].join(" ")),
     ...filters,
     ...(isEmpty ? [] : [listed.lines.length > 0 ? drawList(opened, state, listed) : drawNothing(data, state, LIST)]),

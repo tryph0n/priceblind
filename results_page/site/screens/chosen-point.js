@@ -12,6 +12,7 @@ import { write } from "../state/address.js";
 import { change } from "../state/change.js";
 import { findPoint, openPoint } from "../state/chart.js";
 import { nameReason } from "./chart-notes.js";
+import { drawRoundOpening } from "./compare-link.js";
 import { findDay, namePlace } from "./rounds.js";
 
 /** @typedef {import("../calc/changes.js").Change} Change */
@@ -36,7 +37,8 @@ export function drawPoint(opened, state, chartView, changes, show) {
   const choose = (/** @type {Partial<typeof shown>} */ part) =>
     show(change(data, state, { point: { ...shown, ...part } }));
   const { figure, count, more, see } = describePoint(data, state, chartView, changes);
-  const href = write(data, openPoint(opened, state, chartView, shown));
+  const answers = openPoint(opened, state, chartView, shown);
+  const href = write(data, answers);
   return el(
     "section",
     { class: state.point ? "point is-chosen" : "point", "aria-label": say(words, "explore.point") },
@@ -52,6 +54,7 @@ export function drawPoint(opened, state, chartView, changes, show) {
       "div",
       { class: "actions" },
       ...(see === null ? [] : [el("a", { class: "action", id: "see-answers", href }, see)]),
+      ...(see === null || state.along !== ROUND ? [] : drawRoundOpening(data, answers, changes)),
     ),
   );
 }

@@ -7,12 +7,14 @@ import { breakAfterSlashes, el } from "./dom.js";
 /**
  * @param {string} id
  * @param {string} label
- * @param {{ value: string, name: string }[]} options
+ * @param {{ value: string, name: string, why?: string | null }[]} options `why`: this one cannot be chosen, for this reason
  * @param {string} chosen the value of one of them
  * @param {(value: string) => void} choose
  */
 export function drawPickList(id, label, options, chosen, choose) {
-  const items = options.map(({ value, name }) => el("option", { value }, name));
+  const items = options.map(({ value, name, why = null }) =>
+    why === null ? el("option", { value }, name) : el("option", { value, disabled: "" }, `${name} (${why})`),
+  );
   const list = /** @type {HTMLSelectElement} */ (el("select", { id, "aria-label": label }, ...items));
   list.value = chosen;
   list.addEventListener("change", () => choose(list.value));

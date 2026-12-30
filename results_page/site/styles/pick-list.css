@@ -7,8 +7,16 @@
   padding-right: 1.6rem;
   overflow-wrap: anywhere;
 }
+/* The comma after a list stays on its line. */
+h1 .is-whole {
+  white-space: nowrap;
+}
 h1 .pick {
   border-bottom: 4px solid;
+  white-space: normal;
+}
+.is-whole .pick {
+  max-width: calc(100% - 0.5ch);
 }
 .pick::after {
   content: "";
