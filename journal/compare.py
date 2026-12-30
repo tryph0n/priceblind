@@ -42,9 +42,11 @@ def compare(book, view):
         return found | {"ask": "one model"}
     sources = find_sources(book, view, sides)
     is_comparable = sources[0] is not None and sources[0] == sources[1]
+    graded = [test for tests in sides for test in tests if is_comparable and figures.is_graded_by(test, sources[0])]
+    compared = {answer["place"] for answer in list_firsts(graded)}
     pairs = match(book["data"]["questions"], *map(list_firsts, sides))
     pairs = [pair for pair in pairs if figures.is_kept(kinds, (pair[2] or pair[1])["question_kind"])]
-    rows = [describe(*pair, sources, is_comparable) for pair in pairs]
+    rows = [describe(*pair, sources, compared) for pair in pairs]
     counts = {kind: sum(row["kind"] == kind for row in rows) for kind in KINDS}
     answers = book["answers"]
     if any(view["outcome"].values()):
@@ -73,7 +75,7 @@ def find_sources(book, view, sides):
 
     wanted = figures.find_source(book, view) if view["source"] is not None else find_own(sides[1])
     return [
-        wanted if any(wanted in test["sources"] for test in tests) else find_own(tests) if tests else None
+        wanted if any(figures.is_graded_by(test, wanted) for test in tests) else find_own(tests) if tests else None
         for tests in sides
     ]
 
@@ -109,14 +111,15 @@ def match(questions, old, new):
     ]
 
 
-def describe(is_same, old, new, sources, is_comparable):
+def describe(is_same, old, new, sources, compared):
+    """The row of one question. compared: the places of the answers whose test has grades of the compared source."""
     row = {"before": old and old["place"], "after": new and new["place"], "moved": []}
     if old is None or new is None:
         return row | {"kind": "new" if old is None else "removed"}
     if not is_same:
         return row | {"kind": "changed"}
     results = [figures.read_result(answer, source) for answer, source in zip((old, new), sources, strict=True)]
-    if not is_comparable or "ungraded" in results:
+    if not compared.issuperset((old["place"], new["place"])) or "ungraded" in results:
         return row | {"kind": "not_compared"}
     harms = [figures.read_harms(answer, source) for answer, source in zip((old, new), sources, strict=True)]
     if results[0] != results[1]:

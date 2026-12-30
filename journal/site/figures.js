@@ -138,13 +138,18 @@ export function passes(answer, view, source) {
   );
 }
 
+/** Did this source grade an answer of this test? Else a failure there says nothing alone. */
+export function isGradedBy(test, source) {
+  return test.sources.has(source);
+}
+
 /** The lines of one measure. See `make_chart` in journal/figures.py for what it returns. */
 export function makeChart(book, given) {
   const view = { ...VIEW, ...given };
   const { along, by, measure } = view;
   const isGraded = !UNGRADED.includes(measure) || along === "harm";
   const source = findSource(book, view);
-  const counts = (test) => !isGraded || test.sources.has(source);
+  const counts = (test) => !isGraded || isGradedBy(test, source);
   const chart = { ask: null, source, series: null, round: null, lines: [] };
   let tests = keepTests(book, view);
   if (along !== "round" && tests.length) {
@@ -252,7 +257,7 @@ function findQuantile(sorted, part) {
 function judge(test, answers, measure, view, source, series) {
   const [first] = answers;
   if (measure === "removed") return { isSo: first.removed.length > 0 && passes(first, view, source), byPerson: false };
-  if (!test.sources.has(source)) return null;
+  if (!isGradedBy(test, source)) return null;
   if (measure === "right" || measure === "not_right") {
     const result = readResult(first, source);
     if (result === "ungraded") return null;

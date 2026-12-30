@@ -111,6 +111,19 @@ def test_a_filter_on_the_questions_changes_the_count():
     assert found["counts"]["better"] == 1
 
 
+@pytest.mark.parametrize("side", ["older", "newer"])
+def test_failures_in_a_shop_that_the_compared_source_did_not_grade_are_no_result(side):
+    names = [f"Q{number}" for number in range(6)]
+    full, failed = [an_answer(name, **FULL) for name in names], [an_answer(name, **a_failure()) for name in names]
+    flowers = [
+        a_round(day, *(failed if name == side else full), run_id=f"run{day}-flowers", shop_id="INVENTED_flower_shop")
+        for day, name in ((1, "older"), (2, "newer"))
+    ]
+    found, _ = set_against([an_answer(**FULL)], [an_answer(**FULL)], others=flowers)
+    assert {kind: count for kind, count in found["counts"].items() if count} == {"same": 1, "not_compared": 6}
+    assert found["test"]["result"] == "cannot tell"
+
+
 FOUR = [a_round(day, an_answer(**FULL)) for day in (1, 2, 3, 4)]
 
 

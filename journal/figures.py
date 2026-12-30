@@ -151,6 +151,11 @@ def passes(answer, view, source):
     )
 
 
+def is_graded_by(test, source):
+    """Did this source grade an answer of this test? Else a failure there says nothing alone: the others are unknown."""
+    return source in test["sources"]
+
+
 def make_chart(book, view):
     """The lines of one measure: {name of the line, points}. A filter on the outcome never changes a total.
 
@@ -163,7 +168,7 @@ def make_chart(book, view):
     source, tests = find_source(book, view), keep_tests(book, view)
 
     def counts(test):
-        return not is_graded or source in test["sources"]
+        return not is_graded or is_graded_by(test, source)
 
     chart = {"ask": None, "source": source, "series": None, "round": None, "lines": []}
     if along != "round" and tests:
@@ -250,12 +255,12 @@ def judge(test, answers, measure, view, source, series):
     """(is it so for this question?, did a person grade it?), or None when no grade says it.
 
     The first answer says if it is right and if the program removed a sentence. A fault counts in any answer of the
-    first series, because its customer saw it. In a test that this source did not grade, a failure says nothing alone.
+    first series, because its customer saw it.
     """
     first = answers[0]
     if measure == "removed":
         return bool(first["removed"]) and passes(first, view, source), False
-    if source not in test["sources"]:
+    if not is_graded_by(test, source):
         return None
     if measure in ("right", "not_right"):
         result = read_result(first, source)

@@ -85,10 +85,14 @@ def test_the_invented_rounds_hold_each_case(data):
     assert results | {"failed"} == set(figures.RESULTS)
     compared = [
         compare.compare(book, {"filters": {"model_id": [SMALL], "round": [ROUND[after]]}, "against": ROUND[before]})
-        for before, after in ((3, 5), (5, 8), (9, 10), (10, 11))
+        for before, after in ((3, 5), (5, 8), (9, 11), (9, 10), (10, 11))
     ]
     assert {row["kind"] for one in compared for row in one["rows"]} == set(compare.KINDS)
-    assert [one["test"]["result"] for one in compared[1:]] == ["cannot tell", "worse", "better"]
+    runs, answers = book["runs"], book["answers"]
+    flowers = [row for row in compared[2]["rows"] if runs[answers[row["after"]]["run"]]["shop_id"] == FLOWERS]
+    failed = [row for row in flowers if any(answers[row[side]]["error"] for side in ("before", "after"))]
+    assert {row["kind"] for row in failed} == {"not_compared"}  # this shop has other grades in one of the two rounds
+    assert [one["test"]["result"] for one in compared[1:]] == ["cannot tell", "cannot tell", "worse", "better"]
 
 
 def test_the_invented_rounds_say_that_they_are_invented(data):

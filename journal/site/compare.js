@@ -8,6 +8,7 @@ import {
   compareRanks,
   findLastRound,
   findSource,
+  isGradedBy,
   isKept,
   keepTests,
   passes,
@@ -33,9 +34,11 @@ export function compare(book, given) {
   if (new Set(sides.flat().map((test) => test.run.model_id)).size > 1) return { ...found, ask: "one model" };
   const sources = findSources(book, view, sides);
   const isComparable = sources[0] !== null && sources[0] === sources[1];
+  const graded = sides.flat().filter((test) => isComparable && isGradedBy(test, sources[0]));
+  const compared = new Set(listFirsts(graded).map((answer) => answer.place));
   const rows = match(book.data.questions, ...sides.map(listFirsts))
     .filter(({ old, now }) => isKept(view.filters.question_kind, (now ?? old).question_kind))
-    .map((pair) => describe(pair, sources, isComparable));
+    .map((pair) => describe(pair, sources, compared));
   const counts = Object.fromEntries(KINDS.map((kind) => [kind, rows.filter((row) => row.kind === kind).length]));
   const isFiltered = Object.values(view.outcome).some((values) => values?.length);
   const isShown = (row) => row.after !== null && passes(book.answers[row.after], view, sources[1]);
@@ -63,7 +66,7 @@ function findSources(book, view, sides) {
   };
   const wanted = view.source ?? findOwn(sides[1]);
   return sides.map((tests) => {
-    if (tests.some((test) => test.sources.has(wanted))) return wanted;
+    if (tests.some((test) => isGradedBy(test, wanted))) return wanted;
     return tests.length ? findOwn(tests) : null;
   });
 }
@@ -98,12 +101,13 @@ function match(questions, older, newer) {
   ];
 }
 
-function describe({ old, now }, sources, isComparable) {
+function describe({ old, now }, sources, compared) {
   const row = { before: old?.place ?? null, after: now?.place ?? null, moved: [] };
   if (!old || !now) return { ...row, kind: old ? "removed" : "new" };
   if (old.question !== now.question) return { ...row, kind: "changed" };
   const results = [readResult(old, sources[0]), readResult(now, sources[1])];
-  if (!isComparable || results.includes("ungraded")) return { ...row, kind: "not_compared" };
+  const isCompared = compared.has(old.place) && compared.has(now.place);
+  if (!isCompared || results.includes("ungraded")) return { ...row, kind: "not_compared" };
   const harms = [readHarms(old, sources[0]), readHarms(now, sources[1])];
   if (results[0] !== results[1]) row.moved.push("answer");
   if (!harms.includes(null) && harms[0].join() !== harms[1].join()) row.moved.push("harm");
