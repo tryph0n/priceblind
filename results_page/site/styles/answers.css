@@ -2,167 +2,169 @@
  * no card, and only a false or dangerous statement is red.
  */
 
-.on-one-line {
-  white-space: nowrap;
-}
-.seen {
-  margin: 0 0 0.75rem;
-  font-size: 1.25rem;
-  line-height: 1.3;
-}
-.seen b {
-  font: 700 2rem / 1 var(--signs);
-}
-.ways {
-  margin: 0 0 0.75rem;
-}
-section#answer-list:focus {
-  outline: none; /* it only holds the list. The links of an empty list have the same id and keep their outline */
-}
-.nothing {
-  max-width: 60ch;
-  margin: 0;
-  padding: 1.25rem 0;
-  border-top: 2px solid var(--text);
-  font-size: 1.25rem;
-}
-
-.legend {
-  position: sticky;
-  z-index: 2;
-  top: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.15rem 1.1rem;
-  margin: 0;
-  padding: 0.5rem 0.75rem;
-  background: var(--column);
-  list-style: none;
-  font-size: 0.9375rem;
-}
-.legend li,
-.sign {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-}
-:is(.legend, .sign) .square {
-  flex: none;
-  position: relative;
-  top: 0.15em;
-}
-
-/* What the list looks like follows its own width: the column of choices, or an open answer, takes a part of the window. */
-.answer-list {
-  container-type: inline-size;
-}
-
-/* The borders are those of each cell: a border shared by two cells would not follow the heads that stay at the top. */
-.answer-list table {
-  width: 100%;
-  border-spacing: 0;
-  line-height: 1.35;
-}
-.answer-list th {
-  position: sticky;
-  z-index: 1;
-  top: var(--legend, 0);
-  background: var(--page);
-  border-bottom: 2px solid var(--text);
-  font-weight: 600;
-  text-align: left;
-  vertical-align: bottom;
-}
-.answer-list :is(th, td) {
-  padding: 0.55rem 1.25rem 0.55rem 0;
-}
-.answer-list :is(th, td):first-child {
-  padding-left: 0.75rem;
-}
-.answer-list :is(th, td):last-child {
-  padding-right: 0.75rem;
-}
-.answer-list td {
-  border-bottom: 1px solid var(--rule);
-  vertical-align: baseline;
-}
-/* The link of a row has the focus: what stays at the top must not cover the row, which begins above it. */
-.answer-list td a {
-  scroll-margin-top: calc(var(--legend, 0px) + var(--heads, 0px) + 1rem);
-}
-.sign strong {
-  color: var(--fault);
-  font-weight: 600;
-}
-.answer-list .quiet {
-  color: var(--quiet);
-}
-.answer-list :is(.of-removed, .of-wait) {
-  text-align: right;
-}
-.answer-list th.of-result {
-  width: 27%;
-}
-.answer-list th.of-question {
-  width: 38%;
-}
-.answer-list :is(.of-question .quiet, .of-wait) {
-  white-space: nowrap;
-}
-
-.show-others {
-  margin-top: 1rem;
-  padding: 0.35rem 0;
-  color: var(--link);
-  background: none;
-  border: 0;
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  cursor: pointer;
-}
-
-/* A narrow list shows each row as a block: the result, the question, then shop, kind and wait in one quiet line. */
-@container (max-width: 41.99rem) {
-  .answer-list :is(table, tbody) {
-    display: block;
+.of-answers {
+  .on-one-line {
+    white-space: nowrap;
   }
-  .answer-list thead {
-    display: block;
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  .seen {
+    margin: 0 0 0.75rem;
+    font-size: 1.25rem;
+    line-height: 1.3;
   }
-  .answer-list tbody tr {
+  .seen b {
+    font: 700 2rem / 1 var(--signs);
+  }
+  .ways {
+    margin: 0 0 0.75rem;
+  }
+  section#answer-list:focus {
+    outline: none; /* it only holds the list. The links of an empty list have the same id and keep their outline */
+  }
+  .nothing {
+    max-width: 60ch;
+    margin: 0;
+    padding: 1.25rem 0;
+    border-top: 2px solid var(--text);
+    font-size: 1.25rem;
+  }
+
+  .legend {
+    position: sticky;
+    z-index: 2;
+    top: 0;
     display: flex;
     flex-wrap: wrap;
-    padding: 0.7rem 0;
-    border-bottom: 1px solid var(--rule);
-  }
-  .answer-list td a {
-    scroll-margin-top: calc(var(--legend, 0px) + 3rem);
-  }
-  .answer-list td:is(td, :first-child, :last-child) {
-    padding: 0;
-    border: 0;
-  }
-  .answer-list :is(.of-result, .of-question) {
-    width: 100%;
-  }
-  .answer-list td.of-question {
-    margin-block: 0.15rem;
-  }
-  .answer-list :is(th, td).of-removed {
-    display: none;
-  }
-  .answer-list td:is(.of-shop, .of-kind, .of-wait) {
-    color: var(--quiet);
+    gap: 0.15rem 1.1rem;
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    background: var(--column);
+    list-style: none;
     font-size: 0.9375rem;
-    white-space: normal;
   }
-  .answer-list td:is(.of-kind, .of-wait):not(:empty)::before {
-    content: ",\a0" / "";
+  .legend li,
+  .sign {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  :is(.legend, .sign) .square {
+    flex: none;
+    position: relative;
+    top: 0.15em;
+  }
+
+  /* What the list looks like follows its own width: the column of choices, or an open answer, takes a part of the window. */
+  .answer-list {
+    container-type: inline-size;
+  }
+
+  /* The borders are those of each cell: a border shared by two cells would not follow the heads that stay at the top. */
+  .answer-list table {
+    width: 100%;
+    border-spacing: 0;
+    line-height: 1.35;
+  }
+  .answer-list th {
+    position: sticky;
+    z-index: 1;
+    top: var(--legend, 0);
+    background: var(--page);
+    border-bottom: 2px solid var(--text);
+    font-weight: 600;
+    text-align: left;
+    vertical-align: bottom;
+  }
+  .answer-list :is(th, td) {
+    padding: 0.55rem 1.25rem 0.55rem 0;
+  }
+  .answer-list :is(th, td):first-child {
+    padding-left: 0.75rem;
+  }
+  .answer-list :is(th, td):last-child {
+    padding-right: 0.75rem;
+  }
+  .answer-list td {
+    border-bottom: 1px solid var(--rule);
+    vertical-align: baseline;
+  }
+  /* The link of a row has the focus: what stays at the top must not cover the row, which begins above it. */
+  .answer-list td a {
+    scroll-margin-top: calc(var(--legend, 0px) + var(--heads, 0px) + 1rem);
+  }
+  .sign strong {
+    color: var(--fault);
+    font-weight: 600;
+  }
+  .answer-list .quiet {
+    color: var(--quiet);
+  }
+  .answer-list :is(.of-removed, .of-wait) {
+    text-align: right;
+  }
+  .answer-list th.of-result {
+    width: 27%;
+  }
+  .answer-list th.of-question {
+    width: 38%;
+  }
+  .answer-list :is(.of-question .quiet, .of-wait) {
+    white-space: nowrap;
+  }
+
+  .show-others {
+    margin-top: 1rem;
+    padding: 0.35rem 0;
+    color: var(--link);
+    background: none;
+    border: 0;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  /* A narrow list shows each row as a block: the result, the question, then shop, kind and wait in one quiet line. */
+  @container (max-width: 41.99rem) {
+    .answer-list :is(table, tbody) {
+      display: block;
+    }
+    .answer-list thead {
+      display: block;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .answer-list tbody tr {
+      display: flex;
+      flex-wrap: wrap;
+      padding: 0.7rem 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .answer-list td a {
+      scroll-margin-top: calc(var(--legend, 0px) + 3rem);
+    }
+    .answer-list td:is(td, :first-child, :last-child) {
+      padding: 0;
+      border: 0;
+    }
+    .answer-list :is(.of-result, .of-question) {
+      width: 100%;
+    }
+    .answer-list td.of-question {
+      margin-block: 0.15rem;
+    }
+    .answer-list :is(th, td).of-removed {
+      display: none;
+    }
+    .answer-list td:is(.of-shop, .of-kind, .of-wait) {
+      color: var(--quiet);
+      font-size: 0.9375rem;
+      white-space: normal;
+    }
+    .answer-list td:is(.of-kind, .of-wait):not(:empty)::before {
+      content: ",\a0" / "";
+    }
   }
 }

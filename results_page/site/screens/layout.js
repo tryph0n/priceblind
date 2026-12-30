@@ -72,7 +72,7 @@ function build(own, opened, show) {
   const choice = own.buildChoice(data, { choose, announce });
   const filters = buildFilters(opened, own.name, { choose, announce });
   const intro = el("div", { class: "intro" });
-  const result = el("div", { class: "result" });
+  const result = el("div", { class: `result of-${own.name}` });
   const column = el("div", { class: "column" }, el("div", { class: "must" }, ...choice.nodes), ...filters.nodes);
   const update = (/** @type {State} */ state) => {
     const isOtherSet = present && write(data, takeOtherSet(data, present)) === write(data, state);

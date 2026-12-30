@@ -2,143 +2,149 @@
  * the reader chose.
  */
 
-.result:has(> .reading) {
-  padding: 0;
-}
-.reading {
-  display: grid;
-  grid-template-columns: minmax(16rem, 2fr) minmax(0, 3fr);
-  height: 100%;
-}
-.beside {
-  padding: 1.75rem 1.25rem 4rem;
-}
-.beside h1 {
-  font-size: 1.375rem;
-}
-.beside .basis {
-  font-size: 0.9375rem;
-}
-/* The words of each square are in the rows, and the shop, the kind and the wait are in the panel. */
-.beside :is(.legend, td:is(.of-shop, .of-kind, .of-wait)) {
-  display: none;
-}
-
-.answer-list tbody tr {
-  cursor: pointer;
-}
-.answer-list td a {
-  color: inherit;
-  text-decoration: none;
-}
-.answer-list tbody tr:hover a {
-  text-decoration: underline;
-}
-.answer-list tr:has([aria-current]) {
-  --rule: transparent;
-  margin-inline: -0.75rem;
-  padding-inline: 0.75rem;
-  color: var(--on-chosen);
-  background: var(--chosen);
-}
-.answer-list tr:has([aria-current]) :is(.quiet, strong) {
-  color: inherit;
-}
-.answer-list tr:has([aria-current]) .square {
-  outline: 3px solid var(--page);
-  background: var(--page);
-}
-
-.open-answer {
-  position: sticky;
-  top: 0;
-  align-self: start;
-  height: 100%;
-  max-height: 100dvh;
-  padding: 0 var(--edge) 4rem 1.75rem;
-  overflow-y: auto;
-  border-left: 0.4rem solid var(--chosen);
-}
-.open-answer:focus {
-  outline: none; /* the panel is not a control: its rule shows where the reader is */
-}
-.steps {
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 1.1rem;
-  margin-bottom: 0.75rem;
-  padding: 1.75rem 0 0.5rem;
-  background: var(--page);
-  border-bottom: 1px solid var(--rule);
-}
-.steps > :last-child {
-  margin-left: auto;
-}
-.open-answer button {
-  padding: 0;
-  color: var(--link);
-  background: none;
-  border: 0;
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  cursor: pointer;
-}
-.open-answer button:disabled {
-  color: var(--quiet);
-  text-decoration: none;
-  cursor: default;
-}
-.on-phone {
-  display: none;
-}
-.open-answer .quiet {
-  color: var(--quiet);
-}
-.open-answer h2 {
-  margin: 0 0 0.6rem;
-  font: 700 1.9rem / 1.1 var(--signs);
-  text-wrap: balance;
-}
-.open-answer h2 .quiet {
-  font: 400 1.0625rem / 1.1 var(--body);
-  white-space: nowrap;
-}
-.open-answer p {
-  margin: 0 0 0.5rem;
-}
-
-/* With no place for both, the answer takes the place of the list. */
-@media (max-width: 63.99rem) {
-  .reading {
-    grid-template-columns: minmax(0, 1fr);
+.of-answers {
+  &:has(> .reading) {
+    padding: 0;
   }
-  .beside,
-  .on-desk {
+  .reading {
+    display: grid;
+    grid-template-columns: minmax(16rem, 2fr) minmax(0, 3fr);
+    height: 100%;
+  }
+  .beside {
+    padding: 1.75rem 1.25rem 4rem;
+  }
+  .beside h1 {
+    font-size: 1.375rem;
+  }
+  .beside .basis {
+    font-size: 0.9375rem;
+  }
+  /* The words of each square are in the rows, and the shop, the kind and the wait are in the panel. */
+  .beside :is(.legend, td:is(.of-shop, .of-kind, .of-wait)) {
     display: none;
   }
-  .on-phone {
-    display: inline;
+
+  .answer-list tbody tr {
+    cursor: pointer;
   }
+  .answer-list td a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .answer-list tbody tr:hover a {
+    text-decoration: underline;
+  }
+  .answer-list tr:has([aria-current]) {
+    --rule: transparent;
+    margin-inline: -0.75rem;
+    padding-inline: 0.75rem;
+    color: var(--on-chosen);
+    background: var(--chosen);
+  }
+  .answer-list tr:has([aria-current]) :is(.quiet, strong) {
+    color: inherit;
+  }
+  .answer-list tr:has([aria-current]) .square {
+    outline: 3px solid var(--page);
+    background: var(--page);
+  }
+
   .open-answer {
-    position: static;
-    max-height: none;
-    padding-inline: var(--edge);
-    overflow: visible;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100%;
+    max-height: 100dvh;
+    padding: 0 var(--edge) 4rem 1.75rem;
+    overflow-y: auto;
+    border-left: 0.4rem solid var(--chosen);
+  }
+  .open-answer:focus {
+    outline: none; /* the panel is not a control: its rule shows where the reader is */
+  }
+  .steps {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 1.1rem;
+    margin-bottom: 0.75rem;
+    padding: 1.75rem 0 0.5rem;
+    background: var(--page);
+    border-bottom: 1px solid var(--rule);
+  }
+  .steps > :last-child {
+    margin-left: auto;
+  }
+  .open-answer button {
+    padding: 0;
+    color: var(--link);
+    background: none;
+    border: 0;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .open-answer button:disabled {
+    color: var(--quiet);
+    text-decoration: none;
+    cursor: default;
+  }
+  .on-phone {
+    display: none;
+  }
+  .open-answer .quiet {
+    color: var(--quiet);
+  }
+  .open-answer h2 {
+    margin: 0 0 0.6rem;
+    font: 700 1.9rem / 1.1 var(--signs);
+    text-wrap: balance;
+  }
+  .open-answer h2 .quiet {
+    font: 400 1.0625rem / 1.1 var(--body);
+    white-space: nowrap;
+  }
+  .open-answer p {
+    margin: 0 0 0.5rem;
+  }
+
+  /* With no place for both, the answer takes the place of the list. */
+  @media (max-width: 63.99rem) {
+    .reading {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .beside,
+    .on-desk {
+      display: none;
+    }
+    .on-phone {
+      display: inline;
+    }
+    .open-answer {
+      position: static;
+      max-height: none;
+      padding-inline: var(--edge);
+      overflow: visible;
+    }
+  }
+  @media (max-width: 47.99rem) {
+    .open-answer {
+      border-top: 0.4rem solid var(--chosen);
+      border-left: 0;
+    }
+    .steps {
+      padding-top: 1rem;
+    }
   }
 }
+
+/* On a phone, an open answer takes the place of the column too. */
 @media (max-width: 47.99rem) {
   .choosing:has(.reading) .column {
     display: none;
-  }
-  .open-answer {
-    border-top: 0.4rem solid var(--chosen);
-    border-left: 0;
-  }
-  .steps {
-    padding-top: 1rem;
   }
 }
