@@ -1,45 +1,42 @@
-/* What the figures of a view stand on, in two sentences: the set of questions, with a link to the other set, and who
- * graded. Explore and Answers both write them under their title.
+/* What the figures of a view stand on: the set of questions, with a link to the other set, and who graded. Explore and
+ * Answers both write it under their title.
  */
 
-import { makeLines } from "../calc/lines.js";
-import { makeChart } from "../calc/points.js";
-import { findFilter, findLabel, findMeasure, MODEL, ROUND } from "../calc/view.js";
+import { countList, countPoints } from "../calc/basis.js";
+import { findFilter, findLabel, findMeasure, MODEL, ROUND, SOURCE } from "../calc/view.js";
 import { el } from "../parts/dom.js";
-import { describeQuestions, nameOtherSet } from "../parts/question-set.js";
+import { describeQuestions, describeRest, nameOtherSet } from "../parts/question-set.js";
 import { describeGraders } from "../parts/who-graded.js";
+import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
 import { change } from "../state/change.js";
 import { listShown } from "../state/lines.js";
 import { dropAnswerFilters, makeView } from "../state/view.js";
 
+/** @typedef {import("../calc/basis.js").Basis} Basis */
+/** @typedef {import("../calc/basis.js").Counted} Counted */
 /** @typedef {import("../calc/view.js").View} View */
 /** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("../state/state.js").State} State */
 
 /**
- * The questions of one line: those of its last round, when the line has one point for each. `all` adds those of its
- * other points, so two sets of questions with the same `all` are the same set.
- * @typedef {{ name: string, total: number, persons: number, all: number, round?: string }} Counted
- */
-
-/**
- * The two sentences, to put in one paragraph. Nothing when the choices give no line.
+ * The sentences, to put in one paragraph. Nothing when the choices give no line.
  * @param {Opened} opened
  * @param {State} state one that has its choice
  * @returns {(string | Node)[]}
  */
 export function drawBasis(opened, state) {
-  const { questions, other, graders } = describeBasis(opened, state);
-  if (questions === null) return [];
+  const { questions, other, rest, graders } = describeBasis(opened, state);
+  const said = [rest, graders].flatMap((sentence) => (sentence === null ? [] : [sentence])).join(" ");
+  if (questions === null) return said === "" ? [] : [said];
   const { data } = opened;
   const href = write(data, change(data, state, { all_questions: !state.all_questions }));
-  const link = other === null ? ["."] : [" (", el("a", { id: "other-questions", href }, other), ")."];
-  return [questions, ...link, graders === null ? "" : ` ${graders}`];
+  const link = other === null ? [". "] : [" (", el("a", { id: "other-questions", href }, other), "). "];
+  return [questions, ...link, said];
 }
 
 /**
- * The words of the two sentences, and those of the link. null: there is nothing to say, or no other set.
+ * The words of the sentences, and those of the link. null: there is nothing to say, or no other set.
  * @param {Opened} opened
  * @param {State} state
  */
@@ -48,61 +45,59 @@ export function describeBasis(opened, state) {
   const { words } = data;
   const made = makeView(data, state);
   const view = { ...made, filters: dropAnswerFilters(data, made.filters) };
-  const count = state.tab === "answers" ? countList : countPoints;
-  const { source, lines } = count(opened, view);
-  if (lines.length === 0) return { questions: null, other: null, graders: null };
+  const isList = state.tab === "answers";
+  const count = isList ? countList : countPoints;
+  const basis = count(opened, view);
+  const isGraded = isList || findMeasure(data, view.measure).needs_grade; // a list shows each grade
+  const graders = isGraded ? nameGraders(opened, basis) : null;
+  const { lines, isUngraded } = basis;
+  if (lines.length === 0) return { questions: null, other: null, rest: null, graders };
 
   const { lines: others } = count(opened, { ...view, all_questions: !view.all_questions });
-  const isSame = lines.every(({ all }, index) => others[index]?.all === all);
-  const models = findFilter(data, MODEL).values.map(({ key }) => key);
-  const isOneRound = listShown(data, { models: view.filters[MODEL], filters: view.filters }, ROUND).length === 1;
-  const set = {
-    isAll: state.all_questions || view.along !== ROUND || isOneRound,
-    rounds: (view.filters[ROUND] ?? []).map((round) => findLabel(data, ROUND, round)),
-  };
-  const isGraded = state.tab === "answers" || findMeasure(data, view.measure).needs_grade; // a list shows each grade
-  const giver = isGraded ? opened.sources.get(source ?? "") : undefined;
+  const isSame = isSameSet(lines, others);
+  const rounds = (view.filters[ROUND] ?? []).map((round) => findLabel(data, ROUND, round));
   return {
-    questions: describeQuestions(words, lines, set),
-    other: isSame ? null : nameOtherSet(words, others, !state.all_questions),
-    graders: giver ? describeGraders(words, giver, addLines(lines), models) : null,
+    questions: describeQuestions(words, lines, { kind: findKind(data, view, lines), rounds }),
+    other: isSame ? null : nameOtherSet(words, others, { isAll: !state.all_questions, rounds }),
+    rest: isUngraded ? null : describeRest(words, lines, { isList, isGraded }),
+    graders,
   };
 }
 
 /**
- * The questions of the list of Answers. It is one line.
- * @param {Opened} opened
- * @param {View} view
- * @returns {{ source: string | null, lines: Counted[] }}
+ * Do the two sets have the same questions? A line can have a figure in one of them only.
+ * @param {Counted[]} lines
+ * @param {Counted[]} others
  */
-function countList(opened, view) {
-  const { lines, source } = makeLines(opened, view);
-  const total = lines.length;
-  const persons = lines.filter((line) => line.is_first_by_person).length;
-  return { source, lines: total === 0 ? [] : [{ name: MODEL, total, persons, all: total }] };
+function isSameSet(lines, others) {
+  const isKept = lines.every(({ name, all }) => others.some((other) => other.name === name && other.all === all));
+  return isKept && others.length === lines.length;
 }
 
 /**
- * The questions of each line of the chart.
- * @param {Opened} opened
+ * Which questions the lines have. With one round alone, or along the shops or the kinds, they are all those of a round.
+ * @param {Opened["data"]} data
  * @param {View} view
- * @returns {{ source: string | null, lines: Counted[] }}
+ * @param {Counted[]} lines
+ * @returns {import("../parts/question-set.js").QuestionSet["kind"]}
  */
-function countPoints(opened, view) {
-  const { data } = opened;
-  const { lines, source } = makeChart(opened, view);
-  const counted = lines.flatMap(({ key, points }) => {
-    const known = points.filter(({ total }) => total > 0);
-    if (known.length === 0) return [];
-    const isOverRounds = view.along === ROUND;
-    const some = isOverRounds ? known.slice(-1) : known; // along the shops or the kinds, each point has its own questions
-    const round = isOverRounds && points.length > 1 ? { round: findLabel(data, ROUND, some[0].at) } : {};
-    const add = (/** @type {typeof points} */ ones, /** @type {"total" | "persons"} */ field) =>
-      ones.reduce((sum, one) => sum + (one[field] ?? 0), 0);
-    const name = findLabel(data, view.split_by, key);
-    return [{ name, total: add(some, "total"), persons: add(some, "persons"), all: add(known, "total"), ...round }];
-  });
-  return { source, lines: counted };
+function findKind(data, { filters, along, all_questions }, lines) {
+  const isOneRound = listShown(data, { models: filters[MODEL], filters }, ROUND).length === 1;
+  if (all_questions || along !== ROUND || isOneRound || lines.every(({ own, asked }) => own === asked)) return "all";
+  return lines.some(({ own }) => own > 0) ? "some" : "same_words";
+}
+
+/**
+ * Who graded the answers, or that the source of the grades has none of them. null: nobody graded any.
+ * @param {Opened} opened
+ * @param {Basis} basis
+ */
+function nameGraders({ data, sources }, { source, lines, isUngraded }) {
+  const giver = sources.get(source ?? "");
+  if (!giver || (lines.length === 0 && !isUngraded)) return null;
+  if (isUngraded) return say(data.words, "basis.graded_none", { source: findLabel(data, SOURCE, giver.key) });
+  const models = findFilter(data, MODEL).values.map(({ key }) => key);
+  return describeGraders(data.words, giver, addLines(lines), models);
 }
 
 /**

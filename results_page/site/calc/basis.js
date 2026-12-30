@@ -1,0 +1,110 @@
+/* The questions that the figures of a view stand on: how many each line has, and how many of them have no figure. */
+
+import { makeLines, readLine } from "./lines.js";
+import { makeChart } from "./points.js";
+import { findFilter, findLabel, findMeasure, MODEL, ROUND } from "./view.js";
+
+/** @typedef {import("../data/opened.js").Opened} Opened */
+/** @typedef {import("./lines.js").QuestionLine} QuestionLine */
+/** @typedef {import("./points.js").Point} Point */
+/** @typedef {import("./view.js").View} View */
+
+/**
+ * The questions of one line: those of its last round with a figure, when the line has one point for each round.
+ * @typedef {object} Counted
+ * @property {string} name
+ * @property {number} total those that its sentence counts: with a figure for a chart, all of them for a list
+ * @property {number} asked
+ * @property {number} left those without a figure, or without a grade in a list
+ * @property {number} own those of the shops that the source did not grade: they keep their own questions, and not only
+ *   the common ones
+ * @property {boolean} isElsewhere did another source grade one of those that are `left`?
+ * @property {number} persons
+ * @property {number} all the questions of all its points: two sets with the same number are the same set
+ * @property {string} [round] the number of its round, when the line has others
+ */
+
+/**
+ * What the figures stand on. `isUngraded`: there are questions, and the source graded none of them.
+ * @typedef {{ source: string | null, lines: Counted[], isUngraded: boolean }} Basis
+ */
+
+/**
+ * The questions of the list of Answers. It is one line.
+ * @param {Opened} opened
+ * @param {View} view
+ * @returns {Basis}
+ */
+export function countList(opened, view) {
+  const { lines, source } = makeLines(opened, view);
+  if (lines.length === 0) return { source, lines: [], isUngraded: false };
+  const total = lines.length;
+  const unread = lines.filter(({ result }) => result === null);
+  const line = {
+    name: MODEL,
+    ...{ total, asked: total, left: unread.length, all: total },
+    persons: lines.filter((one) => one.is_first_by_person).length,
+    own: countOwn(findMeasure(opened.data, view.measure), lines),
+    isElsewhere: hasOtherGrades(opened, unread, source),
+  };
+  return { source, lines: [line], isUngraded: unread.length === total };
+}
+
+/**
+ * The questions of each line of the chart that has a figure.
+ * @param {Opened} opened
+ * @param {View} view
+ * @returns {Basis}
+ */
+export function countPoints(opened, view) {
+  const { data } = opened;
+  const { lines: asked } = makeLines(opened, view);
+  const { source, lines: drawn } = makeChart(opened, view);
+  const measure = findMeasure(data, view.measure);
+  const { column } = findFilter(data, view.split_by);
+  const lines = drawn.flatMap(({ key, points }) => {
+    const last = points.findLast(({ total }) => total > 0);
+    if (!last) return [];
+    const isOverRounds = view.along === ROUND; // along the shops or the kinds, each point has its own questions
+    const mine = asked.filter((one) => readLine(one, column) === key && (!isOverRounds || one.round === last.at));
+    const unread = measure.needs_grade ? mine.filter((one) => readLine(one, measure.column) === null) : [];
+    const total = add(isOverRounds ? [last] : points, "total");
+    const line = {
+      name: findLabel(data, view.split_by, key),
+      ...{ total, asked: mine.length, left: mine.length - total, all: add(points, "questions") },
+      persons: add(isOverRounds ? [last] : points, "persons"),
+      own: countOwn(measure, mine),
+      isElsewhere: hasOtherGrades(opened, unread, source),
+    };
+    return [isOverRounds && points.length > 1 ? { ...line, round: findLabel(data, ROUND, last.at) } : line];
+  });
+  return { source, lines, isUngraded: drawn.length > 0 && lines.length === 0 };
+}
+
+/**
+ * @param {Point[]} points
+ * @param {"total" | "persons" | "questions"} field
+ */
+function add(points, field) {
+  return points.reduce((sum, point) => sum + (point[field] ?? 0), 0);
+}
+
+/**
+ * How many questions are of a shop that the source did not grade, when the measure needs a grade.
+ * @param {import("../data/load.js").Measure} measure
+ * @param {QuestionLine[]} lines
+ */
+function countOwn({ needs_grade }, lines) {
+  return needs_grade ? lines.filter(({ is_graded }) => !is_graded).length : 0;
+}
+
+/**
+ * Did another source grade an answer to one of these questions?
+ * @param {Opened} opened
+ * @param {QuestionLine[]} lines
+ * @param {string | null} source
+ */
+function hasOtherGrades({ answers }, lines, source) {
+  const grades = lines.flatMap((line) => line.answers).flatMap((index) => answers[index].grades);
+  return grades.some((grade) => grade.source !== source);
+}
