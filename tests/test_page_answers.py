@@ -104,6 +104,13 @@ def test_a_row_names_its_result(grade, words, note):
     assert (row["words"], row["note"]) == (words, note)
 
 
+def test_a_first_try_that_was_checked_is_not_called_unchecked_because_of_the_second_one():
+    data = ask_again(an_answer(**provisional(2)), an_answer(**UNCHECKED))
+    (row,) = read_rows(data)
+    assert (row["words"], row["note"]) == ("Right", "not every try checked for false statements")
+    assert read_result(data)[1] == "Not every try checked for false statements: 1 of these answers."
+
+
 def test_a_row_names_each_fault_that_a_grader_can_give_the_worst_first():
     (row,) = read_rows(make_file(a_round(1, an_answer(**final(1, reversed(HARMS))))))
     assert row["faults"] == [

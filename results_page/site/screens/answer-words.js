@@ -80,10 +80,11 @@ function describeLeftOut(words, lines, answers, source) {
     .map(([name, word]) => ({ word, number: named.filter((one) => one === name).length }))
     .filter(({ number }) => number > 0)
     .map(({ word, number }) => say(words, `answers.${word}`, { number }));
-  const unchecked = lines.filter(({ result, fault_group }) => result !== null && fault_group === null).length;
+  const unchecked = lines.filter(({ result, fault_group }) => result !== null && fault_group === null);
+  const word = unchecked.some(({ counted }) => counted > 1) ? "answers.tries_unchecked" : "answers.unchecked";
   return [
     ...(reasons.length > 0 ? [say(words, "answers.not_counted", { reasons: joinWords(reasons) })] : []),
-    ...(unchecked > 0 ? [say(words, "answers.unchecked", { number: unchecked })] : []),
+    ...(unchecked.length > 0 ? [say(words, word, { number: unchecked.length })] : []),
   ];
 }
 
@@ -129,7 +130,7 @@ export function describeRow({ data, answers }, line, source) {
     words: say(words, `answers.${named}`),
     faults: FAULTS.filter((fault) => harms.includes(fault)).map((fault) => say(words, `answers.fault_${fault}`)),
     tries: hasTries ? say(words, "answers.tries", { number: line.with_fault, total: line.counted }) : null,
-    note: isUnchecked ? say(words, "answers.not_checked") : null,
+    note: isUnchecked ? say(words, line.counted > 1 ? "answers.tries_not_checked" : "answers.not_checked") : null,
     question: message,
     more: others.length > 0 ? say(words, `answers.${more}`, { number: others.length }) : null,
     language,
