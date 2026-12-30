@@ -1,7 +1,7 @@
 /* What a choice does to the state. No function changes a state in place: it takes one and gives a new one. */
 
 import { MODEL, ROUND } from "../calc/view.js";
-import { settle } from "./settle.js";
+import { countSeries, settle } from "./settle.js";
 
 /** @typedef {import("./state.js").Data} Data */
 /** @typedef {import("./state.js").State} State */
@@ -75,12 +75,14 @@ export function openAnswers(data, state, { round = null, series = null, filters 
   const ofRound = chosen.get(ROUND) ?? round;
   chosen.delete(MODEL);
   chosen.delete(ROUND);
+  // A chart takes this number from its graded rounds. A round without a grade can have fewer series, and needs no number.
+  const isAsked = series !== null && series <= countSeries(data, { model, round: ofRound });
   const ofPoint = Object.fromEntries([...chosen].map(([key, value]) => [key, [value]]));
   return change(data, state, {
     tab: "answers",
     model,
     round: ofRound,
-    series: model && ofRound ? series : null,
+    series: isAsked ? series : null,
     filters: { ...state.filters, ...filters, ...ofPoint },
   });
 }
