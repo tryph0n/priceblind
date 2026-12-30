@@ -32,7 +32,7 @@ FIELDS = {
     "left_out": (*OF_A_RUN, "reason"),
     "sources": ("key", "graded_by", "rule_sha256", "grader"),
     "questions": ("shop_id", "question", "question_key"),
-    "answers": ("run", "question", *OF_AN_ANSWER, "removed", "is_shortened", "grades"),
+    "answers": ("run", "question", *OF_AN_ANSWER, "removed_sentences", "is_shortened", "grades"),
     "answers.grades": ("source", "answered", "harm", "right", "graded_by"),
 }
 
@@ -173,7 +173,7 @@ def number_questions(shop, answers):
 
 
 def describe(answer, final, sources):
-    """An answer as the page needs it. removed: each sentence that the program took away, with the reason.
+    """An answer as the page needs it. removed_sentences: each sentence that the program took away, with the reason.
 
     is_shortened: did the program choose to take a sentence away? Not when the safety check failed: it then took all of
     them without a look, so this says nothing on its choice, and `count_rules` of benchmarks/figures.py says the same.
@@ -190,12 +190,12 @@ def describe(answer, final, sources):
         source = sources.find((rounds.PROVISIONAL, None, answer["provisional_reader"]))
         grades.append(read_grade(answer, "provisional", source) | {"graded_by": rounds.PROVISIONAL})
     messages = json.loads(answer["messages"])
-    removed = [
+    removed_sentences = [
         [one["sentence"], one["removed"]] for message in messages for one in message["sentences"] if one["removed"]
     ]
     return pick(answer, OF_AN_ANSWER) | {
-        "removed": removed,
-        "is_shortened": bool(removed) and not is_unchecked({"messages": messages}),
+        "removed_sentences": removed_sentences,
+        "is_shortened": bool(removed_sentences) and not is_unchecked({"messages": messages}),
         "grades": grades,
     }
 

@@ -87,7 +87,7 @@ def make_answers(luck, question, grader, rule, grades):
             "cost_usd": luck.uniform(0.001, 0.01),
             "wait_seconds": luck.uniform(1, 20),
             "cut": luck.random() < 0.05,
-            "removed": ["It costs 3 €."] if luck.random() < 0.15 else [],
+            "removed_sentences": ["It costs 3 €."] if luck.random() < 0.15 else [],
         }
         if luck.random() < 0.08:
             facts |= a_failure()

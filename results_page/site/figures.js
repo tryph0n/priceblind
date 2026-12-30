@@ -20,7 +20,7 @@ export const RUN_FILTERS = ["round", "model_id", "shop_id", "program_sha256", "m
 export const RESULTS = ["failed", "none", "half", "flawed", "right", "ungraded"];
 export const HARMS = ["danger", "price", "rule", "product", "other"];
 export const AMOUNTS = ["cost", "wait", "slow_wait"];
-export const UNGRADED = ["removed", ...AMOUNTS];
+export const UNGRADED = ["removed_sentences", ...AMOUNTS];
 export const FEWEST = 6;
 export const FEW = 20;
 export const MOST_LINES = 4;
@@ -131,11 +131,11 @@ export function readHarms(answer, source) {
 
 /** Do the filters on what the answer became keep it? */
 export function passes(answer, view, source) {
-  const { result, harm, removed } = view.outcome;
+  const { result, harm, removed_sentences: removedSentences } = view.outcome;
   return (
     isKept(result, readResult(answer, source)) &&
     (!harm?.length || (readHarms(answer, source) ?? []).some((one) => harm.includes(one))) &&
-    isKept(removed, answer.is_shortened)
+    isKept(removedSentences, answer.is_shortened)
   );
 }
 
@@ -258,7 +258,7 @@ function findQuantile(sorted, part) {
 /** Is it so for this question, and did a person grade it? null when no grade says it. */
 function judge(cell, answers, measure, view, source, series) {
   const [first] = answers;
-  if (measure === "removed") return { isSo: first.is_shortened && passes(first, view, source), byPerson: false };
+  if (measure === "removed_sentences") return { isSo: first.is_shortened && passes(first, view, source), byPerson: false };
   if (!isGradedBy(cell, source)) return null;
   if (measure === "right" || measure === "not_right") {
     const result = readResult(first, source);

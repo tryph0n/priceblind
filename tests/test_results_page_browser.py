@@ -28,7 +28,7 @@ def read_version(node):
 if "CI" not in os.environ and (NODE is None or read_version(NODE) < OLDEST):
     pytest.skip("needs Node.js 22.7 or later", allow_module_level=True)
 
-MEASURES = ("right", "not_right", "harm", *figures.HARMS, "removed", *figures.AMOUNTS)
+MEASURES = ("right", "not_right", "harm", *figures.HARMS, "removed_sentences", *figures.AMOUNTS)
 ALONG = ("round", "question_kind", "shop_id", "model_id", "program_sha256", "harm")
 SPLIT_BY = ("model_id", "shop_id", "question_kind", "program_sha256")
 # The key of each round: its first run. The first round asks nothing in the shop of flowers.
@@ -48,8 +48,8 @@ OUTCOMES = (
     {},
     {"result": ["none", "failed"]},
     {"harm": ["price", "danger"]},
-    {"removed": [True]},
-    {"result": ["flawed", "ungraded"], "harm": ["other"], "removed": [False]},
+    {"removed_sentences": [True]},
+    {"result": ["flawed", "ungraded"], "harm": ["other"], "removed_sentences": [False]},
 )
 
 

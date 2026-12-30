@@ -14,7 +14,8 @@ from results_page.rounds import PROVISIONAL
 # What a visitor chose, whole: the address of the page holds it, and each function takes it. A round and a source have
 # their keys there, which stay the same in the next data file.
 # filters: {name: the values to keep}, for RUN_FILTERS and question_kind. One that is absent or empty keeps all.
-# outcome: the same on what the answer became: result (one of RESULTS), harm (one of HARMS), removed (true or false).
+# outcome: the same on what the answer became: result (one of RESULTS), harm (one of HARMS), removed_sentences (a
+# boolean).
 # source: the key of a source of grades, or None for the one of the last round.
 # against, against_model: of a comparison only, the round and the model to compare with. The filters give the other
 # side. No against_model: the model of the other side.
@@ -26,7 +27,10 @@ VIEW = {
 RUN_FILTERS = ("round", "model_id", "shop_id", "program_sha256", "model_options", "provider")
 RESULTS = ("failed", "none", "half", "flawed", "right", "ungraded")  # the worst first. flawed: full, but false or cut
 AMOUNTS = ("cost", "wait", "slow_wait")  # US dollars for 1,000 questions, and seconds
-UNGRADED = ("removed", *AMOUNTS)  # the measures that need no grade. The others: right, not_right, harm, each of HARMS
+UNGRADED = (
+    "removed_sentences",
+    *AMOUNTS,
+)  # the measures that need no grade. The others: right, not_right, harm, each of HARMS
 FEWEST, FEW, MOST_LINES = 6, 20, 4  # no line on fewer questions, no percentage on fewer, no chart with more lines
 Z = 1.959963984540054  # 95 % of a normal distribution is within Z standard deviations
 
@@ -148,7 +152,7 @@ def passes(answer, view, source):
     return (
         is_kept(view["outcome"].get("result"), read_result(answer, source))
         and (not faults or any(harm in faults for harm in read_harms(answer, source) or ()))
-        and is_kept(view["outcome"].get("removed"), answer["is_shortened"])
+        and is_kept(view["outcome"].get("removed_sentences"), answer["is_shortened"])
     )
 
 
@@ -265,7 +269,7 @@ def judge(cell, answers, measure, view, source, series):
     first series, because its customer saw it.
     """
     first = answers[0]
-    if measure == "removed":
+    if measure == "removed_sentences":
         return first["is_shortened"] and passes(first, view, source), False
     if not is_graded_by(cell, source):
         return None

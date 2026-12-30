@@ -218,7 +218,7 @@ def test_a_chart_along_the_faults_or_the_kinds_shows_the_last_graded_round():
 def test_a_filter_on_what_the_answer_became_changes_no_total():
     answers = [
         an_answer("Q1", **final(0, ["price"])),
-        an_answer("Q2", removed=["It costs 3 €."], **final(0, ["price", "rule"])),
+        an_answer("Q2", removed_sentences=["It costs 3 €."], **final(0, ["price", "rule"])),
         an_answer("Q3", **FULL),
         an_answer("Q4", **a_failure()),
     ]
@@ -227,24 +227,24 @@ def test_a_filter_on_what_the_answer_became_changes_no_total():
         ("not_right", {}, 3),
         ("not_right", {"result": ["none"]}, 2),
         ("not_right", {"harm": ["rule", "danger"]}, 1),
-        ("price", {"removed": [False]}, 1),
+        ("price", {"removed_sentences": [False]}, 1),
         ("right", {"result": ["none"]}, 0),
-        ("removed", {"harm": ["price"]}, 1),
+        ("removed_sentences", {"harm": ["price"]}, 1),
     ]:
         assert read(draw(rounds, measure=measure, outcome=outcome), *SEEN[:2]) == {"INVENTED/small": [(seen, 4)]}
 
 
 def test_an_answer_whose_safety_check_failed_is_not_one_that_the_program_shortened():
     answers = [
-        an_answer("Q1", removed=["It costs 3 €."], **FULL),
-        an_answer("Q2", removed=["It is safe."], reason=advice.POSSIBLE, **FULL),
-        an_answer("Q3", removed=["It is light."], reason=advice.NOT_CHECKED, **FULL),
+        an_answer("Q1", removed_sentences=["It costs 3 €."], **FULL),
+        an_answer("Q2", removed_sentences=["It is safe."], reason=advice.POSSIBLE, **FULL),
+        an_answer("Q3", removed_sentences=["It is light."], reason=advice.NOT_CHECKED, **FULL),
         an_answer("Q4", **FULL),
     ]
     rounds = a_round(1, *answers)
-    assert read(draw(rounds, measure="removed"), *SEEN[:2]) == {"INVENTED/small": [(2, 4)]}
-    assert list_answers(open_data(make_file(rounds)), {"outcome": {"removed": [True]}}) == [0, 1]
-    assert make_file(rounds)["answers"]["removed"][2] == [["It is light.", advice.NOT_CHECKED]]
+    assert read(draw(rounds, measure="removed_sentences"), *SEEN[:2]) == {"INVENTED/small": [(2, 4)]}
+    assert list_answers(open_data(make_file(rounds)), {"outcome": {"removed_sentences": [True]}}) == [0, 1]
+    assert make_file(rounds)["answers"]["removed_sentences"][2] == [["It is light.", advice.NOT_CHECKED]]
 
 
 def test_cost_and_wait_take_the_first_tries_of_all_the_series():

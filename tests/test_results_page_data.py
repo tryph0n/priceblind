@@ -49,7 +49,7 @@ def folder(tmp_path):
 def test_the_command_writes_the_rows_with_the_commit_of_their_dataset(folder, monkeypatch, capsys):
     tables_folder = folder(
         [a_run(), a_run("run2", 1, finished=False)],
-        [an_answer(removed=["It costs 3 €."], **final(2)), an_answer(run_id="run2")],
+        [an_answer(removed_sentences=["It costs 3 €."], **final(2)), an_answer(run_id="run2")],
     )
     out = tables_folder / "data.json"
     monkeypatch.setattr("sys.argv", ["data", "--tables", str(tables_folder), "--commit", COMMIT, "--out", str(out)])
@@ -60,7 +60,7 @@ def test_the_command_writes_the_rows_with_the_commit_of_their_dataset(folder, mo
     assert [one["key"] for one in made["rounds"]] == ["run1"]
     assert made["answers"]["question"] == [0]
     assert made["questions"][0]["question"] == "INVENTED question Q1"
-    assert made["answers"]["removed"] == [[["It costs 3 €.", "INVENTED reason"]]]
+    assert made["answers"]["removed_sentences"] == [[["It costs 3 €.", "INVENTED reason"]]]
     rule = "r" * 64
     assert made["sources"] == [{"key": f"graders:{rule}", "graded_by": "graders", "rule_sha256": rule, "grader": None}]
     assert [(run["run_id"], run["reason"]) for run in made["left_out"]] == [

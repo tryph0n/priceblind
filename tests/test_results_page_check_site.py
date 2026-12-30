@@ -58,8 +58,10 @@ class Site:
 
     def put_data(self, **changes):
         """Write the data of two runs, with a value in each field, then with these changes."""
-        removed = [f"A longer word: x{socket.gethostname()}x"]
-        first = an_answer("Q1", screen=f"Write to {SHOP_MAIL}.", removed=removed, cost_usd=0.0012624000000000001)
+        removed_sentences = [f"A longer word: x{socket.gethostname()}x"]
+        first = an_answer(
+            "Q1", screen=f"Write to {SHOP_MAIL}.", removed_sentences=removed_sentences, cost_usd=0.0012624000000000001
+        )
         second = an_answer("Q2", cost_usd=1.5e-05)
         run, answers = a_round(10, first | final(2), second | provisional(1, ["price"]))
         data = make_data([run, a_run("stopped", finished=False)], answers, "c" * 40)
