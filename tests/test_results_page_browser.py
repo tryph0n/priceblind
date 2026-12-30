@@ -2,31 +2,14 @@
 
 import json
 import math
-import os
-import shutil
-import subprocess
 from itertools import product
-from pathlib import Path
 
 import pytest
+from page_bridge import call, run_page
 
 from results_page import compare, figures
 from results_page.data import make_data, write_json
 from results_page.invented.story import FLOWERS, LARGE, MEDIUM, ROUNDS, SMALL, TOOLS, tell_story
-
-NODE = shutil.which("node")
-OLDEST = (22, 7)  # the first that reads a .js file with `import` as a module, without a package.json
-
-
-def read_version(node):
-    """v22.7.0 gives (22, 7)."""
-    said = subprocess.run([node, "--version"], capture_output=True, text=True, check=True).stdout
-    return tuple(int(number) for number in said.strip().removeprefix("v").split(".")[:2])
-
-
-# In the CI, a tool that is missing or too old must fail and not hide these tests.
-if "CI" not in os.environ and (NODE is None or read_version(NODE) < OLDEST):
-    pytest.skip("needs Node.js 22.7 or later", allow_module_level=True)
 
 MEASURES = ("right", "not_right", "harm", *figures.HARMS, "removed_sentences", *figures.AMOUNTS)
 ALONG = ("round", "question_kind", "shop_id", "model_id", "program_sha256", "harm")
@@ -58,13 +41,21 @@ def data():
     return json.loads(write_json(make_data(*tell_story(), None)))
 
 
-def run_page(data, **asked):
-    """What the code of the page answers to {charts, lists, comparisons, shares}."""
-    asked = {"data": data, "charts": [], "lists": [], "comparisons": [], "shares": []} | asked
-    command = [NODE or "node", str(Path(__file__).with_name("page_bridge.mjs"))]
-    done = subprocess.run(command, input=json.dumps(asked), capture_output=True, text=True, encoding="utf-8")
-    assert done.returncode == 0, done.stderr
-    return json.loads(done.stdout)
+def run_views(data, **asked):
+    """What the code of the page answers to {charts, lists, comparisons, shares}: the views or the shares to ask."""
+    functions = {
+        "charts": ("figures.js", "makeChart"),
+        "lists": ("figures.js", "listAnswers"),
+        "comparisons": ("compare.js", "compare"),
+        "shares": ("figures.js", "makeShare"),
+    }
+    calls = [
+        call(*functions[kind], *(view if kind == "shares" else [view]), opened=kind != "shares")
+        for kind, views in asked.items()
+        for view in views
+    ]
+    results = iter(run_page(calls, data))
+    return {kind: [next(results) for _ in views] for kind, views in asked.items()}
 
 
 def find_difference(python, page, where=""):
@@ -129,7 +120,7 @@ def test_the_page_gives_each_measure_along_each_choice_and_for_each_line(data):
         for measure, along, split_by, shared, filters in product(MEASURES, ALONG, SPLIT_BY, (True, False), FILTERS)
     ]
     opened = figures.open_data(data)
-    page = run_page(data, charts=views)["charts"]
+    page = run_views(data, charts=views)["charts"]
     assert_same([figures.make_chart(opened, view) for view in views], page, views)
 
 
@@ -140,7 +131,7 @@ def test_the_page_gives_the_figures_for_each_source_of_grades_and_each_outcome(d
         for measure, source, outcome, filters in product(MEASURES, sources, OUTCOMES, FILTERS[:3])
     ]
     opened = figures.open_data(data)
-    page = run_page(data, charts=views, lists=views)
+    page = run_views(data, charts=views, lists=views)
     assert_same([figures.make_chart(opened, view) for view in views], page["charts"], views)
     assert_same([figures.list_answers(opened, view) for view in views], page["lists"], views)
 
@@ -159,10 +150,10 @@ def test_the_page_compares_two_rounds_and_two_models_as_the_reference_does(data)
         for filters, against, model, round_ in product(FILTERS, ROUND, (SMALL, LARGE, "of no run"), choose_rounds)
     ]
     opened = figures.open_data(data)
-    page = run_page(data, comparisons=asked)["comparisons"]
+    page = run_views(data, comparisons=asked)["comparisons"]
     assert_same([compare.compare(opened, view) for view in asked], page, asked)
 
 
 def test_the_page_writes_a_share_as_the_reference_does_with_more_questions_than_the_rounds_have(data):
     asked = [(seen, total) for total in (0, 1, 19, 20, 250) for seen in range(total + 1)]
-    assert_same([figures.make_share(*one) for one in asked], run_page(data, shares=asked)["shares"], asked)
+    assert_same([figures.make_share(*one) for one in asked], run_views(data, shares=asked)["shares"], asked)

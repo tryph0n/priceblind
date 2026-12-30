@@ -1,9 +1,6 @@
 import json
 import os
 import re
-import shutil
-import subprocess
-from pathlib import Path
 from urllib.parse import unquote
 
 import pytest
@@ -18,18 +15,15 @@ from benchmarks.stop import Stop
 from results_page import viewer
 
 folder, answered = grading.folder, grading.answered
-NODE = shutil.which("node")
 
 
 def link(*given):
     """The address that the code of the page gives."""
-    code = "import(process.argv[1]).then((page) => console.log(page.linkToRecord(...JSON.parse(process.argv[2]))))"
-    module = (Path(viewer.__file__).parent / "site/viewer-link.js").as_uri()
-    command = [NODE or "node", "--eval", code, module, json.dumps(given)]
-    return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip()
+    from page_bridge import call, run_page  # here, so that its skip (no Node) hits the tests that use it only
+
+    return run_page([call("viewer-link.js", "linkToRecord", *given)])[0]
 
 
-@pytest.mark.skipif(NODE is None and "CI" not in os.environ, reason="needs Node.js 22.7 or later")
 def test_the_page_links_to_each_try_of_a_log_of_the_viewer(folder, answered):
     answered("morning", "small", "Yes.", None)
     answered("morning", "small", "Yes, at the second try.")

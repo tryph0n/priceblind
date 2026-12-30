@@ -1,44 +1,31 @@
 """What the page does with the file data.json that a server gives, or does not give."""
 
 import json
-import os
-import shutil
-import subprocess
-from pathlib import Path
 
 import pytest
+from page_bridge import REFUSED, call, export, fetched, run_page
 
 from results_page import data
 from results_page.invented.rows import a_round, an_answer, final
 
-NODE = shutil.which("node")
-
-# In the CI, a tool that is missing must fail and not hide these tests.
-if "CI" not in os.environ and NODE is None:
-    pytest.skip("needs Node.js", allow_module_level=True)
-
 
 def load(*served):
-    """{format, results, sizes}: the number that the page reads, the result of `loadData` for each answer served, and
-    the sentence on the size of the data for each one that has rounds."""
-    command = [NODE or "node", str(Path(__file__).with_name("page_load.mjs"))]
-    done = subprocess.run(command, input=json.dumps(served), capture_output=True, text=True, encoding="utf-8")
-    assert done.returncode == 0, done.stderr
-    return json.loads(done.stdout)
+    """What `loadData` gives for each answer served, in order: {data} or {problem}."""
+    return run_page([call("data/load.js", "loadData", answer) for answer in served])
 
 
 def serve(body, status=200):
-    return {"status": status, "body": body if isinstance(body, str) else json.dumps(body)}
+    return fetched(status, body if isinstance(body, str) else json.dumps(body))
 
 
 def test_the_page_reads_the_format_that_python_writes():
-    assert load()["format"] == data.FORMAT
+    assert run_page([export("data/load.js", "FORMAT")]) == [data.FORMAT]
 
 
 def test_a_file_of_the_present_format_is_given_as_it_is():
     run, answers = a_round(0, an_answer(**final(2)))
     made = json.loads(data.write_json(data.make_data([run], answers, None)))
-    assert load(serve(made))["results"] == [made]
+    assert load(serve(made)) == [{"data": made}]
 
 
 @pytest.mark.parametrize(
@@ -48,12 +35,12 @@ def test_a_file_of_the_present_format_is_given_as_it_is():
         pytest.param(serve({"rounds": []}), "mismatch", id="no format, as a file from before"),
         pytest.param(serve([]), "mismatch", id="not an object"),
         pytest.param(serve("Not found", status=404), "missing", id="the server has no such file"),
-        pytest.param("refused", "missing", id="the request fails"),
+        pytest.param(REFUSED, "missing", id="the request fails"),
         pytest.param(serve("<html>"), "unreadable", id="not JSON"),
     ],
 )
 def test_a_file_that_the_page_cannot_use_gives_its_reason_and_never_a_half_page(served, problem):
-    assert load(served)["results"] == [problem]
+    assert load(served) == [{"problem": problem}]
 
 
 @pytest.mark.parametrize(
@@ -74,4 +61,4 @@ def test_the_page_says_how_many_rounds_and_models_there_are(days, models, senten
         "rounds": [{"started_at": f"2027-01-{day}T09:00:00+00:00"} for day in days],
         "runs": [{"model_id": model} for model in models],
     }
-    assert load(serve(made))["sizes"] == [sentence]
+    assert run_page([call("calc/summary.js", "describeSize", made)]) == [sentence]
