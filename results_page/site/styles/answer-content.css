@@ -80,6 +80,9 @@
   flex-wrap: wrap;
   column-gap: 1.25rem;
 }
+.delivery span {
+  min-width: 0;
+}
 
 .removed {
   margin-bottom: 0.75rem;

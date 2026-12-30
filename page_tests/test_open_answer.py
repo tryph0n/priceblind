@@ -207,7 +207,8 @@ def test_texts_with_html_are_shown_as_they_are_written_with_no_scroll_to_the_sid
         "Q1",
         question=question,
         question_key=MARKUP,
-        screen=f"{MARKUP} {'x' * 90}\n  [card] {MARKUP} {'y' * 90} | {MARKUP} | {MARKUP} | {MARKUP}",
+        screen=f"{MARKUP} {'x' * 90}\n  [card] {MARKUP} {'y' * 90} | {MARKUP} | {MARKUP} | {MARKUP}"
+        f"\n  [delivery] https://carrier.example/{'d' * 90} | {MARKUP} | {'e' * 90}",
         removed_sentences=[f"{MARKUP} [P1] {'z' * 90}"],
         **provisional(2, grader=f"INVENTED/{MARKUP}"),
     )
