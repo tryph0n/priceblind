@@ -4,7 +4,7 @@ import { loadData } from "./data/load.js";
 import { byId } from "./parts/dom.js";
 import { say } from "./parts/words.js";
 import { answers } from "./screens/answers.js";
-import { dataset } from "./screens/data.js";
+import { dataset } from "./screens/dataset.js";
 import { explore } from "./screens/explore.js";
 import { drawBand, drawLoading, drawProblem, drawTabs } from "./screens/frame.js";
 import { start } from "./state/store.js";

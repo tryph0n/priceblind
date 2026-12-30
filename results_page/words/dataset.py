@@ -1,7 +1,51 @@
 """The tab Data."""
 
+from benchmarks.credit import AUTHOR, DATASET, TITLE, WARNING
+
 WORDS = {
     "title": "Data",
     "lead": "Everything that is needed to study these results without this page.",
+    "name": f"{DATASET}, on Hugging Face",
     "open": "Open the dataset",
+    "columns": "Meaning of each column",
+    "records": "Full record of each run",
+    "rule": "Rule of the graders",
+    "code": "Code of the tests",
+    "new_tab": "Each link opens in a new tab.",
+    "version": "Version shown here",
+    "commit": "Commit {commit}",
+    "local": "These tables are on the machine that made this page. They are in no version of the dataset.",
+    "licence": "Licence",
+    "licence_covers": "CC BY 4.0 for the questions, the expected answers, the grades given by a person and the"
+    " measures.",
+    "licence_not": "No licence on what an AI model wrote: the answers, and the grades given by an AI model.",
+    "licence_text": "Text of the licence",
+    "credit": "Credit",
+    "credit_to": f"Name the source as {AUTHOR}, with a link to the dataset. Say if a figure comes from"
+    " provisional grades.",
+    "cite": "To cite it",
+    "reference": f"{AUTHOR}. {TITLE}. Dataset {DATASET}, version {{commit}}. Hugging Face. {{address}}",
+    "no_reference": "Only a version of the dataset can be cited.",
+    "files": "Three files",
+    "warning": WARNING,
+    "file": "File",
+    "rows": "Rows",
+    "one_row": "One row is",
+    "joined_by": "Joined by",
+    "row_of_runs": "One model asked in one shop: its options, its prices, the program and the catalogue",
+    "row_of_answers": "One try of one question in a run: its words, the expected answer, what the customer read, what"
+    " the program removed, the cost, the wait and the grade",
+    "row_of_grades": "What one person said of one answer",
+    "join_of_runs": "with answers",
+    "join_of_answers": "with runs",
+    "join_of_grades": "with answers",
+    "load": "Load them",
+    "language": "Language of the code",
+    "python": "Python",
+    "sql": "SQL",
+    "needs": "It needs DuckDB, and no key.",
+    "folder": "It needs DuckDB. Run it in the folder that holds the folder tables.",
+    "prints": "What it prints",
+    "prints_final": "It reads the final grades. A run that has none shows 0 in graded.",
+    "prints_provisional": "It reads the provisional grades: an AI model gave them, and nobody checked them.",
 }
