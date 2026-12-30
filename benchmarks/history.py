@@ -126,18 +126,9 @@ def describe(answer, final, first_look):
         "final_harm": final and sheet.harms_of(final),
         **{f"final_{name}": final and final[name] for name in (sheet.OTHER, *sheet.WRITTEN, "by", "rule_sha256")},
         **{f"provisional_{name}": first_look and first_look[name] for name in ("answered", "harm", "reader")},
-        **meaning_of(answer, cut, "final", counted),
-        **meaning_of(answer, cut, "provisional", first),
+        **meaning.columns(answer["error"], cut, "final", counted),
+        **meaning.columns(answer["error"], cut, "provisional", first),
         "removed_reasons": meaning.removed_reasons(answer),
-    }
-
-
-def meaning_of(answer, cut, kind, grade):
-    """The columns `<kind>_result` and `<kind>_fault_group`. grade: (answered, harms) or None."""
-    answered, harms = grade or (None, None)
-    return {
-        f"{kind}_result": meaning.result(answer["error"], cut, answered, harms),
-        f"{kind}_fault_group": meaning.fault_group(answer["error"], answered, harms),
     }
 
 

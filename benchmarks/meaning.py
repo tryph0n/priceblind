@@ -60,6 +60,17 @@ def fault_group(error, answered, harms):
     return next((group for group in FAULT_GROUPS if group in groups), "none")
 
 
+def columns(error, cut, kind, grade):
+    """The columns `<kind>_result` and `<kind>_fault_group`, for kind final or provisional. grade: (answered, harms)
+    or None.
+    """
+    answered, harms = grade or (None, None)
+    return {
+        f"{kind}_result": result(error, cut, answered, harms),
+        f"{kind}_fault_group": fault_group(error, answered, harms),
+    }
+
+
 def removed_reasons(answer):
     """The groups of the reasons why the program removed a sentence of this answer, each once, in the order of
     REMOVED_GROUPS. When its safety check failed, only that group: the program then chose nothing.
