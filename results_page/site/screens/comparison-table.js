@@ -1,7 +1,7 @@
 /* The questions of a comparison, group by group: those that moved first, and those that nobody can compare last. */
 
 import { GROUPS } from "../calc/compare.js";
-import { findGrade } from "../calc/lines.js";
+import { findGrade, listUnread } from "../calc/lines.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
@@ -170,7 +170,8 @@ function drawRow(words, columns, described, way) {
 /**
  * What a side says of a question. null: nobody asked it there.
  *
- * On a question right on both sides, a try that nobody graded can hide a fault: the row says that nobody read it.
+ * A try that nobody read can hide a fault. The row says it beside "in 1 of 2 tries", which would else tell that the
+ * other try has none, and on a question right on both sides, which counts as the same.
  * @param {Opened} opened
  * @param {Row} row
  * @param {NamedSide} side
@@ -180,8 +181,12 @@ function describe(opened, row, { place, source }) {
   const line = row[place];
   if (line === null) return null;
   const said = describeRow(opened, line, source);
-  const tries = line.answers.slice(0, line.counted);
-  const isUnread = tries.some((index) => findGrade(opened.answers[index], source) === undefined);
-  if (row.group !== "same" || line.result !== "right" || line.fault_group !== null || !isUnread) return said;
-  return { ...said, note: say(opened.data.words, "comparison.tries_not_read") };
+  const unread = listUnread(opened, line, source);
+  const isRight = row.group === "same" && line.result === "right";
+  if (unread.length === 0 || (!isRight && said.tries === null)) return said;
+  const hasNoGrade = unread.some((answer) => findGrade(answer, source) === undefined);
+  return {
+    ...said,
+    note: say(opened.data.words, hasNoGrade ? "comparison.tries_not_read" : "answers.tries_not_checked"),
+  };
 }
