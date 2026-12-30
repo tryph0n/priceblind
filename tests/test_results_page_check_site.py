@@ -243,6 +243,7 @@ def build_from(site, monkeypatch, out):
     run, answers = a_round(10, an_answer("Q1", screen=f"Write to {SHOP_MAIL}.", **final(2)))
     monkeypatch.setattr(make_site, "ROOT", site.here)
     monkeypatch.setattr(tables, "load", lambda folder: ([run | {"log_file": site.name}], answers))
+    monkeypatch.setattr(tables, "count_grades", lambda folder: 0)
     make_site.build(None, site.data, "c" * 40, out)
 
 

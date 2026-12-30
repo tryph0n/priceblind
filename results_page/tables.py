@@ -30,6 +30,11 @@ def load(folder):
     return read_table(folder / "runs.parquet", RUNS), read_table(folder / "answers.parquet", ANSWERS)
 
 
+def count_grades(folder):
+    """How many rows the table of the grades of the persons has."""
+    return len(read_table(folder / "grades.parquet", ("screen_sha256",)))
+
+
 def read_table(path, columns):
     """Only these columns, in the order of the file. A time is in UTC, and a value in JSON stays a text."""
     if not path.is_file():
