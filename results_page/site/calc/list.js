@@ -46,9 +46,9 @@ export function sortWorstFirst(data, lines) {
 }
 
 /**
- * The number beside each value of a filter: how many questions there are with this value alone, in the last round of the
- * view. A click on a second value adds its questions to those of the first one. A question counts once, whatever the
- * number of models. In a view of one round and one model, it is the length of the list.
+ * The number beside each value of a filter: how many questions there are with this value alone, in the last round that
+ * this value has in the view. A click on a second value adds its questions to those of the first one. A question counts
+ * once, whatever the number of models. In a view of one round and one model, it is the length of the list.
  * @param {Opened} opened
  * @param {View} view
  * @param {string} key of the filter
