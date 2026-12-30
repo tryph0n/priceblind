@@ -63,7 +63,7 @@ function drawResult(opened, state, show) {
   const measure = findMeasure(data, state.measure);
   const chartView = openChart(opened, state);
   const { rest, title } = nameChart(data, state);
-  const basis = drawBasis(opened, state);
+  const basis = drawBasis(opened, state, chartView.chart);
   const unit = say(words, `explore.${measure.better}`, { unit: measure.unit });
   const head = [
     el("h1", {}, drawMeasures(data, state, show), rest),

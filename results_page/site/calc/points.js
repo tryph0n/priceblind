@@ -26,10 +26,11 @@ import { findFilter, findMeasure, listChosen, MODEL, ROUND, SHOP } from "./view.
  * - "fewer lines": the chart has colours for `most_lines` of the limits.
  * - "no question": the filters keep none, or the rounds have none in common. Another filter or all the questions give some.
  *
- * `places` are the values along the
- * bottom, in their order, and each line has a point only for those that it was asked at.
+ * `places` are the values along the bottom, in their order, and each line has a point only for those that it was asked at.
+ * `asked` are all the questions of the view, also when the chart has no line.
  * @typedef {Omit<Asked, "lines"> & {
  *   reason: "one model" | "fewer lines" | "no question" | null, places: string[], lines: ChartLine[],
+ *   asked: QuestionLine[],
  * }} Chart
  */
 
@@ -46,11 +47,11 @@ export function makeChart(opened, view) {
   const { column } = findFilter(data, view.split_by);
   const groups = groupBy(asked, column);
   const reason = findReason(data, view, asked, groups.size);
-  if (reason) return { ...found, reason, places: [], lines: [] };
+  if (reason) return { ...found, asked, reason, places: [], lines: [] };
   const lines = listOf(data, column)
     .filter((key) => groups.has(key))
     .map((key) => ({ key, points: makePoints(opened, view, groups.get(key) ?? []) }));
-  return { ...found, reason, ...putInOrder(data, view, lines) };
+  return { ...found, asked, reason, ...putInOrder(data, view, lines) };
 }
 
 /**

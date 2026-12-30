@@ -14,6 +14,7 @@ import { dropAnswerFilters, makeView } from "../state/view.js";
 
 /** @typedef {import("../calc/basis.js").Basis} Basis */
 /** @typedef {import("../calc/basis.js").Counted} Counted */
+/** @typedef {import("../calc/points.js").Chart} Chart */
 /** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("../state/state.js").State} State */
 
@@ -21,10 +22,11 @@ import { dropAnswerFilters, makeView } from "../state/view.js";
  * The sentences, to put in one paragraph. Nothing when the choices give no line in either set of questions.
  * @param {Opened} opened
  * @param {State} state one that has its choice
+ * @param {Chart} [chart] the one of this state, in Explore
  * @returns {(string | Node)[]}
  */
-export function drawBasis(opened, state) {
-  const { questions, other, rest, graders } = describeBasis(opened, state);
+export function drawBasis(opened, state, chart) {
+  const { questions, other, rest, graders } = describeBasis(opened, state, chart);
   const said = [rest, graders].flatMap((sentence) => (sentence === null ? [] : [sentence])).join(" ");
   if (questions === null) return said === "" ? [] : [said];
   const href = write(opened.data, takeOtherSet(opened.data, state));
@@ -56,16 +58,16 @@ export function sayQuestions(opened, state) {
  * The words of the sentences, and those of the link. null: there is nothing to say, or no other set with a figure.
  * @param {Opened} opened
  * @param {State} state
+ * @param {Chart} [chart]
  */
-export function describeBasis(opened, state) {
+export function describeBasis(opened, state, chart) {
   const { data } = opened;
   const { words } = data;
   const made = makeView(data, state);
   const view = { ...made, filters: dropAnswerFilters(data, made.filters) };
   const isList = state.tab === "answers";
-  const count = isList ? countList : countPoints;
-  const basis = count(opened, view);
-  const other = count(opened, { ...view, all_questions: !view.all_questions });
+  const basis = isList ? countList(opened, view) : countPoints(opened, view, chart);
+  const other = (isList ? countList : countPoints)(opened, { ...view, all_questions: !view.all_questions });
   const isSame = isSameSet(basis.lines, other.lines);
   const isAll = view.all_questions || (isList && isSame);
   const lines = isList && isAll ? basis.lines.map((line) => ({ ...line, total: line.asked })) : basis.lines;

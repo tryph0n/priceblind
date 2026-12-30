@@ -6,6 +6,7 @@ import { findFilter, findLabel, findMeasure, MODEL, ROUND } from "./view.js";
 
 /** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("./lines.js").QuestionLine} QuestionLine */
+/** @typedef {import("./points.js").Chart} Chart */
 /** @typedef {import("./points.js").Point} Point */
 /** @typedef {import("./view.js").View} View */
 
@@ -47,12 +48,12 @@ export function countList(opened, view) {
  * The questions of each line of the chart that has a figure.
  * @param {Opened} opened
  * @param {View} view
+ * @param {Chart} [chart] the one of this view, when it is made already: it is long to make
  * @returns {Basis}
  */
-export function countPoints(opened, view) {
+export function countPoints(opened, view, chart = makeChart(opened, view)) {
   const { data } = opened;
-  const { lines: asked } = makeLines(opened, view);
-  const { source, lines: drawn } = makeChart(opened, view);
+  const { source, asked, lines: drawn } = chart;
   const measure = findMeasure(data, view.measure);
   const { column } = findFilter(data, view.split_by);
   const countable = asked.filter(findCountable(opened, view));
