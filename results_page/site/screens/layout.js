@@ -4,8 +4,10 @@
 
 import { el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
+import { write } from "../state/address.js";
 import { change } from "../state/change.js";
 import { isChosen } from "../state/view.js";
+import { sayQuestions, takeOtherSet } from "./basis.js";
 import { buildFilters } from "./filters.js";
 import { describeSize } from "./frame.js";
 
@@ -56,13 +58,13 @@ export function makeScreen(own) {
  */
 function build(own, opened, show) {
   const { data } = opened;
-  /** @type {State} */
+  /** @type {State | undefined} */
   let present;
   const status = el("p", { class: "unseen", role: "status" });
   const announce = (/** @type {string} */ text) => status.replaceChildren(text);
   /** @type {Column["choose"]} */
   const choose = (choice, describe) => {
-    const before = present;
+    const before = /** @type {State} */ (present); // a click comes after the first drawing
     const next = change(data, before, choice);
     show(next);
     announce(describe(next, before));
@@ -73,6 +75,7 @@ function build(own, opened, show) {
   const result = el("div", { class: "result" });
   const column = el("div", { class: "column" }, el("div", { class: "must" }, ...choice.nodes), ...filters.nodes);
   const update = (/** @type {State} */ state) => {
+    const isOtherSet = present && write(data, takeOtherSet(data, present)) === write(data, state);
     present = state;
     status.replaceChildren();
     choice.update(state);
@@ -80,6 +83,7 @@ function build(own, opened, show) {
     const isMade = isChosen(state);
     intro.replaceChildren(...(isMade ? [] : drawIntro(own, data, state)));
     replaceResult(result, isMade ? own.drawResult(opened, state, show) : []);
+    if (isMade && isOtherSet) announce(sayQuestions(opened, state));
   };
   return { node: el("div", { class: "choosing" }, intro, column, result, status), update };
 }

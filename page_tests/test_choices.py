@@ -255,3 +255,20 @@ def test_a_tab_counts_only_the_chosen_values_of_its_own_filters(open_page):
     expect(filters).to_have_accessible_name("Filters 3 chosen 2 questions")
     visitor.go_to_tab("Answers")
     expect(filters).to_have_accessible_name("Filters 1 chosen 2 questions")
+
+
+def test_the_link_to_the_other_questions_says_which_ones_it_gives_and_the_next_one_gives_the_view_of_before(open_page):
+    asked = [an_answer(name, **final(2)) for name in ("Q1", "Q2", "Q3", "Q4")]
+    data = make_file(a_round(0, *asked[:3], model_id="Model A"), a_round(1, *asked[1:], model_id="Model A"))
+    visitor = open_page(data=data)
+    visitor.pick("Model A")
+    visitor.expect_number("Price", 2)
+    before = visitor.read_view()
+
+    visitor.page.get_by_role("link", name="use all 3").click()
+    visitor.expect_heard("On all 3 questions.")
+    visitor.expect_number("Price", 3)
+    visitor.page.get_by_role("link", name="use the 2 asked in every round").click()
+    visitor.expect_heard("On the 2 questions that every round asked in the same words.")
+    visitor.expect_number("Price", 2)
+    assert visitor.read_view() == before

@@ -29,10 +29,29 @@ export function drawBasis(opened, state) {
   const { questions, other, rest, graders } = describeBasis(opened, state);
   const said = [rest, graders].flatMap((sentence) => (sentence === null ? [] : [sentence])).join(" ");
   if (questions === null) return said === "" ? [] : [said];
-  const { data } = opened;
-  const href = write(data, change(data, state, { all_questions: !state.all_questions }));
+  const href = write(opened.data, takeOtherSet(opened.data, state));
   const link = other === null ? [". "] : [" (", el("a", { id: "other-questions", href }, other), "). "];
   return [questions, ...link, said];
+}
+
+/**
+ * The state that the link to the other set gives.
+ * @param {Opened["data"]} data
+ * @param {State} state
+ */
+export function takeOtherSet(data, state) {
+  return change(data, state, { all_questions: !state.all_questions });
+}
+
+/**
+ * What a screen reader hears of the questions, after the link.
+ * @param {Opened} opened
+ * @param {State} state one that has its choice
+ */
+export function sayQuestions(opened, state) {
+  const { questions, rest } = describeBasis(opened, state);
+  if (questions === null) return "";
+  return rest === null ? `${questions}.` : `${questions}. ${rest}`;
 }
 
 /**
