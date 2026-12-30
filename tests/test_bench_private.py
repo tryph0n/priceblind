@@ -149,3 +149,17 @@ def test_only_an_e_mail_or_a_number_that_everybody_can_read_already_is_no_findin
     assert private.search("jean_bonjour@example.com", {}, public) == {"e-mail"}
     assert private.search("/home/shop/a", {}, public) == {FOLDER}
     assert private.search("bonjour@example.com", {"bonjour": "key"}, public) == {"key"}
+
+
+@pytest.mark.parametrize(
+    ("text", "is_named"),
+    [
+        pytest.param('{"a": [{"deployment": {"country": "FR"}}]}', True, id="at any depth"),
+        pytest.param(json.dumps({"a": json.dumps({"deployment": {"cores": 8}})}), True, id="JSON inside a text"),
+        pytest.param('{"deployment": {"cores": 8}, "deployment": null}', True, id="two fields with one name"),
+        pytest.param('{"Deployment": "FR"}', True, id="a capital"),
+        pytest.param('{"deployment": null, "question": "Which deployment?"}', False, id="a public copy"),
+    ],
+)
+def test_a_description_of_the_machine_that_asked_is_found_wherever_it_is(text, is_named):
+    assert private.names_machine(text) is is_named

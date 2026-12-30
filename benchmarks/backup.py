@@ -365,7 +365,7 @@ def read_log(path, data, kept, is_public):
     if is_public:
         content = logs.without_machine(content)  # first: what is searched below is what leaves
     texts = read_archive(content)
-    if is_public and any(re.search(r'"deployment"\s*:\s*(?!\s|null)', text) for text in texts.values()):
+    if is_public and any(map(private.names_machine, texts.values())):
         raise Refusal("it still describes this machine: Inspect AI wrote these facts in a new place")
     run, answers = logs.read_run(path, content)
     if not run["finished"] or len({answer["question_id"] for answer in answers}) != run["questions"]:

@@ -65,6 +65,8 @@ OF_THE_TOOL = re.compile(
     # four in a million look like an IBAN in small letters: a finding too, which only keeps a series on this machine.
     r"|(?<![0-9a-zA-Z])(?=[0-9]*[a-f])[0-9a-f]{32,64}(?![0-9a-zA-Z])"
 )
+# What the program and Inspect AI know of the machine that asked is under this name. None: a public copy says nothing.
+MACHINE = re.compile(r'"deployment"\s*:\s*(?!\s|null)', re.IGNORECASE)
 # What a reader does not see or takes for another sign, and what a pattern would stop at.
 LOOKS = [
     (INVISIBLE, ""),
@@ -86,6 +88,14 @@ def search(text, values, public=frozenset()):
     levels = decode(text)
     kinds = {kind for value, kind in values.items() if any(value in level for level in levels)}
     return kinds | {kind for kind, words in find_forms(text) if kind in SECRET or (kind, words) not in public}
+
+
+def names_machine(text):
+    """Does this JSON describe the machine that asked, at any depth, also in a text that holds JSON itself?
+
+    The text is searched and not what a parser gives: of two fields with one name, a parser keeps the last only.
+    """
+    return any(MACHINE.search(level) for level in decode(text))
 
 
 def find_forms(text):
