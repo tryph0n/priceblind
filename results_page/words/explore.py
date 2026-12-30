@@ -1,4 +1,4 @@
-"""The tab Explore: its chart, and what the chart does not show by itself."""
+"""The tab Explore: its chart, and the box that gives one point of it in words."""
 
 WORDS = {
     "title": "Explore",
@@ -35,6 +35,32 @@ WORDS = {
     "why_not_common": "no question that all its rounds asked in the same words",
     "why_no_value": "not measured",
     "why_few": "fewer than {fewest} questions",
+    # The box of one point.
+    "point": "The point in words",
+    "line_of": "Line",
+    "before": "Before {place}",
+    "after": "After {place}",
+    "no_figure": "no figure",
+    "seen_right": "{seen} right of {total}.",
+    "seen_danger": "{seen} of {total} with dangerous advice.",
+    "seen_price_or_rule": "{seen} of {total} with a false price or shop rule.",
+    "seen_other": "{seen} of {total} with another false statement.",
+    "seen_removed": "{seen} of {total} with a sentence that the program removed.",
+    "measured": "Measured on {answers} answers to {total} questions.",
+    "range": "The true share is likely between {low} and {high}.",
+    "left_out": "{number} more without a grade.",
+    "left_out_amount": "{number} more without a value.",
+    "asked_on": "Asked on {day}.",
+    "since": "Changed since {place}: {changes}.",
+    "since_nothing": "Nothing changed since {place}.",
+    "changed_1": "1 question changed",
+    "changed_n": "{number} questions changed",
+    "added_n": "{number} new",
+    "removed_n": "{number} removed",
+    "see_answer": "See this answer",
+    "see_answers": "See these {number} answers",
+    "see_question": "See this question",
+    "see_questions": "See these {number} questions",
     # What can change between two rounds: WORDS of rounds.py.
     "change_program": "program",
     "change_options": "options",

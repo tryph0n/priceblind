@@ -1,8 +1,8 @@
-"""The tab Explore: the chart of the ticked models, on a desk and on a phone."""
+"""The tab Explore: the chart of the ticked models and the box of one point, with the mouse, by keyboard, on a phone."""
 
 import pytest
 from playwright.sync_api import expect
-from visitor import READ_POINTS, READ_TEXTS, find_covered, find_outside
+from visitor import READ_POINTS, READ_TEXTS, Visitor, find_covered, find_outside
 
 from results_page.invented.rows import a_round, an_answer, final, make_file
 
@@ -28,7 +28,11 @@ TWO = make_file(
     *(ask(day, SMALL, right) for day, right in enumerate((2, 4, 6))),
     *(ask(day, LARGE, right) for day, right in enumerate((3, 5, 8))),
 )
+ONE = make_file(ask(0, SMALL, 20, count=25))
 MANY = make_file(*(ask(day, name, 4 + (day + index) % 5) for day in range(30) for index, name in enumerate(LONG)))
+
+
+TICKED = "#explore?models=INVENTED%2Fsmall&models=INVENTED%2Flarge"
 
 
 @pytest.fixture
@@ -48,6 +52,10 @@ def expect_chart(page, said):
     expect(
         page.get_by_role("img", name=f"Right answers over the rounds, one line for each model. {said}")
     ).to_be_visible()
+
+
+def find_box(page):
+    return page.get_by_role("region", name="The point in words")
 
 
 def read_heights(page, look):
@@ -83,11 +91,125 @@ def test_a_second_model_gives_a_second_line_and_the_first_one_stays_as_it_was(op
     assert visitor.read_view() == one
 
 
+def test_with_the_keyboard_alone_the_box_gives_each_point_and_keeps_the_focus(open_page):
+    visitor = open_page(TICKED)
+    page = visitor.page
+    box = find_box(page)
+    line, before = box.get_by_role("combobox", name="Line"), box.get_by_role("button", name="Before round")
+    expect(box).to_contain_text("8 right of 8.")
+    expect_chart(page, f"{SMALL}: 6 of 8 in round 3; {LARGE}: 8 of 8 in round 3. Shown: {LARGE}, round 3.")
+    opening = visitor.read_view()
+
+    line.focus()
+    page.keyboard.press("Tab")
+    expect(before).to_be_focused()
+    said = []
+    for number in (2, 1):
+        page.keyboard.press("Enter")
+        expect(box).to_contain_text(f"round {number}")
+        expect(before).to_be_focused()
+        said.append(box.locator(".said b").inner_text())
+    expect(before).to_have_attribute("aria-disabled", "true")
+    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("ArrowUp")
+
+    expect(box).to_contain_text("2 right of 8.")
+    expect(line).to_be_focused()
+    expect(line).to_have_value(SMALL)
+    assert said == ["5 right of 8.", "3 right of 8."]
+    expect_chart(page, f"{SMALL}: 6 of 8 in round 3; {LARGE}: 8 of 8 in round 3. Shown: {SMALL}, round 1.")
+    for _ in range(3):
+        visitor.go_back()
+    expect(box).to_contain_text("8 right of 8.")
+    line.blur()
+    expect_chart(page, f"{SMALL}: 6 of 8 in round 3; {LARGE}: 8 of 8 in round 3. Shown: {LARGE}, round 3.")
+    assert visitor.read_view() == opening
+
+
+def test_the_chosen_point_stays_when_a_model_is_ticked_or_another_measure_is_chosen(open_page):
+    visitor = open_page(TICKED.partition("&")[0])
+    page = visitor.page
+    box = find_box(page)
+    box.get_by_role("button", name="Before round 3").click()
+    expect(box).to_contain_text("4 right of 8.")
+
+    visitor.pick(LARGE)
+    expect(box).to_contain_text("4 right of 8.")
+    page.get_by_role("combobox", name="Measure").focus()
+    page.get_by_role("combobox", name="Measure").select_option("danger")
+
+    expect(box).to_contain_text("0 of 8 with dangerous advice.")
+    expect(box).to_contain_text("round 2")
+    expect(page.get_by_role("combobox", name="Measure")).to_be_focused()
+
+
+def test_the_box_opens_as_many_answers_as_it_says_and_back_gives_the_chart_again(open_page):
+    visitor = open_page(TICKED)
+    page = visitor.page
+    find_box(page).get_by_role("button", name="Before round 3").click()
+    expect_chart(page, f"{SMALL}: 6 of 8 in round 3; {LARGE}: 8 of 8 in round 3. Shown: {LARGE}, round 2.")
+    chart = visitor.read_view()
+
+    page.get_by_role("link", name="See these 8 answers").click()
+    expect(page.get_by_role("heading", name=f"{LARGE}, round 2")).to_be_visible()
+    expect(page.get_by_role("heading", name="8 questions")).to_be_visible()
+
+    visitor.go_back()
+    expect_chart(page, f"{SMALL}: 6 of 8 in round 3; {LARGE}: 8 of 8 in round 3. Shown: {LARGE}, round 2.")
+    assert visitor.read_view() == chart
+
+
+def test_one_round_and_one_model_give_one_point_its_sentence_and_nothing_to_compare(open_page):
+    visitor = open_page("#explore?models=INVENTED%2Fsmall", ONE)
+    page = visitor.page
+
+    expect_chart(page, f"{SMALL}: 80% in round 1. Shown: {SMALL}, round 1.")
+
+    assert len(read_heights(page, BLUE)) == 1
+    expect(
+        page.get_by_text("One round so far: a model shows one point. Its curve starts with round 2.")
+    ).to_be_visible()
+    expect(find_box(page)).to_contain_text("20 right of 25.")
+    expect(find_box(page).get_by_role("button")).to_have_count(0)
+    expect(find_box(page).get_by_role("link")).to_have_text(["See these 25 answers"])
+
+
+def test_a_chart_that_comes_late_shows_the_newest_choice(open_page):
+    visitor = open_page()
+    page = visitor.page
+    held = []
+    page.route("**/charts/lines.json", held.append)
+    visitor.pick(SMALL)
+    expect(page.get_by_text("Loading the chart")).to_be_visible()
+    expect(find_box(page)).to_contain_text("6 right of 8.")
+
+    visitor.pick(LARGE)
+    visitor.pick(SMALL)
+    expect(find_box(page)).to_contain_text("8 right of 8.")
+    held[0].continue_()
+
+    expect_chart(page, f"{LARGE}: 8 of 8 in round 3. Shown: {LARGE}, round 3.")
+    assert read_heights(page, BLUE) == []
+
+
+def test_without_the_chart_library_the_box_still_gives_each_point(page, serve):
+    page.route("**/vega.min.js", lambda route: route.abort())
+    visitor = Visitor(page, serve(TWO))
+
+    visitor.open(TICKED)
+    expect(page.locator(".lines").get_by_role("alert")).to_contain_text("could not be drawn")
+    find_box(page).get_by_role("button", name="Before round 3").click()
+
+    expect(find_box(page)).to_contain_text("5 right of 8.")
+    expect(page.locator(".lines").get_by_role("alert")).to_contain_text("could not be drawn")
+
+
 def test_a_chart_without_a_common_question_says_so_and_its_link_uses_all_the_questions(open_page):
     parts = [a_round(day, *[an_answer(f"{day}-{index}", **final(2)) for index in range(6)]) for day in (1, 2)]
     visitor = open_page("#explore?models=INVENTED%2Fsmall", make_file(*parts))
     page = visitor.page
     expect(page.get_by_text("These rounds asked no question in the same words")).to_be_visible()
+    expect(find_box(page)).to_have_count(0)
 
     page.get_by_role("link", name="Use all the questions of each round").click()
 

@@ -2,10 +2,10 @@
 
 from page_bridge import call, run_page
 
-from results_page.invented.rows import a_round, an_answer, final, make_file, provisional
+from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file, provisional
 
 SMALL, LARGE = "INVENTED/small", "INVENTED/large"
-FULL = final(2)
+FULL, WRONG = final(2), final(0)
 
 
 def ask(numbers, **changes):
@@ -25,6 +25,15 @@ def open_chart(data, **choices):
 
 def find_shown(data, *models):
     return open_chart(data, models=list(models))[1]["shown"]
+
+
+def describe(*rounds, **choices):
+    """The words of the box of the shown point: (figure, count, the other sentences, the link)"""
+    data = make_file(*rounds)
+    state, chart = open_chart(data, **choices)
+    [changes] = run_page([call("calc/changes.js", "listChanges", chart["view"]["filters"], opened=True)], data)
+    [said] = run_page([call("screens/chosen-point.js", "describePoint", data, state, chart, changes)])
+    return said["figure"], said["count"], said["more"], said["see"]
 
 
 def list_notes(*rounds, top=None, **choices):
@@ -51,6 +60,41 @@ def test_the_box_shows_the_last_round_of_a_model_without_a_point():
         "line": SMALL,
         "at": "run2",
     }
+
+
+def test_a_share_is_said_with_its_count_its_range_and_what_changed():
+    first = a_round(1, *ask(range(22), **FULL))
+    second = a_round(2, *ask(range(16), **FULL), *ask(range(16, 20), **WRONG), *ask(range(20, 23)))
+    figure, count, more, see = describe(first, second, all_questions=True)
+
+    assert (figure, count, see) == ("80%", "16 right of 20.", "See these 23 answers")
+    assert more == [
+        "The true share is likely between 58 and 92%.",
+        "3 more without a grade.",
+        "Asked on 7 Jan 2027.",
+        "Changed since round 1: program, 1 new.",
+    ]
+
+
+def test_an_amount_is_said_with_the_answers_that_gave_it():
+    first = a_round(1, *ask(range(6), cost_usd=0.002), an_answer("Q6", **a_failure()))
+    again = a_round(1, *ask(range(6), cost_usd=0.002), run_id="again", series="INVENTED-again")
+    rest = ["1 more without a value.", "Asked on 6 Jan 2027."]
+
+    once, twice = describe(first, measure="cost"), describe(first, again, measure="cost")
+    assert once == ("$2.00", "Measured on 6 answers to 6 questions.", rest, "See these 7 answers")
+    # The list has one line for each question, so its link does not call them the 12 answers.
+    assert twice == ("$2.00", "Measured on 12 answers to 6 questions.", rest, "See these 7 questions")
+
+
+def test_a_figure_of_too_few_questions_says_so_and_a_missing_figure_says_why():
+    few = describe(a_round(1, *ask(range(5), **FULL)))
+    none = describe(a_round(1, *ask(range(6), **FULL)), a_round(2, *ask(range(6))), point={"line": SMALL, "at": "run2"})
+
+    assert few[:2] == ("5 of 5", "5 right of 5.")
+    assert "No point in round 1 (fewer than 6 questions)." in few[2]
+    assert none[:3] == (None, None, ["No point in round 2 (not graded).", "Changed since round 1: program."])
+    assert none[3] == "See these 6 answers"
 
 
 def test_the_page_says_each_round_without_a_point_and_the_lines_with_the_same_holes_together():

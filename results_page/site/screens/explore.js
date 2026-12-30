@@ -1,4 +1,4 @@
-/* The Explore tab: the ticked models in one chart. It is the only screen that asks for the
+/* The Explore tab: the ticked models in one chart, and one point of it in words. It is the only screen that asks for the
  * chart library. A visitor who has a choice to make gets it once the first drawing is on the screen, because it is long to
  * load. With a link that already has a model, the chart asks for it at once.
  */
@@ -16,6 +16,7 @@ import { drawBasis } from "./basis.js";
 import { makeFigures } from "./chart-figures.js";
 import { explainNoChart, listNotes } from "./chart-notes.js";
 import { buildTicks } from "./choices.js";
+import { drawPoint } from "./chosen-point.js";
 import { makeScreen } from "./layout.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -50,7 +51,8 @@ const place = el("div", { class: "lines" });
 let redraw;
 
 /**
- * The ticked models: what is measured and what it stands on, the chart with what it does not show by itself.
+ * The ticked models: what is measured and what it stands on, the chart with what it does not show by itself, then the
+ * box of one point.
  * @param {Opened} opened
  * @param {State} state
  * @param {Show} show
@@ -77,7 +79,12 @@ function drawResult(opened, state, show) {
   else if (drawn) redraw = /** @type {typeof redraw} */ (drawChart(place, drawn.figures));
   const top = drawn?.isCut ? (drawn.figures.axis.steps.at(-1)?.text ?? null) : null;
   const notes = state.along === ROUND ? listNotes(data, state, chartView, top) : [];
-  return [...head, ...(drawn ? [place] : []), ...notes.map((note) => el("p", { class: "aside" }, note))];
+  return [
+    ...head,
+    ...(drawn ? [place] : []),
+    ...notes.map((note) => el("p", { class: "aside" }, note)),
+    drawPoint(opened, state, chartView, changes, show),
+  ];
 }
 
 /**
