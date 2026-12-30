@@ -138,6 +138,16 @@ export function compare(opened, { first, against, filters }) {
 }
 
 /**
+ * How many rows a comparison has. None when it is refused.
+ * @param {Opened} opened
+ * @param {Parameters<typeof compare>[1]} chosen
+ */
+export function countRows(opened, chosen) {
+  const found = compare(opened, chosen);
+  return found.problem === null ? found.rows.length : 0;
+}
+
+/**
  * @param {Name} side
  * @param {ChosenSide | null} chosen
  * @returns {Refused | null}

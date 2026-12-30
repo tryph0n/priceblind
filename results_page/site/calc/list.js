@@ -52,13 +52,12 @@ export function sortWorstFirst(data, lines) {
  * @param {Opened} opened
  * @param {View} view
  * @param {string} key of the filter
+ * @param {(opened: Opened, view: View) => number} [count] another way to count the questions of a view
  * @returns {Record<string, number>}
  */
-export function countValues(opened, view, key) {
+export function countValues(opened, view, key, count = countQuestions) {
   const { values } = findFilter(opened.data, key);
-  return Object.fromEntries(
-    values.map((value) => [value.key, countQuestions(opened, chooseValue(view, key, value.key))]),
-  );
+  return Object.fromEntries(values.map((value) => [value.key, count(opened, chooseValue(view, key, value.key))]));
 }
 
 /**

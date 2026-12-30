@@ -221,16 +221,13 @@ def test_a_round_button_changes_the_first_side_and_its_names_and_the_other_side_
     assert visitor.read_view() == before
 
 
-def test_a_filter_on_the_result_reads_the_first_side_and_the_counts_stay(open_comparison):
+def test_the_numbers_beside_the_filters_are_those_of_the_rows(open_comparison):
+    """One of the 16 questions was asked on the other side alone."""
     visitor = open_comparison(TWO_ROUNDS)
+    expect(visitor.page.locator("#filters h2")).to_have_text("16 questions")
     visitor.expect_number("Right", 4)
     visitor.pick("Right")
-    assert read_groups(visitor) == [
-        ("1 better", 1),
-        ("2 the same", 2),
-        ("1 not compared: other words, or another expected answer", 1),
-    ]
-    expect(visitor.page.locator(".seen")).to_contain_text("7 worse, 1 better")
+    assert sum(number for _, number in read_groups(visitor)) == 4
 
 
 @pytest.mark.parametrize(

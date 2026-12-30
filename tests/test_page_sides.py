@@ -4,9 +4,10 @@ import pytest
 from page_bridge import call, run_page
 
 from results_page.invented.rows import a_round, an_answer, final, make_file, provisional
-from results_page.invented.story import FLOWERS, LARGE, MEDIUM, SMALL
+from results_page.invented.story import FLOWERS, LARGE, MEDIUM, SMALL, TOOLS
 
 RIGHT = final(2)
+DANGER = provisional(0, ["danger"])
 
 
 def ask(day, run_id, *answers, **changes):
@@ -77,10 +78,12 @@ def test_the_conditions_that_differ_are_named(newer, names):
     assert run_page([call("calc/conditions.js", "listDifferent", *conditions)]) == [names]
 
 
-def test_the_numbers_beside_the_filters_read_the_first_side_with_the_grades_that_both_have():
+def test_a_number_beside_a_filter_is_the_number_of_rows_after_the_click():
+    """The first side was asked twice, and has final grades that the other side does not have."""
     data = make_file(
-        ask(1, "r1", an_answer("Q1", **RIGHT | provisional(0))),
-        ask(2, "r2", an_answer("Q1", **provisional(0))),
+        ask(1, "r1", an_answer("Q1", **RIGHT | provisional(0)), an_answer("Q2", **DANGER)),
+        ask(1, "r1-again", an_answer("Q1", **DANGER), an_answer("Q2", **DANGER), series="INVENTED-again"),
+        ask(2, "r2", an_answer("Q1", **provisional(0)), an_answer("only-there", **DANGER)),
     )
     state = {
         "tab": "answers",
@@ -89,11 +92,14 @@ def test_the_numbers_beside_the_filters_read_the_first_side_with_the_grades_that
         "split_by": "model",
         "models": [SMALL],
         "all_questions": False,
+        "series": None,
         "filters": {},
         **side("r1"),
         "against": side("r2"),
         "answer": None,
     }
-    (view,) = run_page([call("state/view.js", "makeCountedView", state, opened=True)], data)
-    assert view["all_questions"] is True
-    assert view["filters"]["source"] == ["provisional:INVENTED/reader"]
+    values = [call("state/counts.js", "countEachValue", state, key, opened=True) for key in ("fault", "result", "shop")]
+    fault, result, shop, listed = run_page([*values, call("state/counts.js", "countListed", state, opened=True)], data)
+    assert fault["danger"] == 1
+    assert (result["wrong"], result["right"]) == (2, 0)
+    assert (shop, listed) == ({TOOLS: 3}, 3)
