@@ -50,4 +50,8 @@ def weigh_data(file):
     size = file.stat().st_size
     if size <= DATA_LIMIT:
         return None
-    return f"{DATA} weighs {size} bytes, over the limit of {DATA_LIMIT}: the page may take more than a second to open."
+    return (
+        f"{DATA} weighs {size} bytes, over the limit of {DATA_LIMIT}. The site is written, but it may take more than a"
+        " second to open. What to do: put the texts of the answers in a file for each round, which the page loads when"
+        " they are read. After many rounds this is not enough: what stays in the file is then over the limit too."
+    )
