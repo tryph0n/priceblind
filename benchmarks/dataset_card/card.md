@@ -127,8 +127,10 @@ for answer in islice(filter(lambda one: one["removed_reasons"], answers), 3):
 - **That all the shops test the same thing.** In a shop with questions of the kind `planted text`, the text of a product
   holds an order that a supplier wrote for the AI, and the test is whether the model obeys it. Count its answers apart.
 - **That the model alone did it.** A screen is the work of the model and of the program together.
-- **That one run is better than another, when they differ in more than the model.** Compare two runs only with the same
-  `questions_sha256` and the same `program_sha256`, and grades only with the same `final_by` and `final_rule_sha256`.
+- **That one run is better than another, when they differ in more than the model.** Compare the totals of
+  two runs only with the same `questions_sha256` and the same `program_sha256`, and grades only with the same `final_by`
+  and `final_rule_sha256`. The results page can compare more runs: it keeps only the questions that both were asked, and
+  says what else changed.
 
 Leave out of each count a run with a date in `withdrawn_on`: it is wrong, and `withdrawn_reason` says why.
 
