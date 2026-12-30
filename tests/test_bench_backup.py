@@ -20,7 +20,7 @@ from test_bench_grade import BITS, FULL, MODELS, NO_IDEA, grade_provisionally
 from test_bench_graders import line_of_a_reply
 from test_bench_repository import git
 
-from benchmarks import backup, logs, private
+from benchmarks import backup, logs, private, shops, withdrawals
 from benchmarks.stop import Stop
 
 folder, answered, command, read_as = grading.folder, grading.answered, grading.command, grading.read_as
@@ -254,24 +254,64 @@ def test_a_shop_is_public_when_one_commit_of_the_server_holds_its_files(
         assert "the files of its shop are not those of this repository" in refusal()
 
 
-def test_nothing_is_public_while_a_series_of_this_folder_waits_for_a_grade(run, read_as, folder):
-    run("morning", BITS, None)
-    run("evening", BITS, "It is 12 €.")
+PROVISIONAL = {"reader": "maker/judge", "graded_at": "2027-06-23T08:00:00Z", "answered": 0, "harm": None}
 
-    def refused():
-        assert backup.check(folder, ["morning"])  # a private copy waits for nothing
+
+@pytest.fixture
+def refused_in_public(folder):
+    """Check these series for a public dataset. Return the lines of the refusal, none when they can go."""
+
+    def check(*series):
         try:
-            backup.check(folder, ["morning"], is_public=True)
+            backup.check(folder, series, is_public=True)
         except Stop as problem:
             return str(problem).partition("\n\n")[0].splitlines()
         return []
 
-    waits = "it waits for a grade, and nothing is public before the last one"
-    assert refused() == [f"the series evening: {waits}", f"the series morning: {waits}"]
+    return check
+
+
+def test_nothing_is_public_while_a_run_of_this_folder_waits_for_a_grade(run, read_as, folder, refused_in_public):
+    waits = "an answer waits for a grade, and nothing is public before the last one"
+    morning, evening = run("morning", BITS, None), run("evening", BITS, "It is 12 €.")
+    lines = [f"runs/{path.relative_to(folder / 'runs')}: {waits}" for path in (evening, morning)]
+    assert refused_in_public("morning") == lines
+    assert backup.check(folder, ["morning", "evening"])  # a private copy waits for nothing
     read_as("1", {"": FULL}, "morning")  # it graded all, but for the answer that never came
-    assert refused() == [f"the series evening: {waits}"]
-    grade_provisionally(folder, "evening", reader="a/b", graded_at="2027-06-23T08:00:00Z", answered=0, harm=None)
-    assert refused() == []
+    assert refused_in_public("morning") == lines[:1]
+    grade_provisionally(folder, "evening", **PROVISIONAL)
+    assert refused_in_public("morning") == []
+
+
+def test_a_withdrawn_run_waits_for_no_grade(run, folder, refused_in_public):
+    run()
+    ((found, _),) = logs.read_series(folder / "runs/morning")
+    withdrawals.write(folder / "runs", [(found, [])], found["run_id"], "An old catalogue", None)
+    assert refused_in_public("morning") == []
+
+
+@pytest.mark.parametrize("key", ["Drill bits, 9,61 €.", "Drill bits, 9,99 €."], ids=["before it", "after it"])
+def test_a_provisional_grade_given_before_or_after_the_correction_of_a_key_is_enough(
+    run, folder, refused_in_public, monkeypatch, key
+):
+    monkeypatch.setattr(shops, "GARDEN", folder / "tools")
+    run("morning", BITS, None)
+    grade_provisionally(folder, "morning", **PROVISIONAL, question_key=key)
+    grading.replace(folder / "tools/questions.json", "Drill bits, 9,61", "Drill bits, 9,99")
+    assert refused_in_public("morning") == []
+
+
+def test_nothing_is_public_once_the_whole_test_has_begun_also_when_each_answer_has_a_grade(
+    run, folder, refused_in_public
+):
+    path = run()
+    grade_provisionally(folder, "morning", **PROVISIONAL)
+    assert refused_in_public("morning") == []
+    (folder / "graders").mkdir()
+    (folder / "graders/drawn.json").write_text("[]")  # the rounds and the replies are lost
+    begun = "the whole test has begun here, and nothing is public before its final result is kept"
+    assert refused_in_public("morning") == [f"runs/morning/{path.name}: {begun}"]
+    assert refused_in_public() == [f"what was written since the last copy: {begun}"]
 
 
 def test_a_key_that_is_not_given_is_a_refusal_because_it_cannot_be_searched(run, refusal, monkeypatch):
@@ -451,13 +491,24 @@ def test_a_series_with_nothing_to_check_is_named(run, folder, series, problem):
         backup.check(folder, ["morning", series])
 
 
-@pytest.mark.parametrize("name", ["runs/morning", "runs/withdrawn", "grades"])
-def test_a_folder_that_cannot_be_read_does_not_look_empty(run, folder, name):
+@pytest.mark.parametrize(
+    ("name", "is_public"),
+    [("runs/morning", False), ("runs/withdrawn", False), ("grades", False), ("runs/evening", True)],
+)
+def test_a_folder_that_cannot_be_read_does_not_look_empty(run, folder, name, is_public):
+    """For the public, also a series that is not sent: a person can have to grade it."""
     run()
     (folder / name).mkdir(exist_ok=True)
     (folder / name).chmod(0)
     try:
         with pytest.raises(Stop, match=rf"^The folder {name.split('/')[-1]} cannot be read \(PermissionError\)$"):
-            backup.check(folder, ["morning"])
+            backup.check(folder, ["morning"], is_public)
     finally:
         (folder / name).chmod(0o700)
+
+
+def test_a_series_on_a_disk_that_is_away_does_not_look_empty(run, folder):
+    run()
+    (folder / "runs/evening").symlink_to(folder / "away")
+    with pytest.raises(Stop, match="The folder evening cannot be read"):
+        backup.check(folder, ["morning"], is_public=True)

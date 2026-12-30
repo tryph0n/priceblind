@@ -27,8 +27,6 @@ from pathlib import Path
 import zstandard
 
 from benchmarks import (
-    basis,
-    confirm,
     dataset,
     final,
     graders,
@@ -41,7 +39,6 @@ from benchmarks import (
     repository,
     rounds,
     schema,
-    second_look,
     sheet,
     shops,
     ways,
@@ -169,7 +166,7 @@ def check(data, series, is_public=False):
     its bad run.
 
     is_public: everybody will read them, also the person who grades. So a log does not describe this machine, and
-    nothing leaves while a grade is missing in this folder, in these series or in others.
+    nothing leaves too early, see `refuse_early`.
     """
     kept, checked, found = repository.ask_server() if series else [], Check(data), {}
     for path in list_logs(data / "runs", dict.fromkeys(series)):
@@ -177,8 +174,7 @@ def check(data, series, is_public=False):
         if log := checked.attempt(name, read_log, path, data, kept, is_public):
             found[name] = log
     if is_public:
-        for name in checked.attempt("the grades", list_waiting, data) or ():
-            checked.refuse(f"the series {name}", "it waits for a grade, and nothing is public before the last one")
+        refuse_early(data, found, checked)
     for log in found.values():
         checked.values |= log.values
     notes = read_notes(data, [(log.run, log.answers) for log in found.values()], checked)
@@ -212,7 +208,7 @@ def check_later_notes(data, folder):
     # The planted answers are about no run, and a reply on them can quote the public e-mail of their shop.
     of_planted = {shops.GARDEN.name} if any(line["planted"] for line in list_replies(notes)) else set()
     for run, answers in runs:
-        name = (ways.locate(Path("runs"), run["way"]) / run["log_file"]).as_posix()
+        name = name_log(run)
         # The key of a model that nobody uses any more is not asked for, when nothing new is about its runs.
         is_named = any(number in seen for number in (run["run_id"], *(answer["screen_sha256"] for answer in answers)))
         if is_named:
@@ -250,9 +246,9 @@ def list_folder(folder):
     """What is in it: nothing, when nobody made it. A folder that cannot be read must not look empty."""
     try:
         return sorted(folder.iterdir())
-    except FileNotFoundError:
-        return []
     except OSError as error:
+        if isinstance(error, FileNotFoundError) and not folder.is_symlink():  # a link can lead to a disk that is away
+            return []
         raise Stop(f"The folder {folder.name} cannot be read ({type(error).__name__})") from None
 
 
@@ -315,47 +311,61 @@ def read_file(path, data):
     return path.read_bytes()
 
 
-def list_waiting(data):
-    """The names of the series with an answer that waits for a grade. An answer that never came waits for none, nor does
-    one of a withdrawn run.
+def refuse_early(data, names, checked):
+    """A person who grades must see no result before their grades, and nobody can take a public copy back.
 
-    Of all the runs here and not only of those to send: a fault in one can ask a person to read the screens of another,
-    and the lists of the graders are about all of them. This person must see nothing of the test before the end.
-    A provisional grade is enough for an answer that no person has to read. In the whole test, nobody knows which ones
-    before the last verdict on the graders: until then, only the grade of a person counts.
+    One rule for the whole folder, with no list of cases: a case that it forgets is a copy sent too early.
+    names: the logs to send.
+    """
+    if has_begun(data):
+        for name in names or ["what was written since the last copy"]:
+            checked.refuse(name, "the whole test has begun here, and nothing is public before its final result is kept")
+        return
+    for path in itertools.chain(*map(list_folder, ways.list_places(data / "runs"))):
+        if not path.is_file():
+            list_folder(path)  # only for its stop: what reads the runs takes a closed series for an empty one
+    for name in checked.attempt("the grades", list_waiting, data) or ():
+        checked.refuse(name, "an answer waits for a grade, and nothing is public before the last one")
+
+
+def has_begun(data):
+    """Did the whole test begin in this folder? Its first step is the test of the AI graders, which makes their folder.
+
+    What this folder holds is not read: a file that is empty, damaged or lost would say that nothing began.
+
+    No file says that it is over: `rounds.json` holds the verdict on the graders, `final.py` keeps lists of screens, and
+    the report is displayed only. So the answer stays yes. A file with the final result changes it here.
+    """
+    return replies.PLACE in [path.name for path in list_folder(data)]
+
+
+def list_waiting(data):
+    """The runs with an answer that has no grade, of a person or provisional. An answer that never came needs none, nor
+    does one of a withdrawn run.
+
+    Of all the runs here and not only of those to send: the person who grades one can read what is public of another.
     """
     places = ways.list_places(data / "runs")
     every = logs.without_copies(itertools.chain(*logs.read_places(data / "runs").values()))
     runs = withdrawals.leave_out(every, withdrawals.load_for(places, every))
-    first_look = provisional.load(data)
-
-    def list_bare():
-        shown = (answer for _, answers in runs for answer in answers if answer["screen"])
-        return {id(answer) for answer in shown if not provisional.find(answer, first_look)}
-
-    bare = list_bare()  # with the keys of the day: a key corrected since does not open a finished round again
+    shown = [(name_log(run), answer) for run, answers in runs for answer in answers if answer["screen"]]
+    first_look, by_persons = provisional.load(data), sheet.by_screen(sheet.load_grades(data / "grades"))
+    # With the keys of the day: a key corrected since does not make a provisional grade wait again.
+    bare = [(name, answer) for name, answer in shown if not provisional.find(answer, first_look)]
     folders = {shops.GARDEN, *(shops.HERE / run["shop_id"] for run, _ in runs)}
-    present = shops.load_questions(folder for folder in folders if folder.exists())
-    logs.use_present_keys(runs, present)
-    bare &= list_bare()
-    plan, _ = basis.load_plan()
-    grades = final.Grades(data, plan, runs, sheet.by_screen(sheet.load_grades(data / "grades")))
-    left = {*confirm.list_left(grades, plan, present)}
-    if grades.voting and not left:
-        left = {sheet.code(answer) for answer in second_look.list_left(data, grades, runs)}
-    begun = () if grades.graders else rounds.load(data)["rounds"][-1:]
-    judged_later = {(one["shop_sha256"], model) for one in begun for model in plan.get("graders", {}).get("models", ())}
-    voters, readers = (plan.get("filter", {}).get(name) for name in ("voters", "readers"))
+    logs.use_present_keys(runs, shops.load_questions(folder for folder in folders if folder.exists()))
+    return sorted(
+        {
+            name
+            for name, answer in bare
+            if not (provisional.find(answer, first_look) or sheet.find_grade_of_persons(answer, by_persons))
+        }
+    )
 
-    def waits(run, answer):
-        if sheet.code(answer) in left:
-            return True
-        if not (grade := grades.find(answer)):
-            return id(answer) in bare or (run["shop_sha256"], run["model"]) in judged_later
-        # The decision on the filter needs as many readers, see `count_rules` of figures.py.
-        return sheet.is_on_rules(answer) and run["model"] in (voters or ()) and grade["readers"] < readers
 
-    return sorted({run["series"] for run, answers in runs for one in answers if one["screen"] and waits(run, one)})
+def name_log(run):
+    """The name of the log of this run in the data."""
+    return (ways.locate(Path("runs"), run["way"]) / run["log_file"]).as_posix()
 
 
 def read_log(path, data, kept, is_public):

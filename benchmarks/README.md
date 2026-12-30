@@ -567,21 +567,17 @@ The copy goes to a private dataset of Hugging Face. For one that is public on pu
 to `--send`: the command then leaves out of the logs and tables what describes your machine (`deployment`, and the times
 that count from its start). It refuses a dataset that is not what you say.
 
-Nothing goes to a public dataset while an answer of your data folder waits for a grade, in any series: the person who
-grades must see no result before the end. The refusal names the series that wait:
+The person who grades must see no result before their grades, so a public dataset takes nothing too early:
 
-- **In [the whole test](#the-whole-test-in-order)**, finish step 6. The answers of Granite that the graders are refused
-  for still wait then, because nobody reads them: give them provisional grades, or withdraw this run. Before the last
-  verdict on the graders, a provisional grade is not enough.
-- **In another test**, a grade of a person or a provisional one is enough. An answer of a voting model on a shop rule
-  waits for as many persons as `readers` says, once one of them has graded it.
-- **A run that nobody will grade** waits for nothing once it is withdrawn, and its answers go with the others. If
-  another run replaces it, send after the grades of the new one.
-- **Tests that have nothing to do with each other** can be in two folders (`--data`).
+- **From step 1 of [the whole test](#the-whole-test-in-order)**, nothing goes. This step makes the folder `graders` in
+  the data, and this folder is enough for the refusal, whatever it holds. No file says yet that this test is over, so
+  the same data sends nothing public after it either.
+- **Before it**, a series goes once each answer of the folder has a grade of a person, or a provisional one that
+  `benchmarks.provisional` wrote. This holds for all the series, and the refusal names the runs that wait. An answer that
+  never came waits for nothing. A run that nobody will grade does not either, once it is withdrawn.
 
-The command cannot know all that a person still has to read. Before you send, wait until a second reader has finished,
-and give no provisional grade to a series that a person will read. This holds for the whole test too when you did not
-start with step 1.
+Tests that have nothing to do with each other can be in two folders (`--data`). The command cannot know that a person
+will read a series again: when one will, wait for them, and give it no provisional grade.
 
 Once, on its site:
 

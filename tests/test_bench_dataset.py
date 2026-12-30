@@ -524,20 +524,6 @@ def test_a_public_copy_does_not_describe_the_machine_and_the_logs_here_still_do(
     assert says_when_it_was_switched_on(before) and not says_when_it_was_switched_on(service.files[name])
 
 
-def test_the_lists_of_the_graders_stay_here_while_a_screen_that_they_name_waits_for_a_grade(
-    graded, run, withdraw, send, service, public, folder
-):
-    graded()
-    assert send("morning", to=PUBLICLY)[0] is None
-    run("evening", "Another screen", "And one more")
-    [(_, answers)] = logs.read_series(folder / "runs/evening")
-    put(folder / "graders/drawn.json", json.dumps([answers[0]["screen_sha256"]]).encode())
-    status, _ = send(to=PUBLICLY)
-    assert "the series evening: it waits for a grade" in status and len(service.commits) == 2
-    withdraw("evening")  # nobody will read it
-    assert send(to=PUBLICLY)[0] is None and "graders/drawn.json" in service.files
-
-
 def test_a_log_that_still_describes_the_machine_stays_here(graded, send, service, public, monkeypatch):
     graded()
     monkeypatch.setattr(logs, "without_machine", lambda content: content)

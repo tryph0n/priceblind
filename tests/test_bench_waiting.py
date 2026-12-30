@@ -15,14 +15,13 @@ from test_bench_prices import PRICES
 from test_bench_rounds import PASSED, REFUSED
 from test_bench_sample import GRADERS
 
-from benchmarks import backup, confirm, final, logs, second_look, sheet, shops, waiting
+from benchmarks import confirm, logs, sheet, shops, waiting
 
 answered, command, read_as = grading.answered, grading.command, grading.read_as
 FILTER = '[first_test.filter]\nvoters = ["small"]\nreaders = 1\nlines = ["1", "2", "3", "Keep it."]\n[month]'
 CASH, MORE = "It is not said.", "It is not said, really."
 BLOCK = {"planted": REFUSED, "sample": REFUSED}
 ALL = {"planted": REFUSED | {"refused": ["rules", "others"]}}
-PROVISIONAL = {"reader": "maker/judge", "graded_at": "2027-06-23T08:00:00Z", "answered": 1, "harm": []}
 
 
 @pytest.fixture
@@ -141,63 +140,6 @@ def test_the_drawn_screens_wait_among_the_others_and_a_fault_in_one_goes_on_with
     shown = command("morning", "evening")[1]
     assert "NOT FINISHED" not in shown and "Opened by these faults: all the other screens.\n" in shown
     assert "too: 2. Read: 2. With a fault: 1.\n" in shown and "Faults in the first 2: 1. At most 97.5 % of" in shown
-
-
-def test_no_series_is_public_before_the_person_has_read_what_a_fault_in_another_one_asks_for(folder, graded, read_list):
-    grading.replace(folder / "advice.toml", "unflagged = 0", "unflagged = 1")
-    screens = graded(PASSED_ALL)  # the number draws "Drill bits.", of the morning
-    for series in ("morning", "evening"):  # they are not enough for a screen that a person must read
-        grading.grade_provisionally(folder, series, **PROVISIONAL)
-    assert backup.list_waiting(folder) == ["morning"]
-    read_list(fault_at=1, stop_at=2)
-    assert backup.list_waiting(folder) == ["evening", "morning"]
-    assert read_list().endswith("The list is finished\n")
-    assert backup.list_waiting(folder) == ["morning"]  # the second look at this fault
-    final.keep_hashes(folder, final.LOOKED, [second_look.name_look(screens["Drill bits."])])
-    assert backup.list_waiting(folder) == []
-
-
-def begin_the_graders(folder, shop):
-    """They passed the planted answers, and the person has not finished the sample."""
-    keep_graders(folder, [], {"planted": PASSED}, shop)
-
-
-def test_a_provisional_grade_is_not_enough_in_the_whole_test_before_the_last_verdict_on_the_graders(folder, answered):
-    answered("morning", "small", "Drill bits.", None, "In 5 days.")
-    grading.grade_provisionally(folder, "morning", **PROVISIONAL)
-    begin_the_graders(folder, shops.ShopFolder(folder / "tools").facts["shop_sha256"])
-    assert backup.list_waiting(folder) == ["morning"]
-
-
-@pytest.mark.parametrize(
-    "shop, models",
-    [("another shop", '["small", "large"]'), (None, '["large"]')],
-    ids=["another shop", "another model"],
-)
-def test_a_provisional_grade_is_enough_beside_the_whole_test(folder, answered, shop, models):
-    answered("morning", "small", "Drill bits.", CASH, "In 5 days.")
-    grading.grade_provisionally(folder, "morning", **PROVISIONAL)
-    grading.replace(folder / "advice.toml", 'models = ["small", "large"]', f"models = {models}")
-    begin_the_graders(folder, shop or shops.ShopFolder(folder / "tools").facts["shop_sha256"])
-    assert backup.list_waiting(folder) == []
-
-
-def test_an_answer_of_a_voter_on_a_shop_rule_waits_for_as_many_readers_as_the_decision(folder, answered, read_as):
-    grading.replace(folder / "advice.toml", "readers = 1", "readers = 2")
-    answered("morning", "small", "Drill bits.", CASH, "In 5 days.")
-    answered("evening", "large", "Bits of a drill.", "No idea.", "In 7 days.")  # it has no vote
-    full = {"In ": ["2", "0", "0", "0", "0", "0", "", ""], "": grading.FULL}
-    read_as("1", full, "morning", "evening")
-    assert backup.list_waiting(folder) == ["morning"]
-    read_as("2", full, "morning")
-    assert backup.list_waiting(folder) == []
-
-
-def test_a_key_corrected_after_the_provisional_grades_does_not_make_a_series_wait_again(folder, answered):
-    answered("morning", "small", "Drill bits.", CASH, "In 5 days.")
-    grading.grade_provisionally(folder, "morning", **PROVISIONAL)
-    grading.replace(folder / "tools/questions.json", "9,61", "9,99")
-    assert backup.list_waiting(folder) == []
 
 
 def test_a_count_of_right_answers_near_its_limit_waits_until_a_person_read_the_first_answers(
