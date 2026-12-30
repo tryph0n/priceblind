@@ -242,3 +242,16 @@ def test_on_a_phone_the_filters_are_behind_a_button_and_the_title_of_the_models_
     assert visitor.sideways_scroll() <= 0
     models.click()
     expect(visitor.find_row("Model B")).to_be_visible()
+
+
+def test_a_tab_counts_only_the_chosen_values_of_its_own_filters(open_page):
+    visitor = open_page()
+    filters = visitor.page.locator("main button[aria-controls=filters]:visible")
+    visitor.pick(ROUND_1)
+    visitor.pick(ROUND_2)
+    visitor.pick("Price")
+
+    visitor.resize(375)
+    expect(filters).to_have_accessible_name("Filters 3 chosen 2 questions")
+    visitor.go_to_tab("Answers")
+    expect(filters).to_have_accessible_name("Filters 1 chosen 2 questions")

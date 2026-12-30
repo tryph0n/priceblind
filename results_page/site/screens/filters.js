@@ -123,7 +123,7 @@ function buildPanel(data, groups) {
   open(false);
 
   const showChosen = (/** @type {State} */ { filters }) => {
-    const number = Object.values(filters).flat().length;
+    const number = groups.flatMap(({ key }) => filters[key] ?? []).length; // another tab can have more filters
     summary.textContent = number === 0 ? say(words, "choices.none") : say(words, "choices.chosen", { number });
   };
   const showTotal = (/** @type {string} */ questions) => {
