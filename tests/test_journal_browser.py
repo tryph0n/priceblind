@@ -43,6 +43,7 @@ FILTERS = (
     {"provider": ["INVENTED other provider"], "model_options": ['{"max_tokens":2000}']},
     {"model_id": ["of no run"]},
 )
+GONE = "a source that is no more"
 OUTCOMES = (
     {},
     {"result": ["none", "failed"]},
@@ -123,7 +124,7 @@ def test_the_page_gives_each_measure_along_each_choice_and_for_each_line(data):
 
 
 def test_the_page_gives_the_figures_for_each_source_of_grades_and_each_outcome(data):
-    sources = (None, "a source that is no more", *(source["key"] for source in data["sources"]))
+    sources = (None, GONE, *(source["key"] for source in data["sources"]))
     views = [
         {"measure": measure, "source": source, "outcome": outcome, "filters": filters}
         for measure, source, outcome, filters in product(MEASURES, sources, OUTCOMES, FILTERS[:3])
@@ -136,7 +137,8 @@ def test_the_page_gives_the_figures_for_each_source_of_grades_and_each_outcome(d
 
 def test_the_page_compares_each_pair_of_rounds_as_the_reference_does(data):
     whole_test = next(source["key"] for source in data["sources"] if source["by"] == "both")
-    choices = product(FILTERS, OUTCOMES, (None, whole_test), (None, *ROUND), ([], *([key] for key in ROUND)))
+    sources = (None, whole_test, GONE)
+    choices = product(FILTERS, OUTCOMES, sources, (None, *ROUND), ([], *([key] for key in ROUND)))
     asked = [
         {"filters": filters | {"round": round_}, "outcome": outcome, "source": source, "against": against}
         for filters, outcome, source, against, round_ in choices

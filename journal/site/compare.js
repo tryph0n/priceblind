@@ -33,7 +33,8 @@ export function compare(book, given) {
   const sides = found.rounds.map((round) => keepTests(book, { filters: { ...runs, round: [round] } }));
   if (new Set(sides.flat().map((test) => test.run.model_id)).size > 1) return { ...found, ask: "one model" };
   const sources = findSources(book, view, sides);
-  const isComparable = sources[0] !== null && sources[0] === sources[1];
+  const isChosen = view.source === null || view.source === sources[0];
+  const isComparable = sources[0] !== null && sources[0] === sources[1] && isChosen;
   const graded = sides.flat().filter((test) => isComparable && isGradedBy(test, sources[0]));
   const compared = new Set(listFirsts(graded).map((answer) => answer.place));
   const rows = match(book.data.questions, ...sides.map(listFirsts))

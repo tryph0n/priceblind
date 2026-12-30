@@ -17,7 +17,8 @@ def compare(book, view):
 
     rounds: their keys, the older first. ask: "another round" when there are not two, "one model" when the filters keep
     several. There is then nothing else.
-    sources: that of each round. When they differ, nothing is counted or tested, and is_comparable is False.
+    sources: that of each round. When they differ, or when neither round has the one that the reader chose, nothing is
+    counted or tested, and is_comparable is False.
     counts: {kind: how many questions}. test: see `weigh`. Both are on all the questions: a filter on the outcome
     only chooses the rows, by the newer answer.
     rows: {kind, before, after, moved}. before, after: the places of the first answers, or None. moved: what is not the
@@ -39,7 +40,7 @@ def compare(book, view):
     if len({test["run"]["model_id"] for tests in sides for test in tests}) > 1:
         return found | {"ask": "one model"}
     sources = find_sources(book, view, sides)
-    is_comparable = sources[0] is not None and sources[0] == sources[1]
+    is_comparable = sources[0] is not None and sources[0] == sources[1] and view["source"] in (None, sources[0])
     graded = [test for tests in sides for test in tests if is_comparable and figures.is_graded_by(test, sources[0])]
     compared = {answer["place"] for answer in list_firsts(graded)}
     pairs = match(book["data"]["questions"], *map(list_firsts, sides))

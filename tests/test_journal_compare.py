@@ -75,15 +75,16 @@ def test_a_question_that_is_new_changed_or_removed_is_listed_apart_and_never_tes
 
 
 @pytest.mark.parametrize(
-    ("older", "newer"),
+    ("older", "newer", "chosen"),
     [
-        pytest.param(provisional(2), NONE, id="provisional and final"),
-        pytest.param(final(2, by="persons"), NONE, id="persons and the AI graders"),
-        pytest.param(final(2, rule="s"), NONE, id="two rules"),
+        pytest.param(provisional(2), NONE, None, id="provisional and final"),
+        pytest.param(final(2, by="persons"), NONE, None, id="persons and the AI graders"),
+        pytest.param(final(2, rule="s"), NONE, None, id="two rules"),
+        pytest.param(FULL, NONE, "graders:" + "s" * 64, id="the chosen source, and another one in both rounds"),
     ],
 )
-def test_two_sources_of_grades_give_the_rows_without_a_count_or_a_test(older, newer):
-    found, rows = set_against([an_answer(**older)], [an_answer(**newer)])
+def test_two_sources_of_grades_give_the_rows_without_a_count_or_a_test(older, newer, chosen):
+    found, rows = set_against([an_answer(**older)], [an_answer(**newer)], source=chosen)
     assert (found["is_comparable"], found["counts"], found["test"]) == (False, None, None)
     assert None not in found["sources"]
     assert rows == [("not_compared", "Q1", "Q1", [])]
