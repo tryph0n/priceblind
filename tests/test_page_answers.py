@@ -9,13 +9,13 @@ from results_page.invented.rows import a_failure, a_round, an_answer, final, mak
 UNCHECKED = provisional(2, None)
 
 
-def list_answers(data):
-    (asked,) = run_page([call("calc/list.js", "listQuestions", a_view(), opened=True)], data)
+def list_answers(data, view=None):
+    (asked,) = run_page([call("calc/list.js", "listQuestions", view or a_view(), opened=True)], data)
     return asked
 
 
-def read_result(data):
-    asked = list_answers(data)
+def read_result(data, view=None):
+    asked = list_answers(data, view)
     (said,) = run_page([call("screens/answer-words.js", "describeResult", asked, opened=True)], data)
     return " ".join(said["phrases"]), " ".join(said["notes"])
 
@@ -77,6 +77,13 @@ def test_an_answer_that_never_came_in_a_shop_without_grades_is_named_and_not_cou
     data = make_file(a_round(1, an_answer(**final(2))), a_round(1, an_answer(**a_failure()), **other))
     assert read_result(data) == (f"1 right of 1. {NO_FAULT}", "Not counted: 1 that never came.")
     assert sorted(row["words"] for row in read_rows(data)) == ["No answer came", "Right"]
+
+
+def test_a_chosen_source_that_graded_none_of_the_answers_gives_no_share():
+    other = {"run_id": "run2", "model_id": "INVENTED/large"}
+    data = make_file(a_round(1, an_answer(**final(2))), a_round(1, an_answer(**provisional(2)), **other))
+    view = a_view(filters={"model": ["INVENTED/small"], "source": ["provisional:INVENTED/reader"]})
+    assert read_result(data, view) == ("1 answer, not graded yet.", "")
 
 
 @pytest.mark.parametrize(

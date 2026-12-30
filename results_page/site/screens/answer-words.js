@@ -43,7 +43,10 @@ const KIND = "kind";
 export function describeResult({ data, answers }, { lines, source }) {
   const { words } = data;
   if (lines.length === 0) return { phrases: [], notes: [] };
-  if (source === null) {
+  const hasGrade = lines.some((line) => {
+    return line.result !== null || line.fault_group !== null || findGrade(answers[line.index], source);
+  });
+  if (!hasGrade) {
     const word = lines.length === 1 ? "answers.one_not_graded_yet" : "answers.not_graded_yet";
     return { phrases: [say(words, word, { number: lines.length })], notes: [] };
   }
@@ -67,7 +70,7 @@ export function describeResult({ data, answers }, { lines, source }) {
  * @param {Data["words"]} words
  * @param {QuestionLine[]} lines
  * @param {Answer[]} answers
- * @param {string} source
+ * @param {string | null} source
  */
 function describeLeftOut(words, lines, answers, source) {
   const named = lines
