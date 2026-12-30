@@ -298,6 +298,8 @@ def test_the_conditions_that_differ_come_first_and_an_answer_gives_those_of_its_
     visitor.page.get_by_text("All the conditions", exact=True).click()
     names = visitor.page.locator(".conditions tbody").first.get_by_role("rowheader")
     assert names.all_inner_texts() == ["Not the same", "Model asked", "Options", "Provider", "Questions"]
+    provider = visitor.page.get_by_role("row", name="Serving")
+    expect(provider.get_by_role("cell")).to_have_text(["run by the provider", "run by the provider"])
     parts = visitor.page.locator(".conditions th[scope=rowgroup]")
     expect(parts).to_have_text(["Not the same", "Not known, so not compared", "The same"])
 

@@ -23,8 +23,11 @@ const SHOWN = 7;
 /** The conditions that have the words of a filter: its values are the same ones. */
 const FILTERS = { options: "options", program: "program" };
 
-/** The words for a condition with no value, when they are not the usual ones. @type {Partial<Record<Condition, string>>} */
-const NONE = { graders: "no_grade", rule: "no_rule" };
+/**
+ * The words for a condition with no value, when they are not the usual ones: what `empty` says in benchmarks/schema.toml.
+ * @type {Partial<Record<Condition, string>>}
+ */
+const NONE = { timeout: "no_timeout", serving: "no_serving", graders: "no_grade", rule: "no_rule" };
 
 /**
  * What is not the same between two sides, in one line. The same settings never say that nothing changed: the provider

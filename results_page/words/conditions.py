@@ -22,6 +22,8 @@ WORDS = {
     "of_shop": "{shop}, {catalogue}",
     "only_here": "{questions}, {number} of them only here",
     "none": "not given",
+    "no_timeout": "chosen by the program",
+    "no_serving": "run by the provider",
     "no_grade": "no grade yet",
     "no_rule": "none",
     "behind": "What the provider runs behind this name",
