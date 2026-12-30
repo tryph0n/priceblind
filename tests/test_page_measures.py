@@ -8,6 +8,9 @@ from results_page.invented.rows import a_round, an_answer, final, make_file
 SMALL, LARGE = "INVENTED/small", "INVENTED/large"
 FULL, WRONG = final(2), final(0, harm=["price"])
 
+NOW = {"value": 5 / 6, "seen": 5, "total": 6, "why": None}
+OTHERS = {"value": None, "seen": 0, "total": 0, "why": "other grader"}
+
 
 def ask(*names, **changes):
     return [an_answer(name, **changes) for name in names]
@@ -41,6 +44,23 @@ def test_a_drawn_cost_has_all_its_rounds_and_a_share_says_that_nobody_graded_the
     assert small["rounds"] == ["run1", "run3"]
     assert read(small, "cost") == [(pytest.approx(1), 2, None), (pytest.approx(3), 2, None)]
     assert read(small, "right") == [(1, 2, None), (None, 0, "no grade")]
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "said"),
+    [
+        pytest.param(NOW, NOW, "5 of 6 to", id="two figures"),
+        pytest.param(OTHERS, NOW, "graded by others only, then", id="a reason, then a figure"),
+        pytest.param(NOW, OTHERS, "5 of 6, then", id="a figure, then a reason"),
+        pytest.param(OTHERS, OTHERS, "", id="the same reason twice"),
+        pytest.param(OTHERS, None, "", id="one round"),
+    ],
+)
+def test_a_place_joins_its_first_round_to_its_last_one(first, last, said):
+    data = make_file(a_round(1, an_answer()))
+    [right] = [one for one in data["measures"] if one["key"] == "right"]
+    told = [one for one in (first, last) if one]
+    assert run_page([call("screens/measure-table.js", "introduceLast", data, right, told)]) == [said]
 
 
 def test_a_model_without_a_question_keeps_its_column_with_no_round():

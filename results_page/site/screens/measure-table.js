@@ -96,15 +96,15 @@ function drawHead(data, state, { gaps }, { line, rounds }) {
  */
 function drawCell(opened, state, chartView, measure, { line, rounds, figures }) {
   const { data } = opened;
-  const { words, limits } = data;
   if (rounds.length === 0) return el("td", { role: "cell" });
   const told = figures[measure.key];
   const last = told[told.length - 1];
   const isFault = measure.column === FAULTS && last.why === null;
-  const texts = told.map((figure) => describe(data, measure, figure));
-  const isCounted = isShare(measure) && last.total < limits.few; // the figure is the count itself
+  const text = describe(data, measure, last);
+  const first = introduceLast(data, measure, told);
+  const isCounted = isShare(measure) && last.total < data.limits.few; // the figure is the count itself
   const place = { measure, line, round: rounds[rounds.length - 1] };
-  const end = isFault && isCounted ? drawCount(opened, state, chartView, last, place) : texts[texts.length - 1];
+  const end = isFault && isCounted ? drawCount(opened, state, chartView, last, place) : text;
   return el(
     "td",
     { role: "cell" },
@@ -112,13 +112,27 @@ function drawCell(opened, state, chartView, measure, { line, rounds, figures }) 
     el(
       "span",
       { class: "from-to" },
-      ...(texts.length > 1 ? [el("span", {}, `${texts[0]} ${say(words, "explore.to")} `)] : []),
+      ...(first ? [el("span", {}, `${first} `)] : []),
       el(last.why === null ? "b" : "span", {}, end),
     ),
     ...(isFault && !isCounted
       ? [" ", el("span", { class: "of-count" }, drawCount(opened, state, chartView, last, place))]
       : []),
   );
+}
+
+/**
+ * What comes before the last figure: "5 of 6 to", or "not graded, then" when one of the two is a reason. Nothing for one
+ * round, or when the two have the same reason.
+ * @param {Data} data
+ * @param {Measure} measure
+ * @param {Told[]} told
+ */
+export function introduceLast(data, measure, told) {
+  const [first, last] = told;
+  if (last === undefined || (first.why !== null && first.why === last.why)) return "";
+  const joined = first.why === null && last.why === null ? "explore.first_to" : "explore.first_then";
+  return say(data.words, joined, { first: describe(data, measure, first) });
 }
 
 /**

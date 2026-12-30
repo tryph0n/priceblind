@@ -78,7 +78,8 @@ WORDS = {
     # The table of the measures.
     "every_measure": "Every measure, for the questions and rounds of this chart. Choose one to draw it",
     "round_to": "round {first} to {last}",
-    "to": "to",
+    "first_to": "{first} to",
+    "first_then": "{first}, then",
     "count_of": "{count}: {measure}, {name}, {place}",
     # What can change between two rounds: WORDS of rounds.py.
     "change_program": "program",
