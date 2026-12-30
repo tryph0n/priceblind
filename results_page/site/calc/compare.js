@@ -2,7 +2,7 @@
  * that moved say something, and the exact test of McNemar counts them.
  */
 
-import { listHarms, pickLines } from "./lines.js";
+import { listHarms, listUnread, pickLines } from "./lines.js";
 import { sortWorstFirst } from "./list.js";
 import { pairQuestions } from "./pairs.js";
 import { findDifference, listShops, orderSides, readSides } from "./sides.js";
@@ -43,8 +43,8 @@ import { checkFilters, findChosenSource, listChosen, MODEL, ROUND } from "./view
 
 /**
  * One question. `has_fault_in_another_try`: a side is right, and another of its tries has a fault. `has_new_fault`: the
- * side `after` has an exact fault that the side `before` does not have. It is false when nobody named the faults of the
- * side `before`, or when the question is not compared.
+ * side `after` has an exact fault that the side `before` does not have. It is false when nobody named the faults of a try
+ * of the side `before`, or when the question is not compared.
  * @typedef {{ group: Group, before: QuestionLine | null, after: QuestionLine | null, has_fault_in_another_try: boolean, has_new_fault: boolean }} Row
  */
 
@@ -228,7 +228,7 @@ function isCompared(group) {
  * @param {(string | null)[]} sources
  */
 function hasNewFault(opened, { before, after }, [ofBefore, ofAfter]) {
-  if (before === null || after === null || before.fault_group === null) return false;
+  if (before === null || after === null || listUnread(opened, before, ofBefore).length > 0) return false;
   const known = listHarms(opened, before, ofBefore);
   return listHarms(opened, after, ofAfter).some((harm) => !known.includes(harm));
 }

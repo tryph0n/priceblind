@@ -111,6 +111,7 @@ def test_a_new_fault_is_one_that_the_side_before_does_not_have():
         "another of the group": provisional(0, ["price"]),
         "still there": DANGER,
         "nobody named it": provisional(1, None),
+        "one try not read": provisional(0, ["price"]),
         "no grade": {},
     }
     newer = {
@@ -119,10 +120,11 @@ def test_a_new_fault_is_one_that_the_side_before_does_not_have():
         "another of the group": provisional(0, ["rule"]),
         "still there": DANGER,
         "nobody named it": DANGER,
+        "one try not read": DANGER,
         "no grade": DANGER,
     }
     found = set_against(
-        [an_answer(name, **grade) for name, grade in older.items()],
+        [*(an_answer(name, **grade) for name, grade in older.items()), an_answer("one try not read", attempt=2)],
         [an_answer(name, **grade) for name, grade in newer.items()],
     )
     flagged = {(row["group"], row["after"]["question_id"]) for row in found["rows"] if row["has_new_fault"]}
