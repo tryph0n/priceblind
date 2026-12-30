@@ -20,7 +20,7 @@ WORDS = {
     "all": "all",
     "some": "{number} of {total}",
     "only_round": "Only one so far, {day}",
-    "usual_source": "As in the last round",
+    "usual_source": "As in the last graded round shown",
     "more": "More filters",
     "show": "Show {questions}",
     "each": "one line for each {split}",
