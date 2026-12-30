@@ -60,6 +60,16 @@ export function findFilter(data, key) {
 }
 
 /**
+ * The words of a value of a filter: the number of a round, the name of a shop.
+ * @param {Data} data
+ * @param {string} key of the filter
+ * @param {string} value
+ */
+export function findLabel(data, key, value) {
+  return findEntry(findFilter(data, key).values, value, `value of the filter ${key}`).label;
+}
+
+/**
  * Stops at a name that the data do not have.
  * @param {Data} data
  * @param {View} view
