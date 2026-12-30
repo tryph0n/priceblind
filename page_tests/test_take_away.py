@@ -1,6 +1,7 @@
 """Journey 9: what a reader takes away from a view. The rows of each view are in tests/test_page_rows.py."""
 
 import csv
+import xml.etree.ElementTree as ElementTree
 
 import pytest
 from playwright.sync_api import expect
@@ -30,6 +31,13 @@ DATA = make_file(ask(1, 1), ask(2, 2), ask(2, 4, run_id="with-large", model_id=L
 CHART = "#explore?models=INVENTED%2Fsmall&models=INVENTED%2Flarge"
 LIST = "#answers?model=INVENTED%2Fsmall&round=run2&filter.result=wrong"
 COMPARISON = link(DATA, (SMALL, 2), (SMALL, 1))
+
+READ_SHAPES = """place => [...place.querySelectorAll("svg :is(path, line, rect)")]
+    .filter(shape => shape.parentElement !== place) // the ground of a picture
+    .map(shape => shape.getBoundingClientRect())
+    .filter(({ width, height }) => width + height > 0)
+    .map(({ left, top, width, height }, _, [first]) =>
+        [left - first.left, top - first.top, width, height].map(Math.round))"""
 
 
 @pytest.fixture
@@ -102,6 +110,37 @@ def test_a_copied_link_gives_the_same_view_in_a_new_browser(open_view, browser, 
         other.open(f"#{copied.split('#')[1]}")
         expect(other.page.get_by_role("region", name="Take this view away")).to_be_visible()
         assert other.read_view() == view
+
+
+@pytest.mark.webkit
+@pytest.mark.parametrize(("way", "place"), [("round", ".lines"), ("shop", ".shops"), ("kind", ".kinds")])
+def test_the_picture_opens_alone_with_the_shapes_the_names_and_the_colours_of_the_chart(
+    open_view, context, tmp_path, way, place
+):
+    visitor = open_view(f"{CHART}&along={way}")
+    chart = visitor.page.locator(".result").locator(place)
+    expect(chart.locator("svg").first).to_be_visible()
+
+    file = save(visitor.page, "Chart (SVG)", tmp_path)
+
+    picture = context.new_page()
+    picture.goto(file.as_uri())
+    drawn = picture.locator(":root").evaluate(READ_SHAPES)
+    assert len(drawn) > 0
+    assert drawn == chart.evaluate(READ_SHAPES)
+    texts = "".join(ElementTree.parse(file).getroot().itertext())
+    assert min(texts.count(name) for name in (SMALL, LARGE)) >= 2  # in the title, and beside the marks
+    assert "var(--" not in file.read_text(encoding="utf-8")
+
+
+def test_without_the_chart_the_button_says_that_there_is_no_picture_to_take(page, serve):
+    page.route("**/vendor/**", lambda route: route.abort())
+    visitor = Visitor(page, serve(DATA))
+    visitor.open(CHART)
+
+    page.get_by_role("button", name="Chart (SVG)").click()
+
+    expect(page.get_by_text("The chart is not on the page yet.")).to_be_visible()
 
 
 @pytest.mark.webkit
