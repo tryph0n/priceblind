@@ -35,10 +35,6 @@
  *   is an answer of the other side
  */
 
-/** The filters that the page asks for by their name: the model comes first in each tab, and a round is one choice. */
-export const MODEL = "model";
-export const ROUND = "round";
-
 /** @type {Tab[]} */
 export const TABS = ["explore", "answers", "data"];
 

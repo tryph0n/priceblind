@@ -1,6 +1,8 @@
 /* The lines of the chart, as far as the choices give them, and the mark that each one keeps. */
 
-import { MODEL, ROUND } from "./state.js";
+import { chooseRuns, readRun } from "../calc/cells.js";
+import { findFilter, isKept, MODEL } from "../calc/view.js";
+import { openRuns } from "../data/opened.js";
 
 /** @typedef {import("./state.js").Data} Data */
 
@@ -10,9 +12,7 @@ import { MODEL, ROUND } from "./state.js";
  * @param {string} key
  */
 export function listValues(data, key) {
-  const filter = data.filters.find((one) => one.key === key);
-  if (!filter) throw new Error(`The page has no filter ${key}`);
-  return filter.values.map((value) => value.key);
+  return findFilter(data, key).values.map((value) => value.key);
 }
 
 /**
@@ -23,31 +23,16 @@ export function listValues(data, key) {
  * @param {string} key
  */
 export function listShown(data, { models, filters }, key) {
-  if (key === MODEL) return models;
-  const ofRuns = data.filters.filter((one) => one.reads === "run" && filters[one.key]);
-  const isKept = data.runs.map(
-    (run) =>
-      models.includes(run.model_id) &&
-      ofRuns.every((one) => filters[one.key].includes(readRun(data, run, one.key, one.column))),
-  );
-  const { column, reads } = data.filters.find((one) => one.key === key) ?? {};
+  if (key === MODEL || models.length === 0) return models; // a filter with no value would keep all
+  const isRunKept = chooseRuns(data, { ...filters, [MODEL]: models });
+  const runs = openRuns(data);
+  const { reads, column } = findFilter(data, key);
   const held = new Set(
     reads === "run"
-      ? data.runs.filter((_, index) => isKept[index]).map((run) => readRun(data, run, key, String(column)))
-      : readColumn(data, String(column)).filter((_, index) => isKept[data.answers.run[index]]),
+      ? runs.filter(isRunKept).map((run) => readRun(run, column))
+      : readColumn(data, column).filter((_, index) => isRunKept(runs[data.answers.run[index]])),
   );
-  return listValues(data, key).filter((value) => held.has(value) && (filters[key] ?? [value]).includes(value));
-}
-
-/**
- * The value of a run for a filter. A run holds the index of its round, and a filter its key.
- * @param {Data} data
- * @param {Data["runs"][number]} run
- * @param {string} key
- * @param {string} column
- */
-function readRun(data, run, key, column) {
-  return key === ROUND ? data.rounds[run.round].key : /** @type {Record<string, any>} */ (run)[column];
+  return listValues(data, key).filter((value) => held.has(value) && isKept(filters[key], value));
 }
 
 /**

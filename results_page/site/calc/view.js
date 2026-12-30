@@ -19,6 +19,7 @@
  * @property {number | null} [series] how many series count for the faults, when a figure of another view gave it
  */
 
+/** The filters that the page asks for by their name. */
 export const ROUND = "round";
 export const MODEL = "model";
 export const SHOP = "shop";

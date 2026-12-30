@@ -1,7 +1,9 @@
 /* Makes a state whole: each choice is in the data and goes with the others. A link and a click have the same rules. */
 
+import { findFilter, MODEL, ROUND } from "../calc/view.js";
+import { openRuns } from "../data/opened.js";
 import { giveMarks, listShown, listValues } from "./lines.js";
-import { MODEL, NOT_READING, ROUND, TABS } from "./state.js";
+import { NOT_READING, TABS } from "./state.js";
 
 /** @typedef {import("./state.js").Data} Data */
 /** @typedef {import("./state.js").State} State */
@@ -70,9 +72,7 @@ function pick(known, value, word, tell) {
  * @param {Tell} tell
  */
 function settleFilters(data, { tab, filters }, tell) {
-  for (const key of Object.keys(filters)) {
-    if (!data.filters.some((one) => one.key === key)) throw new Error(`The page has no filter ${key}`);
-  }
+  for (const key of Object.keys(filters)) findFilter(data, key); // an unknown one is an error
   /** @type {[string, string[]][]} */
   const kept = [];
   for (const { key, label, reads, tabs } of data.filters) {
@@ -160,9 +160,9 @@ function settleReading(data, { model, round, series, against, answer }, tell) {
  * @param {Data} data
  * @param {{ model: string | null, round: string | null }} side
  */
-function countSeries({ rounds, runs }, { model, round }) {
-  const shops = runs
-    .filter((run) => run.model_id === model && rounds[run.round].key === round)
+function countSeries(data, { model, round }) {
+  const shops = openRuns(data)
+    .filter((run) => run.model_id === model && run.round === round)
     .map((run) => run.shop_id);
   return Math.max(0, ...shops.map((shop) => shops.filter((one) => one === shop).length));
 }
@@ -179,7 +179,11 @@ function settleSide(data, side, tell) {
   if (side.model !== null && model === null) tell("model");
   if (side.round !== null && known === null) tell("round");
   if (model === null) return { model, round: known };
-  const asked = new Set(data.runs.filter((run) => run.model_id === model).map((run) => data.rounds[run.round].key));
+  const asked = new Set(
+    openRuns(data)
+      .filter((run) => run.model_id === model)
+      .map((run) => run.round),
+  );
   if (known !== null && asked.has(known)) return { model, round: known };
   if (known !== null) tell("not_asked");
   return { model, round: asked.size === 1 ? [...asked][0] : null };
@@ -191,9 +195,9 @@ function settleSide(data, side, tell) {
  * @param {{ model: string | null, round: string | null } | null} side
  * @param {NonNullable<State["answer"]>} answer
  */
-function hasAnswer({ rounds, runs, answers }, side, { shop_id, question_id }) {
-  const isAsked = runs.map(
-    (run) => run.model_id === side?.model && rounds[run.round].key === side?.round && run.shop_id === shop_id,
+function hasAnswer(data, side, { shop_id, question_id }) {
+  const isAsked = openRuns(data).map(
+    (run) => run.model_id === side?.model && run.round === side?.round && run.shop_id === shop_id,
   );
-  return answers.question_id.some((one, index) => one === question_id && isAsked[answers.run[index]]);
+  return data.answers.question_id.some((one, index) => one === question_id && isAsked[data.answers.run[index]]);
 }

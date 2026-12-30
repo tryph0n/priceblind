@@ -1,7 +1,7 @@
 /* What a choice does to the state. No function changes a state in place: it takes one and gives a new one. */
 
+import { MODEL, ROUND } from "../calc/view.js";
 import { settle } from "./settle.js";
-import { MODEL, ROUND } from "./state.js";
 
 /** @typedef {import("./state.js").Data} Data */
 /** @typedef {import("./state.js").State} State */

@@ -56,13 +56,22 @@
  * @returns {Opened}
  */
 export function openData(data) {
-  const runs = data.runs.map((run) => ({
-    ...run,
-    round: data.rounds[run.round].key,
-    sources: run.sources.map((source) => data.sources[source].key),
-  }));
+  const runs = openRuns(data);
   const answers = readAnswers(data);
   return { data, runs, answers, cells: makeCells(runs, answers), ...byKey(data) };
+}
+
+/**
+ * The runs alone, for what needs no answer.
+ * @param {Data} data
+ * @returns {OpenedRun[]}
+ */
+export function openRuns({ runs, rounds, sources }) {
+  return runs.map((run) => ({
+    ...run,
+    round: rounds[run.round].key,
+    sources: run.sources.map((source) => sources[source].key),
+  }));
 }
 
 /** @param {Data} data */

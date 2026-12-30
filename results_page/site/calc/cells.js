@@ -6,6 +6,7 @@ import { findChosenSource, findFilter, isKept, listChosen } from "./view.js";
 /** @typedef {import("../data/opened.js").Answer} Answer */
 /** @typedef {import("../data/opened.js").Cell} Cell */
 /** @typedef {import("../data/opened.js").Opened} Opened */
+/** @typedef {import("../data/opened.js").OpenedRun} OpenedRun */
 /** @typedef {import("./view.js").View} View */
 
 const PROVISIONAL = "provisional";
@@ -34,16 +35,28 @@ export function keepCells(opened, filters) {
  * @param {View["filters"]} filters
  */
 function keepRuns({ data, cells }, filters) {
-  const ofRuns = listChosen(data, filters, "run");
-  return cells.filter(({ run }) => ofRuns.every(({ key, column }) => isKept(filters[key], readRun(run, column))));
+  const isRunKept = chooseRuns(data, filters);
+  return cells.filter(({ run }) => isRunKept(run));
 }
 
 /**
- * @param {Cell["run"]} run
+ * Which runs the filters keep.
+ * @param {Opened["data"]} data
+ * @param {View["filters"]} filters
+ * @returns {(run: OpenedRun) => boolean}
+ */
+export function chooseRuns(data, filters) {
+  const ofRuns = listChosen(data, filters, "run");
+  return (run) => ofRuns.every(({ key, column }) => isKept(filters[key], readRun(run, column)));
+}
+
+/**
+ * What a run has in the column of a filter on the runs.
+ * @param {OpenedRun} run
  * @param {string} column
  * @returns {string}
  */
-function readRun(run, column) {
+export function readRun(run, column) {
   return /** @type {Record<string, any>} */ (run)[column];
 }
 
