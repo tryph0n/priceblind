@@ -94,8 +94,8 @@ class Filter:
     key: its name in an address and in a way to draw.
     reads: one of READS. column: a column of this place.
     values: {value: its words} in their order, when the list is closed: another value in the tables stops the command.
-    Else a function that makes the same from the data file, each value where it first comes, so that a new one goes
-    last.
+    Else a function that makes the same from the data file and the column, each value where it first comes, so that a
+    new one goes last.
     tabs: where it is a filter. The model is in none, because each tab asks for it before all the rest.
     is_more: it is under "More filters".
     not_shown: values of a closed list that the page never offers. None is an empty value.
@@ -106,16 +106,21 @@ class Filter:
     label: str
     reads: str
     column: str
-    values: dict[str, str] | Callable[[dict], dict[str, str]]
+    values: dict[str, str] | Callable[[dict, str], dict[str, str]]
     tabs: tuple[str, ...] = (EXPLORE, ANSWERS)
     is_more: bool = False
     not_shown: tuple[str | None, ...] = ()
     only_if_there: tuple[str, ...] = ()
 
 
-def from_runs(column, write=str):
-    """The function that gives the values of a column of the runs. write: makes the words of one value."""
-    return lambda data: {run[column]: write(run[column]) for run in data["runs"]}
+def from_runs(write=str):
+    """The function that gives the values of the column of a filter on the runs. write: makes the words of one value."""
+
+    def list_values(data, column):
+        check_column(f"The filter on {column}", column, "runs")
+        return {run[column]: write(run[column]) for run in data["runs"]}
+
+    return list_values
 
 
 def write_shop(shop_id):
@@ -133,11 +138,11 @@ def write_options(text):
     return ", ".join(f"{name} {one if isinstance(one, str) else json.dumps(one)}" for name, one in options) or "None"
 
 
-def number_rounds(data):
+def number_rounds(data, _):
     return {one["key"]: str(number) for number, one in enumerate(data["rounds"], 1)}
 
 
-def name_sources(data):
+def name_sources(data, _):
     return {one["key"]: name_source(one) for one in data["sources"]}
 
 
@@ -188,16 +193,16 @@ REMOVED = {
 }
 
 FILTERS = (
-    Filter("model", "Model", "run", "model_id", from_runs("model_id"), tabs=()),
+    Filter("model", "Model", "run", "model_id", from_runs(), tabs=()),
     Filter("round", "Rounds", "run", "round", number_rounds, tabs=(EXPLORE,)),
     Filter("result", "Result", "answer", "result", RESULTS, (ANSWERS,), not_shown=(None,), only_if_there=("failed",)),
     Filter("fault", "False or dangerous", "answer", "fault_group", FAULTS, (ANSWERS,), not_shown=("none", None)),
     Filter("removed", "Sentence removed", "answer", "removed_reasons", REMOVED, (ANSWERS,)),
-    Filter("shop", "Shop", "run", "shop_id", from_runs("shop_id", write_shop)),
+    Filter("shop", "Shop", "run", "shop_id", from_runs(write_shop)),
     Filter("kind", "Kind of question", "question", "question_kind", KINDS),
-    Filter("program", "Program", "run", "program_sha256", from_runs("program_sha256", write_hash), is_more=True),
-    Filter("options", "Options", "run", "model_options", from_runs("model_options", write_options), is_more=True),
-    Filter("provider", "Provider", "run", "provider", from_runs("provider"), is_more=True),
+    Filter("program", "Program", "run", "program_sha256", from_runs(write_hash), is_more=True),
+    Filter("options", "Options", "run", "model_options", from_runs(write_options), is_more=True),
+    Filter("provider", "Provider", "run", "provider", from_runs(), is_more=True),
     Filter("source", "Who graded", "grade", "source", name_sources, is_more=True),
 )
 
@@ -245,10 +250,14 @@ def declare(data):
 
 
 def check_filters():
+    check_keys("filter", FILTERS)
     for one in FILTERS:
         if one.reads not in READS:
             raise Stop(f"The filter {one.key} reads {one.reads}. It can read: {', '.join(READS)}")
         check_column(f"The filter {one.key}", one.column, READS[one.reads])
+        for tab in one.tabs:
+            if tab not in (EXPLORE, ANSWERS):
+                raise Stop(f"The filter {one.key} names the tab {tab}. There are: {EXPLORE}, {ANSWERS}")
         for value in one.only_if_there:
             if value not in one.values:
                 raise Stop(f"The filter {one.key} names the value {value}, which is not in its list")
@@ -273,6 +282,13 @@ def check_ways():
     for one in ALONG + SPLIT_BY:
         if one.filter not in keys:
             raise Stop(f'The way to draw "{one.label}" names the filter {one.filter}. There are: {", ".join(keys)}')
+
+
+def check_keys(what, entries):
+    keys = [one.key for one in entries]
+    for key in keys:
+        if keys.count(key) > 1:
+            raise Stop(f"The {what} {key} is there twice: each entry has its own key")
 
 
 def check_column(who, column, place):
@@ -301,11 +317,17 @@ def describe_way(one):
 
 def describe_filter(one, data):
     if callable(one.values):
-        values = one.values(data)
+        values = one.values(data, one.column)
     else:
-        held = list_held(one.column, data["answers"])
-        if unknown := held - one.values.keys() - set(one.not_shown):
-            names = ", ".join(sorted(value or "an empty value" for value in unknown))
+        held = list_held(one.column, data)
+        if None in held.keys() - set(one.not_shown):
+            shops = ", ".join(sorted(held[None]))
+            raise Stop(
+                f"The filter {one.key} reads {one.column}, which is empty in answers of {shops}."
+                " The page needs a value for each: see questions.json of this shop"
+            )
+        if unknown := held.keys() - one.values.keys() - set(one.not_shown):
+            names = ", ".join(sorted(unknown))
             raise Stop(
                 f"The filter {one.key} has no words for {names}. Add them to its list in results_page/measures.py"
             )
@@ -323,11 +345,14 @@ def describe_filter(one, data):
     }
 
 
-def list_held(column, answers):
-    """The values that the answers hold in this column, on themselves and in their grades."""
-    held = list(answers[column])
-    if column in FIELDS["answers.grades"]:
-        held += [grade[column] for grades in answers["grades"] for grade in grades]
-    if FIELDS["answers"][column]["type"].endswith("[]"):
-        return {value for values in held for value in values or [NOTHING]}
-    return set(held)
+def list_held(column, data):
+    """The values that the answers hold in this column, on themselves and in their grades: {value: the shops}."""
+    answers, held = data["answers"], {}
+    is_list = FIELDS["answers"][column]["type"].endswith("[]")
+    for run, value, grades in zip(answers["run"], answers[column], answers["grades"], strict=True):
+        values = value or [NOTHING] if is_list else [value]
+        if column in FIELDS["answers.grades"]:
+            values = values + [grade[column] for grade in grades]
+        for one in values:
+            held.setdefault(one, set()).add(data["runs"][run]["shop_id"])
+    return held

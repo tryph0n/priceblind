@@ -29,11 +29,24 @@ def values_of(key, *rounds):
             "The filter shop names the value b, which is not in its list",
             id="value",
         ),
+        pytest.param({"tabs": ("explor",)}, "The filter shop names the tab explor", id="tab"),
+        pytest.param(
+            {"reads": "question", "column": "attempt"},
+            "The filter on attempt reads the column attempt, which is not in `runs`",
+            id="values of the runs for a column of the answers",
+        ),
     ],
 )
 def test_a_filter_that_names_what_does_not_exist_stops_the_command(monkeypatch, wrong, problem):
-    monkeypatch.setattr(measures, "FILTERS", (dataclasses.replace(SHOP, **wrong),))
+    others = [one for one in measures.FILTERS if one is not SHOP]
+    monkeypatch.setattr(measures, "FILTERS", (dataclasses.replace(SHOP, **wrong), *others))
     with pytest.raises(Stop, match=problem):
+        make_file(a_round(0, an_answer()))
+
+
+def test_two_filters_with_one_key_stop_the_command(monkeypatch):
+    monkeypatch.setattr(measures, "FILTERS", (SHOP, dataclasses.replace(SHOP, column="provider")))
+    with pytest.raises(Stop, match="The filter shop is there twice"):
         make_file(a_round(0, an_answer()))
 
 
@@ -89,7 +102,6 @@ def test_a_measure_needs_a_grade_when_its_column_is_in_the_grade():
     ("answer", "problem"),
     [
         pytest.param({"question_kind": "colour"}, "The filter kind has no words for colour", id="kind of question"),
-        pytest.param({"question_kind": None}, "The filter kind has no words for an empty value", id="no kind"),
         pytest.param({"final_result": "odd"}, "The filter result has no words for odd", id="result"),
         pytest.param({"final_fault_group": "odd"}, "The filter fault has no words for odd", id="false or dangerous"),
         pytest.param({"removed_reasons": ["odd"]}, "The filter removed has no words for odd", id="sentence removed"),
@@ -98,6 +110,12 @@ def test_a_measure_needs_a_grade_when_its_column_is_in_the_grade():
 def test_a_value_of_the_tables_that_is_not_in_a_closed_list_stops_the_command(answer, problem):
     with pytest.raises(Stop, match=problem):
         make_file(a_round(0, an_answer(**final(2) | answer)))
+
+
+def test_a_question_with_no_kind_stops_the_command_and_its_shop_is_named():
+    rounds = a_round(0, an_answer(), shop_id="garden_shop"), a_round(1, an_answer(question_kind=None), shop_id="bike")
+    with pytest.raises(Stop, match=r"reads question_kind, which is empty in answers of bike\..* see questions\.json"):
+        make_file(*rounds)
 
 
 def test_each_group_that_the_tables_can_write_has_its_words():

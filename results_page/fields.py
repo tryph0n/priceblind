@@ -104,9 +104,9 @@ FIELDS = {
         "label": describe_field("VARCHAR", "Its title, for the visitor"),
         "reads": describe_field(
             "VARCHAR",
-            "What its column is in. run: `runs`. question: `answers`, the same for each answer to a question. answer:"
-            " `answers`, or the grade when it has one: a choice picks answers and changes no total. grade:"
-            " `answers.grades`, one value at a time: it says which grades are read",
+            "What its column is in. run: `runs`. question: `answers`, the same for each try of a question in one"
+            " round. answer: `answers`, or the grade when it has one: a choice picks answers and changes no total."
+            " grade: `answers.grades`, one value at a time: it says which grades are read",
         ),
         "column": describe_field(
             "VARCHAR",
