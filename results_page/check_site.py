@@ -41,7 +41,7 @@ FONTS = Path("fonts")  # of the page, the same files as those of docs/
 DATA = Path("data.json")
 VIEWER = Path("viewer")
 OF_LOGS = VIEWER / "logs"
-LISTING = OF_LOGS / "listing.json"  # made by Inspect: the names of the logs and their dates
+LISTING = VIEWER / viewer.LISTING
 # What the server holds, as the last `git fetch` saw it: this command makes no request. A clone without this branch, or
 # without its history, refuses the site: a CI job that publishes needs all of it. The whole name, because git reads
 # "origin/main" as a tag of this machine when there is one.
