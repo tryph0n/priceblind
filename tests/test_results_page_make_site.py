@@ -44,6 +44,14 @@ def test_see_without_tables_shows_invented_rounds(seen):
     assert seen["data"]["is_invented"] is True
 
 
+def test_the_invented_rounds_say_that_they_are_invented():
+    data = make_site.invented_data()
+    names = [run[name] for run in data["runs"] for name in ("model_id", "shop_id", "provider", "series")]
+    names += [question["question"] for question in data["questions"]]
+    names += [source["grader"] for source in data["sources"] if source["grader"]]
+    assert [name for name in names if "INVENTED" not in name] == []
+
+
 def test_see_with_tables_shows_them_with_no_band_and_no_logs(folder, seen):  # noqa: F811
     tables = folder([a_run("run1")], [an_answer(**final(2))])
     with pytest.raises(Served):
