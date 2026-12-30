@@ -3,6 +3,8 @@
 import json
 from datetime import UTC, datetime, timedelta
 
+from journal.data import make_data, write_json
+
 FIRST_DAY = datetime(2027, 1, 5, 9, tzinfo=UTC)
 
 
@@ -87,3 +89,16 @@ def provisional(answered, harm=(), reader="INVENTED/reader"):
 
 def a_failure(**changes):
     return {"error": "INVENTED failure", "screen": None, "model_served": None, "cost_usd": None} | changes
+
+
+def a_round(day, *answers, **changes):
+    """A run of its own program with its answers. Two of them with one program and another series are one round."""
+    run_id = changes.pop("run_id", f"run{day}")
+    program = {"program_sha256": f"{day:x}" * 64}
+    return a_run(run_id, day, **program | changes), [answer | {"run_id": run_id} for answer in answers]
+
+
+def make_file(*rounds):
+    """The data file of these runs, read again from its JSON as the page does."""
+    runs, answers = [run for run, _ in rounds], [answer for _, some in rounds for answer in some]
+    return json.loads(write_json(make_data(runs, answers, None)))
