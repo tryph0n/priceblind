@@ -62,7 +62,7 @@ def test_the_command_writes_the_rows_with_the_commit_of_their_dataset(folder, mo
     assert made["questions"][0]["question"] == "INVENTED question Q1"
     assert made["answers"]["removed"] == [[["It costs 3 €.", "INVENTED reason"]]]
     rule = "r" * 64
-    assert made["sources"] == [{"key": f"graders:{rule}", "by": "graders", "rule_sha256": rule, "reader": None}]
+    assert made["sources"] == [{"key": f"graders:{rule}", "graded_by": "graders", "rule_sha256": rule, "grader": None}]
     assert [(run["run_id"], run["reason"]) for run in made["left_out"]] == [
         ("run2", "It stopped before its last question")
     ]

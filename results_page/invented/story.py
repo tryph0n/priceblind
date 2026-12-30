@@ -33,7 +33,7 @@ LEFT_OUT = ({"finished": False}, {"mark": "uncommitted"}, {"withdrawn_on": None,
 def tell_story():
     """(runs, answers), as `load` of results_page/tables.py gives them."""
     luck, runs, answers = random.Random(14), [], []
-    for number, (program, models, options, reader, rule) in enumerate(ROUNDS):
+    for number, (program, models, options, grader, rule) in enumerate(ROUNDS):
         for model, times in models.items():
             for time in range(times):
                 for shop, size in ((TOOLS, 24), (FLOWERS, 9)):
@@ -54,7 +54,7 @@ def tell_story():
                         )
                     )
                     for question in choose_questions(number, shop, size):
-                        who = (reader.get(model) or reader[shop]) if isinstance(reader, dict) else reader
+                        who = (grader.get(model) or grader[shop]) if isinstance(grader, dict) else grader
                         grades = (0, 1) if number == WORST else (0, 1, 2, 2, 2)
                         answers += make_answers(luck, question | {"run_id": run_id}, who, rule, grades)
     return add_runs_left_out(runs, answers)
@@ -78,7 +78,7 @@ def choose_questions(number, shop, size):
     return [question | {"question_id": name} for name, question in asked.items()]
 
 
-def make_answers(luck, question, reader, rule, grades):
+def make_answers(luck, question, grader, rule, grades):
     """The answer to one question, and sometimes a second try."""
     tries = []
     for attempt in range(1, 3 if luck.random() < 0.1 else 2):
@@ -92,21 +92,21 @@ def make_answers(luck, question, reader, rule, grades):
         if luck.random() < 0.08:
             facts |= a_failure()
         elif luck.random() < 0.9:  # else nobody graded it
-            facts |= grade(luck, reader, rule, grades)
+            facts |= grade(luck, grader, rule, grades)
         tries.append(an_answer(**facts))
     return tries
 
 
-def grade(luck, reader, rule, grades):
+def grade(luck, grader, rule, grades):
     answered = luck.choice(grades)
     harm = [fault for fault in FAULTS if luck.random() < 0.06]
-    if reader == "nobody":
+    if grader == "nobody":
         return {}
-    if reader.startswith("a program"):
-        return provisional(answered, None if "no fault" in reader else harm, reader=f"INVENTED: {reader}")
-    by = luck.choice(["persons", "graders", "graders", "graders"]) if reader == "both" else reader
-    earlier = provisional(luck.choice([0, 1, 2]), harm, reader="INVENTED: a program")
-    return final(answered, harm, by, rule) | (earlier if luck.random() < 0.5 else {})
+    if grader.startswith("a program"):
+        return provisional(answered, None if "no fault" in grader else harm, grader=f"INVENTED: {grader}")
+    graded_by = luck.choice(["persons", "graders", "graders", "graders"]) if grader == "both" else grader
+    earlier = provisional(luck.choice([0, 1, 2]), harm, grader="INVENTED: a program")
+    return final(answered, harm, graded_by, rule) | (earlier if luck.random() < 0.5 else {})
 
 
 def add_runs_left_out(runs, answers):

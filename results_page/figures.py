@@ -11,7 +11,7 @@ from benchmarks.final import PERSONS
 from benchmarks.sheet import HARMS
 from results_page.rounds import PROVISIONAL
 
-# What a reader chose, whole: the address of the page holds it, and each function takes it. A round and a source have
+# What a visitor chose, whole: the address of the page holds it, and each function takes it. A round and a source have
 # their keys there, which stay the same in the next data file.
 # filters: {name: the values to keep}, for RUN_FILTERS and question_kind. One that is absent or empty keeps all.
 # outcome: the same on what the answer became: result (one of RESULTS), harm (one of HARMS), removed (true or false).
@@ -91,10 +91,10 @@ def kind_of(answers):
 
 
 def find_source(book, view):
-    """The source of the grades that the reader chose, or the one of the last round with grades that the filters keep.
+    """The source of the grades that the visitor chose, or the one of the last round with grades that the filters keep.
 
     When this round has several, grades that count go before provisional ones, then the most grades. None: no grade.
-    The kind of question has no say: a kind that nobody graded in this round would else bring another reader.
+    The kind of question has no say: a kind that nobody graded in this round would else bring another grader.
     """
     if view["source"] is not None:
         return view["source"]
@@ -111,7 +111,7 @@ def find_source(book, view):
 
     def order(key):
         source = book["sources"][key]
-        return source["by"] == PROVISIONAL, -counts[key], source["index"]
+        return source["graded_by"] == PROVISIONAL, -counts[key], source["index"]
 
     return min(counts, key=order) if counts else None
 
@@ -135,7 +135,7 @@ def read_result(answer, source):
 
 
 def read_harms(answer, source):
-    """The faults that a reader named, the worst first. None: nobody read it, or its reader did not name them."""
+    """The faults that a grader named, the worst first. None: nobody read it, or its grader did not name them."""
     grade = find_grade(answer, source)
     if grade is None:
         return [] if answer["error"] else None
@@ -218,7 +218,7 @@ def read_name(name, cell, answers):
 
 
 def name_group(name, split_by):
-    """Lines of programs all hold the same questions: each program has its own rounds, and a reader compares them."""
+    """Lines of programs all hold the same questions: each program has its own rounds, and a visitor compares them."""
     return None if split_by == "program_sha256" else name
 
 
@@ -286,7 +286,7 @@ def judge(cell, answers, measure, view, source, series):
 
 def is_by_person(answer, source):
     grade = find_grade(answer, source)
-    return grade is not None and grade["by"] == PERSONS
+    return grade is not None and grade["graded_by"] == PERSONS
 
 
 def share(seen, total):

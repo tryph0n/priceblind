@@ -2,7 +2,7 @@
 
     uv run --group bench python -m results_page.data --tables TABLES --commit HASH --out data.json
 
-It needs no key and sends nothing. The file holds the rows and no figure: a reader filters as they like, so the page
+It needs no key and sends nothing. The file holds the rows and no figure: a visitor filters as they like, so the page
 calculates. What does not depend on a filter is decided here, once: the rounds, who graded, which answer is right.
 """
 
@@ -30,10 +30,10 @@ FIELDS = {
     "rounds": ("key", "started_at", "program_sha256", "program_commits"),
     "runs": (*OF_A_RUN, "served", "round", "sources"),
     "left_out": (*OF_A_RUN, "reason"),
-    "sources": ("key", "by", "rule_sha256", "reader"),
+    "sources": ("key", "graded_by", "rule_sha256", "grader"),
     "questions": ("shop_id", "question", "question_key"),
     "answers": ("run", "question", *OF_AN_ANSWER, "removed", "is_shortened", "grades"),
-    "answers.grades": ("source", "answered", "harm", "right", "by"),
+    "answers.grades": ("source", "answered", "harm", "right", "graded_by"),
 }
 
 
@@ -135,12 +135,12 @@ def make_data(runs, answers, commit):
     }
 
 
-def describe_source(by, rule, reader):
+def describe_source(graded_by, rule, grader):
     return {
-        "key": f"{by}:{reader if by == rounds.PROVISIONAL else rule}",
-        "by": by,
+        "key": f"{graded_by}:{grader if graded_by == rounds.PROVISIONAL else rule}",
+        "graded_by": graded_by,
         "rule_sha256": rule,
-        "reader": reader,
+        "grader": grader,
     }
 
 
@@ -178,17 +178,17 @@ def describe(answer, final, sources):
     is_shortened: did the program choose to take a sentence away? Not when the safety check failed: it then took all of
     them without a look, so this says nothing on its choice, and `count_rules` of benchmarks/figures.py says the same.
     final: from `find_final_sources` of rounds.py, for the round of this answer.
-    grades: at most one that counts and one that is provisional. `right` is None when a full answer has a reader who
+    grades: at most one that counts and one that is provisional. `right` is None when a full answer has a grader who
     did not say which faults it holds: nobody can call it right, or wrong.
     """
     grades = []
     if answer["final_answered"] is not None:
         rule = answer["final_rule_sha256"]
         source = sources.find((final[rule], rule, None))
-        grades.append(read_grade(answer, "final", source) | {"by": answer["final_by"]})
+        grades.append(read_grade(answer, "final", source) | {"graded_by": answer["final_by"]})
     if answer["provisional_answered"] is not None:
         source = sources.find((rounds.PROVISIONAL, None, answer["provisional_reader"]))
-        grades.append(read_grade(answer, "provisional", source) | {"by": rounds.PROVISIONAL})
+        grades.append(read_grade(answer, "provisional", source) | {"graded_by": rounds.PROVISIONAL})
     messages = json.loads(answer["messages"])
     removed = [
         [one["sentence"], one["removed"]] for message in messages for one in message["sentences"] if one["removed"]

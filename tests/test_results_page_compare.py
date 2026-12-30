@@ -78,7 +78,7 @@ def test_a_question_that_is_new_changed_or_removed_is_listed_apart_and_never_tes
     ("older", "newer", "chosen"),
     [
         pytest.param(provisional(2), NONE, None, id="provisional and final"),
-        pytest.param(final(2, by="persons"), NONE, None, id="persons and the AI graders"),
+        pytest.param(final(2, graded_by="persons"), NONE, None, id="persons and the AI graders"),
         pytest.param(final(2, rule="s"), NONE, None, id="two rules"),
         pytest.param(FULL, NONE, "graders:" + "s" * 64, id="the chosen source, and another one in both rounds"),
     ],
@@ -209,7 +209,7 @@ def test_each_side_of_a_comparison_is_one_model_in_one_round(against, filters, s
             {"against": "run1", "against_model": LARGE, "filters": {"model_id": [SMALL]}},
             ["run1", "run1"],
             [LARGE, SMALL],
-            id="the model that the reader chose",
+            id="the model that the visitor chose",
         ),
     ],
 )

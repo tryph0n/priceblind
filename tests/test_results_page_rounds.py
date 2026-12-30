@@ -49,11 +49,13 @@ NO_GRADE = {"final_answered": None}
     ("grades", "sources"),
     [
         pytest.param([NO_GRADE, provisional(2) | NO_GRADE], {}, id="provisional"),
-        pytest.param([final(2, by="persons"), NO_GRADE], {"r" * 64: "persons"}, id="persons"),
-        pytest.param([final(2, by="graders")], {"r" * 64: "graders"}, id="graders"),
-        pytest.param([final(2, by="graders"), final(0, by="persons")], {"r" * 64: "both"}, id="the whole test"),
+        pytest.param([final(2, graded_by="persons"), NO_GRADE], {"r" * 64: "persons"}, id="persons"),
+        pytest.param([final(2, graded_by="graders")], {"r" * 64: "graders"}, id="graders"),
         pytest.param(
-            [final(2, by="graders"), final(0, by="persons"), final(2, by="graders", rule="s")],
+            [final(2, graded_by="graders"), final(0, graded_by="persons")], {"r" * 64: "both"}, id="the whole test"
+        ),
+        pytest.param(
+            [final(2, graded_by="graders"), final(0, graded_by="persons"), final(2, graded_by="graders", rule="s")],
             {"r" * 64: "both", "s" * 64: "graders"},
             id="two rules",
         ),
@@ -65,4 +67,4 @@ def test_the_whole_round_says_who_gave_the_grades_that_count_under_each_rule(gra
 
 def test_a_grade_that_counts_from_nobody_known_stops():
     with pytest.raises(Stop, match="The run old has a grade that counts, by None"):
-        find_final_sources([final(2, by=None) | {"run_id": "old"}])
+        find_final_sources([final(2, graded_by=None) | {"run_id": "old"}])

@@ -24,7 +24,7 @@ def compare(book, view):
     ask: "another round" when there are not two sides, "one model" when the filters keep several in the last round,
     "not asked" when the side of `against` has no answer in these shops: no question is then new or removed.
     There is then nothing else, but the rounds for "one model", and the rounds and the models for "not asked".
-    sources: that of each side. When they differ, or when neither side has the one that the reader chose, nothing is
+    sources: that of each side. When they differ, or when neither side has the one that the visitor chose, nothing is
     counted or tested, and is_comparable is False.
     counts: {kind: how many questions}. sign_test: see `weigh`. Both are on all the questions: a filter on the outcome
     only chooses the rows, by the answer of the second side.
@@ -91,7 +91,7 @@ def compare(book, view):
 
 
 def find_sources(book, view, both, sides):
-    """The source that the reader chose, or that of the newer side. A side without it has its own.
+    """The source that the visitor chose, or that of the newer side. A side without it has its own.
 
     In one round neither side is newer: the two models together give the source, whichever `against_model` names.
     both: the filters of each side. sides: the cells that they keep.

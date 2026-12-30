@@ -74,7 +74,7 @@ export function compare(book, given) {
   };
 }
 
-/** The source that the reader chose, or that of the newer side: see `find_sources` in results_page/compare.py. */
+/** The source that the visitor chose, or that of the newer side: see `find_sources` in results_page/compare.py. */
 function findSources(book, view, both, sides) {
   const own = both.map((filters) => findSource(book, { source: null, filters }));
   const [first, second] = both;

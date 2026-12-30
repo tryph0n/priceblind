@@ -81,11 +81,11 @@ def test_a_fault_counts_in_a_second_try():
     ("older", "newer", "source"),
     [
         pytest.param(provisional(0), FULL, "provisional:INVENTED/reader", id="provisional, then final"),
-        pytest.param(final(0, by="persons"), FULL, "persons:" + "r" * 64, id="persons, then the AI graders"),
+        pytest.param(final(0, graded_by="persons"), FULL, "persons:" + "r" * 64, id="persons, then the AI graders"),
         pytest.param(final(0, rule="s"), FULL, "graders:" + "s" * 64, id="another grading rule"),
         pytest.param(
-            *(provisional(0, reader="INVENTED/other"), provisional(2), "provisional:INVENTED/other"),
-            id="two provisional readers",
+            *(provisional(0, grader="INVENTED/other"), provisional(2), "provisional:INVENTED/other"),
+            id="two provisional graders",
         ),
     ],
 )
@@ -97,7 +97,7 @@ def test_two_sources_of_grades_never_share_a_line_and_the_last_round_gives_the_o
 
 def test_a_view_shows_the_same_round_and_the_same_grades_after_an_older_run_is_added_or_left_out():
     first, second = a_round(1, an_answer(**provisional(0))), a_round(2, an_answer(**FULL), an_answer("Q2", **final(0)))
-    newer, older = a_round(3, an_answer(**final(2, rule="s"))), a_round(0, an_answer(**final(2, by="persons")))
+    newer, older = a_round(3, an_answer(**final(2, rule="s"))), a_round(0, an_answer(**final(2, graded_by="persons")))
     withdrawn = first[0] | {"withdrawn_on": first[0]["started_at"].date(), "withdrawn_reason": "INVENTED"}, first[1]
     view = {"filters": {"round": ["run2"]}, "source": "graders:" + "r" * 64}
     for rounds in [(first, second), (older, first, second, newer), (withdrawn, second)]:
@@ -109,7 +109,7 @@ def test_grades_that_count_go_before_provisional_ones_in_the_last_round():
     assert read(draw(a_round(1, *answers)), *SEEN) == {"INVENTED/small": [(1, 1, 2)]}
 
 
-def test_a_kind_that_nobody_graded_in_the_last_round_does_not_bring_the_reader_of_an_older_one():
+def test_a_kind_that_nobody_graded_in_the_last_round_does_not_bring_the_grader_of_an_older_one():
     need = an_answer("Q2", question_kind="need", **provisional(2))
     rounds = a_round(1, need), a_round(2, an_answer("Q1", **FULL), need | {"provisional_answered": None})
     chart = draw(*rounds, filters={"question_kind": ["need"]})
@@ -118,8 +118,8 @@ def test_a_kind_that_nobody_graded_in_the_last_round_does_not_bring_the_reader_o
 
 
 def test_the_whole_test_is_one_total_whatever_the_filter_and_says_how_many_grades_persons_gave():
-    in_doubt = an_answer("Q1", question_kind="in doubt", **final(0, by="persons"))
-    book = a_round(1, in_doubt, *ask([2, 3], **FULL)), a_round(2, an_answer("Q1", **final(2, by="persons")))
+    in_doubt = an_answer("Q1", question_kind="in doubt", **final(0, graded_by="persons"))
+    book = a_round(1, in_doubt, *ask([2, 3], **FULL)), a_round(2, an_answer("Q1", **final(2, graded_by="persons")))
     first, only = {"round": ["run1"]}, {"question_kind": ["in doubt"]}
     assert read(draw(*book, filters=first), *SEEN, "persons") == {"INVENTED/small": [(2, 3, 0, 1)]}
     assert draw(*book, filters=first | only)["source"] == draw(*book, filters=first)["source"]
@@ -139,7 +139,7 @@ def test_the_whole_test_is_one_total_whatever_the_filter_and_says_how_many_grade
     ],
 )
 def test_a_part_that_persons_did_not_read_shares_the_source_of_its_round(not_read, read_by_persons, points):
-    grades = an_answer("Q1", **FULL), an_answer("Q2", **final(2, by="persons"))
+    grades = an_answer("Q1", **FULL), an_answer("Q2", **final(2, graded_by="persons"))
     chart = draw(
         a_round(1, *ask([1, 2], **FULL), run_id="first", **not_read),
         a_round(1, *grades, run_id="second", **read_by_persons),

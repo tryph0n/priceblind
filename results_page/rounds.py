@@ -1,6 +1,6 @@
 """Puts the runs of the tables together in rounds, and says who graded each round.
 
-Neither depends on what a reader filters, so the build does it once and the page only reads the result.
+Neither depends on what a visitor filters, so the build does it once and the page only reads the result.
 """
 
 from benchmarks.basis import SAME_MODEL
@@ -98,4 +98,4 @@ def find_final_sources(answers):
                 " it: make the tables again with python -m benchmarks.history"
             )
         graders.setdefault(answer["final_rule_sha256"], set()).add(answer["final_by"])
-    return {rule: BOTH if len(by) > 1 else min(by) for rule, by in graders.items()}
+    return {rule: BOTH if len(graded_by) > 1 else min(graded_by) for rule, graded_by in graders.items()}

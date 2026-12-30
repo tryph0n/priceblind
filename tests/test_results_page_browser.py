@@ -88,7 +88,7 @@ def assert_same(python, page, asked):
 def test_the_invented_rounds_hold_each_case(data):
     """Else the tests below prove less than they say."""
     assert [one["key"] for one in data["rounds"]] == ROUND
-    assert {source["by"] for source in data["sources"]} == {"provisional", "persons", "graders", "both"}
+    assert {source["graded_by"] for source in data["sources"]} == {"provisional", "persons", "graders", "both"}
     assert {source["rule_sha256"] for source in data["sources"]} == {None, "r" * 64, "s" * 64}
     assert len(data["left_out"]) == 3
     book = figures.open_data(data)
@@ -117,7 +117,7 @@ def test_the_invented_rounds_hold_each_case(data):
 def test_the_invented_rounds_say_that_they_are_invented(data):
     names = [run[name] for run in data["runs"] for name in ("model_id", "shop_id", "provider", "series")]
     names += [question["question"] for question in data["questions"]]
-    names += [source["reader"] for source in data["sources"] if source["reader"]]
+    names += [source["grader"] for source in data["sources"] if source["grader"]]
     assert [name for name in names if "INVENTED" not in name] == []
 
 
@@ -144,7 +144,7 @@ def test_the_page_gives_the_figures_for_each_source_of_grades_and_each_outcome(d
 
 
 def test_the_page_compares_two_rounds_and_two_models_as_the_reference_does(data):
-    whole_test = next(source["key"] for source in data["sources"] if source["by"] == "both")
+    whole_test = next(source["key"] for source in data["sources"] if source["graded_by"] == "both")
     sources = (None, whole_test, GONE)
     choose_rounds = ([], *([key] for key in ROUND))
     choices = product(FILTERS, OUTCOMES, sources, (None, *ROUND), choose_rounds)

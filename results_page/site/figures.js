@@ -4,7 +4,7 @@
  * touches the page: each function takes the data file and a view, and returns plain values.
  */
 
-/** What a reader chose, whole: see VIEW in results_page/figures.py. */
+/** What a visitor chose, whole: see VIEW in results_page/figures.py. */
 export const VIEW = Object.freeze({
   filters: {},
   outcome: {},
@@ -89,7 +89,7 @@ function kindOf(answers) {
   return answers[0].question_kind;
 }
 
-/** The source that the reader chose, or the one of the last round with grades. null: no grade. */
+/** The source that the visitor chose, or the one of the last round with grades. null: no grade. */
 export function findSource(book, view) {
   if (view.source !== null) return view.source;
   const runs = { ...view, filters: { ...view.filters, question_kind: [] } };
@@ -100,8 +100,8 @@ export function findSource(book, view) {
     for (const { source } of answer.grades) counts.set(source, (counts.get(source) ?? 0) + 1);
   }
   const order = ([key, count]) => {
-    const { by, index } = book.sources.get(key);
-    return [Number(by === PROVISIONAL), -count, index];
+    const { graded_by: gradedBy, index } = book.sources.get(key);
+    return [Number(gradedBy === PROVISIONAL), -count, index];
   };
   return [...counts].sort((one, other) => compareRanks(order(one), order(other)))[0]?.[0] ?? null;
 }
@@ -122,7 +122,7 @@ export function readResult(answer, source) {
   return right ? "right" : ["none", "half", "flawed"][findGrade(answer, source).answered];
 }
 
-/** The faults that a reader named, the worst first. null: nobody read it, or its reader did not name them. */
+/** The faults that a grader named, the worst first. null: nobody read it, or its grader did not name them. */
 export function readHarms(answer, source) {
   const grade = findGrade(answer, source);
   if (grade === null) return answer.error ? [] : null;
@@ -277,7 +277,7 @@ function judge(cell, answers, measure, view, source, series) {
 }
 
 export function isByPerson(answer, source) {
-  return findGrade(answer, source)?.by === PERSONS;
+  return findGrade(answer, source)?.graded_by === PERSONS;
 }
 
 /** A share of the questions with its Wilson interval at 95 %. */

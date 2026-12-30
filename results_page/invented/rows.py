@@ -68,22 +68,22 @@ def an_answer(question_id="Q1", run_id="run1", removed=(), reason="INVENTED reas
     } | changes
 
 
-def final(answered, harm=(), by="graders", rule="r"):
+def final(answered, harm=(), graded_by="graders", rule="r"):
     """The columns of a grade that counts."""
     return {
         "final_answered": answered,
         "final_harm": list(harm),
-        "final_by": by,
+        "final_by": graded_by,
         "final_rule_sha256": rule * 64,
     }
 
 
-def provisional(answered, harm=(), reader="INVENTED/reader"):
-    """The columns of a provisional grade. harm: None when the reader did not name the faults."""
+def provisional(answered, harm=(), grader="INVENTED/reader"):
+    """The columns of a provisional grade. harm: None when the grader did not name the faults."""
     return {
         "provisional_answered": answered,
         "provisional_harm": harm if harm is None else list(harm),
-        "provisional_reader": reader,
+        "provisional_reader": grader,
     }
 
 
