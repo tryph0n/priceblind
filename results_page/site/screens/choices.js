@@ -1,4 +1,4 @@
-/* The column: what a visitor must choose. Models to tick in Explore, one model and one round in
+/* The white part of the column: what a visitor must choose. Models to tick in Explore, one model and one round in
  * Answers.
  */
 

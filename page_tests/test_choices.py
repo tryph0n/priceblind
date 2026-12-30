@@ -86,6 +86,7 @@ def test_a_tab_opens_with_nothing_chosen_its_sentence_and_no_result(open_page, d
     visitor.go_to_tab(tab)
 
     assert page.locator("main p:visible").all_inner_texts()[: len(sentences)] == sentences
+    expect(page.get_by_role("group", name="Result")).to_have_count(0)  # there is no answer to pick yet
     expect(page.locator("main input:visible:checked")).to_have_count(0)
     expect(page.locator("main").get_by_role("table")).to_have_count(0)
     expect(page.locator("main svg:visible")).to_have_count(0)
@@ -94,6 +95,7 @@ def test_a_tab_opens_with_nothing_chosen_its_sentence_and_no_result(open_page, d
 def test_with_the_keyboard_a_model_is_ticked_and_unticked_and_the_focus_stays(open_page):
     visitor = open_page()
     page = visitor.page
+    visitor.expect_number("Safety", 1)
     opening = visitor.read_view()
     page.get_by_role("link", name="Data", exact=True).focus()
 
@@ -130,6 +132,46 @@ def test_a_fifth_model_cannot_be_ticked_until_another_is_unticked_and_says_why(o
     visitor.expect_heard("Model E added. 4 models, 3 rounds.")
 
 
+def test_a_click_on_a_value_gives_the_number_that_was_beside_it_and_a_second_click_the_view_of_before(open_page):
+    visitor = open_page("#answers?model=Model%20A")
+    page = visitor.page
+    visitor.pick(ROUND_1)
+    visitor.pick("Right")
+    expect(page.get_by_role("heading", name="3 questions")).to_be_visible()
+    visitor.expect_number("Price", 1)
+    visitor.expect_number("Safety", 1)
+    visitor.expect_number("Budget", 0)
+    before = visitor.read_view()
+
+    visitor.pick("Price")
+    visitor.expect_heard("Price added. 1 question.")
+    expect(page.get_by_role("heading", name="1 question", exact=True)).to_be_visible()
+    visitor.expect_number("Wrong or missing", 1)
+
+    visitor.pick("Price")
+    visitor.expect_heard("Price removed. 3 questions.")
+    visitor.find_option("Price").blur()
+    visitor.expect_number("False price or shop rule", 0)
+    visitor.expect_number("Budget", 0)
+    assert visitor.read_view() == before
+
+
+def test_a_ticked_value_that_falls_to_0_keeps_its_box_until_it_is_unticked(open_page):
+    visitor = open_page("#answers?model=Model%20A")
+    fault = visitor.find_option("False price or shop rule")
+    visitor.pick(ROUND_2)
+    visitor.pick("False price or shop rule")
+
+    visitor.pick("Model E")
+
+    visitor.expect_number("False price or shop rule", 0)
+    expect(fault).to_be_checked()
+    fault.click()
+    visitor.expect_heard("False price or shop rule removed. 4 questions.")
+    fault.blur()
+    expect(fault).to_be_disabled()
+
+
 def test_answers_offers_only_the_rounds_of_the_model_and_asks_again_when_the_new_one_has_not_the_round(open_page):
     visitor = open_page("#answers")
     page = visitor.page
@@ -152,12 +194,46 @@ def test_answers_offers_only_the_rounds_of_the_model_and_asks_again_when_the_new
     expect(visitor.find_option("Model A")).to_be_checked()
 
 
+def test_clear_all_gives_the_opening_again(open_page):
+    visitor = open_page()
+    visitor.expect_number("Safety", 1)
+    opening = visitor.read_view()
+    visitor.pick("Model A")
+    visitor.pick("Price")
+    visitor.expect_heard("Price added. 2 questions.")
+
+    visitor.page.get_by_role("button", name="Clear all").click()
+
+    visitor.expect_heard("All cleared. Nothing is chosen.")
+    expect(visitor.page.get_by_role("heading", name="4 questions")).to_be_focused()
+    visitor.expect_number("Safety", 1)
+    assert visitor.read_view() == opening
+
+
+def test_more_filters_open_with_their_numbers(open_page):
+    visitor = open_page()
+    program = visitor.page.get_by_role("group", name="Program")
+    expect(program).to_be_hidden()
+
+    visitor.page.get_by_text("More filters").click()
+
+    expect(program.locator(".note").last).to_have_text("4")
+
+
 @pytest.mark.webkit
-def test_on_a_phone_the_title_of_the_models_folds_their_list(open_page):
+def test_on_a_phone_the_filters_are_behind_a_button_and_the_title_of_the_models_folds_their_list(open_page):
     visitor = open_page()
     visitor.resize(320)
-    models = visitor.page.get_by_role("button", name="Models")
+    page = visitor.page
+    filters = page.get_by_role("button", name="Filters")
+    models = page.get_by_role("button", name="Models")
+    expect(filters).to_have_accessible_name("Filters none 4 questions")
 
+    filters.click()
+    visitor.pick("Price")
+    page.get_by_role("button", name="Show 2 questions").click()
+    expect(visitor.find_row("Price")).to_be_hidden()
+    expect(filters).to_be_focused()
     visitor.pick("Model A")
     visitor.pick("Model C")
     models.click()

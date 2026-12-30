@@ -1,4 +1,4 @@
-/* The strip of the rounds: Answers chooses one in it. */
+/* The strip of the rounds: Answers chooses one in it, and Explore filters with it. */
 
 import { formatDay } from "../calc/summary.js";
 import { findFilter, ROUND } from "../calc/view.js";
@@ -17,7 +17,7 @@ import { say } from "../parts/words.js";
 export function makeStrip(data, type, list) {
   const cells = findFilter(data, ROUND).values.map(({ key, label: number }) => {
     const name = say(data.words, "choices.round_day", { number, day: findDay(data, key) });
-    return { key, ...makeCell(type, list, number, name) };
+    return { key, label: say(data.words, "choices.round_number", { number }), ...makeCell(type, list, number, name) };
   });
   return { node: el("div", { class: "strip" }, ...cells.map(({ node }) => node)), cells };
 }

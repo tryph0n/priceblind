@@ -1,0 +1,133 @@
+/* One filter of the column: its list, the numbers beside its values, and what a click on one gives. */
+
+import { ROUND } from "../calc/view.js";
+import { breakAfterSlashes, el } from "../parts/dom.js";
+import { drawSquare } from "../parts/marks.js";
+import { makeGroup, makeRow } from "../parts/options.js";
+import { say } from "../parts/words.js";
+import { findDay, makeStrip } from "./rounds.js";
+
+/** @typedef {import("../data/load.js").Data} Data */
+/** @typedef {import("../data/load.js").Filter} Filter */
+/** @typedef {import("../parts/options.js").Option & { key: string, label: string, number?: number }} Value */
+
+/**
+ * `picksAnswers`: it keeps some of the answers, and does not change which questions are asked. `update` ticks the chosen
+ * values, and `showNumbers` puts the number of questions beside each one.
+ * @typedef {object} Group
+ * @property {string} key
+ * @property {string} label
+ * @property {boolean} isMore
+ * @property {boolean} picksAnswers
+ * @property {HTMLElement} node
+ * @property {(chosen: string[]) => void} update
+ * @property {(numbers: Record<string, number>) => void} showNumbers
+ */
+/**
+ * What a click calls, with all the values that are then chosen, and with the words for a screen reader.
+ * @typedef {(key: string, chosen: string[], said: string) => void} Pick
+ */
+
+/**
+ * @param {Data} data
+ * @param {Filter} filter
+ * @param {Pick} pick
+ * @returns {Group}
+ */
+export function buildFilter(data, filter, pick) {
+  const { key, label, is_more: isMore, reads, values } = filter;
+  const { words } = data;
+  const { nodes, list, usual } = buildValues(data, filter);
+  const { node, note } = makeGroup(label, ...nodes);
+  /** @type {string[]} */
+  let present = [];
+  for (const { input, ...value } of list) {
+    input.addEventListener("change", () => {
+      const others = usual ? [] : present.filter((one) => one !== value.key);
+      const word = input.checked ? "choices.on" : "choices.off";
+      pick(key, input.checked ? [...others, value.key] : others, say(words, word, { value: value.label }));
+    });
+    input.addEventListener("blur", () => list.forEach(showNumber));
+  }
+  usual?.input.addEventListener("change", () => pick(key, [], say(words, "choices.on", { value: usual.label })));
+
+  const update = (/** @type {string[]} */ chosen) => {
+    present = chosen;
+    if (usual) usual.input.checked = chosen.length === 0;
+    else if (list.length > 0) note.textContent = countChosen(data, chosen.length, values.length);
+    for (const value of list) {
+      value.input.checked = chosen.includes(value.key);
+      showNumber(value);
+    }
+  };
+  const showNumbers = (/** @type {Record<string, number>} */ numbers) => {
+    for (const value of list) {
+      value.number = numbers[value.key];
+      showNumber(value);
+    }
+  };
+  return { key, label, isMore, picksAnswers: reads === "answer", node, update, showNumbers };
+}
+
+/**
+ * The values of a filter. The rounds are a strip of numbers, and one round alone is a sentence. The grades of a list come
+ * from one source, so that filter has radio buttons, and `usual` is the one of the source that the page chooses.
+ * @param {Data} data
+ * @param {Filter} filter
+ * @returns {{ nodes: Node[], list: Value[], usual?: Value }}
+ */
+function buildValues(data, { key, reads, values }) {
+  const { words } = data;
+  if (key === ROUND) {
+    if (values.length === 1) {
+      const day = findDay(data, values[0].key);
+      return { nodes: [el("p", { class: "only" }, say(words, "choices.only_round", { day }))], list: [] };
+    }
+    const { node, cells } = makeStrip(data, "checkbox", key);
+    return { nodes: [node], list: cells };
+  }
+  const isOne = reads === "grade";
+  const list = values.map((value) => {
+    const row = makeRow(isOne ? "radio" : "checkbox", key, ...breakAfterSlashes(value.label));
+    row.sign.append(...drawSquares(key, value.key));
+    return { ...value, ...row };
+  });
+  if (!isOne) return { nodes: list.map(({ node }) => node), list };
+  const label = say(words, "choices.usual_source");
+  const usual = { key: "", label, ...makeRow("radio", key, label) };
+  return { nodes: [usual, ...list].map(({ node }) => node), list, usual };
+}
+
+/**
+ * The squares of a value, as those of the answers that it keeps. An answer that is full but cut has no false statement,
+ * so this value has two.
+ * @param {string} key of the filter
+ * @param {string} value
+ */
+function drawSquares(key, value) {
+  if (key === "fault") return [drawSquare("wrong", true)];
+  if (key !== "result") return [];
+  const result = /** @type {Parameters<typeof drawSquare>[0]} */ (value);
+  return [drawSquare(result), ...(value === "flawed" ? [drawSquare(result, true)] : [])];
+}
+
+/**
+ * The number of a value. A value with no question has no box, because it gives an empty list. It keeps the box as long
+ * as it is ticked, to untick it, or has the focus, which has nowhere to go.
+ * @param {Value} value
+ */
+function showNumber({ node, input, note, number }) {
+  const isNone = number === 0 && !input.checked && input !== document.activeElement;
+  note.textContent = number === undefined ? "" : String(number);
+  node.classList.toggle("is-none", isNone);
+  input.disabled = isNone;
+}
+
+/**
+ * @param {Data} data
+ * @param {number} number
+ * @param {number} total
+ */
+function countChosen({ words }, number, total) {
+  return number === 0 ? say(words, "choices.all") : say(words, "choices.some", { number, total });
+}

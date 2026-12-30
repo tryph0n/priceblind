@@ -1,11 +1,12 @@
 /* What Explore and Answers share: the column of the choices at the left, a sentence as long as the choice is not made,
- * then the result. On a phone, they follow in this order: the sentence, what must be chosen, the result.
+ * then the result. On a phone, they follow in this order: the sentence, what must be chosen, the filters, the result.
  */
 
 import { el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
 import { change } from "../state/change.js";
 import { isChosen } from "../state/view.js";
+import { buildFilters } from "./filters.js";
 import { describeSize } from "./frame.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -22,7 +23,7 @@ import { describeSize } from "./frame.js";
  * @property {string} title the word of its title
  * @property {(data: Data, state: State) => string[]} describeOpening what to choose, and what comes then. The lines after
  *   the first one follow the number of rounds
- * @property {(data: Data, column: Column) => Part} buildChoice what is in the column
+ * @property {(data: Data, column: Column) => Part} buildChoice the white part of the column
  * @property {(opened: Opened, state: State, show: Show) => Node[]} drawResult what comes at the right of the column. It is
  *   called only when the choice is made, and draws all again at each change. An element with an `id` keeps the focus
  */
@@ -67,13 +68,15 @@ function build(own, opened, show) {
     announce(describe(next, before));
   };
   const choice = own.buildChoice(data, { choose, announce });
+  const filters = buildFilters(opened, own.name, { choose, announce });
   const intro = el("div", { class: "intro" });
   const result = el("div", { class: "result" });
-  const column = el("div", { class: "column" }, el("div", { class: "must" }, ...choice.nodes));
+  const column = el("div", { class: "column" }, el("div", { class: "must" }, ...choice.nodes), ...filters.nodes);
   const update = (/** @type {State} */ state) => {
     present = state;
     status.replaceChildren();
     choice.update(state);
+    filters.update(state);
     const isMade = isChosen(state);
     intro.replaceChildren(...(isMade ? [] : drawIntro(own, data, state)));
     replaceResult(result, isMade ? own.drawResult(opened, state, show) : []);

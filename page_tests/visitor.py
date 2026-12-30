@@ -73,6 +73,10 @@ class Visitor:
         """Click a row."""
         self.find_row(name).click()
 
+    def expect_number(self, name, number):
+        """Wait until this number is beside the name of a row."""
+        expect(self.find_row(name).locator(".note")).to_have_text(str(number))
+
     def expect_heard(self, text):
         """Wait until a screen reader is told this text."""
         expect(self.page.get_by_role("status")).to_have_text(text)

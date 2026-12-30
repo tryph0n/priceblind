@@ -29,9 +29,12 @@
   font-weight: 400;
   white-space: nowrap;
 }
-.why {
+:is(.only, .why) {
   margin: 0;
-  padding: 0.5rem var(--end) 0 var(--edge);
+  padding: 0 var(--end) 0 var(--edge);
+}
+.why {
+  padding-top: 0.5rem;
   font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.35;
@@ -151,7 +154,7 @@
   content: "";
 }
 
-.row:has([aria-disabled]) {
+.row:is(.is-none, :has([aria-disabled])) {
   color: var(--quiet);
   cursor: auto;
 }
@@ -165,9 +168,12 @@
 .row:has(:checked) .note {
   color: inherit;
 }
-.row:hover:not(:has([aria-disabled])) .name {
+.row:hover:not(.is-none, :has([aria-disabled])) .name {
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+.row.is-none input {
+  visibility: hidden;
 }
 
 /* The colours of the visitor win: the boxes are then those of the browser. */

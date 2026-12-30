@@ -1,4 +1,4 @@
-"""The column of Explore and Answers: what to choose, and what a screen reader hears after a choice."""
+"""The column of Explore and Answers: what to choose, the filters, and what a screen reader hears after a choice."""
 
 WORDS = {
     "models": "Models",
@@ -11,6 +11,18 @@ WORDS = {
     "most": "{most} at most",
     "locked": "{most} models at most. Untick one to tick another.",
     "not_asked": "not asked",
+    "questions": "{number} questions",
+    "one_question": "1 question",
+    "clear": "Clear all",
+    "filters": "Filters",
+    "none": "none",
+    "chosen": "{number} chosen",
+    "all": "all",
+    "some": "{number} of {total}",
+    "only_round": "Only one so far, {day}",
+    "usual_source": "As in the last round",
+    "more": "More filters",
+    "show": "Show {questions}",
     "each": "one line for each {split}",
     "all_questions": "all questions",
     "added": "{name} added. {left}.",
@@ -21,4 +33,8 @@ WORDS = {
     "needs_model": "Round {round}. Choose a model.",
     "needs_round": "{model}. Choose a round.",
     "lost_round": "{model} was not asked in round {round}. Choose a round.",
+    "on": "{value} added",
+    "off": "{value} removed",
+    "filtered": "{change}. {questions}.",
+    "cleared": "All cleared. Nothing is chosen.",
 }
