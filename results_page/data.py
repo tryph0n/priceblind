@@ -32,7 +32,7 @@ FIELDS = {
     "left_out": (*OF_A_RUN, "reason"),
     "sources": ("key", "graded_by", "rule_sha256", "grader"),
     "questions": ("shop_id", "question", "question_key"),
-    "answers": ("run", "question", *OF_AN_ANSWER, "removed_sentences", "is_shortened", "grades"),
+    "answers": ("run", "question_index", *OF_AN_ANSWER, "removed_sentences", "is_shortened", "grades"),
     "answers.grades": ("source", "answered", "harm", "right", "graded_by"),
 }
 
@@ -121,7 +121,9 @@ def make_data(runs, answers, commit):
             asked = number_questions(run["shop_id"], mine)
             some = [describe(answer, final, sources) for answer in mine]
             for answer, row in zip(mine, some, strict=True):
-                rows.append(row | {"run": len(shown_runs), "question": questions.find(asked[answer["question_id"]])})
+                rows.append(
+                    row | {"run": len(shown_runs), "question_index": questions.find(asked[answer["question_id"]])}
+                )
             graded_by = sorted({grade["source"] for row in some for grade in row["grades"]})
             shown_runs.append(pick(run, OF_A_RUN) | {"served": run["served"], "round": number, "sources": graded_by})
     return {

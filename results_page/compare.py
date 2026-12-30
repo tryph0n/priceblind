@@ -123,13 +123,13 @@ def match(questions, old, new):
     """
 
     def name_of(answer):
-        return questions[answer["question"]]["shop_id"], answer["question_id"]
+        return questions[answer["question_index"]]["shop_id"], answer["question_id"]
 
     def words_of(answer):
-        return questions[answer["question"]]["shop_id"], questions[answer["question"]]["question"]
+        return questions[answer["question_index"]]["shop_id"], questions[answer["question_index"]]["question"]
 
     left, found = {answer["index"]: answer for answer in old}, {}
-    for key in (lambda answer: answer["question"], name_of, words_of):
+    for key in (lambda answer: answer["question_index"], name_of, words_of):
         waiting = {}
         for answer in left.values():
             waiting.setdefault(key(answer), answer)
@@ -138,7 +138,10 @@ def match(questions, old, new):
                 found[answer["index"]] = left.pop(twin["index"])
     pairs = [(found.get(answer["index"]), answer) for answer in new]
     return [
-        *((old is not None and old["question"] == answer["question"], old, answer) for old, answer in pairs),
+        *(
+            (old is not None and old["question_index"] == answer["question_index"], old, answer)
+            for old, answer in pairs
+        ),
         *((False, answer, None) for answer in left.values()),
     ]
 

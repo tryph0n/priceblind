@@ -66,7 +66,7 @@ def open_data(data):
     for answer in sorted(answers, key=lambda one: (one["run"], one["attempt"])):
         run = runs[answer["run"]]
         cell = cells[run["round"], run["model_id"], run["shop_id"]]
-        cell["asked"].setdefault(answer["question"], []).append(answer)
+        cell["asked"].setdefault(answer["question_index"], []).append(answer)
     return {"data": data, "runs": runs, "answers": answers, "cells": list(cells.values()), **lines}
 
 

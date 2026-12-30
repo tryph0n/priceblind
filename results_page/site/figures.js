@@ -56,7 +56,7 @@ export function openData(data) {
     run.sources.forEach((source) => cell.sources.add(source));
   });
   for (const answer of [...answers].sort((one, other) => one.run - other.run || one.attempt - other.attempt)) {
-    addTo(findCell(runs[answer.run]).asked, answer.question, answer);
+    addTo(findCell(runs[answer.run]).asked, answer.question_index, answer);
   }
   return { data, runs, answers, cells: [...cells.values()], rounds, sources };
 }

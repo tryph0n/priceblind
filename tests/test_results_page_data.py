@@ -58,7 +58,7 @@ def test_the_command_writes_the_rows_with_the_commit_of_their_dataset(folder, mo
     assert made["dataset_commit"] == COMMIT
     assert made["runs"][0]["started_at"] == "2027-01-05T09:00:00+00:00"
     assert [one["key"] for one in made["rounds"]] == ["run1"]
-    assert made["answers"]["question"] == [0]
+    assert made["answers"]["question_index"] == [0]
     assert made["questions"][0]["question"] == "INVENTED question Q1"
     assert made["answers"]["removed_sentences"] == [[["It costs 3 €.", "INVENTED reason"]]]
     rule = "r" * 64
@@ -121,4 +121,4 @@ def test_a_question_is_the_same_while_its_shop_its_words_and_its_key_stay():
         an_answer("Q1", "run3", **same),
     ]
     made = data.make_data(runs, answers, None)
-    assert made["answers"]["question"] == [0, 1, 0, 2, 3]
+    assert made["answers"]["question_index"] == [0, 1, 0, 2, 3]

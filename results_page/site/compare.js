@@ -98,9 +98,9 @@ function match(questions, older, newer) {
   const left = new Map(older.map((answer) => [answer.index, answer]));
   const found = new Map();
   const keys = [
-    (answer) => answer.question,
-    (answer) => JSON.stringify([questions[answer.question].shop_id, answer.question_id]),
-    (answer) => JSON.stringify([questions[answer.question].shop_id, questions[answer.question].question]),
+    (answer) => answer.question_index,
+    (answer) => JSON.stringify([questions[answer.question_index].shop_id, answer.question_id]),
+    (answer) => JSON.stringify([questions[answer.question_index].shop_id, questions[answer.question_index].question]),
   ];
   for (const key of keys) {
     const waiting = new Map();
@@ -122,7 +122,7 @@ function match(questions, older, newer) {
 function describe({ old, now }, sources, compared) {
   const row = { before: old?.index ?? null, after: now?.index ?? null, moved: [] };
   if (!old || !now) return { ...row, change: old ? "no_longer_asked" : "new" };
-  if (old.question !== now.question) return { ...row, change: "changed" };
+  if (old.question_index !== now.question_index) return { ...row, change: "changed" };
   const results = [readResult(old, sources[0]), readResult(now, sources[1])];
   const isCompared = compared.has(old.index) && compared.has(now.index);
   if (!isCompared || results.includes("ungraded")) return { ...row, change: "not_compared" };
