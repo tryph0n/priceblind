@@ -159,7 +159,7 @@ export function makeChart(book, given) {
   }
   const counted = cells.filter(counts);
   if (counted.length) chart.series = Math.min(...counted.map((cell) => cell.runs.length));
-  const shared = along === "round" && view.shared ? findShared(counted, splitBy) : null;
+  const shared = along === "round" && view.shared ? findCommonQuestions(counted, splitBy) : null;
   const lines = new Map();
   for (const cell of cells) {
     for (const [question, answers] of cell.asked) {
@@ -208,7 +208,7 @@ function nameGroup(name, splitBy) {
 }
 
 /** Map of a line to the questions that it has in each of its rounds. */
-function findShared(cells, splitBy) {
+function findCommonQuestions(cells, splitBy) {
   const groups = new Map();
   for (const cell of cells) {
     for (const [question, answers] of cell.asked) {
@@ -232,7 +232,7 @@ function measurePoint(some, measure, view, source, series) {
   const marks = some.map(({ cell, answers }) => judge(cell, answers, measure, view, source, series));
   const said = marks.filter((mark) => mark !== null);
   return {
-    ...share(said.filter(({ isSo }) => isSo).length, said.length),
+    ...makeShare(said.filter(({ isSo }) => isSo).length, said.length),
     ungraded: marks.length - said.length,
     persons: said.filter(({ byPerson }) => byPerson).length,
   };
@@ -281,7 +281,7 @@ export function isByPerson(answer, source) {
 }
 
 /** A share of the questions with its Wilson interval at 95 %. */
-export function share(seen, total) {
+export function makeShare(seen, total) {
   if (!total) return { value: null, seen: 0, total: 0, low: null, high: null, text: null, drawn: false };
   const value = seen / total;
   const square = (Z * Z) / total;

@@ -163,4 +163,4 @@ def test_the_page_compares_two_rounds_and_two_models_as_the_reference_does(data)
 
 def test_the_page_writes_a_share_as_the_reference_does_with_more_questions_than_the_rounds_have(data):
     asked = [(seen, total) for total in (0, 1, 19, 20, 250) for seen in range(total + 1)]
-    assert_same([figures.share(*one) for one in asked], run_page(data, shares=asked)["shares"], asked)
+    assert_same([figures.make_share(*one) for one in asked], run_page(data, shares=asked)["shares"], asked)

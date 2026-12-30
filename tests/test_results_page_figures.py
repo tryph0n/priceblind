@@ -1,7 +1,7 @@
 import pytest
 
 from priceblind import advice
-from results_page.figures import list_answers, make_chart, open_data, share
+from results_page.figures import list_answers, make_chart, make_share, open_data
 from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file, provisional
 
 SEEN = ("seen", "total", "ungraded")
@@ -282,13 +282,13 @@ def test_cost_and_wait_take_the_first_tries_of_all_the_series():
     ],
 )
 def test_a_share_has_its_range_and_its_words(seen, total, low, high, text, drawn):
-    made = share(seen, total)
+    made = make_share(seen, total)
     assert [made["low"], made["high"]] == pytest.approx([low, high], abs=1e-4)
     assert (made["text"], made["drawn"]) == (text, drawn)
 
 
 def test_no_question_gives_no_share():
-    made = share(0, 0)
+    made = make_share(0, 0)
     assert (made["value"], made["text"], made["drawn"]) == (None, None, False)
 
 

@@ -185,7 +185,7 @@ def make_chart(book, view):
         cells = [cell for cell in cells if cell["run"]["round"] == chart["round"]]
     counted = list(filter(counts, cells))
     chart["series"] = min((len(cell["runs"]) for cell in counted), default=None)
-    shared = find_shared(counted, split_by) if along == "round" and view["shared"] else None
+    shared = find_common_questions(counted, split_by) if along == "round" and view["shared"] else None
     lines, models = {}, {}
     for cell in cells:
         for question, answers in cell["asked"].items():
@@ -226,7 +226,7 @@ def name_group(name, split_by):
     return None if split_by == "program_sha256" else name
 
 
-def find_shared(cells, split_by):
+def find_common_questions(cells, split_by):
     """{line: the questions that it has in each of its rounds}. A round without the line takes no question away."""
     rounds = {}
     for cell in cells:
@@ -243,7 +243,7 @@ def measure_point(some, measure, view, source, series):
         return measure_amount(first, measure) | {"drawn": len(some) >= FEWEST}
     marks = [judge(cell, answers, measure, view, source, series) for _, cell, answers in some]
     said = [mark for mark in marks if mark is not None]
-    return share(sum(is_so for is_so, _ in said), len(said)) | {
+    return make_share(sum(is_so for is_so, _ in said), len(said)) | {
         "ungraded": len(marks) - len(said),
         "persons": sum(by_person for _, by_person in said),
     }
@@ -293,7 +293,7 @@ def is_by_person(answer, source):
     return grade is not None and grade["graded_by"] == PERSONS
 
 
-def share(seen, total):
+def make_share(seen, total):
     """A share of the questions with the Wilson interval at 95 %: it stays right near 0 and near 1.
 
     https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm
