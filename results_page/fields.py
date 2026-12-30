@@ -9,7 +9,7 @@ from results_page import rounds
 
 # The number of the form of data.json. A test fails when the names or the types of FIELDS change and this number does
 # not. Change it with them: a page that reads another form says so.
-FORMAT = 3
+FORMAT = 4
 # Of a run, what the page shows as the tables give it. A value in JSON stays a text: a query can then look for it.
 OF_A_RUN = (
     *("run_id", "series", "started_at", "log_file", "model_id", "model_asked", "model_options", "timeout"),
@@ -63,7 +63,34 @@ FIELDS = {
             "STRUCT", "One list for each column, all in the same order: the entry at an index is one answer"
         ),
         "changes": describe_field("STRUCT[]", "For each model in each round it was asked: what changed for it"),
+        "filters": describe_field("STRUCT[]", "The filters, from results_page/measures.py, in the order of the page"),
         "words": describe_field("STRUCT[]", "The words of the page, from the files of results_page/words/"),
+    },
+    "filters": {
+        "key": describe_field("VARCHAR", "Its name in an address and in a way to draw"),
+        "label": describe_field("VARCHAR", "Its title, for the visitor"),
+        "reads": describe_field(
+            "VARCHAR",
+            "What its column is in. run: `runs`. question: `answers`, the same for each answer to a question. answer:"
+            " `answers`, or the grade when it has one: a choice picks answers and changes no total. grade:"
+            " `answers.grades`, one value at a time: it says which grades are read",
+        ),
+        "column": describe_field(
+            "VARCHAR",
+            "The column that it reads. `round` and `source` hold an index: the filter has the `key` of this line",
+        ),
+        "tabs": describe_field(
+            "VARCHAR[]", "Where it is a filter: explore, answers. An empty list: the model, which each tab asks first"
+        ),
+        "is_more": describe_field("BOOLEAN", 'Whether it is under "More filters"'),
+        "values": describe_field("STRUCT[]", "What a visitor can choose, in the order of the page"),
+    },
+    "filters.values": {
+        "key": describe_field(
+            "VARCHAR",
+            "The value of the column. For a column that holds a list, one of its values, or `none` for an empty list",
+        ),
+        "label": describe_field("VARCHAR", "Its words, for the visitor"),
     },
     "words": {
         "key": describe_field("VARCHAR", "The file of the word and its name, such as `explore.lead`"),

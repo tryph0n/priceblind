@@ -10,7 +10,7 @@ from collections import Counter
 
 from benchmarks.recorder import is_unchecked
 from benchmarks.stop import Stop
-from results_page import rounds, words
+from results_page import measures, rounds, words
 from results_page.fields import FIELDS, FORMAT, OF_A_RUN, OF_AN_ANSWER
 
 # The fields of a question that its key holds: the number at its end is for a shop that asks it twice.
@@ -75,7 +75,7 @@ def make_data(runs, answers, commit, is_invented=False):
             graded_by = sorted({grade["source"] for row in some for grade in row["grades"]})
             shown_runs.append(pick(run, OF_A_RUN) | {"served": run["served"], "round": number, "sources": graded_by})
     shown_sources = [describe_source(*source) for source in sources.keys]
-    return {
+    made = {
         "format": FORMAT,
         "is_invented": is_invented,
         "dataset_commit": commit,
@@ -91,6 +91,7 @@ def make_data(runs, answers, commit, is_invented=False):
         "changes": rounds.find_changes(shown_runs, shown_sources),
         "words": words.load(),
     }
+    return made | measures.declare(made)
 
 
 def describe_source(graded_by, rule, grader):

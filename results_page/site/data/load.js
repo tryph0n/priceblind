@@ -1,7 +1,7 @@
 /* Reads data.json for the page: the data, or the reason why there are none. It never touches the page. */
 
 /** The number of the form of data.json that this page reads: `FORMAT` of results_page/fields.py. */
-export const FORMAT = 3;
+export const FORMAT = 4;
 
 /**
  * What an answer became, as `final_result` of the table answers says. Null on an answer: it has a grade that holds it,
@@ -31,8 +31,14 @@ export const FORMAT = 3;
  */
 
 /**
+ * One filter, from results_page/measures.py. `reads` says what a choice changes: which questions are counted (run,
+ * question), which answers are picked (answer), or which source of grades is read (grade, one value at a time).
+ * @typedef {{ key: string, label: string, reads: "run" | "question" | "answer" | "grade", column: string, tabs: string[], is_more: boolean, values: { key: string, label: string }[] }} Filter
+ */
+
+/**
  * What the page reads of the data, for now. All the fields are described in `FIELDS` of results_page/fields.py.
- * @typedef {{ format: number, is_invented?: boolean, rounds: { started_at: string }[], runs: { model_id: string }[], questions: { shop_id: string, question: string, question_key: string, language: string }[], answers: Answers, changes: Change[], words: { key: string, text: string }[] }} Data
+ * @typedef {{ format: number, is_invented?: boolean, rounds: { started_at: string }[], runs: { model_id: string }[], questions: { shop_id: string, question: string, question_key: string, language: string }[], answers: Answers, changes: Change[], filters: Filter[], words: { key: string, text: string }[] }} Data
  */
 
 export const DATASET = "https://huggingface.co/datasets/sam-bot/priceblind-runs";

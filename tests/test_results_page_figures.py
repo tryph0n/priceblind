@@ -35,7 +35,7 @@ def ask(numbers, **changes):
 )
 def test_an_answer_enters_each_measure_or_is_not_graded(changes, right, harm):
     source_of_the_round = provisional(2) if "provisional_answered" in changes else FULL
-    other = an_answer("Q0", question_kind="another", **source_of_the_round)
+    other = an_answer("Q0", question_kind="need", **source_of_the_round)
     rows, only = a_round(1, other, an_answer(**changes)), {"filters": {"question_kind": ["price"]}}
     assert read(draw(rows, measure="right", **only), *SEEN) == {"INVENTED/small": [right]}
     assert read(draw(rows, measure="harm", **only), *SEEN) == {"INVENTED/small": [harm]}
@@ -118,9 +118,9 @@ def test_a_kind_that_nobody_graded_in_the_last_round_does_not_bring_the_grader_o
 
 
 def test_the_whole_test_is_one_total_whatever_the_filter_and_says_how_many_grades_persons_gave():
-    in_doubt = an_answer("Q1", question_kind="in doubt", **final(0, graded_by="persons"))
+    in_doubt = an_answer("Q1", question_kind="safety", **final(0, graded_by="persons"))
     opened = a_round(1, in_doubt, *ask([2, 3], **FULL)), a_round(2, an_answer("Q1", **final(2, graded_by="persons")))
-    first, only = {"round": ["run1"]}, {"question_kind": ["in doubt"]}
+    first, only = {"round": ["run1"]}, {"question_kind": ["safety"]}
     assert read(draw(*opened, filters=first), *SEEN, "persons") == {"INVENTED/small": [(2, 3, 0, 1)]}
     assert draw(*opened, filters=first | only)["source"] == draw(*opened, filters=first)["source"]
     assert draw(*opened)["source"] != draw(*opened, filters=first)["source"]
@@ -198,9 +198,15 @@ def test_a_point_adds_the_shops_and_never_two_models():
     assert (chart["ask"], chart["lines"]) == ("one model", [])
 
 
-@pytest.mark.parametrize(("kinds", "asks"), [(4, None), (5, "fewer lines")])
+@pytest.mark.parametrize(
+    ("kinds", "asks"),
+    [
+        (["price", "need", "budget", "safety"], None),
+        (["price", "need", "budget", "safety", "comparison"], "fewer lines"),
+    ],
+)
 def test_a_fifth_line_asks_for_fewer(kinds, asks):
-    answers = [an_answer(f"Q{number}", question_kind=f"kind {number}", **FULL) for number in range(kinds)]
+    answers = [an_answer(f"Q{number}", question_kind=kind, **FULL) for number, kind in enumerate(kinds)]
     assert draw(a_round(1, *answers), split_by="question_kind")["ask"] == asks
 
 
