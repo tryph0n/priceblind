@@ -12,13 +12,14 @@ from results_page.invented.rows import a_failure, a_round, an_answer, final, mak
 from results_page.invented.story import LARGE, MEDIUM, SMALL, TOOLS, tell_story
 
 FULL = final(2)
-# Two models have not the same number of series, so the second and the third ones change what counts for the faults.
+# The ticked models, and the filters. Two models have not the same number of series, so the second and the third ones
+# change what counts for the faults.
 CHOICES = (
-    {},
-    {"model": [SMALL]},
-    {"model": [LARGE]},
-    {"model": [SMALL], "kind": ["price", "need"]},
-    {"model": [LARGE, MEDIUM], "shop": [TOOLS]},
+    ([SMALL, LARGE, MEDIUM], {}),
+    ([SMALL], {}),
+    ([LARGE], {}),
+    ([SMALL], {"kind": ["price", "need"]}),
+    ([LARGE, MEDIUM], {"shop": [TOOLS]}),
 )
 
 
@@ -51,30 +52,32 @@ def find_faults(places, numbers, lists):
 
 def test_the_number_of_each_point_is_the_length_of_the_list_that_it_opens(invented):
     ways = [(along["filter"], line["filter"]) for along in invented["along"] for line in invented["split_by"]]
-    views = [
-        a_view(measure=measure["key"], along=along, split_by=split_by, all_questions=all_questions, filters=filters)
-        for measure, (along, split_by), all_questions, filters in product(
+    [opening] = run_page([call("state/state.js", "openPage", invented)])
+    states = [
+        opening
+        | {"measure": measure["key"], "along": along, "split_by": split_by, "all_questions": all_questions}
+        | {"models": models, "filters": filters}
+        for measure, (along, split_by), all_questions, (models, filters) in product(
             invented["measures"], ways, (False, True), CHOICES
         )
-        if along != split_by
+        if along != split_by and (split_by == "model" or len(models) == 1)
     ]
-    charts = run_each(invented, "calc/points.js", "makeChart", [[view] for view in views])
+    charts = run_each(invented, "state/chart.js", "openChart", [[state] for state in states])
     points = [
-        (view, chart, line["key"], point)
-        for view, chart in zip(views, charts, strict=True)
-        for line in chart["lines"]
+        (state, chart, {"line": line["key"], "at": point["at"]}, point)
+        for state, chart in zip(states, charts, strict=True)
+        for line in chart["chart"]["lines"]
         for point in line["points"]
     ]
-    places = [f"{view}, {line}, {point['at']}" for view, _, line, point in points]
-    opened = run_page(
-        [call("calc/list.js", "openPoint", view, chart, line, point["at"]) for view, chart, line, point in points]
-    )
+    opened = run_each(invented, "state/chart.js", "openPoint", [given for *given, _ in points])
     names = {name: invented[name] for name in ("measures", "filters")}
+    views = run_page([call("state/view.js", "makeView", names, state) for state in opened])
     of_shares = [index for index, (*_, point) in enumerate(points) if point["seen"] is not None]
-    counted = run_page([call("calc/list.js", "openCount", names, opened[index]) for index in of_shares])
-    lists = list_all(invented, opened + counted)
+    counted = run_page([call("calc/list.js", "openCount", names, views[index]) for index in of_shares])
+    lists = list_all(invented, views + counted)
+    places = [f"{state}, {place}" for state, _, place, _ in points]
     numbers = [point["questions"] for *_, point in points] + [points[index][-1]["seen"] for index in of_shares]
-    assert {along for (along, _) in ways} == {view["along"] for view, *_ in points}
+    assert {along for (along, _) in ways} == {state["along"] for state, *_ in points}
     assert find_faults(places + [places[index] for index in of_shares], numbers, lists) == []
 
 

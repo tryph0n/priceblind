@@ -1,0 +1,84 @@
+/* The chart that the choices give, with its lines, its places and the point that the page shows in words. */
+
+import { findSource } from "../calc/cells.js";
+import { listGaps } from "../calc/gaps.js";
+import { makeChart } from "../calc/points.js";
+import { findMeasure, ROUND, SOURCE } from "../calc/view.js";
+import { openAnswers } from "./change.js";
+import { listShown } from "./lines.js";
+import { dropAnswerFilters, makeView } from "./view.js";
+
+/** @typedef {import("../data/opened.js").Opened} Opened */
+/** @typedef {import("./state.js").State} State */
+/** @typedef {{ line: string, at: string }} Place one line at one place along the bottom */
+
+/**
+ * `lines` are those that the visitor asked for, in the order in which they came, and `places` those where a point can be.
+ * `gaps`: where a line has no point, and why. `shown`: the place that the box under the chart describes.
+ * @typedef {object} ChartView
+ * @property {import("../calc/view.js").View} view
+ * @property {import("../calc/points.js").Chart} chart
+ * @property {string[]} lines
+ * @property {string[]} places
+ * @property {import("../calc/gaps.js").Gap[]} gaps
+ * @property {Place} shown the point that the visitor chose, else the last one of the last line
+ */
+
+/**
+ * @param {Opened} opened
+ * @param {State} state one that has its choice
+ * @returns {ChartView}
+ */
+export function openChart(opened, state) {
+  const { data } = opened;
+  const made = makeView(data, state);
+  const view = { ...made, filters: dropAnswerFilters(data, made.filters) };
+  const chart = makeChart(opened, view);
+  const kept = { models: state.models, filters: view.filters };
+  const [lines, asked] = [state.split_by, state.along].map((key) => listShown(data, kept, key));
+  // The kinds are in the order of the chart, the weakest first. A round without a point keeps its place among the others.
+  const others = asked.filter((at) => !chart.places.includes(at));
+  const places = view.along === ROUND ? asked : [...chart.places, ...others];
+  const gaps = chart.reason ? [] : listGaps(opened, view, chart, { lines, places });
+  return { view, chart, lines, places, gaps, shown: state.point ?? findLast(chart, lines, places) };
+}
+
+/**
+ * The last point drawn of the last line. Without one, the last place, where the page says why.
+ * @param {import("../calc/points.js").Chart} chart
+ * @param {string[]} lines
+ * @param {string[]} places
+ * @returns {Place}
+ */
+function findLast({ lines: drawn }, lines, places) {
+  const line = lines[lines.length - 1];
+  const points = drawn.find(({ key }) => key === line)?.points ?? [];
+  const last = points.filter((point) => point.drawn).pop() ?? points[points.length - 1];
+  return { line, at: last?.at ?? places[places.length - 1] };
+}
+
+/**
+ * The figure at a place, or undefined.
+ * @param {ChartView} chartView
+ * @param {Place} place
+ */
+export function findPoint({ chart }, { line, at }) {
+  return chart.lines.find(({ key }) => key === line)?.points.find((point) => point.at === at);
+}
+
+/**
+ * The view of the answers behind a point: as many questions as its figure counts, read with the same grades.
+ * @param {Opened} opened
+ * @param {State} state
+ * @param {ChartView} chartView
+ * @param {Place} place
+ */
+export function openPoint(opened, state, { view, chart }, place) {
+  const { data } = opened;
+  const { source, series, round } = chart;
+  const next = openAnswers(data, { ...state, point: place }, { round, series });
+  // The answers of one round are read by its own grader, when the visitor names none.
+  const isOther = source !== null && findSource(opened, makeView(data, next).filters, next.round) !== source;
+  if (!isOther || !findMeasure(data, view.measure).needs_grade) return next;
+  return openAnswers(data, { ...state, point: place }, { round, series, filters: { [SOURCE]: [source] } });
+}

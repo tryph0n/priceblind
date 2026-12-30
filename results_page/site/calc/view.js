@@ -23,7 +23,7 @@
 export const ROUND = "round";
 export const MODEL = "model";
 export const SHOP = "shop";
-const SOURCE = "source";
+export const SOURCE = "source";
 
 /** The value of a filter for an empty list. */
 const NOTHING = "none";
