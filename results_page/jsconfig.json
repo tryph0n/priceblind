@@ -12,5 +12,5 @@
     "skipLibCheck": true
   },
   "include": ["site/**/*.js"],
-  "exclude": ["site/figures.js", "site/compare.js"]
+  "exclude": ["site/figures.js", "site/compare.js", "site/vendor"]
 }
