@@ -3,7 +3,7 @@
 import pytest
 from page_bridge import call, run_page
 
-from results_page.invented.rows import a_round, an_answer, make_file
+from results_page.invented.rows import a_round, an_answer, final, make_file
 
 SMALL, LARGE = "INVENTED/small", "INVENTED/large"
 TOOLS, FLOWERS = "INVENTED_tool_shop", "INVENTED_flower_shop"
@@ -72,6 +72,27 @@ def test_what_came_back_to_its_first_value_between_two_kept_rounds_is_no_change(
     first, _, third = (one["key"] for one in BACK["rounds"])
     [change] = list_changes(BACK, round=[first, third], **shop)
     assert (change["since"], change["words"]) == (first, words)
+
+
+# The first round has a grade in the shop of tools only, and the second one has another rule in both.
+GRADED_LATER = make_file(
+    a_round(1, an_answer(**final(2))),
+    a_round(1, an_answer("Q2"), **FLOWERS_RUN | {"run_id": "flowers1"}),
+    a_round(2, an_answer(**final(2, rule="s"))),
+    a_round(2, an_answer("Q2", **final(2, rule="s")), **FLOWERS_RUN),
+)
+
+
+@pytest.mark.parametrize(
+    ("shop", "words"),
+    [
+        pytest.param(TOOLS, ["program", "rule"], id="graded by another rule before"),
+        pytest.param(FLOWERS, ["program"], id="not graded before"),
+    ],
+)
+def test_the_rule_changes_only_in_a_shop_that_had_a_grade_before(shop, words):
+    [change] = list_changes(GRADED_LATER, shop=[shop])
+    assert change["words"] == words
 
 
 def test_each_model_has_the_questions_that_changed_since_its_own_last_round():
