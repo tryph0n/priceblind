@@ -3,10 +3,10 @@
  */
 
 import { el } from "../parts/dom.js";
-import { drawSquare } from "../parts/marks.js";
 import { say } from "../parts/words.js";
 import { drawSign } from "./answer-sign.js";
 import { describeRow } from "./answer-words.js";
+import { drawLegend } from "./legend.js";
 
 /** @typedef {import("../calc/lines.js").QuestionLine} QuestionLine */
 /** @typedef {import("../data/load.js").Data} Data */
@@ -37,7 +37,8 @@ export function drawTable(opened, { lines, source }, { isWhole, onWhole }, { pre
     });
   const isAll = isWhole || (present !== null && lines.indexOf(present) >= FIRST);
   if (isAll) onWhole();
-  const legend = drawLegend(words, rows);
+  const hasUngraded = rows.some(({ result }) => result === null);
+  const legend = drawLegend(words, hasUngraded);
   const heads = el("thead", { role: "rowgroup" }, drawHeads(words));
   const body = el("tbody", { role: "rowgroup" }, ...draw(0, isAll ? rows.length : FIRST));
   const table = el("table", { role: "table", "aria-label": say(words, "answers.list") }, heads, body);
@@ -64,25 +65,6 @@ export function drawTable(opened, { lines, source }, { isWhole, onWhole }, { pre
  */
 export function nameRow({ shop_id, question_id }) {
   return `answer-${shop_id}-${question_id}`;
-}
-
-/**
- * What the squares mean. "Not graded" is there only when a row has its square.
- * @param {Data["words"]} words
- * @param {Row[]} rows
- */
-function drawLegend(words, rows) {
-  const item = (/** @type {string} */ name, /** @type {SVGElement} */ square) =>
-    el("li", {}, square, say(words, `answers.legend_${name}`));
-  return el(
-    "ul",
-    { class: "legend" },
-    item("right", drawSquare("right")),
-    item("half", drawSquare("half")),
-    item("wrong", drawSquare("wrong")),
-    item("fault", drawSquare("right", true)),
-    ...(rows.some(({ result }) => result === null) ? [item("not_graded", drawSquare(null))] : []),
-  );
 }
 
 /** @param {Data["words"]} words */

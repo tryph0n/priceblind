@@ -32,25 +32,6 @@
     position: sticky;
     z-index: 2;
     top: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.15rem 1.1rem;
-    margin: 0;
-    padding: 0.5rem 0.75rem;
-    background: var(--column);
-    list-style: none;
-    font-size: 0.9375rem;
-  }
-  .legend li,
-  .sign {
-    display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
-  }
-  :is(.legend, .sign) .square {
-    flex: none;
-    position: relative;
-    top: 0.15em;
   }
 
   /* What the list looks like follows its own width: the column of choices, or an open answer, takes a part of the window. */
