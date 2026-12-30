@@ -9,9 +9,10 @@ from benchmarks.stop import Stop
 REPLIES = f"{replies.PLACE}/"
 TABLES = {name: f"tables/{name}.parquet" for name in history.TABLES}
 CARD = "README.md"
-# The licence of a public dataset, by its name in https://huggingface.co/docs/hub/repositories-licenses. The owner of
-# the dataset chooses it: until then, None, and nothing goes to a public one.
-LICENCE = None
+# The licence of a public dataset, by its name in https://huggingface.co/docs/hub/repositories-licenses. It also covers
+# the rights on databases, and it asks to name the source: a figure copied without it would lose the warning of the card
+# on the provisional grades.
+LICENCE = "cc-by-4.0"
 SUBSETS = "\n".join(f"- config_name: {name}\n  data_files: {path}" for name, path in TABLES.items())
 CARD_TEXT = f"""configs:
 {SUBSETS}
@@ -48,21 +49,20 @@ the person saw again beside the words of the graders.
 PUBLIC_TEXT = """
 ## Licence and origin
 
-Licence of this dataset: `{licence}`. It covers what its owner can license: the questions, the expected answers, the
-grades and the tables. AI models wrote the answers, and `model_id` names the model of each run: the terms of its
-provider also apply to what you do with them, such as the training of another model. The shops, their products and their
-prices are invented.
+The licence is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Name the source as `tryph0n`, with a link to
+this page, and say with each figure if it comes from provisional grades. The licence covers what the owner of this
+dataset can license: the questions, the expected answers, the grades and the tables.
 
-`deployment` is empty: the machine that ran the program is not described in a public dataset.
+AI models wrote the answers, and `model_id` names the model of each run: the terms of its provider also apply to what
+you do with them, such as the training of another model. The shops, their products and their prices are invented.
+
+The machine that ran the program is not described here: `deployment` is empty, and the files inside each log all have
+the date 1 January 1980. The hours in their text are the real ones, in universal time.
 """
 
 
 def write_card(is_public):
-    if not is_public:
-        return f"---\n{CARD_TEXT}"
-    if not LICENCE:
-        raise Stop("The licence of a public dataset is not chosen yet: its owner writes it in LICENCE of dataset.py")
-    return f"---\nlicense: {LICENCE}\n{CARD_TEXT}{PUBLIC_TEXT.format(licence=LICENCE)}"
+    return f"---\nlicense: {LICENCE}\n{CARD_TEXT}{PUBLIC_TEXT}" if is_public else f"---\n{CARD_TEXT}"
 
 
 def compare(held, files, data):

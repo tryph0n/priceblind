@@ -27,7 +27,7 @@ from test_bench_backup import NOTE, SHOP_MAIL, put_replies
 from test_bench_grade import BITS, FULL, NO_IDEA, grade_provisionally
 from test_bench_graders import line_of_a_reply
 
-from benchmarks import backup, dataset, history, hub, logs, shops
+from benchmarks import backup, history, hub, logs, shops
 from benchmarks.stop import Stop
 
 folder, answered, command, read_as = grading.folder, grading.answered, grading.command, grading.read_as
@@ -482,10 +482,9 @@ def test_a_file_of_grades_keeps_the_lines_that_another_copy_sent(run, read_as, s
 
 
 @pytest.fixture
-def public(service, monkeypatch):
-    """The false dataset is public, and its owner chose a licence."""
+def public(service):
+    """The false dataset is public."""
     service.private = False
-    monkeypatch.setattr(dataset, "LICENCE", "cc-by-4.0")
 
 
 @pytest.fixture
@@ -560,14 +559,11 @@ def test_a_dataset_that_is_not_what_the_person_says_gets_nothing(graded, send, s
     assert problem in status and status.endswith("\nNothing was sent") and len(service.commits) == 1
 
 
-def test_nothing_goes_to_a_public_dataset_before_its_licence_is_chosen(graded, send, service, public, monkeypatch):
+def test_the_card_of_a_public_dataset_gives_its_licence_and_the_source_to_name(graded, send, service, public):
     graded()
-    monkeypatch.setattr(dataset, "LICENCE", None)
-    status, _ = send("morning", to=PUBLICLY)
-    assert "The licence of a public dataset is not chosen yet" in status and len(service.commits) == 1
-    monkeypatch.setattr(dataset, "LICENCE", "odbl")
     send("morning", to=PUBLICLY)
-    assert DatasetCard(service.files["README.md"].decode()).data.license == "odbl"
+    card = DatasetCard(service.files["README.md"].decode())
+    assert card.data.license == "cc-by-4.0" and "Name the source as `tryph0n`" in card.text
 
 
 def test_a_public_copy_whose_answer_is_lost_is_not_said_to_be_absent(graded, send, service, public):

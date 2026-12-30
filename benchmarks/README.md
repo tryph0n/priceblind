@@ -576,6 +576,10 @@ The person who grades must see no result before their grades, so a public datase
   `benchmarks.provisional` wrote. This holds for all the series, and the refusal names the runs that wait. An answer that
   never came waits for nothing. A run that nobody will grade does not either, once it is withdrawn.
 
+**Before a run goes public, read the terms of the provider of its model**: they can limit the publication of results. The
+command cannot know that you did. [`models.toml`](models.toml) gives the address of most of them, in `terms`. The page
+of the dataset gives its licence, CC BY 4.0, and says that these terms apply to the answers too.
+
 Tests that have nothing to do with each other can be in two folders (`--data`). The command cannot know that a person
 will read a series again: when one will, wait for them, and give it no provisional grade.
 
