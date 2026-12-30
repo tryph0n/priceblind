@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "root": true,
   "files": {
-    "includes": ["site/**", "!site/figures.js", "!site/compare.js", "!site/vendor", "!site/charts"]
+    "includes": ["site/**", "!site/figures.js", "!site/compare.js", "!site/vendor", "!site/charts", "invented/**"]
   },
   "formatter": {
     "indentStyle": "space",

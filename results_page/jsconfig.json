@@ -9,8 +9,9 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "types": [],
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "rootDirs": [".", "site"]
   },
-  "include": ["site/**/*.js"],
+  "include": ["site/**/*.js", "invented/*.js"],
   "exclude": ["site/figures.js", "site/compare.js", "site/vendor"]
 }

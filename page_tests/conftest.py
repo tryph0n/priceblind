@@ -16,6 +16,7 @@ def serve(tmp_path_factory):
     def serve_site(data):
         site = tmp_path_factory.mktemp("site") / "site"
         make_site.make_site(site, data)
+        make_site.add_charts_page(site)
         server = make_site.serve(site, 0)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         servers.append(server)
@@ -38,8 +39,8 @@ def visit(page):
     """Opens a site as a visitor. After the test, any error of the console or request to another host fails it."""
     visitors = []
 
-    def visit_site(base):
-        visitors.append(Visitor(page, base))
+    def visit_site(base, kind=Visitor):
+        visitors.append(kind(page, base))
         return visitors[-1]
 
     yield visit_site

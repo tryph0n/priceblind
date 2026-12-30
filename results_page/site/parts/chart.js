@@ -1,0 +1,145 @@
+/* A chart: a form of site/charts/, which results_page/charts.py writes, drawn with the figures of the page.
+ *
+ * The library is loaded by the first chart, and not before. Vega makes functions from the texts of a form, which the
+ * policy of the page refuses, so it reads these texts with the interpreter. The colours are names of styles/tokens.css:
+ * the browser changes them with the theme, and nothing is drawn again.
+ */
+
+import { el } from "./dom.js";
+import { layLines } from "./lines.js";
+import { layShops } from "./shops.js";
+
+/** @typedef {{ form: "lines", label: string } & import("./lines.js").Lines} LinesFigures */
+/** @typedef {{ form: "shops", label: string } & import("./shops.js").Shops} ShopsFigures */
+/** @typedef {LinesFigures | ShopsFigures} Figures `label`: what the chart shows, for a person who does not see it */
+/** @typedef {any} View a view of Vega, whose types are not in the page */
+/** @typedef {import("./marks.js").Sizes} Sizes */
+/** @typedef {{ view: View, sizes: Sizes, measure: import("./names.js").Measure }} Opened */
+
+export const NOT_DRAWN = "The chart could not be drawn. Reload the page to try again.";
+const COLOURS = { text: "var(--text)", quiet: "var(--quiet)", grid: "var(--grid)", page: "var(--page)" };
+const findFile = (/** @type {string} */ path) => new URL(`../${path}`, import.meta.url).href;
+
+/** @type {Promise<any> | undefined} */
+let library;
+
+/**
+ * Draw these figures in a place, and again each time that its width changes. A chart that cannot be drawn gives a
+ * sentence in its place. This sentence stays until the page is loaded again, whatever the next figures are.
+ * @param {HTMLElement} place an element whose width the page decides
+ * @param {Figures} figures
+ * @returns {(figures: Figures) => void} draws other figures in the same form
+ */
+export function drawChart(place, figures) {
+  const box = el("div", { class: "chart" });
+  place.replaceChildren(box);
+  let present = figures;
+  let width = 0;
+  /** @type {Opened | undefined} */
+  let opened;
+  const giveUp = (/** @type {unknown} */ problem) => {
+    console.error(problem);
+    opened = undefined;
+    place.replaceChildren(el("p", { role: "alert" }, NOT_DRAWN));
+  };
+  const draw = () => {
+    if (opened && width > 0) showFigures(opened, box, present, width).catch(giveUp);
+  };
+  const followWidth = () => {
+    if (box.clientWidth === width) return;
+    width = box.clientWidth;
+    draw();
+  };
+  // A drawing changes the height of the box. Done in the notice itself, it is an error of the page in WebKit.
+  const watch = new ResizeObserver(() => requestAnimationFrame(followWidth));
+  openForm(figures.form, box)
+    .then((made) => {
+      opened = made;
+      followWidth();
+      watch.observe(box);
+    })
+    .catch(giveUp);
+  return (changed) => {
+    present = changed;
+    draw();
+  };
+}
+
+/**
+ * The label comes once these figures are drawn, so a chart that is found by its label shows them.
+ * @param {Opened} opened
+ * @param {HTMLElement} box
+ * @param {Figures} figures
+ * @param {number} width
+ */
+async function showFigures({ view, sizes, measure }, box, figures, width) {
+  const layout =
+    figures.form === "lines" ? layLines(figures, width, sizes, measure) : layShops(figures, width, sizes, measure);
+  view.width(layout.width).height(layout.height).padding(layout.padding);
+  for (const [name, value] of Object.entries({ ...COLOURS, ...layout.signals })) view.signal(name, value);
+  for (const [name, rows] of Object.entries(layout.data)) view.data(name, rows);
+  await view.runAsync();
+  box.setAttribute("aria-label", figures.label);
+}
+
+/**
+ * A view of this form in the box, with no figure yet.
+ * @param {Figures["form"]} name
+ * @param {HTMLElement} box
+ * @returns {Promise<Opened>}
+ */
+async function openForm(name, box) {
+  library ??= loadLibrary();
+  const [{ vega, vegaLite, expressionInterpreter }, form] = await Promise.all([library, loadForm(name)]);
+  /** @type {any} */
+  const sizes = Object.fromEntries(form.params.map((/** @type {any} */ param) => [param.name, param.value]));
+  const font = getComputedStyle(box).fontFamily;
+  const pen = /** @type {CanvasRenderingContext2D} */ (document.createElement("canvas").getContext("2d"));
+  const describeFont = (weight = 400) => `${weight} ${sizes.size}px ${font}`;
+  // The widths are those of the font of the page. Without it, the texts are in another one, and it is measured.
+  await Promise.allSettled([400, sizes.strong].map((weight) => document.fonts.load(describeFont(weight))));
+  const { spec } = vegaLite.compile(form, { config: { font } });
+  const parsed = vega.parse(spec, null, { ast: true });
+  // Vega only writes an error of a drawing in the console. Thrown here, it makes `runAsync` fail.
+  const logger = vega.logger(vega.Warn);
+  logger.error = (/** @type {unknown} */ problem) => {
+    throw problem;
+  };
+  const view = new vega.View(parsed, { expr: expressionInterpreter, renderer: "svg", container: box, logger });
+  box.setAttribute("role", "img");
+  box.removeAttribute("aria-roledescription");
+  return {
+    view,
+    sizes,
+    measure: (text, weight) => {
+      pen.font = describeFont(weight);
+      return pen.measureText(text).width;
+    },
+  };
+}
+
+/** @param {string} name */
+async function loadForm(name) {
+  const served = await fetch(findFile(`charts/${name}.json`));
+  if (!served.ok) throw new Error(`charts/${name}.json: ${served.status}`);
+  return served.json();
+}
+
+/** Each file needs the one before. The first two are not modules: they leave `vega` and `vegaLite` on the window. */
+async function loadLibrary() {
+  await loadScript("vendor/vega.min.js");
+  await loadScript("vendor/vega-lite.min.js");
+  const { expressionInterpreter } = await import(findFile("vendor/vega-interpreter.js"));
+  const { vega, vegaLite } = /** @type {any} */ (globalThis);
+  return { vega, vegaLite, expressionInterpreter };
+}
+
+/** @param {string} path */
+function loadScript(path) {
+  return new Promise((resolve, reject) => {
+    const script = el("script", { src: findFile(path) });
+    script.addEventListener("load", resolve);
+    script.addEventListener("error", () => reject(new Error(`${path} did not load`)));
+    document.head.append(script);
+  });
+}

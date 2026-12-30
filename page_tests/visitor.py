@@ -3,9 +3,22 @@
 A visitor finds an element by its role and its name, as a person who uses the page does.
 """
 
+from itertools import combinations
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect
+
+READ_TEXTS = """place => [...place.querySelectorAll("svg text")]
+    .filter(text => text.textContent && getComputedStyle(text).opacity !== "0")
+    .map(text => ({ said: text.textContent, ...text.getBoundingClientRect().toJSON() }))"""
+READ_POINTS = """place => [...place.querySelectorAll("svg .mark-symbol path")].map(point => {
+    const { left, right, top, bottom } = point.getBoundingClientRect();
+    const look = point.getAttribute("fill") + point.getAttribute("stroke");
+    return { look, x: (left + right) / 2, y: (top + bottom) / 2 };
+})"""
+READ_COLOURS = """place => [...place.querySelectorAll("svg path, svg text, svg line")]
+    .flatMap(mark => [getComputedStyle(mark).fill, getComputedStyle(mark).stroke])
+    .filter(colour => colour !== "none" && colour !== "rgba(0, 0, 0, 0)")"""
 
 
 class Visitor:
@@ -51,3 +64,68 @@ class Visitor:
     def sideways_scroll(self):
         """How many pixels the page is wider than the window: 0 when it does not scroll to the side."""
         return self.page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+
+
+class ChartsVisitor(Visitor):
+    """A visitor of the small page that draws the two forms of chart, `lines` and `shops`, with invented figures."""
+
+    def open_charts(self, **answers):
+        """Open the small page, choose what it draws, and wait until it is drawn."""
+        self.open("invented/charts.html")
+        self.answers = {"models": 4, "rounds": 8, "shops": 4, "chosen": "shown"}
+        self.choose(**answers)
+
+    def choose(self, **answers):
+        """Change what the charts show, and wait until it is drawn: their labels say what they show."""
+        for name, answer in answers.items():
+            self.page.locator(f"select[name={name}]").select_option(str(answer))
+        self.answers |= answers
+        shown = "Invented shares of {models} models "
+        for label in (shown + "over {rounds} rounds, chosen: {chosen}", shown + "in {shops} shops"):
+            chart = self.page.get_by_role("img", name=label.format(**self.answers), exact=True)
+            expect(chart).to_be_visible()
+
+    def find_chart(self, form):
+        """The place of the chart of this form."""
+        return self.page.locator(f"#{form}")
+
+    def wait_until_it_fits(self, form):
+        """Wait until the drawing is as wide as its place, which follows the window at once."""
+        place = self.find_chart(form)
+        expect(place.locator("svg")).to_have_attribute("width", str(place.evaluate("place => place.clientWidth")))
+
+    def read_texts(self, form):
+        """The texts of a chart that can be seen, each with its box in the window."""
+        return self.find_chart(form).evaluate(READ_TEXTS)
+
+    def read_points(self, form):
+        """The points of a chart, each with its look and the place of its middle in the window."""
+        return self.find_chart(form).evaluate(READ_POINTS)
+
+    def read_colours(self, form):
+        """The colours that the browser gives to the marks and to the texts of a chart."""
+        return set(self.find_chart(form).evaluate(READ_COLOURS))
+
+
+def find_covered(texts):
+    """The pairs of texts that cover each other."""
+    return [
+        (one["said"], other["said"])
+        for one, other in combinations(texts, 2)
+        if one["left"] < other["right"]
+        and other["left"] < one["right"]
+        and one["top"] < other["bottom"]
+        and other["top"] < one["bottom"]
+    ]
+
+
+def find_outside(texts, box):
+    """The texts that go out of this box, by more than half a pixel."""
+    return [
+        text["said"]
+        for text in texts
+        if text["left"] < box["x"] - 0.5
+        or text["right"] > box["x"] + box["width"] + 0.5
+        or text["top"] < box["y"] - 0.5
+        or text["bottom"] > box["y"] + box["height"] + 0.5
+    ]

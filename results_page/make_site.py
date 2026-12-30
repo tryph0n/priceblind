@@ -9,6 +9,7 @@ import errno
 import functools
 import http.server
 import os
+import re
 import shutil
 import signal
 import tempfile
@@ -52,6 +53,20 @@ def make_site(out, data, logs=None):
         viewer.make_viewer(logs, sorted({run["log_file"] for run in data["runs"]}), out / check_site.VIEWER)
 
 
+def add_charts_page(site):
+    """Add the small page that draws the two forms of chart with invented figures. `build` does not have it.
+
+    It has the policy of the page, so a chart that this policy refuses is not drawn here either.
+    """
+    out = site / "invented"
+    out.mkdir()
+    invented = ROOT / "results_page" / "invented"
+    shutil.copy(invented / "charts.js", out)
+    [policy] = re.findall('<meta http-equiv="Content-Security-Policy".*>', (site / "index.html").read_text("utf-8"))
+    text = (invented / "charts.html").read_text(encoding="utf-8")
+    (out / "charts.html").write_text(re.sub("<!-- The policy .* -->", policy, text), encoding="utf-8")
+
+
 def invented_data():
     """The data file of the invented rounds, which nobody measured: what `see` shows, and the tests in a browser."""
     return make_data(*tell_story(), None, is_invented=True)
@@ -69,10 +84,13 @@ def see(tables_folder, port):
         site = Path(folder, "site")
         make_site(site, data)
         charts.write_charts(site / "charts")  # the forms as they are now, before `charts` writes them to be committed
+        add_charts_page(site)
         with serve(site, port) as server:
-            print(f"The page is at http://127.0.0.1:{server.server_port}/  Press Ctrl-C to stop it")
             previous = signal.signal(signal.SIGTERM, stop_as_ctrl_c)
             try:
+                address = f"http://127.0.0.1:{server.server_port}/"
+                print(f"The page is at {address}  Press Ctrl-C to stop it")
+                print(f"Its charts, with invented figures: {address}invented/charts.html")
                 server.serve_forever()
             except KeyboardInterrupt:
                 print()
