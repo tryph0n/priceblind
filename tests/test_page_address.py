@@ -61,6 +61,14 @@ def send(*states, data=DATA):
     return read(*run_page([call("state/address.js", "write", data, state) for state in states]), data=data)
 
 
+def change(state, **choice):
+    return run_page([call("state/change.js", "change", DATA, state, choice)])[0]
+
+
+def open_answers(state, **figure):
+    return run_page([call("state/change.js", "openAnswers", DATA, state, figure)])[0]
+
+
 def link(tab, *choices):
     """An address as somebody sent it: its form must stay, or the links that are already sent stop to work."""
     return f"#{tab}?{urlencode(choices)}"
@@ -224,3 +232,139 @@ def test_a_link_shows_the_same_chart_when_another_measure_or_way_comes_first():
 def test_with_more_lines_than_marks_no_line_gets_a_new_one():
     lines = ["a", "b", "c", "d", "e"]
     assert run_page([call("state/lines.js", "giveMarks", {"b": 1}, lines, 4)]) == [{"b": 1}]
+
+
+def test_a_line_keeps_its_mark_when_another_goes_and_a_new_one_takes_the_first_free():
+    three = change(OPENING, models=[SMALL, LARGE, OTHERS[0]])
+    assert three["marks"] == {SMALL: 0, LARGE: 1, OTHERS[0]: 2}
+    two = change(three, models=[LARGE, OTHERS[0]])
+    assert two["marks"] == {LARGE: 1, OTHERS[0]: 2}
+    assert change(two, models=[LARGE, OTHERS[0], SMALL])["marks"] == {SMALL: 0, LARGE: 1, OTHERS[0]: 2}
+
+
+@pytest.mark.parametrize(
+    ("chart", "figure", "filters"),
+    [
+        pytest.param({"point": {"line": SMALL, "at": ROUND[3]}}, {}, {}, id="a line for each model"),
+        pytest.param(
+            {"split_by": "shop", "point": {"line": FLOWERS, "at": ROUND[3]}},
+            {},
+            {"shop": [FLOWERS]},
+            id="a line for each shop",
+        ),
+        pytest.param(
+            {"split_by": "kind", "point": {"line": "need", "at": ROUND[3]}},
+            {},
+            {"kind": ["need"]},
+            id="a line for each kind",
+        ),
+        pytest.param(
+            {"along": "kind", "point": {"line": SMALL, "at": "need"}},
+            {"round": ROUND[3]},
+            {"kind": ["need"]},
+            id="points along the kinds",
+        ),
+        pytest.param(
+            {"along": "shop", "point": {"line": SMALL, "at": FLOWERS}},
+            {"round": ROUND[3]},
+            {"shop": [FLOWERS]},
+            id="points along the shops",
+        ),
+    ],
+)
+def test_a_point_opens_the_answers_of_its_model_its_round_and_its_filter(chart, figure, filters):
+    seen = open_answers(change(CHART, **chart), **figure)
+    assert (seen["tab"], seen["model"], seen["round"], seen["filters"]) == ("answers", SMALL, ROUND[3], filters)
+
+
+@pytest.mark.parametrize(
+    ("models", "model"),
+    [pytest.param([SMALL], SMALL, id="one model"), pytest.param([SMALL, LARGE], None, id="two models")],
+)
+def test_without_a_point_the_answers_ask_for_the_round(models, model):
+    seen = open_answers(change(OPENING, models=models))
+    assert (seen["model"], seen["round"]) == (model, None)
+
+
+def test_the_answers_keep_the_rounds_that_gave_the_questions_also_after_the_address():
+    two = {"round": [ROUND[3], ROUND[5]]}
+    chart = change(CHART, filters=two, point={"line": SMALL, "at": ROUND[5]})
+    reading = open_answers(chart, series=1, filters={"fault": ["danger"], "source": [GRADERS]})
+    assert reading["filters"] == two | {"fault": ["danger"], "source": [GRADERS]}
+    assert (reading["round"], reading["series"]) == (ROUND[5], 1)
+    assert send(reading) == [{"state": reading, "problems": []}]
+
+
+@pytest.mark.parametrize(
+    ("choice", "changed"),
+    [
+        pytest.param({"model": LARGE}, {"model": LARGE, "round": ROUND[7], "filters": {}}, id="a model of one round"),
+        pytest.param({"round": ROUND[5]}, {"round": ROUND[5]}, id="a round of the chosen ones"),
+        pytest.param({"round": ROUND[0]}, {"round": ROUND[0], "filters": {}}, id="another round ends their choice"),
+        pytest.param({"filters": {}}, {"filters": {}}, id="a filter"),
+        pytest.param({"round": None}, {"round": None}, id="no round"),
+    ],
+)
+def test_a_choice_in_answers_ends_the_number_of_series_and_what_does_not_go_with_it(choice, changed):
+    before = READING | {"round": ROUND[3], "series": 1, "filters": {"round": [ROUND[3], ROUND[5]]}}
+    assert change(before, **choice) == before | {"series": None} | changed
+
+
+def test_a_model_that_the_round_did_not_ask_clears_the_round():
+    before = READING | {"model": LARGE}
+    data = make_file(*(ask(day, SMALL, TOOLS) for day in range(2)), ask(2, LARGE, TOOLS))
+    key = data["rounds"][2]["key"]
+    [seen] = run_page([call("state/change.js", "change", data, before | {"round": key}, {"model": SMALL})])
+    assert (seen["model"], seen["round"]) == (SMALL, None)
+
+
+@pytest.mark.parametrize(
+    ("choice", "word"),
+    [
+        pytest.param({"models": ["x"]}, "model", id="a name of a list"),
+        pytest.param(
+            {"answer": {"shop_id": TOOLS, "question_id": "Q9", "is_against": False}}, "answer", id="an open answer"
+        ),
+    ],
+)
+def test_a_choice_that_is_not_in_the_data_is_an_error(choice, word):
+    with pytest.raises(AssertionError, match=f"names a {word} that is not in the data"):
+        change(READING, **choice)
+
+
+@pytest.mark.parametrize(
+    "choice",
+    [
+        pytest.param({"answer": None}, id="the visitor closes it"),
+        pytest.param({"model": LARGE}, id="another model, which this shop was not asked"),
+    ],
+)
+def test_an_open_answer_closes_with_no_error(choice):
+    opened = READING | {"answer": {"shop_id": FLOWERS, "question_id": "Q1", "is_against": False}}
+    assert change(opened, **choice) == opened | choice | {"answer": None}
+
+
+@pytest.mark.parametrize(
+    ("ticked", "read_model", "models"),
+    [
+        pytest.param([SMALL, LARGE], LARGE, [SMALL, LARGE], id="one of the ticked models"),
+        pytest.param([SMALL], LARGE, [LARGE], id="another model"),
+    ],
+)
+def test_the_chart_opens_with_the_model_that_was_read(ticked, read_model, models):
+    reading = change(READING, models=ticked, model=read_model)
+    [seen] = run_page([call("state/change.js", "goToTab", DATA, reading, "explore")])
+    assert (seen["tab"], seen["models"], seen["model"], seen["round"]) == ("explore", models, None, None)
+
+
+def test_the_tab_of_the_answers_leaves_out_chosen_rounds_that_did_not_ask_the_model():
+    chart = change(OPENING, models=[LARGE], filters={"round": [ROUND[3], ROUND[5]]})
+    [reading] = run_page([call("state/change.js", "goToTab", DATA, chart, "answers")])
+    assert (reading["model"], reading["round"], reading["filters"]) == (LARGE, ROUND[7], {})
+    # The visitor clicked and followed no link, so no sentence speaks of one.
+    assert send(reading) == [{"state": reading, "problems": []}]
+
+
+def test_the_answers_come_back_as_they_were_after_the_page_of_the_data():
+    [data_page] = run_page([call("state/change.js", "goToTab", DATA, READING, "data")])
+    assert run_page([call("state/change.js", "goToTab", DATA, data_page, "answers")]) == [READING]
