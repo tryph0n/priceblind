@@ -20,17 +20,18 @@ READS = {"run": "runs", "question": "answers", "answer": "answers", "grade": "an
 EXPLORE, ANSWERS = "explore", "answers"
 NOTHING = "none"  # the value of an empty list
 
-# What the page can work out of a measure: a closed list, because each one is a function of the page.
+# What the page can work out of a measure: a closed list, because each one is a function of the page. The tab Data shows
+# these sentences, with the words of the values of the measure in {values}.
 SHARES = {
-    "share_of_first": "The first answer to the question has one of the values",
-    "share_of_worst": "The worst value among the counted answers to the question, by the order of the filter on this"
-    " column, is one of the values",
+    "share_of_first": "The share of the questions whose first answer is marked {values}.",
+    "share_of_worst": "The share of the questions whose worst fault, over all the tries that count, is {values}. A"
+    " customer can see any try.",
 }
 AMOUNTS = {
-    "mean_of_1000": "The mean of the first tries, times 1,000. An answer that failed is not in it, because its cost is"
-    " not whole",
-    "middle": "The middle value of the first tries",
-    "slowest_tenth": "The limit of the slowest tenth of the first tries",
+    "mean_of_1000": "The mean of the first tries, times 1,000. A try that failed is not in it, because its cost is not"
+    " whole.",
+    "middle": "The middle value of the first tries.",
+    "slowest_tenth": "The value that the slowest tenth of the first tries exceed.",
 }
 CALCULATIONS = SHARES | AMOUNTS
 HIGHER, LOWER = "higher", "lower"  # which direction is better

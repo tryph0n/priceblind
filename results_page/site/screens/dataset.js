@@ -1,5 +1,7 @@
-/* The tab Data: what the dataset is, its files and how to load them. It has no filter. */
+/* The tab Data: the files, the method and the limits, in one place. It has no filter. */
 
+import { describeLastRound } from "../calc/last-round.js";
+import { formatDay } from "../calc/summary.js";
 import { DATASET } from "../data/load.js";
 import { el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
@@ -11,6 +13,10 @@ import { describeSize } from "./frame.js";
  *   dataset_commit: string | null,
  *   tables: { name: string, rows: number }[],
  *   example: { python: string, sql: string, grades: "final" | "provisional", prints: Record<string, string | number>[] },
+ *   left_out: { model_id: string, shop_id: string, started_at: string, reason: string }[],
+ *   sources: { graded_by: string }[],
+ *   rounds: { started_at: string }[],
+ *   runs: { round: number }[],
  * }} Files
  */
 /** @typedef {Files["words"]} Words */
@@ -26,6 +32,8 @@ const LINKS = {
 };
 /** The columns that join a file to another. */
 const JOINS = { runs: ["run_id"], answers: ["run_id"], grades: ["screen_sha256", "question_key"] };
+const METHOD = ["right", "not_known", "tries", "same", "compare", "range", "few"];
+const LIMITS = ["two_ways", "danger", "chance", "same_name", "unchecked"];
 
 /** @type {import("./frame.js").Screen} */
 export const dataset = {
@@ -38,7 +46,13 @@ export const dataset = {
         "div",
         { class: "dataset" },
         drawColumn(files),
-        el("div", { class: "files" }, drawFiles(files), drawExample(files)),
+        el(
+          "div",
+          { class: "files" },
+          drawFiles(files),
+          drawExample(files),
+          el("div", { class: "pair of-texts" }, drawMethod(files), drawLimits(files)),
+        ),
       ),
     ];
   },
@@ -189,6 +203,81 @@ function drawExample({ words, example, dataset_commit: commit }) {
       el("p", {}, say(words, `dataset.prints_${example.grades}`)),
     ),
   );
+}
+
+/**
+ * How each measure is worked out, from its entry in results_page/measures.py, then the rules that hold for all.
+ * @param {Files} data
+ */
+function drawMethod({ words, measures, filters, limits }) {
+  const entries = measures.flatMap(({ label, calculation, column, values, needs_grade }) => {
+    const labels = filters.find((filter) => values.length > 0 && filter.column === column)?.values ?? [];
+    const marks = labels.filter(({ key }) => values.includes(key)).map((value) => `“${value.label}”`);
+    const columns = needs_grade ? [`final_${column}`, `provisional_${column}`] : [column];
+    return [
+      el("dt", {}, label),
+      el("dd", {}, say(words, `dataset.how_${calculation}`, { values: join(marks, "disjunction") })),
+      el("dd", { class: "reads" }, say(words, "dataset.reads"), " ", ...drawColumns(columns)),
+    ];
+  });
+  const rules = METHOD.map((name) =>
+    el("li", {}, say(words, `dataset.${name}`, { few: limits.few, fewest: limits.fewest })),
+  );
+  return section(words, "method", el("dl", {}, ...entries), el("ul", {}, ...rules));
+}
+
+/** @param {Files} data */
+function drawLimits(data) {
+  const { words, left_out } = data;
+  const { questions, points, languages } = describeLastRound(data);
+  const names = new Intl.DisplayNames("en", { type: "language" });
+  const sentences = [
+    ...describeGraders(data),
+    say(words, "dataset.invented"),
+    say(words, "dataset.precision", { questions, points }),
+    ...LIMITS.map((name) => say(words, `dataset.${name}`)),
+    say(words, "dataset.languages", {
+      languages: join(
+        languages.map((code) => names.of(code) ?? code),
+        "conjunction",
+      ),
+    }),
+  ];
+  const runs = left_out.map(({ model_id: model, shop_id: shop, started_at, reason }) =>
+    say(words, "dataset.left_out_run", { model, shop, day: formatDay(started_at), reason }),
+  );
+  return section(
+    words,
+    "limits",
+    el("ul", {}, ...sentences.map((sentence) => el("li", {}, sentence))),
+    el("h3", {}, say(words, "dataset.left_out")),
+    runs.length > 0
+      ? el("ul", {}, ...runs.map((run) => el("li", {}, run)))
+      : el("p", {}, say(words, "dataset.none_left_out")),
+  );
+}
+
+/**
+ * Who graded, as the filter "Who graded" names them, and what a provisional grade is when there is one.
+ * @param {Files} data
+ */
+function describeGraders({ words, filters, sources }) {
+  const graders = filters.find(({ column }) => column === "source")?.values.map(({ label }) => label) ?? [];
+  if (graders.length === 0) return [say(words, "dataset.no_graders")];
+  const isProvisional = sources.some(({ graded_by }) => graded_by === "provisional");
+  return [
+    say(words, "dataset.graders", { graders: graders.join("; ") }),
+    ...(isProvisional ? [say(words, "dataset.provisional")] : []),
+  ];
+}
+
+/**
+ * "a, b and c", or "a, b or c".
+ * @param {string[]} texts
+ * @param {"conjunction" | "disjunction"} type
+ */
+function join(texts, type) {
+  return new Intl.ListFormat("en-GB", { type }).format(texts);
 }
 
 /**

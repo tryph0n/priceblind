@@ -12,6 +12,10 @@ main:has(> .dataset) {
   margin: 0 0 0.5rem;
   font: 700 1.625rem / 1.1 var(--signs);
 }
+.dataset h3 {
+  margin: 1.75rem 0 0.5rem;
+  font: 600 1.25rem / 1.2 var(--signs);
+}
 .dataset p {
   margin: 0 0 0.75rem;
 }
@@ -50,7 +54,7 @@ main:has(> .dataset) {
   max-width: 80rem;
   padding: 2.5rem var(--edge) 4rem;
 }
-.files section > p {
+.files section > :is(p, ul, dl) {
   max-width: 70ch;
 }
 .pair {
@@ -58,8 +62,18 @@ main:has(> .dataset) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 35rem), 1fr));
   gap: 3.5rem 2.5rem;
 }
+.pair.of-texts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+}
 .pair > section {
   min-width: 0;
+}
+.dataset ul:not(.links) {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.dataset ul:not(.links) li {
+  margin-bottom: 0.6rem;
 }
 .dataset code {
   font-size: 0.9375rem;
@@ -120,6 +134,21 @@ main:has(> .dataset) {
   padding: 1rem 1.25rem;
   background: var(--column);
   line-height: 1.45;
+}
+
+.dataset dl {
+  margin: 0 0 1.5rem;
+}
+.dataset dt {
+  font-weight: 600;
+}
+.dataset dd {
+  margin: 0;
+}
+.dataset dd.reads {
+  margin-bottom: 1rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
 }
 
 @media (max-width: 47.99rem) {

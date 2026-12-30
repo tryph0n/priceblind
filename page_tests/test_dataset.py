@@ -1,10 +1,11 @@
-"""The tab Data: the version that it links, the code that it gives."""
+"""The tab Data: the version that it links, the code that it gives, and what it says of the grades and of the runs."""
 
 import pytest
 from playwright.sync_api import expect
 
+from results_page import measures
 from results_page.data import make_data
-from results_page.invented.rows import a_run, an_answer
+from results_page.invented.rows import a_run, an_answer, final, provisional
 
 COMMIT = "0123456789" * 4
 DATASET = "https://huggingface.co/datasets/sam-bot/priceblind-runs"
@@ -56,3 +57,45 @@ def test_the_code_changes_to_sql_and_back(open_data):
     assert code.inner_text() == data["example"]["sql"]
     page.get_by_role("radio", name="Python").check()
     assert code.inner_text() == data["example"]["python"]
+
+
+def test_a_measure_added_to_the_declarations_is_in_the_method(open_data, monkeypatch):
+    added = measures.Measure(
+        "poor", "INVENTED poor answers", measures.SHARE, "lower", "share_of_first", "result", ("half", "wrong")
+    )
+    monkeypatch.setattr(measures, "MEASURES", (*measures.MEASURES, added))
+    page, _ = open_data()
+    method = page.get_by_role("definition")
+    expect(page.get_by_role("term").last).to_have_text("INVENTED poor answers")
+    expect(method.nth(-2)).to_contain_text("first answer is marked “Wrong or missing” or “Half of the answer”.")
+    expect(method.last).to_contain_text("final_result, provisional_result")
+
+
+def test_each_run_that_is_left_out_is_there_with_its_reason(open_data):
+    page, _ = open_data([a_run(), a_run("run2", 1, finished=False), a_run("run3", 2, mark="INVENTED mark")])
+    runs = page.get_by_role("heading", name="Runs left out of the figures").locator("xpath=following-sibling::*")
+    expect(runs.get_by_role("listitem")).to_have_text(
+        [
+            "INVENTED/small, INVENTED_tool_shop, 6 Jan 2027. It stopped before its last question",
+            "INVENTED/small, INVENTED_tool_shop, 7 Jan 2027. Its program cannot be found again: INVENTED mark",
+        ]
+    )
+
+
+def test_a_page_with_no_run_left_out_says_that_there_is_none(open_data):
+    page, _ = open_data()
+    expect(page.get_by_role("main")).to_contain_text("None: the figures count each run of the files.")
+
+
+@pytest.mark.parametrize(
+    ("grade", "said", "is_provisional"),
+    [
+        pytest.param({}, "Nobody graded these answers.", False, id="nobody"),
+        pytest.param(final(2), "Who graded: Two AI graders, rule rrrrrrr.", False, id="a grade that counts"),
+        pytest.param(provisional(2), "Who graded: Provisional, by INVENTED/reader.", True, id="a provisional grade"),
+    ],
+)
+def test_the_page_says_who_graded_from_the_data(open_data, grade, said, is_provisional):
+    page, _ = open_data(answers=[an_answer(**grade)])
+    expect(page.get_by_text(said, exact=True)).to_be_visible()
+    expect(page.get_by_text("A provisional grade comes from an AI model")).to_have_count(int(is_provisional))

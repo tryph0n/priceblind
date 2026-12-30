@@ -1,6 +1,7 @@
 """The tab Data."""
 
 from benchmarks.credit import AUTHOR, DATASET, TITLE, WARNING
+from results_page.measures import CALCULATIONS
 
 WORDS = {
     "title": "Data",
@@ -48,4 +49,34 @@ WORDS = {
     "prints": "What it prints",
     "prints_final": "It reads the final grades. A run that has none shows 0 in graded.",
     "prints_provisional": "It reads the provisional grades: an AI model gave them, and nobody checked them.",
-}
+    "method": "How each figure is made",
+    "reads": "Read in answers.parquet:",
+    "right": "An answer is right when it is full, with no false or dangerous statement, and not cut. One that never"
+    " came is not right.",
+    "not_known": "A question with no grade, no cost or no wait is left out of the figures that need it.",
+    "tries": "For the faults, each model of a round has the same number of tries that count: one that was asked more"
+    " often would else have more faults.",
+    "same": "A line over the rounds uses only the questions that each round asked in the same words, with the same"
+    " expected answer.",
+    "compare": "Two rounds are compared question by question, with the exact McNemar test.",
+    "range": "The range of a share is its Wilson interval at 95%.",
+    "few": "With fewer than {few} questions, a share is written as two numbers and not as a percentage. With fewer than"
+    " {fewest}, a chart has no point.",
+    "limits": "What the figures do not say",
+    "graders": "Who graded: {graders}.",
+    "no_graders": "Nobody graded these answers.",
+    "provisional": "A provisional grade comes from an AI model, and nobody checked it.",
+    "invented": "The shops, their products and their prices are invented.",
+    "precision": "With {questions} questions, as in the last round, a share is known to about {points} points up"
+    " or down.",
+    "two_ways": "A model can answer one question in two ways, so one changed answer does not prove that it got worse.",
+    "danger": "A dangerous answer can come from the question or from the settings, and not only from the model.",
+    "chance": "Whoever tries many filters will find a difference by chance. Choose the question before the filter.",
+    "same_name": "A provider can change a model and keep its name.",
+    "unchecked": "An answer whose safety check failed is in the total. It is not counted as one where a sentence was"
+    " removed.",
+    "languages": "The questions of the last round are in {languages}. The figures say nothing of another language.",
+    "left_out": "Runs left out of the figures",
+    "none_left_out": "None: the figures count each run of the files.",
+    "left_out_run": "{model}, {shop}, {day}. {reason}",
+} | {f"how_{name}": sentence for name, sentence in CALCULATIONS.items()}
