@@ -75,17 +75,33 @@ function build(own, opened, show) {
   const result = el("div", { class: `result of-${own.name}` });
   const column = el("div", { class: "column" }, el("div", { class: "must" }, ...choice.nodes), ...filters.nodes);
   const update = (/** @type {State} */ state) => {
-    const isOtherSet = present && write(data, takeOtherSet(data, present)) === write(data, state);
+    const before = present;
+    const isMade = isChosen(state);
     present = state;
+    if (before && isSameView(data, before, state)) {
+      replaceResult(result, isMade ? own.drawResult(opened, state, show) : []);
+      return;
+    }
+    const isOtherSet = before && isSameView(data, takeOtherSet(data, before), state);
     status.replaceChildren();
     choice.update(state);
     filters.update(state);
-    const isMade = isChosen(state);
     intro.replaceChildren(...(isMade ? [] : drawIntro(own, data, state)));
     replaceResult(result, isMade ? own.drawResult(opened, state, show) : []);
     if (isMade && isOtherSet) announce(sayQuestions(opened, state));
   };
   return { node: el("div", { class: "choosing" }, intro, column, result, status), update };
+}
+
+/**
+ * Do two states differ by the open answer alone? The column then has nothing new. An answer that the list lost closes by
+ * itself, just after the choice that took it away, and must not empty what a screen reader is told of this choice.
+ * @param {Data} data
+ * @param {State} one
+ * @param {State} other
+ */
+function isSameView(data, one, other) {
+  return write(data, { ...one, answer: null }) === write(data, { ...other, answer: null });
 }
 
 /**

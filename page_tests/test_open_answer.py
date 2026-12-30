@@ -116,6 +116,7 @@ def test_a_filter_changes_the_place_of_the_open_answer_then_closes_it_when_the_l
     expect(panel).to_have_count(0)
     expect(visitor.find_answers()).to_have_count(1)
     expect(visitor.find_option("Wrong or missing")).to_be_focused()
+    visitor.expect_heard("Wrong or missing added. 1 question.")
     assert "answer=" not in visitor.read_address()
 
 
