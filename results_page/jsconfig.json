@@ -13,5 +13,5 @@
     "rootDirs": [".", "site"]
   },
   "include": ["site/**/*.js", "invented/*.js"],
-  "exclude": ["site/figures.js", "site/compare.js", "site/vendor"]
+  "exclude": ["site/compare.js", "site/vendor"]
 }

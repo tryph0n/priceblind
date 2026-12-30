@@ -1,7 +1,6 @@
-"""The figures of the page: the reference that results_page/site/figures.js must give again, for any filter.
+"""The first figures of the page, which compare.py still uses. Those of the page are in site/calc/.
 
-Both read the same data file, see `make_data` of data.py, and the same view, see VIEW.
-tests/test_results_page_browser.py compares them, so a change here goes there too, under the same names.
+They read the data file, see `make_data` of data.py, for a view, see VIEW.
 """
 
 import math

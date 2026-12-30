@@ -10,7 +10,11 @@ from playwright.sync_api import expect
 
 READ_TEXTS = """place => [...place.querySelectorAll("svg text")]
     .filter(text => text.textContent && getComputedStyle(text).opacity !== "0")
-    .map(text => ({ said: text.textContent, ...text.getBoundingClientRect().toJSON() }))"""
+    .map(text => ({
+        said: text.textContent,
+        weight: getComputedStyle(text).fontWeight,
+        ...text.getBoundingClientRect().toJSON(),
+    }))"""
 READ_POINTS = """place => [...place.querySelectorAll("svg .mark-symbol path")].map(point => {
     const { left, right, top, bottom } = point.getBoundingClientRect();
     const look = point.getAttribute("fill") + point.getAttribute("stroke");
@@ -53,8 +57,26 @@ class Visitor:
         self.page.get_by_role("link", name=name, exact=True).click()
         expect(self.page.get_by_role("heading", level=1, name=name)).to_be_visible()
 
+    def go_back(self):
+        """Use the Back button of the browser."""
+        self.page.go_back()
+
+    def go_forward(self):
+        """Use the Forward button of the browser."""
+        self.page.go_forward()
+
+    def read_tab(self):
+        """The name of the present tab, once its title is there."""
+        name = self.page.get_by_role("navigation").locator("[aria-current=page]").inner_text()
+        expect(self.page.get_by_role("heading", level=1, name=name)).to_be_visible()
+        return name
+
+    def read_address(self):
+        """The address of the view, from its "#"."""
+        return "#" + urlsplit(self.page.url).fragment
+
     def read_problem(self):
-        """The sentence that the page gives when it cannot draw the rounds."""
+        """The sentence that the page gives when it cannot draw the rounds, or follow a link."""
         return self.page.get_by_role("alert").inner_text()
 
     def resize(self, width):
@@ -95,7 +117,7 @@ class ChartsVisitor(Visitor):
         expect(place.locator("svg")).to_have_attribute("width", str(place.evaluate("place => place.clientWidth")))
 
     def read_texts(self, form):
-        """The texts of a chart that can be seen, each with its box in the window."""
+        """The texts of a chart that can be seen, each with its weight and its box in the window."""
         return self.find_chart(form).evaluate(READ_TEXTS)
 
     def read_points(self, form):

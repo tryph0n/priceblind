@@ -22,7 +22,7 @@ export const FORMAT = 6;
 
 /**
  * One list for each column: the entry at an index is one answer.
- * @typedef {{ run: number[], question_index: number[], result: Result[], fault_group: FaultGroup[], removed_sentences: string[][][], removed_reasons: string[][], grades: Grade[][] }} Answers
+ * @typedef {{ run: number[], question_index: number[], question_id: string[], attempt: number[], question_kind: string[], screen: (string | null)[], error: (string | null)[], cut: boolean[], cost_usd: (number | null)[], wait_seconds: (number | null)[], result: Result[], fault_group: FaultGroup[], removed_sentences: string[][][], removed_reasons: string[][], grades: Grade[][] }} Answers
  */
 
 /**
@@ -52,8 +52,18 @@ export const FORMAT = 6;
  */
 
 /**
+ * One run: one model, one shop, one series. `round` and `sources` are indexes in the lists of the data.
+ * @typedef {{ run_id: string, round: number, model_id: string, shop_id: string, program_sha256: string, model_options: string, provider: string, sources: number[] }} Run
+ */
+
+/**
+ * Who gave some of the grades. Two sources never share a figure.
+ * @typedef {{ key: string, graded_by: "persons" | "graders" | "both" | "provisional", rule_sha256: string | null, grader: string | null }} Source
+ */
+
+/**
  * What the page reads of the data, for now. All the fields are described in `FIELDS` of results_page/fields.py.
- * @typedef {{ format: number, is_invented?: boolean, rounds: { started_at: string }[], runs: { model_id: string }[], questions: { shop_id: string, question: string, question_key: string, language: string }[], answers: Answers, changes: Change[], measures: Measure[], filters: Filter[], along: (Way & { is_weakest_first: boolean })[], split_by: Way[], limits: Limits, words: { key: string, text: string }[] }} Data
+ * @typedef {{ format: number, is_invented?: boolean, rounds: { key: string, started_at: string }[], runs: Run[], sources: Source[], questions: { shop_id: string, question: string, question_key: string, language: string }[], answers: Answers, changes: Change[], measures: Measure[], filters: Filter[], along: (Way & { is_weakest_first: boolean })[], split_by: Way[], limits: Limits, words: { key: string, text: string }[] }} Data
  */
 
 export const DATASET = "https://huggingface.co/datasets/sam-bot/priceblind-runs";
