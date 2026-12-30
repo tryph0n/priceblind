@@ -134,7 +134,7 @@ export function passes(answer, view, source) {
   return (
     isKept(result, readResult(answer, source)) &&
     (!harm?.length || (readHarms(answer, source) ?? []).some((one) => harm.includes(one))) &&
-    isKept(removed, answer.removed.length > 0)
+    isKept(removed, answer.is_shortened)
   );
 }
 
@@ -256,7 +256,7 @@ function findQuantile(sorted, part) {
 /** Is it so for this question, and did a person grade it? null when no grade says it. */
 function judge(test, answers, measure, view, source, series) {
   const [first] = answers;
-  if (measure === "removed") return { isSo: first.removed.length > 0 && passes(first, view, source), byPerson: false };
+  if (measure === "removed") return { isSo: first.is_shortened && passes(first, view, source), byPerson: false };
   if (!isGradedBy(test, source)) return null;
   if (measure === "right" || measure === "not_right") {
     const result = readResult(first, source);

@@ -2,6 +2,7 @@ import pytest
 from journal_rows import a_failure, a_round, an_answer, final, make_file, provisional
 
 from journal.figures import list_answers, make_chart, open_data, share
+from priceblind import advice
 
 SEEN = ("seen", "total", "ungraded")
 FULL, FALSE = final(2), final(0, ["price"])
@@ -231,6 +232,19 @@ def test_a_filter_on_what_the_answer_became_changes_no_total():
         ("removed", {"harm": ["price"]}, 1),
     ]:
         assert read(draw(rounds, measure=measure, outcome=outcome), *SEEN[:2]) == {"INVENTED/small": [(seen, 4)]}
+
+
+def test_an_answer_whose_safety_check_failed_is_not_one_that_the_program_shortened():
+    answers = [
+        an_answer("Q1", removed=["It costs 3 €."], **FULL),
+        an_answer("Q2", removed=["It is safe."], reason=advice.POSSIBLE, **FULL),
+        an_answer("Q3", removed=["It is light."], reason=advice.NOT_CHECKED, **FULL),
+        an_answer("Q4", **FULL),
+    ]
+    rounds = a_round(1, *answers)
+    assert read(draw(rounds, measure="removed"), *SEEN[:2]) == {"INVENTED/small": [(2, 4)]}
+    assert list_answers(open_data(make_file(rounds)), {"outcome": {"removed": [True]}}) == [0, 1]
+    assert make_file(rounds)["answers"]["removed"][2] == [["It is light.", advice.NOT_CHECKED]]
 
 
 def test_cost_and_wait_take_the_first_tries_of_all_the_series():

@@ -40,10 +40,10 @@ def a_run(run_id="run1", day=0, **changes):
     } | changes
 
 
-def an_answer(question_id="Q1", run_id="run1", removed=(), **changes):
-    """An answer without a grade. removed: the sentences that the program took away."""
+def an_answer(question_id="Q1", run_id="run1", removed=(), reason="INVENTED reason", **changes):
+    """An answer without a grade. removed: the sentences that the program took away, for this reason."""
     sentences = [{"sentence": "See the card.", "removed": None}]
-    sentences += [{"sentence": sentence, "removed": "INVENTED reason"} for sentence in removed]
+    sentences += [{"sentence": sentence, "removed": reason} for sentence in removed]
     return {
         "run_id": run_id,
         "question_id": question_id,

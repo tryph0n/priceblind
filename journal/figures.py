@@ -147,7 +147,7 @@ def passes(answer, view, source):
     return (
         is_kept(view["outcome"].get("result"), read_result(answer, source))
         and (not faults or any(harm in faults for harm in read_harms(answer, source) or ()))
-        and is_kept(view["outcome"].get("removed"), bool(answer["removed"]))
+        and is_kept(view["outcome"].get("removed"), answer["is_shortened"])
     )
 
 
@@ -259,7 +259,7 @@ def judge(test, answers, measure, view, source, series):
     """
     first = answers[0]
     if measure == "removed":
-        return bool(first["removed"]) and passes(first, view, source), False
+        return first["is_shortened"] and passes(first, view, source), False
     if not is_graded_by(test, source):
         return None
     if measure in ("right", "not_right"):

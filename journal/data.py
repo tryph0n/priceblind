@@ -12,6 +12,7 @@ import re
 from collections import Counter
 
 from benchmarks.figures import is_right_in_the_table
+from benchmarks.recorder import is_unchecked
 from benchmarks.stop import Stop, whole_path, write_whole
 from journal import rounds, tables
 
@@ -120,7 +121,8 @@ def make_data(runs, answers, commit):
             dict(zip(("shop_id", "question", "question_key"), key[:3], strict=True)) for key in questions.keys
         ],
         "answers": {
-            name: [row[name] for row in rows] for name in ("run", "question", *OF_AN_ANSWER, "removed", "grades")
+            name: [row[name] for row in rows]
+            for name in ("run", "question", *OF_AN_ANSWER, "removed", "is_shortened", "grades")
         },
     }
 
@@ -165,6 +167,8 @@ def number_questions(shop, answers):
 def describe(answer, final, sources):
     """An answer as the page needs it. removed: each sentence that the program took away, with the reason.
 
+    is_shortened: did the program choose to take a sentence away? Not when the safety check failed: it then took all of
+    them without a look, so this says nothing on its choice, and `count_rules` of benchmarks/figures.py says the same.
     final: from `find_final_sources` of rounds.py, for the round of this answer.
     grades: at most one that counts and one that is provisional. `right` is None when a full answer has a reader who
     did not say which faults it holds: nobody can call it right, or wrong.
@@ -177,9 +181,13 @@ def describe(answer, final, sources):
     if answer["provisional_answered"] is not None:
         source = sources.find((rounds.PROVISIONAL, None, answer["provisional_reader"]))
         grades.append(read_grade(answer, "provisional", source) | {"by": rounds.PROVISIONAL})
-    sentences = [one for message in json.loads(answer["messages"]) for one in message["sentences"]]
+    messages = json.loads(answer["messages"])
+    removed = [
+        [one["sentence"], one["removed"]] for message in messages for one in message["sentences"] if one["removed"]
+    ]
     return pick(answer, OF_AN_ANSWER) | {
-        "removed": [[one["sentence"], one["removed"]] for one in sentences if one["removed"]],
+        "removed": removed,
+        "is_shortened": bool(removed) and not is_unchecked({"messages": messages}),
         "grades": grades,
     }
 
