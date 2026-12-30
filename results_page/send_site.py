@@ -10,12 +10,12 @@ import tempfile
 from pathlib import Path
 
 from benchmarks import backup, hub, repository
+from benchmarks.credit import DATASET
 from benchmarks.stop import Stop, nothing_sent
-from results_page import check_site, tables, viewer
-from results_page.data import make_data, write_json
+from results_page import check_site, viewer
+from results_page.data import read_data, write_json
 
 SPACE = "sam-bot/priceblind-tests"
-DATASET = "sam-bot/priceblind-runs"  # the page itself names it too: index.html, data/load.js and the card
 CARD = "README.md"
 PAGE = "index.html"
 NEEDED = (CARD, PAGE, check_site.DATA.as_posix(), (check_site.VIEWER / PAGE).as_posix())
@@ -97,7 +97,7 @@ def check_dataset(data, commit):
         folder = Path(place).resolve()
         held.download(folder)
         try:
-            given = write_json(make_data(*tables.load(folder / "tables"), commit)).encode()
+            given = write_json(read_data(folder / "tables", commit)).encode()
         except Stop as problem:  # this folder is gone when a person reads its name
             raise Stop(f"{str(problem).replace(str(folder), DATASET)}. Then send them to the dataset") from None
     if given != data:

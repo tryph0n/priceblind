@@ -3,7 +3,10 @@
 Its tables are made from its own files, never from the local tables: those can hold a run that must stay here.
 """
 
+import textwrap
+
 from benchmarks import history, logs, replies, withdrawals
+from benchmarks.credit import AUTHOR, TITLE, WARNING
 from benchmarks.stop import Stop
 
 REPLIES = f"{replies.PLACE}/"
@@ -43,10 +46,17 @@ the address of the terms of most providers, in `terms`.
 The program and the invented shops are in [their own repository]({PROGRAM}), under the MIT licence. Their texts keep
 this licence where a log or an answer repeats them.
 
-Name the source as `tryph0n`, with a link to this dataset. Please also say, with each figure, if it comes from
+Name the source as `{AUTHOR}`, with a link to this dataset. Please also say, with each figure, if it comes from
 provisional grades: they are not checked.
 """
-CARD_TEXT = f"""# Answers of language models to the customers of a shop
+BEFORE_USE = textwrap.fill(
+    f"**Before you use an answer.** {WARNING} The grades called provisional also come from an AI model, and nobody"
+    " checked them.",
+    width=120,
+    initial_indent="> ",
+    subsequent_indent="> ",
+)
+CARD_TEXT = f"""# {TITLE}
 
 [priceblind]({PROGRAM}) lets an AI model answer the customers of an online shop without ever giving it the price of a
 product: the model writes sentences, and the program adds the prices and removes the sentences that it cannot trust.
@@ -54,9 +64,7 @@ This dataset holds tests of this program. Each test asks one model a list of que
 would have read, what the model wrote, the cost, the wait, and the grade of the answer when there is one. Most questions
 and answers are in French, a few in English.
 
-> **Before you use an answer.** AI models wrote these answers, and a fact in them can be false: a price, a rule of the
-> shop, advice on safety. Check it before any use. The grades called provisional also come from an AI model, and nobody
-> checked them.
+{BEFORE_USE}
 
 ## What you can do with it
 

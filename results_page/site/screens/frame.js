@@ -73,11 +73,15 @@ export function drawLoading() {
 }
 
 /**
- * The sentence of a problem. Another form of the data is cured by a reload, and the others by the dataset.
+ * The sentence of a problem. Another form of the data is cured by a reload, and the others by the dataset. Its link is
+ * in a new tab, because its site refuses to open inside the page of a Space.
  * @param {keyof typeof PROBLEMS} problem
  */
 export function drawProblem(problem) {
   const sentence = el("p", { role: "alert" }, PROBLEMS[problem]);
   if (problem === "mismatch") return [sentence];
-  return [sentence, el("p", {}, el("a", { href: DATASET }, "The same rounds are in the dataset"))];
+  return [
+    sentence,
+    el("p", {}, el("a", { href: DATASET, target: "_blank" }, "The same rounds are in the dataset (new tab)")),
+  ];
 }

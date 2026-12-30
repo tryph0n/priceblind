@@ -69,7 +69,7 @@ def make_many_answers():
                 answers += [answer_question(luck, f"Q{index}", run_id) for index in range(size)]
     for answer in luck.sample(answers, SECOND_TRIES):
         answers.append(answer | {"attempt": 2})
-    return make_data(runs, answers, None, is_invented=True)
+    return make_data(runs, answers, None, is_invented=True, grades=0)
 
 
 def answer_question(luck, question_id, run_id):

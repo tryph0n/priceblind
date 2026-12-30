@@ -1,7 +1,7 @@
 /* Reads data.json for the page: the data, or the reason why there are none. It never touches the page. */
 
 /** The number of the form of data.json that this page reads: `FORMAT` of results_page/fields.py. */
-export const FORMAT = 5;
+export const FORMAT = 6;
 
 /**
  * What an answer became, as `final_result` of the table answers says. Null on an answer: it has a grade that holds it,
@@ -32,7 +32,7 @@ export const FORMAT = 5;
 
 /**
  * One measure, from results_page/measures.py, where `CALCULATIONS` says what each calculation is.
- * @typedef {{ key: string, label: string, unit: string, form: string, decimals: number, better: "higher" | "lower", needs_grade: boolean, calculation: "share_of_first" | "share_of_worst" | "mean_of_1000" | "middle" | "slowest_tenth", column: string, values: string[] }} Measure
+ * @typedef {{ key: string, label: string, unit: string, form: string, decimals: number, better: "higher" | "lower", needs_grade: boolean, calculation: "share_of_first" | "share_of_worst" | "mean_of_1000" | "middle" | "slowest_tenth", how: string, column: string, values: string[] }} Measure
  */
 
 /**

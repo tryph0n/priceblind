@@ -33,7 +33,7 @@ OLD_NAMES = {
 
 @pytest.fixture(scope="module")
 def data():
-    return json.loads(write_json(make_data(*tell_story(), None)))
+    return json.loads(write_json(make_data(*tell_story(), None, grades=0)))
 
 
 def find_difference(python, page, where=""):
