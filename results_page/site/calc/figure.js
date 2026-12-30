@@ -148,17 +148,18 @@ export function writeCount({ seen, total }) {
 }
 
 /**
- * The two ends of the range of a share: "58" and "92%". null: an amount has none.
+ * The two ends of the range of a share: "58%" and "92%". null: an amount has none.
  * @param {Measure} measure
  * @param {Pick<Figure, "low" | "high">} figure
  */
 export function writeRange(measure, { low, high }) {
   if (low === null || high === null) return null;
-  return { low: writePercent(measure, low), high: fillForm(measure, writePercent(measure, high)) };
+  return { low: writeShare(measure, low), high: writeShare(measure, high) };
 }
 
 /**
- * "0%" and "100%" are only for none and all of the questions. Next to them: "<0.1%", or ">99%".
+ * A share, or a limit of its range. "0%" and "100%" are only for none and all of the questions. Next to them: "<0.1%",
+ * or ">99%".
  * @param {Measure} measure
  * @param {number} share
  */

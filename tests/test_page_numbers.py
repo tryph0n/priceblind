@@ -30,10 +30,10 @@ def test_each_round_has_the_figure_of_each_model_or_why_the_chart_has_no_point()
 
     assert list(rows) == [(f"run{number}", SMALL) for number in (1, 2, 3, 4)]
     assert list(rows.values()) == [
-        ["100%", None, "84 to 100%", 20, []],
-        ["80%", None, "58 to 92%", 20, ["program"]],
+        ["100%", None, "84% to 100%", 20, []],
+        ["80%", None, "58% to 92%", 20, ["program"]],
         [None, "not graded", None, None, ["program"]],
-        ["5 of 5", "fewer than 6 questions", "57 to 100%", 5, ["program", "15 questions"]],
+        ["5 of 5", "fewer than 6 graded questions", "57% to 100%", 5, ["program", "15 questions"]],
     ]
 
 
@@ -46,6 +46,6 @@ def test_a_kind_of_a_few_questions_has_its_count_and_misses_no_point():
     need = [an_answer(f"N{number}", question_kind="need", **WRONG) for number in range(3)]
     rows = list_numbers(a_round(1, *ask(range(6), **FULL), *need), along="kind")
     assert {at: row[:4] for (at, _), row in rows.items()} == {
-        "need": ["0 of 3", None, "0 to 56%", 3],
-        "price": ["6 of 6", None, "61 to 100%", 6],
+        "need": ["0 of 3", None, "0% to 56%", 3],
+        "price": ["6 of 6", None, "61% to 100%", 6],
     }

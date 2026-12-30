@@ -1,6 +1,6 @@
 """The tab Data."""
 
-from benchmarks.credit import AUTHOR, DATASET, TITLE, WARNING
+from benchmarks.credit import AUTHOR, DATASET, PROVISIONAL, TITLE, WARNING
 
 WORDS = {
     "title": "Data",
@@ -67,7 +67,7 @@ WORDS = {
     "limits": "What the figures do not say",
     "graders": "Who graded: {graders}.",
     "no_graders": "Nobody graded these answers.",
-    "provisional": "A provisional grade comes from an AI model, and nobody checked it.",
+    "provisional": PROVISIONAL,
     "invented": "The shops, their products and their prices are invented.",
     "precision": "With {questions} questions, as in the last round, a share is known to about {points} points up"
     " or down. With fewer questions, as for one shop or under a filter, it is known less well.",

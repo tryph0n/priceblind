@@ -90,7 +90,7 @@ function drawCell(data, state, { shown, gaps }, { line, at, point, isLong, squar
   const said =
     point && point.value !== null
       ? describeKind(data, state, point, isLong)
-      : [el("span", { class: "quiet" }, gap ? nameReason(data, gap.why) : "")];
+      : [el("span", { class: "quiet" }, gap ? nameReason(data, state, gap.why) : "")];
   const drawn = squares.map(({ result, with_fault }) => drawSquare(result, with_fault > 0));
   const cell = el(
     "td",

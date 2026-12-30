@@ -122,7 +122,7 @@ def test_up_to_12_rounds_have_their_words_and_more_rounds_have_marks_with_their_
     assert "changed since" in twelve
     assert "5 questions" in twelve
     assert [said for said in thirteen if said.startswith("Round")] == ["Round 1", "Round 13"]
-    assert "A mark: a change before this round" in thirteen
+    assert "A mark: a change since the model's round before" in thirteen
     assert "5 questions" not in thirteen
 
 
@@ -135,7 +135,7 @@ def test_the_rounds_keep_their_names_and_days_when_the_words_of_their_changes_do
 
     assert [one for one in said if one.startswith("Round")] == [f"Round {number}" for number in range(1, 9)]
     assert "8 Jan" in said
-    assert "A mark: a change before this round" in said
+    assert "A mark: a change since the model's round before" in said
     assert "5 questions" not in said
     assert find_covered(texts) == []
 

@@ -175,7 +175,7 @@ FIELDS = {
     "changes.changed": {
         "word": describe_field("VARCHAR", f"The short word for the chart, one of: {', '.join(rounds.WORDS)}"),
         "shop_id": describe_field(
-            "VARCHAR", "The shop of the change", "the same change in each shop of the round that has an earlier value"
+            "VARCHAR", "The shop of the change", "the same change in each shop of the round that was asked before"
         ),
         "before": describe_field("VARCHAR", "Its earlier value, as text. Two values: one text, separated by `; `"),
         "after": describe_field("VARCHAR", "Its value in this round, as text"),

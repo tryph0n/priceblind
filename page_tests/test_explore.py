@@ -33,9 +33,24 @@ TWO = make_file(
 )
 ONE = make_file(ask(0, SMALL, 20, count=25))
 SIXTY = make_file(*(ask(0, name, 30 + index, count=60) for index, name in enumerate(LONG)))
+EQUAL = make_file(*(ask(day, f"INVENTED/{index}", 8) for day in range(12) for index in range(4)))
 MANY = make_file(*(ask(day, name, 4 + (day + index) % 5) for day in range(30) for index, name in enumerate(LONG)))
 
 
+# The share of each point that no other point covers, on a grid of quarters of a pixel.
+READ_UNCOVERED = """place => {
+    const points = [...place.querySelectorAll("svg .mark-symbol path")];
+    return points.map(point => {
+        const { left, right, top, bottom } = point.getBoundingClientRect();
+        let [all, seen] = [0, 0];
+        for (let x = left; x < right; x += 0.25) for (let y = top; y < bottom; y += 0.25) {
+            const here = document.elementsFromPoint(x, y).filter(element => points.includes(element));
+            if (here.includes(point)) all += 1;
+            if (here[0] === point) seen += 1;
+        }
+        return seen / all;
+    });
+}"""
 TICKED = "#explore?models=INVENTED%2Fsmall&models=INVENTED%2Flarge"
 
 
@@ -368,3 +383,18 @@ def test_numbers_takes_the_place_of_the_chart_with_the_same_figures_and_chart_gi
     address, *after = visitor.read_view()
     assert after == opening
     assert "numbers" not in address
+
+
+@pytest.mark.parametrize(("count", "width"), [(2, 320), (4, 375)])
+def test_on_a_phone_no_point_of_models_with_equal_figures_over_12_rounds_is_hidden(open_page, count, width):
+    models = "&".join(f"models=INVENTED%2F{index}" for index in range(count))
+    visitor = open_page(f"#explore?{models}&measure=danger", EQUAL)
+    visitor.resize(width)
+    lines = visitor.page.locator(".lines")
+    expect(lines.locator("svg")).to_be_visible()
+    lines.scroll_into_view_if_needed()
+
+    uncovered = lines.evaluate(READ_UNCOVERED)
+
+    assert len(uncovered) == count * 12 + 1  # with the ring of the shown point
+    assert min(uncovered) > 0.1

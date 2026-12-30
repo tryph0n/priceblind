@@ -24,6 +24,11 @@ COMMITTED = Path(__file__).with_name("site") / "charts"
 TEXT, QUIET, GRID, PAGE = (alt.expr(name) for name in ("text", "quiet", "grid", "page"))
 SIZE, STRONG = alt.expr("size"), alt.expr("strong")
 POINT = {"size": 110, "strokeWidth": 1.5, "opacity": 1}
+# On a phone the points of a round are close together. These are smaller there, so that no equal one hides another.
+CLOSE_POINT = POINT | {
+    "size": alt.expr(f"clamp(pow(1.75 * apart, 2), 16, {POINT['size']})"),
+    "strokeWidth": alt.expr(f"min({POINT['strokeWidth']}, apart / 4)"),
+}
 
 # A colour, a shape and a place in pixels are drawn as the page gives them: Vega-Lite must not scale them.
 COLOUR = alt.Stroke("colour:N", scale=None)
@@ -105,7 +110,7 @@ def describe_lines():
         chosen.mark_point(size=420, strokeWidth=2, opacity=1, stroke=TEXT, fill=alt.expr("ring")).encode(
             x=x, xOffset=aside, y=y
         ),
-        points.mark_point(**POINT).encode(x=x, xOffset=aside, y=y, **LOOK),
+        points.mark_point(**CLOSE_POINT).encode(x=x, xOffset=aside, y=y, **LOOK),
         marks.mark_rule(strokeWidth=2, color=TEXT).encode(
             x=x, y=alt.value("height"), y2=alt.value(alt.expr("height + 8"))
         ),
@@ -115,7 +120,7 @@ def describe_lines():
         write_texts("days", x, "center", QUIET),
         write_texts("changes", x, "center"),
         write_texts("meaning", X_PX, "left", QUIET),
-    ).add_params(*name_params("rounds", "band", "ring", least_height=260, leader=18))
+    ).add_params(*name_params("rounds", "apart", "band", "ring", least_height=260, leader=18))
 
 
 def describe_shops():

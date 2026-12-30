@@ -616,12 +616,19 @@ uv run --env-file FILE --group bench python -m benchmarks.backup --send OWNER/NA
 ```
 
 This sends the grades, provisional or not, and the withdrawals that you wrote since about the runs that are there. When
-none is new, it says so and changes nothing, except after an update of DuckDB: the new version can write the same tables
-in other bytes, and they are sent again. A copy of a new series brings them too.
+none is new, it says so and changes nothing, except in two cases. After an update of DuckDB, the new version can write
+the same tables in other bytes, and they are sent again. After a change of the texts of the page, the new page is sent.
+A copy of a new series brings them too.
 
 After the check, one commit adds the files, the tables, the page of the dataset, and the licence of a public one. The
 tables are made from the files of the dataset, not from your local tables, so the command first downloads all that is
 there. It never deletes a file and never changes who can see the dataset.
+
+The page is [`dataset_card/card.md`](dataset_card/card.md), where the command puts the counts, the days, the shops and
+the names of the models, calculated from these tables. The names of the AI graders whose grades count are not in them:
+they come from the last judged round and from `graders.toml`, so keep the block of each grader there. A new model, shop
+or round needs no edit. Do not write such a fact in the fixed text: a later round would make it false. A change made by
+hand on the site is lost with the next copy.
 
 - **Send a series when it is complete.** The command refuses a series with a run that is there already, so a model
   or a way that you add later needs another series name. First ask again the questions without an answer: a new try gives the

@@ -53,18 +53,42 @@ export function listChanges(opened, filters) {
 }
 
 /**
- * The words of the changes after one round and up to another. A filter can leave out rounds between the two.
+ * The words of what is not the same after one round and up to another. A filter can leave out rounds between the two, and
+ * what changed there and came back to its first value in each shop is no change.
  * @param {Opened} opened
  * @param {{ model: string, since: number, at: number }} between
  * @param {string[] | undefined} shops
  */
 function listWords({ data }, { model, since, at }, shops) {
-  const words = data.changes
-    .filter((change) => change.model_id === model && change.round > since && change.round <= at)
-    .flatMap(({ changed }) => changed)
-    .filter(({ shop_id }) => shop_id === null || isKept(shops, shop_id))
-    .map(({ word }) => word);
-  return [...new Set(words)];
+  /** @type {Map<string, Map<string, { first: string, now: string }>>} */
+  const values = new Map(); // by word, then by shop
+  for (const { model_id, round, changed } of data.changes) {
+    if (model_id !== model || round <= since || round > at) continue;
+    for (const { word, shop_id, before, after } of changed) {
+      const ofWord = values.get(word) ?? new Map();
+      values.set(word, ofWord);
+      // Without a shop, the change is the one of each shop that the round asked again.
+      for (const shop of shop_id === null ? listAskedAgain(data, model, round) : [shop_id])
+        ofWord.set(shop, { first: ofWord.get(shop)?.first ?? before, now: after });
+    }
+  }
+  return [...values]
+    .filter(([, shown]) => [...shown].some(([shop, { first, now }]) => isKept(shops, shop) && first !== now))
+    .map(([word]) => word);
+}
+
+/**
+ * The shops of one model in one round that an earlier round asked too.
+ * @param {Opened["data"]} data
+ * @param {string} model
+ * @param {number} at
+ */
+function listAskedAgain({ runs }, model, at) {
+  const mine = runs.filter((run) => run.model_id === model);
+  const before = new Set(mine.filter(({ round }) => round < at).map(({ shop_id }) => shop_id));
+  return [...new Set(mine.filter(({ round }) => round === at).map(({ shop_id }) => shop_id))].filter((shop) =>
+    before.has(shop),
+  );
 }
 
 /**

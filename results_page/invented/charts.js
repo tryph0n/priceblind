@@ -70,7 +70,9 @@ function makeLines(models, count, chosen) {
     first: { line: 0, at: rounds[0].at, byReader: true },
   }[chosen];
   const label = `Invented shares of ${models} models over ${count} rounds, chosen: ${chosen}`;
-  const meaning = { words: ["changed since", "the round before"], mark: "A mark: a change before this round" };
+  // As long as the real ones: the sentence is wider than a small phone.
+  const words = ["changed since", "the model's round before"];
+  const meaning = { words, mark: "A mark: a change since the model's round before" };
   return { form: "lines", label, rounds, lines, axis: SHARES, chosen: picked, meaning };
 }
 

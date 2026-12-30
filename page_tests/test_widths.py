@@ -14,3 +14,13 @@ def test_no_tab_scrolls_to_the_side(site, visit, tab, width):
     visitor.go_to_tab(tab)
 
     assert visitor.sideways_scroll() <= 0
+
+
+def test_on_a_tablet_the_sentence_of_the_chosen_point_has_a_third_of_its_box_or_more(site, visit):
+    visitor = visit(site)
+    visitor.resize(768)
+    visitor.open("#explore?models=INVENTED%2Fsmall")
+
+    box, sentence = (visitor.page.locator(place).bounding_box() for place in (".point", ".point .said"))
+
+    assert sentence["width"] >= box["width"] / 3

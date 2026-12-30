@@ -78,11 +78,25 @@ def test_a_share_is_said_with_its_count_its_range_and_what_changed():
 
     assert (figure, count, see) == ("80%", "16 right of 20.", "See these 23 answers")
     assert more == [
-        "The true share is likely between 58 and 92%.",
+        "The true share is likely between 58% and 92%.",
         "3 more without a grade.",
         "Asked on 7 Jan 2027.",
         "Changed since round 1: program, 1 new.",
     ]
+
+
+@pytest.mark.parametrize(
+    ("right", "total", "said"),
+    [
+        pytest.param(91, 92, "between 94% and >99%", id="nearly all"),
+        pytest.param(1, 92, "between <1% and 6%", id="nearly none"),
+        pytest.param(41, 41, "between 91% and 100%", id="all"),
+        pytest.param(0, 41, "between 0% and 9%", id="none"),
+    ],
+)
+def test_the_range_of_a_share_ends_at_0_or_100_only_for_none_or_all(right, total, said):
+    answers = *ask(range(right), **FULL), *ask(range(right, total), **WRONG)
+    assert describe(a_round(1, *answers))[2][0] == f"The true share is likely {said}."
 
 
 def test_an_amount_is_said_with_the_answers_that_gave_it():
@@ -96,14 +110,30 @@ def test_an_amount_is_said_with_the_answers_that_gave_it():
     assert twice == ("$2.00", "Measured on 12 answers to 6 questions.", rest, "See these 7 questions")
 
 
+def test_an_amount_of_one_question_is_said_in_the_singular():
+    first, again = (a_round(1, an_answer(cost_usd=0.002), run_id=name, series=name) for name in ("first", "again"))
+    counts = [describe(*runs, measure="cost", all_questions=True)[1] for runs in ((first,), (first, again))]
+    assert counts == ["Measured on 1 answer to 1 question.", "Measured on 2 answers to 1 question."]
+
+
 def test_a_figure_of_too_few_questions_says_so_and_a_missing_figure_says_why():
     few = describe(a_round(1, *ask(range(5), **FULL)))
     none = describe(a_round(1, *ask(range(6), **FULL)), a_round(2, *ask(range(6))), point={"line": SMALL, "at": "run2"})
 
     assert few[:2] == ("5 of 5", "5 right of 5.")
-    assert "No point in round 1 (fewer than 6 questions)." in few[2]
+    assert "No point in round 1 (fewer than 6 graded questions)." in few[2]
     assert none[:3] == (None, None, ["No point in round 2 (not graded).", "Changed since round 1: program."])
     assert none[3] == "See these 6 answers"
+
+    costs = describe(a_round(1, *ask(range(5), cost_usd=0.002)), measure="cost")
+    assert "No point in round 1 (fewer than 6 questions)." in costs[2]
+
+
+def test_a_round_with_grades_on_questions_that_are_not_compared_does_not_say_that_it_is_not_graded():
+    first = a_round(1, *ask(range(6), **FULL))
+    second = a_round(2, *ask(range(6)), *ask(range(6, 12), **FULL))
+    why = "no graded question that all its rounds asked in the same words"
+    assert describe(first, second, point={"line": SMALL, "at": "run2"})[2][0] == f"No point in round 2 ({why})."
 
 
 @pytest.mark.parametrize(("measure", "weakest"), [("right", SMALL), ("cost", LARGE)])
@@ -128,7 +158,7 @@ def test_along_the_kinds_the_box_opens_on_the_weakest_one_and_says_when_its_ques
     nearly, enough = (describe(a_round(1, *price, *need), along="kind", point=at) for at in at_kinds("need", "price"))
 
     assert (few[0], few[1], few[3]) == ("0 of 5", "0 right of 5.", "See these 5 answers")
-    assert few[2] == [warning, "The true share is likely between 0 and 43%."]
+    assert few[2] == [warning, "The true share is likely between 0% and 43%."]
     assert warning in nearly[2]
     assert warning not in enough[2]
 
@@ -140,7 +170,7 @@ def test_the_page_says_each_round_without_a_point_and_the_lines_with_the_same_ho
     chosen = {"models": [SMALL, LARGE], "all_questions": True}
 
     assert list_notes(*rounds, *small, *large, **chosen) == [
-        f"{SMALL}: no point in rounds 1 and 5 to 7 (not graded) and round 4 (fewer than 6 questions).",
+        f"{SMALL}: no point in rounds 1 and 5 to 7 (not graded) and round 4 (fewer than 6 graded questions).",
         f"{LARGE}: no point in rounds 1 and 5 to 7 (not graded), round 3 (graded by others only) "
         "and round 4 (not asked).",
     ]

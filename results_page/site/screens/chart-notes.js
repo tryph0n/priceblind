@@ -1,6 +1,6 @@
 /* What a chart does not show by itself, in sentences: why it has no line, a line has a hole or breaks, an axis is short. */
 
-import { findLabel, findWay } from "../calc/view.js";
+import { findLabel, findMeasure, findWay } from "../calc/view.js";
 import { joinWords, say } from "../parts/words.js";
 import { namePlace } from "./rounds.js";
 
@@ -50,10 +50,12 @@ export function listNotes(data, state, { chart, gaps, lines, places }, top) {
 /**
  * The words of a reason, as they come in brackets.
  * @param {Data} data
+ * @param {Pick<State, "measure">} state
  * @param {Reason} why
  */
-export function nameReason({ words, limits }, why) {
-  return say(words, `explore.why_${why.replaceAll(" ", "_")}`, limits);
+export function nameReason(data, { measure }, why) {
+  const isFewGraded = why === "few" && findMeasure(data, measure).needs_grade;
+  return say(data.words, `explore.why_${isFewGraded ? "few_graded" : why.replaceAll(" ", "_")}`, data.limits);
 }
 
 /**
@@ -64,14 +66,14 @@ export function nameReason({ words, limits }, why) {
  * @param {string[]} lines
  * @param {string[]} places
  */
-function listGapsOf(data, { along, split_by }, gaps, lines, places) {
+function listGapsOf(data, { along, split_by, measure }, gaps, lines, places) {
   /** @type {Map<string, string[]>} */
   const said = new Map();
   for (const line of lines) {
     const missing = gaps.filter((gap) => gap.line === line);
     const holes = [...new Set(missing.map(({ why }) => why))].map((why) => {
       const at = missing.filter((gap) => gap.why === why).map((gap) => gap.at);
-      const values = { places: namePlaces(data, along, places, at), why: nameReason(data, why) };
+      const values = { places: namePlaces(data, along, places, at), why: nameReason(data, { measure }, why) };
       return say(data.words, "explore.hole", values);
     });
     const text = joinWords(holes);

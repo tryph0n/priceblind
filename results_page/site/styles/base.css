@@ -121,14 +121,14 @@ a {
   grid-area: about;
   align-self: center;
   justify-self: end;
-  max-width: 40ch;
+  max-width: 48ch;
   margin: 0 0 0 1.5rem;
   color: var(--on-top-quiet);
   font-size: 0.9375rem;
   line-height: 1.35;
   text-align: right;
 }
-@media (min-width: 84rem) {
+@media (min-width: 98rem) {
   .about {
     max-width: none;
     white-space: nowrap;
@@ -218,9 +218,6 @@ h1 {
 @media (max-width: 63.99rem) {
   .top {
     grid-template-areas: "brand about about" ". tabs tabs";
-  }
-  .about {
-    max-width: 48ch;
   }
 }
 @media (max-width: 47.99rem) {

@@ -71,7 +71,7 @@ export function drawMeasureTable(opened, state, chartView) {
  */
 function drawHead(data, state, { gaps }, { line, rounds }) {
   const [first, last] = rounds.map((round) => findLabel(data, ROUND, round));
-  const why = [...new Set(gaps.filter((gap) => gap.line === line).map((gap) => nameReason(data, gap.why)))];
+  const why = [...new Set(gaps.filter((gap) => gap.line === line).map((gap) => nameReason(data, state, gap.why)))];
   const said = () => {
     if (first === undefined) return joinWords(why);
     if (last === undefined) return namePlace(data, ROUND, rounds[0]);
@@ -141,7 +141,9 @@ export function introduceLast(data, measure, told) {
  * @param {Told} figure
  */
 function describe(data, measure, figure) {
-  return figure.why === null ? (writeFigure(measure, data.limits, figure) ?? "") : nameReason(data, figure.why);
+  return figure.why === null
+    ? (writeFigure(measure, data.limits, figure) ?? "")
+    : nameReason(data, { measure: measure.key }, figure.why);
 }
 
 /**

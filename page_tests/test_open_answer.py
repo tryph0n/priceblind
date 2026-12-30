@@ -7,8 +7,8 @@ import pytest
 from playwright.sync_api import expect
 from visitor import Visitor, open_in_frame
 
+from benchmarks.credit import SPACE
 from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file, provisional
-from results_page.send_site import SPACE
 
 RIGHT, WRONG = final(2), final(0)
 MANY = make_file(a_round(0, *[an_answer(f"Q{number}", **(RIGHT if number else WRONG)) for number in range(31)]))

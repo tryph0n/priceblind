@@ -177,15 +177,15 @@
     text-decoration: underline;
   }
 
-  /* Beside the column of the choices, a tablet has no room for the sentences between the figure and the link. */
-  @media (max-width: 63.99rem) {
+  /* The column of the choices is beside the box, which has no more place for the actions next to its sentence. */
+  @media (min-width: 48rem) and (max-width: 63.99rem) {
     .point {
-      grid-template: "of" "figure" "said" "actions" / minmax(0, 1fr);
+      grid-template: "figure of" auto "figure said" auto "actions actions" auto / auto minmax(0, 1fr);
     }
   }
-
   @media (max-width: 47.99rem) {
     .point {
+      grid-template: "of" "figure" "said" "actions" / minmax(0, 1fr);
       margin-inline: calc(-1 * var(--edge));
       padding: 1rem var(--edge) 1.25rem;
     }

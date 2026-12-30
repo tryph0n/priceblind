@@ -496,8 +496,12 @@
       },
       "mark": {
         "opacity": 1,
-        "size": 110,
-        "strokeWidth": 1.5,
+        "size": {
+          "expr": "clamp(pow(1.75 * apart, 2), 16, 110)"
+        },
+        "strokeWidth": {
+          "expr": "min(1.5, apart / 4)"
+        },
         "type": "point"
       }
     },
@@ -820,6 +824,9 @@
     },
     {
       "name": "rounds"
+    },
+    {
+      "name": "apart"
     },
     {
       "name": "band"

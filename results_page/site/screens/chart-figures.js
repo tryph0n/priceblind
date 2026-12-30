@@ -3,6 +3,7 @@
 import { makeAxis } from "../calc/axis.js";
 import { writeFigure } from "../calc/figure.js";
 import { findLabel, findMeasure, ROUND } from "../calc/view.js";
+import { nameQuestions } from "../parts/question-set.js";
 import { say } from "../parts/words.js";
 import { findDay, namePlace } from "./rounds.js";
 
@@ -67,8 +68,10 @@ export function nameChanges({ words }, changes, at) {
   const here = changes.filter((change) => change.at === at);
   const named = [...new Set(here.flatMap((change) => change.words))];
   const { size } = new Set(here.flatMap(({ questions }) => Object.values(questions).flat()));
-  const questions = size === 1 ? say(words, "choices.one_question") : say(words, "choices.questions", { number: size });
-  return [...named.map((word) => say(words, `explore.change_${word}`)), ...(size === 0 ? [] : [questions])];
+  return [
+    ...named.map((word) => say(words, `explore.change_${word}`)),
+    ...(size === 0 ? [] : [nameQuestions(words, size)]),
+  ];
 }
 
 /**
