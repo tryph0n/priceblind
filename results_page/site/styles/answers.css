@@ -86,11 +86,9 @@ section#answer-list:focus {
   border-bottom: 1px solid var(--rule);
   vertical-align: baseline;
 }
-.answer-list tr {
-  scroll-margin-top: calc(var(--legend, 0px) + var(--heads, 0px));
-}
-.answer-list tr:focus-visible {
-  outline-offset: -3px;
+/* The link of a row has the focus: what stays at the top must not cover the row, which begins above it. */
+.answer-list td a {
+  scroll-margin-top: calc(var(--legend, 0px) + var(--heads, 0px) + 1rem);
 }
 .sign strong {
   color: var(--fault);
@@ -142,7 +140,9 @@ section#answer-list:focus {
     flex-wrap: wrap;
     padding: 0.7rem 0;
     border-bottom: 1px solid var(--rule);
-    scroll-margin-top: var(--legend, 0);
+  }
+  .answer-list td a {
+    scroll-margin-top: calc(var(--legend, 0px) + 3rem);
   }
   .answer-list td:is(td, :first-child, :last-child) {
     padding: 0;

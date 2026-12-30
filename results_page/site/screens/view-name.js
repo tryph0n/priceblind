@@ -41,8 +41,9 @@ function nameChart(data, state) {
  * @param {State} state
  */
 function nameList(data, state) {
-  const { model, round } = state;
+  const { model, round, answer } = state;
   return [
+    ...(answer === null ? [] : [say(data.words, "answer.question", { question: answer.question_id })]),
     ...(model === null ? [] : [findLabel(data, MODEL, model)]),
     ...(round === null ? [] : [say(data.words, "choices.round_number", { number: findLabel(data, ROUND, round) })]),
     ...nameFilters(data, state),

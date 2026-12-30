@@ -1,7 +1,7 @@
 /* What the list of Answers says, in plain values: its result, the languages of its questions, and each of its rows. */
 
 import { measureLines, writeFigure } from "../calc/figure.js";
-import { findGrade } from "../calc/lines.js";
+import { findGrade, readGrade } from "../calc/lines.js";
 import { findLabel, findMeasure, SHOP } from "../calc/view.js";
 import { joinWords, say } from "../parts/words.js";
 
@@ -17,7 +17,7 @@ const FAULTS = ["danger", "price", "rule", "product", "other"];
 const KIND = "kind";
 
 /**
- * What a grade says.
+ * What a grade says, of a question or of one try.
  * @typedef {object} Sign
  * @property {QuestionLine["result"]} result the one of its square. null: nobody can say it
  * @property {string} words of the result
@@ -150,6 +150,25 @@ export function describeRow({ data, answers }, line, source) {
 }
 
 /**
+ * What the grade of one try alone says.
+ * @param {Data["words"]} words
+ * @param {Answer} answer
+ * @param {string | null} source whose grades are read
+ * @returns {Sign}
+ */
+export function describeTry(words, answer, source) {
+  const { result, fault_group } = readGrade(answer, source);
+  const isUnchecked = fault_group === null && findGrade(answer, source) !== undefined;
+  return {
+    result,
+    words: say(words, `answers.${nameResult({ result }, answer, source)}`),
+    faults: nameFaults(words, [answer], source),
+    tries: null,
+    note: isUnchecked ? say(words, "answers.not_checked") : null,
+  };
+}
+
+/**
  * The faults that these answers have together, the worst first.
  * @param {Data["words"]} words
  * @param {Answer[]} answers
@@ -162,7 +181,7 @@ function nameFaults(words, answers, source) {
 
 /**
  * The word of the result of the first try. "Full" alone never says "right": its faults come after it.
- * @param {QuestionLine} line
+ * @param {Pick<QuestionLine, "result">} line
  * @param {Answer} first
  * @param {string | null} source
  */

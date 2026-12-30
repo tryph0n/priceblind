@@ -7,6 +7,7 @@ import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
 import { change, goToTab } from "../state/change.js";
 import { dropAnswerFilters, makeView } from "../state/view.js";
+import { drawAnswer, leavePanel, openAnswer, prepareAnswer } from "./answer.js";
 import { drawTable } from "./answer-table.js";
 import { describeLanguages, describeResult } from "./answer-words.js";
 import { drawBasis } from "./basis.js";
@@ -18,6 +19,9 @@ import { nameFilters } from "./view-name.js";
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("../state/state.js").State} State */
+/** @typedef {import("../state/store.js").Show} Show */
+/** @typedef {import("../calc/lines.js").Asked} Asked */
+/** @typedef {import("../calc/lines.js").QuestionLine} QuestionLine */
 
 /** The `id` of the list, and of the link in its place when it is empty: the list that comes back takes the focus. */
 const LIST = "answer-list";
@@ -47,11 +51,13 @@ function describeOpening(data, { model, round }) {
 }
 
 /**
- * The result of the model in the round, what it stands on, then the list, the worst first.
+ * The result of the model in the round, what it stands on, then the list, the worst first. An open answer takes the
+ * place of all but the list.
  * @param {Opened} opened
  * @param {State} state
+ * @param {Show} show
  */
-function drawResult(opened, state) {
+function drawResult(opened, state, show) {
   const { data } = opened;
   const { words } = data;
   const round = String(state.round);
@@ -59,19 +65,53 @@ function drawResult(opened, state) {
   const view = makeView(data, state);
   const all = listQuestions(opened, { ...view, filters: dropAnswerFilters(data, view.filters) });
   const listed = listQuestions(opened, view);
+  const day = findDay(data, round).replaceAll(" ", "\u00a0"); // on one line
+  const title = el("h1", {}, ...wrapNames(say(words, "answers.view", { ...names, day })));
+  const filters = describeFilters(data, state, { listed: listed.lines.length, total: all.lines.length });
+  const open = findOpen(listed.lines, state);
+  if (open) return [drawReading(opened, { listed, open, above: [title, ...filters] }, { state, show })];
+
+  leavePanel(LIST);
+  // The list no longer has this answer, after a filter for example: "3 of 37" has no number for it.
+  if (state.answer) queueMicrotask(() => show(openAnswer(state, null), { isStep: false }));
+  if (listed.lines.length > 0) prepareAnswer();
   const { phrases, notes } = describeResult(opened, all);
   const language = describeLanguages(data, all.lines);
-  const day = findDay(data, round).replaceAll(" ", "\u00a0"); // on one line
   return [
-    el("h1", {}, ...wrapNames(say(words, "answers.view", { ...names, day }))),
+    title,
     el("p", { class: "seen" }, ...phrases.flatMap(drawPhrase)),
     ...(notes.length > 0 ? [el("p", { class: "basis" }, notes.join(" "))] : []),
     el("p", { class: "basis" }, ...drawBasis(opened, state)),
     el("p", { class: "ways" }, drawLink(data, goToTab(data, state, "explore"), "answers.back")),
     el("p", { class: "count" }, [...(language === null ? [] : [language]), say(words, "answers.warning")].join(" ")),
-    ...describeFilters(data, state, { listed: listed.lines.length, total: all.lines.length }),
+    ...filters,
     listed.lines.length > 0 ? drawList(opened, state, listed) : drawNothing(data, state),
   ];
+}
+
+/**
+ * The line of the open answer. undefined: none is open, or the list does not have it.
+ * @param {QuestionLine[]} lines
+ * @param {State} state
+ */
+function findOpen(lines, { answer }) {
+  if (!answer || answer.is_against) return undefined;
+  return lines.find(({ shop_id, question_id }) => shop_id === answer.shop_id && question_id === answer.question_id);
+}
+
+/**
+ * The list, and the open answer beside it. Escape closes it from both.
+ * @param {Opened} opened
+ * @param {{ listed: Asked, open: QuestionLine, above: Node[] }} asked above: what the list has at its top
+ * @param {{ state: State, show: Show }} page
+ */
+function drawReading(opened, { listed, open, above }, { state, show }) {
+  const list = el("div", { class: "beside" }, ...above, drawList(opened, state, listed, open));
+  const node = el("div", { class: "reading" }, list, drawAnswer(opened, listed, open, { state, show }));
+  node.addEventListener("keydown", ({ key }) => {
+    if (key === "Escape") show(openAnswer(state, null));
+  });
+  return node;
 }
 
 /**
@@ -102,17 +142,19 @@ function describeFilters(data, state, { listed, total }) {
 /**
  * @param {Opened} opened
  * @param {State} state
- * @param {ReturnType<typeof listQuestions>} listed
+ * @param {Asked} listed
+ * @param {QuestionLine | null} [present] the open answer
  */
-function drawList(opened, state, listed) {
-  const address = write(opened.data, { ...state, answer: null });
+function drawList(opened, state, listed, present = null) {
+  const address = write(opened.data, openAnswer(state, null));
+  const link = (/** @type {QuestionLine} */ line) => write(opened.data, openAnswer(state, line));
   const onWhole = () => {
     whole = address;
   };
   return el(
     "section",
     { id: LIST, tabindex: "-1", "aria-label": say(opened.data.words, "answers.list") },
-    ...drawTable(opened, listed, { isWhole: whole === address, onWhole }),
+    ...drawTable(opened, listed, { isWhole: whole === address, onWhole }, { present, link }),
   );
 }
 

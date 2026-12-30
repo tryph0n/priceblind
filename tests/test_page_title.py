@@ -48,6 +48,7 @@ def test_each_choice_changes_the_title():
         chart | {"all_questions": True},
         chart | {"filters": {"round": [FIRST]}},
         READING,
+        READING | {"answer": {"shop_id": "INVENTED_tool_shop", "question_id": "Q1", "is_against": False}},
         READING | {"round": FIRST},
         READING | {"filters": {"round": [FIRST]}},
         {"measure": "cost"},

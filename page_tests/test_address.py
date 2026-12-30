@@ -4,13 +4,6 @@ import pytest
 from playwright.sync_api import expect
 
 VIEW = "?measure=cost&models=INVENTED%2Fsmall&mark.0=INVENTED%2Fsmall"
-# No choice of the page opens an answer yet, so this shows states as a screen does.
-FOLLOW = """async () => {
-  const { start } = await import("/state/store.js");
-  const data = await (await fetch("data.json")).json();
-  start(data, (state, problems, show) => Object.assign(window, { seen: state, show }));
-}"""
-SHOW = "([choice, options]) => show({ ...seen, ...choice }, options)"
 # The names are those of a real Space, and the test answers in their place: no request leaves the machine.
 SPACE = "https://invented-page.hf.space/"
 FRAME = f'<!doctype html><iframe src="{SPACE}" title="page"></iframe>'
@@ -28,21 +21,6 @@ def test_back_twice_then_forward_give_the_views_again(visit, site):
     assert (visitor.read_tab(), visitor.read_address()) == ("Explore", f"#explore{VIEW}")
     visitor.go_forward()
     assert (visitor.read_tab(), visitor.read_address()) == ("Answers", reading)
-
-
-def test_an_open_answer_closes_first_with_back_also_after_next(visit, site):
-    visitor = visit(site)
-    visitor.open("#answers?model=INVENTED%2Fsmall&round=0-INVENTED%2Fsmall-0-INVENTED_tool_shop")
-    page = visitor.page
-    page.evaluate(FOLLOW)
-    listed = visitor.read_address()
-    for question, options in [("Q0", {}), ("Q1", {"isStep": False})]:
-        answer = {"shop_id": "INVENTED_tool_shop", "question_id": question, "is_against": False}
-        page.evaluate(SHOW, [{"answer": answer}, options])
-    assert page.evaluate("seen.answer.question_id") == "Q1"
-    visitor.go_back()
-    assert (visitor.read_tab(), visitor.read_address()) == ("Answers", listed)
-    page.wait_for_function("seen.answer === null")
 
 
 def test_a_link_with_an_unknown_model_says_so_as_text_until_the_next_choice(visit, site):

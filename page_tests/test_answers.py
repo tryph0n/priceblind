@@ -72,7 +72,7 @@ def test_with_three_series_a_question_is_one_row_that_says_the_fault_of_the_seco
 @pytest.mark.parametrize("width", [320, 375, 768, 1280])
 def test_the_legend_stays_at_the_top_and_never_covers_the_row_with_the_focus(open_answers, width):
     visitor = open_answers(MANY, width)
-    rows, focused = visitor.find_answers(), visitor.page.locator("tr:focus")
+    rows, focused = visitor.find_answers(), visitor.page.locator("tr:has(a:focus)")
     legend = visitor.page.get_by_role("listitem").filter(has_text="Wrong or missing").locator("..")
     heads = visitor.page.get_by_role("columnheader", name="Question")
     assert rows.count() == 22
@@ -82,13 +82,13 @@ def test_the_legend_stays_at_the_top_and_never_covers_the_row_with_the_focus(ope
     visitor.page.get_by_role("button", name="Show the 70 other answers").click()
 
     expect(rows).to_have_count(92)
-    expect(rows.nth(22)).to_be_focused()
+    expect(rows.nth(22).get_by_role("link")).to_be_focused()
     visitor.page.keyboard.press("End")
     expect(rows.nth(91)).to_be_in_viewport()
     assert visitor.read_place(legend)[0] == 0
     covered = []
     for index in reversed(range(92)):
-        rows.nth(index).focus()
+        rows.nth(index).get_by_role("link").focus()
         top = max(visitor.read_place(legend)[1], visitor.read_place(heads)[1] if width == 1280 else 0)
         if visitor.read_place(focused)[0] < top - 0.5:
             covered.append(index)
