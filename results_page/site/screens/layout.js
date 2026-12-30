@@ -1,4 +1,4 @@
-/* What a screen with choices is made of: the column of the choices at the left, a sentence as long as the choice is not made,
+/* What Explore and Answers share: the column of the choices at the left, a sentence as long as the choice is not made,
  * then the result. On a phone, they follow in this order: the sentence, what must be chosen, the result.
  */
 

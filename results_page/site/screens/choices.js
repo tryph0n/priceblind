@@ -1,11 +1,14 @@
-/* The column: what a visitor must choose. Models to tick in Explore. */
+/* The column: what a visitor must choose. Models to tick in Explore, one model and one round in
+ * Answers.
+ */
 
-import { findFilter, MODEL, ROUND } from "../calc/view.js";
+import { findFilter, findLabel, MODEL, ROUND } from "../calc/view.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
 import { drawMark } from "../parts/marks.js";
 import { makeGroup, makeRow } from "../parts/options.js";
 import { say } from "../parts/words.js";
 import { listShown } from "../state/lines.js";
+import { makeStrip } from "./rounds.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../state/state.js").State} State */
@@ -62,6 +65,34 @@ export function buildTicks(data, { choose, announce }) {
     }
   };
   return { nodes: [list.node], update };
+}
+
+/**
+ * The model and the round of Answers. A round that did not ask the model is struck out.
+ * @param {Data} data
+ * @param {Column} column
+ * @returns {Part}
+ */
+export function buildReading(data, { choose }) {
+  const { words } = data;
+  const list = buildModels(data, "radio", say(words, "choices.model"), ({ key }) =>
+    choose({ model: key }, (next, before) => describeReading(data, next, before)),
+  );
+  const strip = makeStrip(data, "radio", "read-round");
+  for (const { key, input } of strip.cells) {
+    input.addEventListener("change", () => choose({ round: key }, (next) => describeReading(data, next, next)));
+  }
+  const rounds = makeGroup(el("h2", {}, say(words, "choices.round")), strip.node);
+  const update = (/** @type {State} */ { model, round }) => {
+    list.update(model === null ? [] : [model]);
+    const asked = model === null ? null : listAsked(data, model);
+    for (const { key, input, note } of strip.cells) {
+      input.checked = key === round;
+      input.disabled = asked !== null && !asked.includes(key);
+      note.textContent = input.disabled ? say(words, "choices.not_asked") : "";
+    }
+  };
+  return { nodes: [list.node, rounds.node], update };
 }
 
 /**
@@ -129,6 +160,21 @@ function describeTicked(data, state) {
   const models = number === 1 ? say(data.words, "frame.one_model") : say(data.words, "frame.models", { number });
   const rounds = countRounds(data, listShown(data, state, ROUND).length);
   return say(data.words, "choices.ticked", { models, rounds });
+}
+
+/**
+ * What Answers reads after a choice, or what it still asks for.
+ * @param {Data} data
+ * @param {State} next
+ * @param {State} before
+ */
+function describeReading(data, { model, round }, before) {
+  const { words } = data;
+  const name = (/** @type {string} */ key, /** @type {string} */ value) => findLabel(data, key, value);
+  if (model === null) return say(words, "choices.needs_model", { round: name(ROUND, String(round)) });
+  if (round !== null) return say(words, "choices.reading", { model: name(MODEL, model), round: name(ROUND, round) });
+  if (before.round === null) return say(words, "choices.needs_round", { model: name(MODEL, model) });
+  return say(words, "choices.lost_round", { model: name(MODEL, model), round: name(ROUND, before.round) });
 }
 
 /**

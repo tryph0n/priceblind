@@ -23,6 +23,7 @@ MANY = make_file(
     *(run for day in (1, 2) for run in ask(day, NAMES[4], second=final(2))),
 )
 ONE = make_file(*ask(0, "Model A"))
+ROUND_1, ROUND_2 = "Round 1, 5 Jan 2027", "Round 2, 6 Jan 2027"
 
 
 @pytest.fixture
@@ -57,6 +58,24 @@ def open_page(serve, visit):
                 "One round so far, 5 Jan 2027, and 1 model. A model shows one point. Its curve starts with round 2.",
             ],
             id="Explore, one round and one model",
+        ),
+        pytest.param(
+            MANY,
+            "Answers",
+            [
+                "Choose a model and a round to read the answers: the result first, then each question.",
+                "3 rounds so far, from 5 Jan 2027 to 7 Jan 2027, and 5 models.",
+            ],
+            id="Answers, many rounds",
+        ),
+        pytest.param(
+            ONE,
+            "Answers",
+            [
+                "Choose a model and a round to read the answers: the result first, then each question.",
+                "One round so far, 5 Jan 2027, and 1 model.",
+            ],
+            id="Answers, one round and one model",
         ),
     ],
 )
@@ -109,6 +128,28 @@ def test_a_fifth_model_cannot_be_ticked_until_another_is_unticked_and_says_why(o
     visitor.pick("Model B")
     visitor.pick("Model E")
     visitor.expect_heard("Model E added. 4 models, 3 rounds.")
+
+
+def test_answers_offers_only_the_rounds_of_the_model_and_asks_again_when_the_new_one_has_not_the_round(open_page):
+    visitor = open_page("#answers")
+    page = visitor.page
+    visitor.pick(ROUND_1)
+    visitor.expect_heard("Round 1. Choose a model.")
+    visitor.pick("Model A")
+    visitor.expect_heard("Model A, round 1.")
+
+    visitor.find_option("Model A").focus()
+    page.keyboard.press("ArrowUp")  # from the first model to the last one
+
+    expect(visitor.find_option("Model E")).to_be_focused()
+    expect(visitor.find_option(ROUND_1)).not_to_be_checked()
+    expect(visitor.find_option(ROUND_1)).to_be_disabled()
+    expect(visitor.find_option(ROUND_1)).to_have_accessible_name(f"{ROUND_1} not asked")
+    visitor.expect_heard("Model E was not asked in round 1. Choose a round.")
+    expect(page.get_by_text("Choose a round to read the answers of Model E")).to_be_visible()
+    visitor.go_back()
+    expect(visitor.find_option(ROUND_1)).to_be_checked()
+    expect(visitor.find_option("Model A")).to_be_checked()
 
 
 @pytest.mark.webkit

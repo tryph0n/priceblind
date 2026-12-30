@@ -1,4 +1,4 @@
-/* A screen with choices: at the left, what to choose on the ground of the page, and the result beside it. */
+/* Explore and Answers: at the left, what to choose on the ground of the page, and the result beside it. */
 
 .choosing {
   display: grid;
@@ -25,6 +25,8 @@
 
 .column {
   --end: 1.25rem;
+  --cell-width: 1.9rem;
+  --cell-height: 1.75rem;
   grid-area: column;
   display: flex;
   flex-direction: column;
@@ -67,6 +69,8 @@
   }
   .column {
     --end: var(--edge);
+    --cell-width: 2.5rem;
+    --cell-height: 2.5rem;
   }
   .must {
     --row: 0.5rem;

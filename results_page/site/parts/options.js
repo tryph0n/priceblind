@@ -1,10 +1,10 @@
-/* The lists of the column: rows to tick or to choose, made of the native controls of the browser. */
+/* The lists of the column: rows and cells to tick or to choose, made of the native controls of the browser. */
 
 import { el } from "./dom.js";
 
 /**
- * A row. `sign` holds the drawing before its name, and `note` the text at its end.
- * @typedef {{ node: HTMLElement, input: HTMLInputElement, sign: HTMLElement, note: HTMLElement }} Option
+ * A row or a cell. `note` holds the text at its end, and `sign` the drawing before the name of a row.
+ * @typedef {{ node: HTMLElement, input: HTMLInputElement, note: HTMLElement }} Option
  */
 /** @typedef {"checkbox" | "radio"} Type */
 
@@ -13,7 +13,7 @@ import { el } from "./dom.js";
  * @param {Type} type
  * @param {string} list the name of the list: one radio button at a time is on in it
  * @param {...(string | Node)} name
- * @returns {Option}
+ * @returns {Option & { sign: HTMLElement }}
  */
 export function makeRow(type, list, ...name) {
   const input = makeInput(type, list);
@@ -22,6 +22,25 @@ export function makeRow(type, list, ...name) {
     node: el("label", { class: "row" }, input, sign, el("span", { class: "name" }, ...name), note),
     input,
     sign,
+    note,
+  };
+}
+
+/**
+ * A cell of a strip of numbers. Only its number is seen, and a screen reader gets the name in its place.
+ * @param {Type} type
+ * @param {string} list
+ * @param {string} number
+ * @param {string} name
+ * @returns {Option}
+ */
+export function makeCell(type, list, number, name) {
+  const input = makeInput(type, list);
+  const note = el("span", { class: "unseen" });
+  const seen = el("span", { "aria-hidden": "true" }, number);
+  return {
+    node: el("label", { class: "cell" }, input, el("span", { class: "unseen" }, name), " ", note, seen),
+    input,
     note,
   };
 }

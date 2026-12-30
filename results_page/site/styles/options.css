@@ -1,4 +1,4 @@
-/* The lists of the column: their titles and their rows. The yellow is what the reader chose,
+/* The lists of the column: their titles, their rows, and the strip of the rounds. The yellow is what the reader chose,
  * on the whole width of its row, as on the shelf label of the header.
  */
 
@@ -35,6 +35,52 @@
   font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.35;
+}
+
+/* The numbers of the rounds, on as many lines as they need. */
+.strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--cell-width), 1fr));
+  gap: 1px;
+  margin: 1px calc(var(--end) + 1px) 1px calc(var(--edge) + 1px);
+}
+.cell {
+  position: relative;
+  display: grid;
+  place-content: center;
+  min-height: var(--cell-height);
+  background: var(--page);
+  outline: 1px solid var(--quiet);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.cell input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.cell:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.cell:has(:disabled) {
+  color: var(--quiet);
+  background: var(--column);
+  text-decoration: line-through;
+  cursor: auto;
+}
+.cell:has(:checked) {
+  color: var(--on-chosen);
+  background: var(--chosen);
+  font-weight: 600;
+}
+.cell:has(:focus-visible) {
+  z-index: 1;
+  outline: 3px solid var(--text);
 }
 
 .row {
@@ -131,5 +177,8 @@
   }
   .row input::before {
     display: none;
+  }
+  .cell:has(:checked) {
+    outline: 3px solid Highlight;
   }
 }
