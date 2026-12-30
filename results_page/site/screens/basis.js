@@ -126,8 +126,9 @@ function findReason({ hasCountable }, isList, isAll) {
  */
 function findKind(lines, isAll, isSame) {
   const [{ round }] = lines;
+  // The other set has more questions when a model has no line here: its rounds share none.
   if (lines.every((line) => line.round === undefined))
-    return lines.some(({ total, asked }) => total < asked) ? "some" : "all";
+    return (!isAll && !isSame) || lines.some(({ total, asked }) => total < asked) ? "some" : "all";
   if (lines.every((line) => line.isAlone && line.round === round)) return "one_round";
   const hasAlone = lines.some((line) => line.isAlone !== false);
   if (isSame) return hasAlone ? "each_round" : "compared";

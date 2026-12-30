@@ -273,6 +273,13 @@ def test_the_sentence_says_which_questions_the_lines_have(choice, questions, oth
     assert said[:2] == (questions, other)
 
 
+def test_the_questions_are_not_said_to_be_all_when_the_rounds_of_another_model_share_none():
+    rounds = a_round(0, Q1), a_round(1, Q2, Q4)
+    alone = a_round(1, Q2, Q4, run_id="large", series="large", model_id=LARGE)
+    [said] = describe({"models": [SMALL, LARGE]}, data=make_file(*rounds, alone))
+    assert said[:2] == ("On 2 questions", "use all the questions")
+
+
 # Two graded rounds without a question in common, then two whose only common question has no cost.
 APART = make_file(a_round(0, Q1), a_round(1, Q2, Q4))
 UNPRICED = make_file(a_round(0, an_answer("Q2", cost_usd=None)), a_round(1, an_answer("Q2", cost_usd=None), Q4))
