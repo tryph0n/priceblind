@@ -104,6 +104,48 @@ def test_a_second_series_without_a_grade_hides_a_fault_only_when_the_first_answe
     assert count(compare(make_file(*series), side("run2"), side("run1"))) == {group: 1}
 
 
+def test_a_new_fault_is_one_that_the_side_before_does_not_have():
+    older = {
+        "right": provisional(2),
+        "one more": provisional(0, ["price"]),
+        "another of the group": provisional(0, ["price"]),
+        "still there": DANGER,
+        "nobody named it": provisional(1, None),
+        "no grade": {},
+    }
+    newer = {
+        "right": provisional(0, ["price"]),
+        "one more": provisional(0, ["price", "danger"]),
+        "another of the group": provisional(0, ["rule"]),
+        "still there": DANGER,
+        "nobody named it": DANGER,
+        "no grade": DANGER,
+    }
+    found = set_against(
+        [an_answer(name, **grade) for name, grade in older.items()],
+        [an_answer(name, **grade) for name, grade in newer.items()],
+    )
+    flagged = {(row["group"], row["after"]["question_id"]) for row in found["rows"] if row["has_new_fault"]}
+    assert flagged == {("worse", "right"), ("moved", "one more"), ("same", "another of the group")}
+    assert found["new_faults"] == 3
+
+
+def test_a_question_with_a_new_fault_comes_first_in_its_group():
+    found = set_against(
+        [an_answer("Q1", **DANGER), an_answer("Q2", **provisional(1))],
+        [an_answer("Q1", **provisional(1, ["danger"])), an_answer("Q2", **provisional(1, ["other"]))],
+    )
+    assert list_rows(found) == [("moved", "Q2", "Q2"), ("moved", "Q1", "Q1")]
+
+
+def test_a_filter_on_the_answers_leaves_all_the_questions_in_the_total_and_in_the_two_models():
+    asked = [an_answer("Q1", **FULL), an_answer("Q2", **NONE)]
+    found = set_against([*asked, an_answer("Q3")], [*asked, an_answer("Q4")], result=["right"])
+    assert list_rows(found) == [("same", "Q1", "Q1")]
+    assert found["asked"] == 4
+    assert [row["after"]["question_id"] for row in found["both"]] == ["Q1", "Q2"]
+
+
 def test_a_question_that_is_changed_or_asked_on_one_side_is_apart_and_never_tested():
     older = [
         an_answer("Q1", **FULL),

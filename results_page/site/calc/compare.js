@@ -2,10 +2,10 @@
  * that moved say something, and the exact test of McNemar counts them.
  */
 
-import { pickLines } from "./lines.js";
+import { listHarms, pickLines } from "./lines.js";
 import { sortWorstFirst } from "./list.js";
 import { pairQuestions } from "./pairs.js";
-import { findDifference, listShops, readSides } from "./sides.js";
+import { findDifference, listShops, orderSides, readSides } from "./sides.js";
 import { checkFilters, findChosenSource, listChosen, MODEL, ROUND } from "./view.js";
 
 /** @typedef {import("../data/opened.js").Opened} Opened */
@@ -42,8 +42,10 @@ import { checkFilters, findChosenSource, listChosen, MODEL, ROUND } from "./view
  */
 
 /**
- * One question. `has_fault_in_another_try`: a side is right, and another of its tries has a fault.
- * @typedef {{ group: Group, before: QuestionLine | null, after: QuestionLine | null, has_fault_in_another_try: boolean }} Row
+ * One question. `has_fault_in_another_try`: a side is right, and another of its tries has a fault. `has_new_fault`: the
+ * side `after` has an exact fault that the side `before` does not have. It is false when nobody named the faults of the
+ * side `before`, or when the question is not compared.
+ * @typedef {{ group: Group, before: QuestionLine | null, after: QuestionLine | null, has_fault_in_another_try: boolean, has_new_fault: boolean }} Row
  */
 
 /**
@@ -62,8 +64,12 @@ import { checkFilters, findChosenSource, listChosen, MODEL, ROUND } from "./view
  * @property {number | null} series how many series of each cell count for the faults, on both sides
  * @property {NotCounted | null} not_counted null: the questions are counted and tested
  * @property {Record<Group, number> | null} counts
+ * @property {number | null} new_faults how many questions have a new fault, in all the groups
  * @property {SignTest | null} sign_test
- * @property {Row[]} rows by group in the order of `GROUPS`, the worst of the side `after` first
+ * @property {number} asked how many questions there are, before any filter on the answers
+ * @property {Row[]} both the questions that both sides were asked in the same words, before any filter on the answers
+ * @property {Row[]} rows those that the filters keep, by group in the order of `GROUPS`. In a group, those with a new
+ *   fault come first, then the worst of the side `after`
  */
 
 export const GROUPS = /** @type {const} */ ([
@@ -76,6 +82,8 @@ export const GROUPS = /** @type {const} */ ([
   "only_after",
   "only_before",
 ]);
+/** The groups of the questions that one side alone was asked in these words. @type {Group[]} */
+const ALONE = ["changed", "only_after", "only_before"];
 
 /**
  * Compares two sides, or says why it cannot.
@@ -101,9 +109,7 @@ export function compare(opened, { first, against, filters }) {
   const shops = listShops(opened, sides.first, filters);
   if (shops.length === 0) return { problem: "not_asked", side: "first" };
 
-  const lastRound = opened.data.rounds.findLast(({ key }) => rounds.includes(key));
-  const isFirstAfter = lastRound?.key === sides.first.round;
-  const order = isFirstAfter ? [sides.against, sides.first] : [sides.first, sides.against];
+  const { order, isFirstAfter } = orderSides(opened, sides.first, sides.against);
   /** @type {[Place, Place]} */
   const [place, otherPlace] = isFirstAfter ? ["after", "before"] : ["before", "after"];
   const { sources, series, lines } = readSides(opened, order, shops, filters);
@@ -112,7 +118,7 @@ export function compare(opened, { first, against, filters }) {
   if (!pairs.some((pair) => pair[otherPlace])) return { problem: "not_asked", side: "against" };
 
   const notCounted = findDifference(opened, sources, findChosenSource(filters));
-  const rows = pairs.map((pair) => makeRow(pair, notCounted === null));
+  const rows = pairs.map((pair) => makeRow(opened, pair, sources, notCounted === null));
   const counts = countGroups(rows);
   return {
     problem: null,
@@ -123,7 +129,10 @@ export function compare(opened, { first, against, filters }) {
     series,
     not_counted: notCounted,
     counts: notCounted === null ? counts : null,
+    new_faults: notCounted === null ? rows.filter((row) => row.has_new_fault).length : null,
     sign_test: notCounted === null ? weigh(counts.better, counts.worse, opened.data.limits.luck) : null,
+    asked: rows.length,
+    both: rows.filter(({ group }) => !ALONE.includes(group)),
     rows: sortRows(opened, pickRows(opened, rows, place, filters)),
   };
 }
@@ -177,18 +186,41 @@ function sortRows({ data }, rows) {
   const ranks = new Map(sortWorstFirst(data, rows.map(read)).map((line, rank) => [line, rank]));
   const rankOf = (/** @type {Row} */ row) => ranks.get(read(row)) ?? 0;
   return [...rows].sort(
-    (one, other) => GROUPS.indexOf(one.group) - GROUPS.indexOf(other.group) || rankOf(one) - rankOf(other),
+    (one, other) =>
+      GROUPS.indexOf(one.group) - GROUPS.indexOf(other.group) ||
+      Number(other.has_new_fault) - Number(one.has_new_fault) ||
+      rankOf(one) - rankOf(other),
   );
 }
 
 /**
+ * @param {Opened} opened
  * @param {Pair} pair
+ * @param {(string | null)[]} sources that of each side
  * @param {boolean} isCounted
  * @returns {Row}
  */
-function makeRow({ before, after }, isCounted) {
+function makeRow(opened, { before, after }, sources, isCounted) {
+  const group = findGroup(before, after, isCounted);
   const has_fault_in_another_try = [before, after].some((line) => line?.result === "right" && line.with_fault > 0);
-  return { group: findGroup(before, after, isCounted), before, after, has_fault_in_another_try };
+  const has_new_fault = isCompared(group) && hasNewFault(opened, { before, after }, sources);
+  return { group, before, after, has_fault_in_another_try, has_new_fault };
+}
+
+/** @param {Group} group */
+function isCompared(group) {
+  return group !== "not_compared" && !ALONE.includes(group);
+}
+
+/**
+ * @param {Opened} opened
+ * @param {Pair} pair
+ * @param {(string | null)[]} sources
+ */
+function hasNewFault(opened, { before, after }, [ofBefore, ofAfter]) {
+  if (before === null || after === null || before.fault_group === null) return false;
+  const known = listHarms(opened, before, ofBefore);
+  return listHarms(opened, after, ofAfter).some((harm) => !known.includes(harm));
 }
 
 /**

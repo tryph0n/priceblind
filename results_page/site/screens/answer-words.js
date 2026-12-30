@@ -1,7 +1,7 @@
 /* What the list of Answers says, in plain values: its result, the languages of its questions, and each of its rows. */
 
 import { measureLines, writeFigure } from "../calc/figure.js";
-import { findGrade, readGrade } from "../calc/lines.js";
+import { findGrade, listHarms, readGrade } from "../calc/lines.js";
 import { findLabel, findMeasure, SHOP } from "../calc/view.js";
 import { joinWords, say } from "../parts/words.js";
 
@@ -165,7 +165,6 @@ export function describeRow({ data, answers }, line, source) {
   const { words } = data;
   const first = answers[line.index];
   const named = nameResult(line, first, source);
-  const counted = line.answers.slice(0, line.counted).map((index) => answers[index]);
   const { question, language } = data.questions[line.question_index];
   const [message, ...others] = listMessages(question, first.screen);
   const more = others.length === 1 ? "one_more_message" : "more_messages";
@@ -175,7 +174,7 @@ export function describeRow({ data, answers }, line, source) {
   return {
     result: line.result,
     words: say(words, `answers.${named}`),
-    faults: nameFaults(words, counted, source),
+    faults: nameFaults(words, listHarms({ answers }, line, source)),
     tries: hasTries ? say(words, "answers.tries", { number: line.with_fault, total: line.counted }) : null,
     note: isUnchecked ? say(words, line.counted > 1 ? "answers.tries_not_checked" : "answers.not_checked") : null,
     question: message,
@@ -201,20 +200,18 @@ export function describeTry(words, answer, source) {
   return {
     result,
     words: say(words, `answers.${nameResult({ result }, answer, source)}`),
-    faults: nameFaults(words, [answer], source),
+    faults: nameFaults(words, findGrade(answer, source)?.harm ?? []),
     tries: null,
     note: isUnchecked ? say(words, "answers.not_checked") : null,
   };
 }
 
 /**
- * The faults that these answers have together, the worst first.
+ * The words of these faults, each once, the worst first.
  * @param {Data["words"]} words
- * @param {Answer[]} answers
- * @param {string | null} source
+ * @param {string[]} harms
  */
-function nameFaults(words, answers, source) {
-  const harms = answers.flatMap((answer) => findGrade(answer, source)?.harm ?? []);
+function nameFaults(words, harms) {
   return FAULTS.filter((fault) => harms.includes(fault)).map((fault) => say(words, `answers.fault_${fault}`));
 }
 

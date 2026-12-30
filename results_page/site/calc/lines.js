@@ -154,6 +154,16 @@ export function findGrade({ grades }, source) {
 }
 
 /**
+ * The exact faults of a question for this source, in the tries that count.
+ * @param {Pick<Opened, "answers">} opened
+ * @param {QuestionLine} line
+ * @param {string | null} source
+ */
+export function listHarms({ answers }, line, source) {
+  return line.answers.slice(0, line.counted).flatMap((index) => findGrade(answers[index], source)?.harm ?? []);
+}
+
+/**
  * The result and the faults of an answer for this source. One that never came needs no grade: it is not right, and has
  * no fault. Without a source, nobody can say anything.
  * @param {Answer} answer
