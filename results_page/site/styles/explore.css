@@ -1,0 +1,54 @@
+/* Explore: the title with its list, and the chart. */
+
+.result h1 {
+  text-wrap: pretty;
+}
+
+/* A list that shows the name chosen in it: the list itself is over the name, and cannot be seen. */
+.pick {
+  position: relative;
+  display: inline-block;
+  min-width: 0;
+  max-width: 100%;
+  padding-right: 1.6rem;
+  overflow-wrap: anywhere;
+}
+h1 .pick {
+  border-bottom: 4px solid;
+}
+.pick::after {
+  content: "";
+  position: absolute;
+  right: 0.35rem;
+  bottom: 0.7rem;
+  border: 0.4rem solid transparent;
+  border-top: 0.5rem solid currentcolor;
+  border-bottom: 0;
+}
+.pick select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  font: 400 1rem / 1.5 var(--body);
+  cursor: pointer;
+}
+.pick:focus-within {
+  outline: 3px solid currentcolor;
+  outline-offset: 2px;
+}
+
+/* Until the chart is there, its place is as high as a small one, so that the box under it does not jump far. */
+.lines {
+  max-width: 68rem;
+  margin: 1.25rem 0 0.75rem;
+}
+.lines:has(> .loading) {
+  min-height: 20rem;
+}
+.aside {
+  max-width: 80ch;
+  margin: 0 0 0.4rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
