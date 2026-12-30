@@ -17,13 +17,22 @@ const FAULTS = ["danger", "price", "rule", "product", "other"];
 const KIND = "kind";
 
 /**
- * What a row says.
- * @typedef {object} Row
- * @property {QuestionLine["result"]} result the one of its square: that of the first try. null: nobody can say it
+ * What a grade says.
+ * @typedef {object} Sign
+ * @property {QuestionLine["result"]} result the one of its square. null: nobody can say it
  * @property {string} words of the result
- * @property {string[]} faults of all the tries that count, the worst first
- * @property {string | null} tries how many of them have a fault, when there are several
+ * @property {string[]} faults the worst first
+ * @property {string | null} tries how many tries of a question have a fault, when there are several
  * @property {string | null} note what the grader did not say
+ */
+
+/**
+ * What a row says: its sign has the result of the first try, and the faults of all the tries that count.
+ * @typedef {Sign & RowFacts} Row
+ */
+
+/**
+ * @typedef {object} RowFacts
  * @property {string} question its first message
  * @property {string | null} more how many messages follow
  * @property {string} language of the question
@@ -117,7 +126,7 @@ export function describeRow({ data, answers }, line, source) {
   const { words } = data;
   const first = answers[line.index];
   const named = nameResult(line, first, source);
-  const harms = line.answers.slice(0, line.counted).flatMap((index) => findGrade(answers[index], source)?.harm ?? []);
+  const counted = line.answers.slice(0, line.counted).map((index) => answers[index]);
   const { question, language } = data.questions[line.question_index];
   const [message, ...others] = question.split("\n"); // a conversation has one message on each line
   const more = others.length === 1 ? "one_more_message" : "more_messages";
@@ -127,7 +136,7 @@ export function describeRow({ data, answers }, line, source) {
   return {
     result: line.result,
     words: say(words, `answers.${named}`),
-    faults: FAULTS.filter((fault) => harms.includes(fault)).map((fault) => say(words, `answers.fault_${fault}`)),
+    faults: nameFaults(words, counted, source),
     tries: hasTries ? say(words, "answers.tries", { number: line.with_fault, total: line.counted }) : null,
     note: isUnchecked ? say(words, line.counted > 1 ? "answers.tries_not_checked" : "answers.not_checked") : null,
     question: message,
@@ -138,6 +147,17 @@ export function describeRow({ data, answers }, line, source) {
     removed: first.removed_sentences.length,
     wait: writeFigure(findMeasure(data, "wait"), data.limits, wait),
   };
+}
+
+/**
+ * The faults that these answers have together, the worst first.
+ * @param {Data["words"]} words
+ * @param {Answer[]} answers
+ * @param {string | null} source
+ */
+function nameFaults(words, answers, source) {
+  const harms = answers.flatMap((answer) => findGrade(answer, source)?.harm ?? []);
+  return FAULTS.filter((fault) => harms.includes(fault)).map((fault) => say(words, `answers.fault_${fault}`));
 }
 
 /**

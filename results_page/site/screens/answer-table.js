@@ -4,7 +4,8 @@
 
 import { el } from "../parts/dom.js";
 import { drawSquare } from "../parts/marks.js";
-import { joinWords, say } from "../parts/words.js";
+import { say } from "../parts/words.js";
+import { drawSign } from "./answer-sign.js";
 import { describeRow } from "./answer-words.js";
 
 /** @typedef {import("../calc/lines.js").QuestionLine} QuestionLine */
@@ -93,7 +94,7 @@ function drawHeads(words) {
 function drawRow(row, id) {
   /** @type {Record<string, (string | Node)[]>} */
   const cells = {
-    result: [drawResult(row)],
+    result: [drawSign(row)],
     question: [
       el("span", { lang: row.language }, row.question),
       ...(row.more === null ? [] : [" ", el("span", { class: "quiet" }, row.more)]),
@@ -105,19 +106,6 @@ function drawRow(row, id) {
   };
   const drawn = COLUMNS.map((name) => el("td", { role: "cell", class: `of-${name}` }, ...cells[name]));
   return el("tr", { role: "row", id, tabindex: "-1" }, ...drawn);
-}
-
-/**
- * The square, then in words what it says and the exact faults.
- * @param {Row} row
- */
-function drawResult({ result, words, faults, tries, note }) {
-  const hasFault = faults.length > 0;
-  const fault = [...(hasFault ? [joinWords(faults)] : []), ...(tries === null ? [] : [tries])].join(" ");
-  const said = el("span", {}, words);
-  if (hasFault) said.append(", ", el("strong", {}, fault));
-  if (note !== null) said.append(", ", el("span", { class: "quiet" }, note));
-  return el("div", { class: "sign" }, drawSquare(result, hasFault), said);
 }
 
 /**

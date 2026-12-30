@@ -46,7 +46,7 @@ section#answer-list:focus {
   align-items: baseline;
   gap: 0.5rem;
 }
-.answer-list .square {
+:is(.legend, .sign) .square {
   flex: none;
   position: relative;
   top: 0.15em;
@@ -92,7 +92,7 @@ section#answer-list:focus {
 .answer-list tr:focus-visible {
   outline-offset: -3px;
 }
-.answer-list strong {
+.sign strong {
   color: var(--fault);
   font-weight: 600;
 }
