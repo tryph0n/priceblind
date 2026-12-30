@@ -48,6 +48,8 @@ export function readTurns(messages, screen) {
 }
 
 /**
+ * This format cannot tell a line of the program from a text of the AI that begins like one ("  [card] ..."): such a
+ * text shows as a product. The full record has the reply of the AI alone.
  * @param {string} written the text of the answer, then a line for each thing that the program adds: "  [card] ..."
  * @returns {Screen}
  */
