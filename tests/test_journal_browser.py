@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from journal_story import FLOWERS, LARGE, MEDIUM, SMALL, TOOLS, tell_story
 
-from journal import figures
+from journal import compare, figures
 from journal.data import make_data, write_json
 
 NODE = shutil.which("node")
@@ -46,8 +46,8 @@ def data():
 
 
 def run_page(data, **asked):
-    """What the code of the page answers to {charts, lists}."""
-    asked = {"data": data, "charts": [], "lists": []} | asked
+    """What the code of the page answers to {charts, lists, comparisons}."""
+    asked = {"data": data, "charts": [], "lists": [], "comparisons": []} | asked
     command = [NODE or "node", str(Path(__file__).with_name("journal_browser.mjs"))]
     done = subprocess.run(command, input=json.dumps(asked), capture_output=True, text=True, encoding="utf-8")
     assert done.returncode == 0, done.stderr
@@ -81,6 +81,8 @@ def test_the_invented_rounds_hold_each_case(data):
     book = figures.open_data(data)
     results = {figures.read_result(answer, grade["source"]) for answer in book["answers"] for grade in answer["grades"]}
     assert results | {"failed"} == set(figures.RESULTS)
+    compared = [compare.compare(book, {"filters": FILTERS[1]}, *pair) for pair in ((3, 5), (5, 8), (8, 9))]
+    assert {row["kind"] for one in compared for row in one["rows"]} == set(compare.KINDS)
 
 
 def test_the_invented_rounds_say_that_they_are_invented(data):
@@ -110,3 +112,15 @@ def test_the_page_gives_the_figures_for_each_source_of_grades_and_each_outcome(d
     page = run_page(data, charts=[[view] for view in views], lists=[[view] for view in views])
     assert_same([figures.make_chart(book, view) for view in views], page["charts"], views)
     assert_same([figures.list_answers(book, view) for view in views], page["lists"], views)
+
+
+def test_the_page_compares_each_pair_of_rounds_as_the_reference_does(data):
+    places = range(len(data["rounds"]))
+    asked = [
+        [{"filters": filters, "outcome": outcome, "source": source}, before, after]
+        for filters, outcome, source, before, after in product(FILTERS, OUTCOMES, (None, 3), places, places)
+        if before < after
+    ]
+    book = figures.open_data(data)
+    page = run_page(data, comparisons=asked)["comparisons"]
+    assert_same([compare.compare(book, *one) for one in asked], page, asked)
