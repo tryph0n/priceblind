@@ -19,7 +19,9 @@ WORDS = {
     "no_line": "{name}: no point",
     "shown": "Shown: {name}, {place}",
     # By kind of question.
-    "along": "Over the rounds, or by kind of question",
+    "along": "Over the rounds, by kind of question or by shop",
+    "split_by": "One line for each model, shop or kind of question",
+    "taken": "already in the title",
     "kinds_round": "Round {round}.",
     "squares": "One square for each question.",
     "squares_of_result": "One square for each question: it shows the result of the answer, not this measure.",

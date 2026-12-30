@@ -2,6 +2,7 @@
 
 import pytest
 from playwright.sync_api import expect
+from visitor import Visitor
 
 from results_page.invented.rows import a_round, an_answer, final, make_file
 
@@ -9,6 +10,9 @@ SMALL, LARGE = "INVENTED/small", "INVENTED/large"
 KINDS = ["price", "need", "budget", "safety", "comparison"]
 QUESTIONS = {"tool": 24, "flower": 20, "book": 19, "toy": 5}
 SMALL_TICKED = "#explore?models=INVENTED%2Fsmall"
+SPLIT = "One line for each model, shop or kind of question"
+TOOLS, FLOWERS = "INVENTED tool shop", "INVENTED flower shop"
+READ_MARK = "sign => sign.innerHTML"
 TICKED = f"{SMALL_TICKED}&models=INVENTED%2Flarge"
 
 
@@ -44,6 +48,10 @@ def open_page(serve, visit):
     return open_at
 
 
+def find_box(page):
+    return page.get_by_role("region", name="The point in words")
+
+
 @pytest.mark.webkit
 @pytest.mark.parametrize("width", [1280, 375])
 def test_too_many_lines_lead_to_their_filter_and_four_of_them_give_the_chart(open_page, width):
@@ -72,3 +80,48 @@ def test_two_models_split_by_shop_ask_for_one_and_the_chart_comes_with_it(open_p
         visitor.page.get_by_role("img", name="Right answers over the rounds, one line for each shop")
     ).to_be_visible()
     expect(said).to_have_count(0)
+
+
+def test_each_shop_has_a_line_and_its_mark_beside_its_name_also_in_a_new_browser(open_page, browser):
+    visitor = open_page(SMALL_TICKED)
+    page = visitor.page
+    split = page.get_by_role("combobox", name=SPLIT)
+    split.select_option("shop")
+    visitor.pick(TOOLS)
+    visitor.pick(FLOWERS)
+    chart = page.get_by_role("img", name="Right answers over the rounds, one line for each shop. ")
+    said = f"{FLOWERS}: 65% in round 2; {TOOLS}: 67% in round 2. Shown: {TOOLS}, round 2."
+    expect(chart.and_(page.get_by_role("img", name=said))).to_be_visible()
+    signs = [visitor.find_row(name).locator(".sign") for name in (SMALL, FLOWERS, TOOLS)]
+    marks = [sign.evaluate(READ_MARK) for sign in signs]
+    assert (marks[0], len(set(marks))) == ("", 3)
+    assert find_box(page).locator(".line svg").evaluate("mark => mark.outerHTML") == marks[2]
+
+    with browser.new_context() as context:
+        other = Visitor(context.new_page(), visitor.base)
+        other.open(visitor.read_address())
+        expect(other.page.get_by_role("img", name=said)).to_be_visible()
+        signs = [other.find_row(name).locator(".sign") for name in (SMALL, FLOWERS, TOOLS)]
+        assert [sign.evaluate(READ_MARK) for sign in signs] == marks
+
+
+def test_the_point_of_a_shop_opens_its_questions_and_back_gives_the_whole_view_again(open_page):
+    visitor = open_page(f"{SMALL_TICKED}&split_by=shop")
+    page = visitor.page
+    box = find_box(page)
+    box.get_by_role("combobox", name="Line").select_option(FLOWERS)
+    box.get_by_role("button", name="Before round 2").click()
+    expect(box).to_contain_text("10 right of 20.")
+    page.evaluate("document.activeElement.blur()")
+    chart = visitor.read_view()
+
+    box.get_by_role("link", name="See these 20 answers").click()
+
+    expect(visitor.find_answers()).to_have_count(20)
+    visitor.expect_total("20 questions")
+    expect(visitor.find_option(FLOWERS)).to_be_checked()
+    expect(visitor.find_option(TOOLS)).not_to_be_checked()
+    visitor.go_back()
+    expect(box).to_contain_text("10 right of 20.")
+    visitor.expect_total("68 questions")
+    assert visitor.read_view() == chart

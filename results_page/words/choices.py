@@ -23,8 +23,10 @@ WORDS = {
     "usual_source": "As in the last graded round shown",
     "more": "More filters",
     "show": "Show {questions}",
-    "each": "one line for each {split}",
-    "each_column": "one column for each {split}",
+    # The end of the title of a chart, before "model", "shop" or "kind of question": see SPLIT_BY of measures.py.
+    "each_round": "one line for each",
+    "each_kind": "one column for each",
+    "each_shop": "one point for each",
     "all_questions": "all questions",
     "added": "{name} added. {left}.",
     "removed": "{name} removed. {left}.",

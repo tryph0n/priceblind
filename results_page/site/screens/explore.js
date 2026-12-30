@@ -18,6 +18,7 @@ import { drawPoint } from "./chosen-point.js";
 import { drawKinds } from "./kinds.js";
 import { drawMeasureTable } from "./measure-table.js";
 import { drawNumbers } from "./numbers.js";
+import { nameEach } from "./view-name.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
@@ -46,10 +47,9 @@ export function draw(opened, state, show) {
   const { words } = data;
   const measure = findMeasure(data, state.measure);
   const chartView = openChart(opened, state);
-  const { each, title } = nameChart(data, state);
+  const title = `${measure.label} ${findWay(data.along, state.along)}, ${nameEach(data, state)}`;
   const unit = say(words, `explore.${measure.better}`, { unit: measure.unit });
-  const way = el("span", { class: "is-whole" }, drawWays(data, state, show), ",");
-  const heading = el("h1", {}, drawMeasures(data, state, show), " ", way, ` ${each}`);
+  const heading = drawTitle(data, state, show);
   const { reason } = chartView.chart;
   const why = reason && el("p", { class: "aside" }, ...explainNoChart(data, state, chartView));
   if (why && reason !== "no question") return [heading, el("p", { class: "basis" }, unit), why];
@@ -112,14 +112,17 @@ function drawSwitch(data, state) {
 }
 
 /**
- * The title of the chart, and how it ends: "one line for each model".
+ * The title: a sentence with three lists, the measure, what the chart goes along and what each line is.
  * @param {Data} data
  * @param {State} state
+ * @param {Show} show
  */
-function nameChart(data, { measure, along, split_by }) {
-  const split = findWay(data.split_by, split_by);
-  const each = say(data.words, along === KIND ? "choices.each_column" : "choices.each", { split });
-  return { each, title: `${findMeasure(data, measure).label} ${findWay(data.along, along)}, ${each}` };
+function drawTitle(data, state, show) {
+  const ways = data.along.filter(({ filter }) => [ROUND, KIND, state.along].includes(filter));
+  const along = el("span", { class: "is-whole" }, drawWays(data, state, show, "along", ways), ",");
+  const each = say(data.words, `choices.each_${state.along}`);
+  const split = drawWays(data, state, show, "split_by", data.split_by);
+  return el("h1", {}, drawMeasures(data, state, show), " ", along, ` ${each} `, split);
 }
 
 /**
@@ -135,16 +138,21 @@ function drawMeasures(data, state, show) {
 }
 
 /**
- * What the chart goes along: the rounds or the kinds, or another way that the address already has.
+ * One of the two last lists of the title. The shops along the bottom, with one line for each shop, say nothing: what one
+ * list has cannot be chosen in the other.
  * @param {Data} data
  * @param {State} state
  * @param {Show} show
+ * @param {"along" | "split_by"} key
+ * @param {{ filter: string, label: string }[]} ways the values of the list
  */
-function drawWays(data, state, show) {
-  const ways = data.along.filter(({ filter }) => [ROUND, KIND, state.along].includes(filter));
-  const options = ways.map(({ filter, label }) => ({ value: filter, name: label }));
-  const choose = (/** @type {string} */ along) => show(change(data, state, { along }));
-  const { node } = drawPickList("along", say(data.words, "explore.along"), options, state.along, choose);
-  node.classList.toggle("is-chosen", state.along !== ROUND);
+function drawWays(data, state, show, key, ways) {
+  const { words } = data;
+  const taken = state[key === "along" ? "split_by" : "along"];
+  const why = (/** @type {string} */ filter) => (filter === taken ? say(words, "explore.taken") : null);
+  const options = ways.map(({ filter, label }) => ({ value: filter, name: label, why: why(filter) }));
+  const choose = (/** @type {string} */ filter) => show(change(data, state, { [key]: filter }));
+  const { node } = drawPickList(key, say(words, `explore.${key}`), options, state[key], choose);
+  node.classList.toggle("is-chosen", state[key] !== ways[0].filter);
   return node;
 }

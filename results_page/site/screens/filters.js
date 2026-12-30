@@ -42,6 +42,7 @@ export function buildFilters(opened, tab, { choose, announce }) {
     nodes.title.focus(); // the button is gone
   });
 
+  const ofLines = tab === "explore" ? groups.filter(({ key }) => data.split_by.some((way) => way.filter === key)) : [];
   const countGroups = countInTurn(opened, groups);
   // The numbers of a list are counted only when it is seen, and it is seen when a part opens or the window grows.
   new ResizeObserver(() => countGroups(present)).observe(nodes.panel);
@@ -50,6 +51,7 @@ export function buildFilters(opened, tab, { choose, announce }) {
     news = "";
     showChosen(state);
     clear.hidden = write(data, state) === write(data, opening);
+    for (const group of ofLines) group.showMarks(state.split_by === group.key ? state.marks : {});
     for (const group of groups) {
       group.node.hidden = group.picksAnswers && !isChosen(state);
       group.update(state.filters[group.key] ?? []);

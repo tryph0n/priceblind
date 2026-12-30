@@ -303,7 +303,7 @@ def test_by_kind_the_weakest_comes_first_and_the_box_gives_each_kind_with_the_ke
     expect_chart(page, f"{SMALL}: 3 of 8 in round 1; {LARGE}: 5 of 8 in round 1. Shown: {LARGE}, round 1.")
     opening = visitor.read_view()
 
-    ways = page.get_by_role("combobox", name="Over the rounds, or by kind of question")
+    ways = page.get_by_role("combobox", name="Over the rounds, by kind of question or by shop")
     ways.focus()
     page.keyboard.press("ArrowDown")
     kinds = page.get_by_role("table", name=KINDS)

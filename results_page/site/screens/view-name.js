@@ -28,15 +28,23 @@ function nameChart(data, state) {
   const isUsual = measure === data.measures[0].key && along === data.along[0].filter;
   const names = models.map((model) => findLabel(data, MODEL, model));
   const way = findWay(data.along, along);
-  const split = findWay(data.split_by, split_by);
   const place = point ? namePlace(data, along, point.at) : "";
   return [
     ...names,
     ...(names.length > 0 || !isUsual ? [`${findMeasure(data, measure).label} ${way}`] : []),
     ...(point ? [say(data.words, "explore.shown", { name: findLabel(data, split_by, point.line), place })] : []),
-    ...(split_by === data.split_by[0].filter ? [] : [say(data.words, "choices.each", { split })]),
+    ...(split_by === data.split_by[0].filter ? [] : [nameEach(data, state)]),
     ...nameFilters(data, state),
   ];
+}
+
+/**
+ * How the title of a chart ends: "one line for each shop".
+ * @param {Data} data
+ * @param {Pick<State, "along" | "split_by">} state
+ */
+export function nameEach(data, { along, split_by }) {
+  return `${say(data.words, `choices.each_${along}`)} ${findWay(data.split_by, split_by)}`;
 }
 
 /**
