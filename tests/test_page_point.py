@@ -1,5 +1,6 @@
 """The shown point of the chart and what the page says of it: state/chart.js and the words of Explore, run in Node."""
 
+import pytest
 from page_bridge import call, run_page
 
 from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file, provisional
@@ -10,6 +11,10 @@ FULL, WRONG = final(2), final(0)
 
 def ask(numbers, **changes):
     return [an_answer(f"Q{number}", **changes) for number in numbers]
+
+
+def ask_need(count, **changes):
+    return [an_answer(f"N{number}", question_kind="need", **changes) for number in range(count)]
 
 
 def ask_large(day, numbers, **changes):
@@ -101,10 +106,22 @@ def test_a_figure_of_too_few_questions_says_so_and_a_missing_figure_says_why():
     assert none[3] == "See these 6 answers"
 
 
+@pytest.mark.parametrize(("measure", "weakest"), [("right", SMALL), ("cost", LARGE)])
+def test_along_the_kinds_the_box_opens_on_the_weakest_line_of_the_first_kind(measure, weakest):
+    last = "INVENTED/last"  # ticked last, and not asked in the round of the chart
+    data = make_file(
+        a_round(1, *ask(range(6), **FULL), run_id="last", model_id=last),
+        a_round(2, *ask(range(6), **FULL), *ask_need(2, **WRONG, cost_usd=0.001)),
+        a_round(2, *ask(range(6), **FULL), *ask_need(2, **FULL, cost_usd=0.003), run_id="large", model_id=LARGE),
+    )
+    _, chart = open_chart(data, models=[SMALL, LARGE, last], along="kind", measure=measure)
+    assert chart["shown"] == {"line": weakest, "at": "need"}
+
+
 def test_along_the_kinds_the_box_opens_on_the_weakest_one_and_says_when_its_questions_are_too_few():
     warning = "Too few questions to compare two models on this kind alone."
     price = ask(range(20), **FULL)
-    need = [an_answer(f"N{number}", question_kind="need", **WRONG) for number in range(19)]
+    need = ask_need(19, **WRONG)
     small = a_round(1, *price, *need[:5])
 
     few = describe(small, along="kind")

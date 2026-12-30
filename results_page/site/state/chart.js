@@ -3,7 +3,7 @@
 import { findSource } from "../calc/cells.js";
 import { listGaps } from "../calc/gaps.js";
 import { filterCounted } from "../calc/list.js";
-import { makeChart } from "../calc/points.js";
+import { findPoint, makeChart, weighPoint } from "../calc/points.js";
 import { findMeasure, KIND, ROUND, SOURCE } from "../calc/view.js";
 import { openAnswers } from "./change.js";
 import { listShown } from "./lines.js";
@@ -22,8 +22,8 @@ import { dropAnswerFilters, makeView } from "./view.js";
  * @property {string[]} lines
  * @property {string[]} places
  * @property {import("../calc/gaps.js").Gap[]} gaps
- * @property {Place} shown the point that the visitor chose, else the last round or the weakest kind of the last
- *   line
+ * @property {Place} shown the point that the visitor chose, else the last round of the last line, or the weakest line of
+ *   the first kind
  */
 
 /**
@@ -42,33 +42,31 @@ export function openChart(opened, state) {
   const others = asked.filter((at) => !chart.places.includes(at));
   const places = view.along === ROUND ? asked : [...chart.places, ...others];
   const gaps = chart.reason ? [] : listGaps(opened, view, chart, { lines, places });
-  return { view, chart, lines, places, gaps, shown: state.point ?? findUsual(view, chart, lines, places) };
+  return { view, chart, lines, places, gaps, shown: state.point ?? findUsual(data, view, chart, lines, places) };
 }
 
 /**
  * The last point drawn of the last line. Without one, the last place, where the page says why. Along the kinds, which
- * have no last one, it is the first kind of the table.
+ * have no last one, it is the weakest line of the first kind, and the last of equal ones.
+ * @param {import("../data/load.js").Data} data
  * @param {import("../calc/view.js").View} view
  * @param {import("../calc/points.js").Chart} chart
  * @param {string[]} lines
  * @param {string[]} places
  * @returns {Place}
  */
-function findUsual({ along }, { lines: drawn }, lines, places) {
+function findUsual(data, { along, measure: key }, chart, lines, places) {
   const line = lines[lines.length - 1];
-  if (along === KIND) return { line, at: places[0] };
-  const points = drawn.find(({ key }) => key === line)?.points ?? [];
+  if (along === KIND) {
+    const [at] = places;
+    const measure = findMeasure(data, key);
+    const weigh = (/** @type {string} */ one) =>
+      weighPoint(measure, findPoint(chart, { line: one, at }) ?? { value: null });
+    return { line: lines.reduce((one, other) => (weigh(other) <= weigh(one) ? other : one), line), at };
+  }
+  const points = chart.lines.find(({ key }) => key === line)?.points ?? [];
   const last = points.filter((point) => point.drawn).pop() ?? points[points.length - 1];
   return { line, at: last?.at ?? places[places.length - 1] };
-}
-
-/**
- * The figure at a place, or undefined.
- * @param {ChartView} chartView
- * @param {Place} place
- */
-export function findPoint({ chart }, { line, at }) {
-  return chart.lines.find(({ key }) => key === line)?.points.find((point) => point.at === at);
 }
 
 /**

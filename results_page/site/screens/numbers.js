@@ -1,10 +1,10 @@
 /* The view "Numbers": what the chart draws, as a table. It has each figure, and why a line has none somewhere. */
 
 import { writeFigure, writeRange } from "../calc/figure.js";
+import { findPoint } from "../calc/points.js";
 import { findFilter, findMeasure, KIND, MODEL, ROUND } from "../calc/view.js";
 import { el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
-import { findPoint } from "../state/chart.js";
 import { nameChanges } from "./chart-figures.js";
 import { nameReason } from "./chart-notes.js";
 import { drawLineName, markShown } from "./figure-table.js";
@@ -40,7 +40,7 @@ export function listNumbers(data, state, chartView, changes) {
   const { gaps, lines, places } = chartView;
   return places.flatMap((at) =>
     lines.map((line) => {
-      const point = findPoint(chartView, { line, at });
+      const point = findPoint(chartView.chart, { line, at });
       const gap = gaps.find((one) => one.line === line && one.at === at);
       const isFigure = point !== undefined && point.value !== null;
       const range = isFigure ? writeRange(measure, point) : null;

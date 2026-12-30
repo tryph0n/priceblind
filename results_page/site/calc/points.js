@@ -126,6 +126,16 @@ function areSame(one, other) {
 }
 
 /**
+ * How good a point is, to put points in order: the least is the weakest. One without a value goes last.
+ * @param {Measure} measure
+ * @param {Pick<Point, "value">} point
+ */
+export function weighPoint({ better }, { value }) {
+  if (value === null) return Number.MAX_VALUE;
+  return better === "higher" ? value : -value;
+}
+
+/**
  * The places that have a point, and the points in the same order: that of their filter. Along the kinds, a share has
  * the weakest first: the least good value among the lines.
  * @param {Data} data
@@ -138,11 +148,8 @@ function putInOrder(data, { along, measure }, lines) {
   const entry = findMeasure(data, measure);
   if (!isShare(entry) || !data.along.some((way) => way.filter === along && way.is_weakest_first))
     return { places, lines };
-  const sign = entry.better === "higher" ? 1 : -1;
-  const findWeakest = (/** @type {string} */ at) => {
-    const values = points.flatMap((point) => (point.at === at && point.value !== null ? [sign * point.value] : []));
-    return Math.min(...values, Number.MAX_VALUE); // a place without a value goes last
-  };
+  const findWeakest = (/** @type {string} */ at) =>
+    Math.min(...points.filter((point) => point.at === at).map((point) => weighPoint(entry, point)));
   const weakest = new Map(places.map((at) => [at, findWeakest(at)]));
   places.sort((one, other) => Number(weakest.get(one)) - Number(weakest.get(other)));
   const order = (/** @type {Point} */ { at }) => places.indexOf(at);
@@ -151,4 +158,13 @@ function putInOrder(data, { along, measure }, lines) {
     points: line.points.sort((one, other) => order(one) - order(other)),
   }));
   return { places, lines: inOrder };
+}
+
+/**
+ * The figure of a line at a place, or undefined.
+ * @param {Pick<Chart, "lines">} chart
+ * @param {{ line: string, at: string }} place
+ */
+export function findPoint({ lines }, { line, at }) {
+  return lines.find(({ key }) => key === line)?.points.find((point) => point.at === at);
 }
