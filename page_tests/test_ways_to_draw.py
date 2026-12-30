@@ -152,6 +152,8 @@ def test_a_point_along_the_shops_opens_its_questions_and_back_gives_the_whole_vi
     page.keyboard.press("End")
     drawn = page.get_by_role("img", name="Right answers by shop, one point for each model. ")
     expect(drawn).to_be_visible()
+    taken = page.get_by_role("combobox", name=SPLIT).get_by_role("option", name="shop (already in the title)")
+    expect(taken).to_be_disabled()
     box.get_by_role("combobox", name="Line").select_option(SMALL)
     box.get_by_role("button", name=f"After {FLOWERS}").focus()
     page.keyboard.press("Enter")
