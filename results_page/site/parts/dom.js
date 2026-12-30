@@ -70,6 +70,18 @@ export function afterDrawing(task) {
 }
 
 /**
+ * Load a script or a stylesheet that the opening did not ask for. It ends once the file is there.
+ * @param {HTMLElement} node its element
+ */
+export function loadInHead(node) {
+  return new Promise((resolve, reject) => {
+    node.addEventListener("load", resolve);
+    node.addEventListener("error", () => reject(new Error(`${node.outerHTML} did not load`)));
+    document.head.append(node);
+  });
+}
+
+/**
  * @param {string} id
  * @returns {HTMLElement}
  */
