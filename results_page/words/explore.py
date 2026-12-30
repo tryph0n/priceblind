@@ -18,8 +18,8 @@ WORDS = {
     "shown": "Shown: {name}, {place}",
     # Under the chart.
     "changed_since": "changed since",
-    "round_before": "the round before",
-    "mark": "A mark: a change since the round before",
+    "round_before": "the model's round before",
+    "mark": "A mark: a change since the model's round before",
     "cut_axis": "The axis stops at {top}, not at 100%.",
     "breaks": "Where a line breaks, its questions are not the same as before.",
     "gap": "No point in {holes}.",
