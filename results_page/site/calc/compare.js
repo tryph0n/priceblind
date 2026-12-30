@@ -75,9 +75,6 @@ export const GROUPS = /** @type {const} */ ([
   "only_before",
 ]);
 
-/** @type {[Place, Place]} */
-const PLACES = ["before", "after"];
-
 /**
  * Compares two sides, or says why it cannot.
  *
@@ -102,9 +99,11 @@ export function compare(opened, { first, against, filters }) {
   const shops = listShops(opened, sides.first, filters);
   if (shops.length === 0) return { problem: "not_asked", side: "first" };
 
-  const isFirstAfter = findIndex(opened, sides.first) >= findIndex(opened, sides.against);
+  const lastRound = opened.data.rounds.findLast(({ key }) => rounds.includes(key));
+  const isFirstAfter = lastRound?.key === sides.first.round;
   const order = isFirstAfter ? [sides.against, sides.first] : [sides.first, sides.against];
-  const [place, otherPlace] = isFirstAfter ? PLACES.toReversed() : PLACES;
+  /** @type {[Place, Place]} */
+  const [place, otherPlace] = isFirstAfter ? ["after", "before"] : ["before", "after"];
   const { sources, series, lines } = readSides(opened, order, shops, filters);
   const pairs = keepPairs(opened, pairQuestions(opened.data.questions, lines[0], lines[1]), place, filters);
   if (!pairs.some((pair) => pair[place])) return { problem: "not_asked", side: "first" };
@@ -135,14 +134,6 @@ export function compare(opened, { first, against, filters }) {
 function findMissing(side, chosen) {
   if (chosen && chosen.model === null) return { problem: "one_model", side };
   return chosen === null || chosen.round === null ? { problem: "another_round", side } : null;
-}
-
-/**
- * @param {Opened} opened
- * @param {Side} side
- */
-function findIndex({ rounds }, { round }) {
-  return rounds.get(round)?.index ?? -1;
 }
 
 /** @typedef {{ before: QuestionLine | null, after: QuestionLine | null }} Pair */

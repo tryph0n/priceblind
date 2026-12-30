@@ -25,12 +25,13 @@ import { findChosenSource, isKept, MODEL, ROUND, SHOP } from "./view.js";
  * @param {Side} first
  * @param {View["filters"]} filters
  */
-export function listShops({ data, cells }, first, filters) {
-  const isShown = chooseRuns(data, { ...filters, [MODEL]: [first.model], [ROUND]: [first.round] });
-  const asked = cells.filter(({ run }) => run.model_id === first.model && run.round === first.round);
+export function listShops(opened, first, filters) {
+  const ofFirst = { [MODEL]: [first.model], [ROUND]: [first.round] };
+  const isShown = chooseRuns(opened.data, { ...filters, ...ofFirst });
+  const asked = keepCells(opened, ofFirst);
   if (!asked.some(({ run }) => isShown(run))) return [];
   const hidden = new Set(asked.filter(({ run }) => !isShown(run)).map(({ run }) => run.shop_id));
-  const shops = new Set(cells.map(({ run }) => run.shop_id));
+  const shops = new Set(opened.cells.map(({ run }) => run.shop_id));
   return [...shops].filter((shop) => !hidden.has(shop) && isKept(filters[SHOP], shop));
 }
 

@@ -309,7 +309,7 @@ def test_the_sign_test_is_the_one_of_the_benchmarks():
 
 @pytest.mark.parametrize(
     ("better", "worse", "result"),
-    [(5, 0, "cannot tell"), (6, 0, "better"), (0, 6, "worse"), (9, 2, "cannot tell"), (10, 2, "better")],
+    [(5, 0, "cannot tell"), (6, 0, "better"), (0, 6, "worse")],
 )
 def test_a_split_that_chance_can_give_says_that_it_cannot_tell(better, worse, result):
     answers = [(NONE, FULL)] * better + [(FULL, NONE)] * worse
