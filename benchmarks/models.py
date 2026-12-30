@@ -33,10 +33,15 @@ def load():
         raise Stop(f"{SETTINGS} needs: {', '.join(sorted(missing))}")
     if type(settings["prices_read"]) is not datetime.date:
         raise Stop(f"{SETTINGS}: prices_read must be a date without quotes, such as 2026-12-26")
-    settings = json.loads(json.dumps(settings, default=str))  # a date is text in a call, in a log and on the page
+    settings = write_dates(settings)
     for name, block in settings["models"].items():
         check_block(name, block)
     return settings
+
+
+def write_dates(settings):
+    """The same settings with each date as text, as it is in a call, in a log and on the page."""
+    return json.loads(json.dumps(settings, default=str))
 
 
 def choose(settings, name):
