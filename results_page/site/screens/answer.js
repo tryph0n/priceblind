@@ -134,6 +134,14 @@ function enterPanel(panel, id) {
 }
 
 /**
+ * Is it the answer that the page showed last?
+ * @param {Pick<QuestionLine, "shop_id" | "question_id">} answer
+ */
+export function isShown(answer) {
+  return shown === nameRow(answer);
+}
+
+/**
  * Give the focus back to the row of the answer shown last, when it closed with the panel. One that is in a filter stays.
  * @param {string} list the `id` of the list, for an answer that is no longer in it
  */

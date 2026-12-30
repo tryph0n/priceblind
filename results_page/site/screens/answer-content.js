@@ -5,13 +5,13 @@
 import { writeFigure } from "../calc/figure.js";
 import { findGrade } from "../calc/lines.js";
 import { listQuestions } from "../calc/list.js";
-import { findFilter, findLabel, findMeasure, MODEL, ROUND, SOURCE } from "../calc/view.js";
+import { findFilter, findLabel, findMeasure, MODEL, ROUND } from "../calc/view.js";
 import { drawCopyLink } from "../parts/copy-link.js";
 import { el, loadInHead } from "../parts/dom.js";
 import { describeGrader } from "../parts/who-graded.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
-import { makeView } from "../state/view.js";
+import { keepAllAnswers, makeView } from "../state/view.js";
 import { drawSign } from "./answer-sign.js";
 import { describeRow, describeTry } from "./answer-words.js";
 import { drawTurns, findProducts, readTurns } from "./customer-screen.js";
@@ -220,18 +220,16 @@ function describeRound(data, round) {
 
 /**
  * The result of the same question in each other round that asked it of this model, with the link to its answer there.
- * The question is what the reader follows, so what picks some rounds, questions or answers leaves. Only the source of
- * the grades stays.
+ * The question is what the reader follows, so what picks some rounds, questions or answers leaves.
  * @param {Opened} opened
  * @param {QuestionLine} line
  * @param {State} state
  */
 function drawOtherRounds(opened, line, state) {
   const { data, rounds } = opened;
-  const filters = Object.fromEntries(Object.entries(state.filters).filter(([key]) => key === SOURCE));
   const found = [...rounds.keys()].flatMap((round) => {
     if (round === line.round) return [];
-    const there = { ...state, round, series: null, all_questions: true, filters };
+    const there = { ...keepAllAnswers(state), round };
     const { lines, source } = listQuestions(opened, makeView(data, there));
     const same = lines.find((one) => one.question_index === line.question_index);
     if (!same) return [];

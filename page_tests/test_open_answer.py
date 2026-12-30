@@ -119,6 +119,20 @@ def test_a_filter_changes_the_place_of_the_open_answer_then_closes_it_when_the_l
     assert "answer=" not in visitor.read_address()
 
 
+@pytest.mark.parametrize("choice", ["", "&all_questions=yes&filter.result=wrong"], ids=["common questions", "a filter"])
+def test_a_link_to_an_answer_that_its_list_leaves_out_says_so_and_a_link_opens_it(open_list, choice):
+    answers = [an_answer("Q1", **WRONG), an_answer("Q2", **RIGHT)]
+    visitor = open_list(make_file(a_round(0, answers[0]), a_round(1, *answers)), choices=choice + write_choice("Q2"))
+    expect(visitor.find_answers()).to_have_count(1)
+    assert visitor.read_problem().startswith("The answer of this link is not in this list")
+
+    visitor.page.get_by_role("link", name="Show it, with all the questions and no filter").click()
+
+    expect(find_panel(visitor).get_by_role("heading", level=2)).to_have_text("INVENTED question Q2")
+    expect(find_panel(visitor)).to_be_focused()
+    expect(visitor.page.get_by_role("alert")).to_have_count(0)
+
+
 def test_the_panel_holds_what_a_person_needs_to_judge_each_text_in_its_language(open_list):
     data = make_file(a_round(0, an_answer(**FRENCH, **provisional(1, ["price"])), shop_language="en"))
     data["questions"][0]["language"] = "fr"

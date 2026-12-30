@@ -30,6 +30,8 @@ WORDS = {
     "nothing": "No answer for these filters: {filters}.",
     "clear": "Clear the filters",
     "nothing_common": "No question of this round was asked in the same words in every round.",
+    "missed": "The answer of this link is not in this list, because of the filters or the choice of questions.",
+    "show_missed": "Show it, with all the questions and no filter",
     "use_all": "Use all the questions",
     "list": "The answers",
     "legend_right": "Right",

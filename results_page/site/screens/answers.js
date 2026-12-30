@@ -6,8 +6,8 @@ import { el, wrapNames } from "../parts/dom.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
 import { change, goToTab } from "../state/change.js";
-import { dropAnswerFilters, makeView } from "../state/view.js";
-import { drawAnswer, leavePanel, openAnswer, prepareAnswer } from "./answer.js";
+import { dropAnswerFilters, keepAllAnswers, makeView } from "../state/view.js";
+import { drawAnswer, isShown, leavePanel, openAnswer, prepareAnswer } from "./answer.js";
 import { drawTable } from "./answer-table.js";
 import { describeLanguages, describeResult } from "./answer-words.js";
 import { drawBasis } from "./basis.js";
@@ -71,14 +71,17 @@ function drawResult(opened, state, show) {
   const open = findOpen(listed.lines, state);
   if (open) return [drawReading(opened, { listed, open, above: [title, ...filters] }, { state, show })];
 
+  const { answer } = state;
+  const isMissed = answer !== null && !answer.is_against && !isShown(answer);
+  // The reader took the open answer out of the list, with a filter for example: "3 of 37" has no number for it.
+  if (answer && !isMissed) queueMicrotask(() => show(openAnswer(state, null), { isStep: false }));
   leavePanel(LIST);
-  // The list no longer has this answer, after a filter for example: "3 of 37" has no number for it.
-  if (state.answer) queueMicrotask(() => show(openAnswer(state, null), { isStep: false }));
   if (listed.lines.length > 0) prepareAnswer();
   const { phrases, notes } = describeResult(opened, all);
   const language = describeLanguages(data, all.lines);
   return [
     title,
+    ...(isMissed ? [drawMissed(data, state)] : []),
     el("p", { class: "seen" }, ...phrases.flatMap(drawPhrase)),
     ...(notes.length > 0 ? [el("p", { class: "basis" }, notes.join(" "))] : []),
     el("p", { class: "basis" }, ...drawBasis(opened, state)),
@@ -112,6 +115,16 @@ function drawReading(opened, { listed, open, above }, { state, show }) {
     if (key === "Escape") show(openAnswer(state, null));
   });
   return node;
+}
+
+/**
+ * A link can ask for an answer that its own list leaves out, for example after a later round that asked fewer questions.
+ * @param {Data} data
+ * @param {State} state
+ */
+function drawMissed(data, state) {
+  const link = drawLink(data, keepAllAnswers(state), "answers.show_missed");
+  return el("p", { role: "alert" }, say(data.words, "answers.missed"), " ", link);
 }
 
 /**

@@ -1,6 +1,6 @@
 /* What the calculations read of the state: one view, made here for every screen, so that no two screens count apart. */
 
-import { listChosen, MODEL } from "../calc/view.js";
+import { listChosen, MODEL, SOURCE } from "../calc/view.js";
 
 /** @typedef {import("./state.js").Data} Data */
 /** @typedef {import("./state.js").State} State */
@@ -40,4 +40,15 @@ export function makeView(data, state) {
 export function dropAnswerFilters(data, filters) {
   const picking = new Set(listChosen(data, filters, "answer").map(({ key }) => key));
   return Object.fromEntries(Object.entries(filters).filter(([key]) => !picking.has(key)));
+}
+
+/**
+ * The state whose list has every answer of the model in the round. Only the source of the grades stays: it says whose
+ * grades to read, and leaves no answer out.
+ * @param {State} state
+ * @returns {State}
+ */
+export function keepAllAnswers(state) {
+  const filters = Object.fromEntries(Object.entries(state.filters).filter(([key]) => key === SOURCE));
+  return { ...state, series: null, all_questions: true, filters };
 }
