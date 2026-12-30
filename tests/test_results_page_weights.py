@@ -1,8 +1,10 @@
 """The limits of weight of the page: the opening, what each tab adds, and the chart library."""
 
+import re
+
 import pytest
 
-from results_page import weights
+from results_page import check_code, weights
 
 PAGE = '<link rel="stylesheet" href="a.css"><script type="module" src="main.js"></script>'
 ONE_TAB = '  data: { code: () => import("./data.js"), styles: ["../styles/data.css"] },\n'
@@ -63,6 +65,14 @@ def test_the_opening_is_what_the_page_names_and_imports_at_once_and_nothing_that
     make_site(tmp_path, **texts, **left_out)
     opening = {str(file.relative_to(tmp_path)) for file in weights.list_opening(tmp_path)}
     assert opening == {"index.html", "a.css", "main.js", "parts/a.js", "parts/b.js"}
+
+
+def test_the_page_asks_at_once_for_each_module_of_its_opening():
+    """Else a module comes only after the one that imports it, and the opening waits for each of them in turn."""
+    site = check_code.PAGE / "site"
+    asked = re.findall(r'<link rel="modulepreload" href="([^"]+)">', (site / "index.html").read_text(encoding="utf-8"))
+    opening = {file.relative_to(site).as_posix() for file in weights.list_opening(site)}
+    assert sorted(asked) == sorted(file for file in opening if file.endswith(".js"))
 
 
 def test_each_tab_is_weighed_alone_when_one_can_show_the_other(tmp_path):
