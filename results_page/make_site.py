@@ -10,6 +10,7 @@ import functools
 import http.server
 import os
 import shutil
+import signal
 import tempfile
 from pathlib import Path
 
@@ -56,6 +57,11 @@ def invented_data():
     return make_data(*tell_story(), None, is_invented=True)
 
 
+def stop_as_ctrl_c(*_):
+    """Handle `kill` as Ctrl-C, so that `see` removes its folder when it is ended by a signal."""
+    raise KeyboardInterrupt
+
+
 def see(tables_folder, port):
     """Show the page on this machine until the person stops it. Without tables, it shows invented rounds."""
     data = invented_data() if tables_folder is None else make_data(*tables.load(tables_folder), None)
@@ -64,10 +70,13 @@ def see(tables_folder, port):
         make_site(site, data)
         with serve(site, port) as server:
             print(f"The page is at http://127.0.0.1:{server.server_port}/  Press Ctrl-C to stop it")
+            previous = signal.signal(signal.SIGTERM, stop_as_ctrl_c)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:
                 print()
+            finally:
+                signal.signal(signal.SIGTERM, previous)
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
