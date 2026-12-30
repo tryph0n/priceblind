@@ -87,6 +87,12 @@ def test_an_amount_is_said_with_the_answers_that_gave_it():
     assert twice == ("$2.00", "Measured on 12 answers to 6 questions.", rest, "See these 7 questions")
 
 
+def test_an_amount_of_one_question_is_said_in_the_singular():
+    first, again = (a_round(1, an_answer(cost_usd=0.002), run_id=name, series=name) for name in ("first", "again"))
+    counts = [describe(*runs, measure="cost", all_questions=True)[1] for runs in ((first,), (first, again))]
+    assert counts == ["Measured on 1 answer to 1 question.", "Measured on 2 answers to 1 question."]
+
+
 def test_a_figure_of_too_few_questions_says_so_and_a_missing_figure_says_why():
     few = describe(a_round(1, *ask(range(5), **FULL)))
     none = describe(a_round(1, *ask(range(6), **FULL)), a_round(2, *ask(range(6))), point={"line": SMALL, "at": "run2"})

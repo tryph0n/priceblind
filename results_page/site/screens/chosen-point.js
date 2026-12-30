@@ -7,6 +7,7 @@ import { findLabel, findMeasure, MODEL, ROUND } from "../calc/view.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
 import { drawMark } from "../parts/marks.js";
 import { drawPickList } from "../parts/pick-list.js";
+import { nameQuestions } from "../parts/question-set.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
 import { change } from "../state/change.js";
@@ -106,7 +107,11 @@ function nameList({ words }, measure, { questions, answers, total }) {
  * @param {import("../calc/points.js").Point} point
  */
 function countPoint({ words }, measure, { seen, total, answers }) {
-  if (!isShare(measure)) return say(words, "explore.measured", { answers: Number(answers), total });
+  if (!isShare(measure)) {
+    const given = answers === 1 ? "explore.one_answer" : "explore.answers";
+    const values = { answers: say(words, given, { number: Number(answers) }), questions: nameQuestions(words, total) };
+    return say(words, "explore.measured", values);
+  }
   return say(words, `explore.seen_${measure.key}`, { seen: Number(seen), total });
 }
 
