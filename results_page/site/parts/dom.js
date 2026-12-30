@@ -42,6 +42,25 @@ export function setChildren(parent, children) {
 }
 
 /**
+ * Draw a part of the page without losing the focus. When a drawing takes away what had it, a link that led there for
+ * example, the title gets it: a keyboard and a screen reader then go on from the new view and not from the top of the page.
+ * @param {HTMLElement} part
+ * @param {() => void} draw
+ */
+export function keepFocus(part, draw) {
+  const isIn = part.contains(document.activeElement);
+  draw();
+  if (!isIn) return;
+  // The drawing can give the focus to a better place, and does so once its elements are in the page.
+  queueMicrotask(() => {
+    if (document.activeElement !== document.body) return;
+    const title = part.querySelector("h1") ?? part;
+    title.setAttribute("tabindex", "-1");
+    title.focus({ preventScroll: true });
+  });
+}
+
+/**
  * A text whose names and addresses can go to the next line after a "/". A copy of it has the same characters.
  * @param {string} text
  */

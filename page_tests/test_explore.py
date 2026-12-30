@@ -155,9 +155,11 @@ def test_the_box_opens_as_many_answers_as_it_says_and_back_gives_the_chart_again
     page.get_by_role("link", name="See these 8 answers").click()
     expect(page.get_by_role("heading", name=f"{LARGE}, round 2")).to_be_visible()
     expect(page.get_by_role("heading", name="8 questions")).to_be_visible()
+    expect(page.get_by_role("heading", level=1)).to_be_focused()
 
     visitor.go_back()
     expect_chart(page, f"{SMALL}: 6 of 8 in round 3; {LARGE}: 8 of 8 in round 3. Shown: {LARGE}, round 2.")
+    expect(page.get_by_role("heading", level=1)).to_be_focused()
     assert visitor.read_view() == chart
 
 
@@ -218,6 +220,7 @@ def test_rounds_without_a_common_question_say_it_once_and_draw_nothing_until_all
     page.get_by_role("link", name="use all 6").click()
 
     expect_chart(page, f"{SMALL}: 6 of 6 in round 2. Shown: {SMALL}, round 2.")
+    expect(page.get_by_role("heading", level=1)).to_be_focused()
 
 
 @pytest.mark.webkit

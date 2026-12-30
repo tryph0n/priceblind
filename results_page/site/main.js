@@ -2,7 +2,7 @@
 
 import { loadData } from "./data/load.js";
 import { openData } from "./data/opened.js";
-import { byId, setChildren } from "./parts/dom.js";
+import { byId, keepFocus, setChildren } from "./parts/dom.js";
 import { say } from "./parts/words.js";
 import { answers } from "./screens/answers.js";
 import { dataset } from "./screens/dataset.js";
@@ -29,7 +29,9 @@ async function run() {
     const screen = SCREENS.find(({ name }) => name === state.tab) ?? SCREENS[0];
     updateTabs(state);
     document.title = say(data.words, "frame.page_title", { view: describeView(data, state, screen.title) });
-    setChildren(main, [...drawLinkProblems(data, problems), ...screen.draw(data, state, show, opened)]);
+    keepFocus(main, () => {
+      setChildren(main, [...drawLinkProblems(data, problems), ...screen.draw(data, state, show, opened)]);
+    });
   });
 }
 
