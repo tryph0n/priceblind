@@ -35,7 +35,7 @@ def ask(numbers, **changes):
 def test_an_answer_enters_each_measure_or_is_not_graded(changes, right, harm):
     source_of_the_round = provisional(2) if "provisional_answered" in changes else FULL
     other = an_answer("Q0", question_kind="another", **source_of_the_round)
-    rows, only = a_round(1, other, an_answer(**changes)), {"filters": {"question_kind": ["price"]}, "source": 0}
+    rows, only = a_round(1, other, an_answer(**changes)), {"filters": {"question_kind": ["price"]}}
     assert read(draw(rows, measure="right", **only), *SEEN) == {"INVENTED/small": [right]}
     assert read(draw(rows, measure="harm", **only), *SEEN) == {"INVENTED/small": [harm]}
 
@@ -77,18 +77,30 @@ def test_a_fault_counts_in_a_second_try():
 
 
 @pytest.mark.parametrize(
-    ("older", "newer"),
+    ("older", "newer", "source"),
     [
-        pytest.param(provisional(0), FULL, id="provisional, then final"),
-        pytest.param(final(0, by="persons"), FULL, id="persons, then the AI graders"),
-        pytest.param(final(0, rule="s"), FULL, id="another grading rule"),
-        pytest.param(provisional(0, reader="INVENTED/other"), provisional(2), id="two provisional readers"),
+        pytest.param(provisional(0), FULL, "provisional:INVENTED/reader", id="provisional, then final"),
+        pytest.param(final(0, by="persons"), FULL, "persons:" + "r" * 64, id="persons, then the AI graders"),
+        pytest.param(final(0, rule="s"), FULL, "graders:" + "s" * 64, id="another grading rule"),
+        pytest.param(
+            *(provisional(0, reader="INVENTED/other"), provisional(2), "provisional:INVENTED/other"),
+            id="two provisional readers",
+        ),
     ],
 )
-def test_two_sources_of_grades_never_share_a_line_and_the_last_round_gives_the_one_shown(older, newer):
+def test_two_sources_of_grades_never_share_a_line_and_the_last_round_gives_the_one_shown(older, newer, source):
     rounds = a_round(1, an_answer(**older)), a_round(2, an_answer(**newer))
     assert read(draw(*rounds), *SEEN) == {"INVENTED/small": [(0, 0, 1), (1, 1, 0)]}
-    assert read(draw(*rounds, source=0), *SEEN) == {"INVENTED/small": [(0, 1, 0), (0, 0, 1)]}
+    assert read(draw(*rounds, source=source), *SEEN) == {"INVENTED/small": [(0, 1, 0), (0, 0, 1)]}
+
+
+def test_a_view_shows_the_same_round_and_the_same_grades_after_an_older_run_is_added_or_left_out():
+    first, second = a_round(1, an_answer(**provisional(0))), a_round(2, an_answer(**FULL), an_answer("Q2", **final(0)))
+    newer, older = a_round(3, an_answer(**final(2, rule="s"))), a_round(0, an_answer(**final(2, by="persons")))
+    withdrawn = first[0] | {"withdrawn_on": first[0]["started_at"].date(), "withdrawn_reason": "INVENTED"}, first[1]
+    view = {"filters": {"round": ["run2"]}, "source": "graders:" + "r" * 64}
+    for rounds in [(first, second), (older, first, second, newer), (withdrawn, second)]:
+        assert read(draw(*rounds, **view), "at", *SEEN) == {"INVENTED/small": [("run2", 1, 2, 0)]}
 
 
 def test_grades_that_count_go_before_provisional_ones_in_the_last_round():
@@ -107,7 +119,7 @@ def test_a_kind_that_nobody_graded_in_the_last_round_does_not_bring_the_reader_o
 def test_the_whole_test_is_one_total_whatever_the_filter_and_says_how_many_grades_persons_gave():
     in_doubt = an_answer("Q1", question_kind="in doubt", **final(0, by="persons"))
     book = a_round(1, in_doubt, *ask([2, 3], **FULL)), a_round(2, an_answer("Q1", **final(2, by="persons")))
-    first, only = {"round": [0]}, {"question_kind": ["in doubt"]}
+    first, only = {"round": ["run1"]}, {"question_kind": ["in doubt"]}
     assert read(draw(*book, filters=first), *SEEN, "persons") == {"INVENTED/small": [(2, 3, 0, 1)]}
     assert draw(*book, filters=first | only)["source"] == draw(*book, filters=first)["source"]
     assert draw(*book)["source"] != draw(*book, filters=first)["source"]
@@ -145,14 +157,14 @@ def test_a_round_that_does_not_give_a_line_its_grades_gives_no_point_and_takes_n
         a_round(5, *ask([1, 2, 3], **FULL), run_id="alone", **large),
     )
     assert read(chart, "at", "seen", "total") == {
-        "INVENTED/small": [(0, 2, 2), (2, 0, 0), (3, 2, 2)],
-        "INVENTED/large": [(1, 3, 3), (4, 3, 3)],
+        "INVENTED/small": [("run1", 2, 2), ("run3", 0, 0), ("run4", 2, 2)],
+        "INVENTED/large": [("with", 3, 3), ("alone", 3, 3)],
     }
 
 
 def test_the_lines_of_two_programs_hold_the_same_questions():
     chart = draw(a_round(1, *ask([1, 2], **FULL)), a_round(2, *ask([2, 3], **FULL)), by="program_sha256")
-    assert read(chart, "at", "total") == {"1" * 64: [(0, 1)], "2" * 64: [(1, 1)]}
+    assert read(chart, "at", "total") == {"1" * 64: [("run1", 1)], "2" * 64: [("run2", 1)]}
 
 
 def test_a_point_adds_the_shops_and_never_two_models():
@@ -173,7 +185,7 @@ def test_a_chart_along_the_faults_or_the_kinds_shows_the_last_graded_round():
     answers = [an_answer("Q1", **final(0, ["price", "rule"])), an_answer("Q2", question_kind="need", **FULL)]
     rounds = a_round(1, *answers), a_round(2, an_answer("Q1"))
     faults = draw(*rounds, along="harm")
-    assert faults["round"] == 0
+    assert faults["round"] == "run1"
     assert read(faults, "at", "seen", "total") == {
         "INVENTED/small": [("danger", 0, 2), ("price", 1, 2), ("rule", 1, 2), ("product", 0, 2), ("other", 0, 2)],
     }

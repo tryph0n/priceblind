@@ -11,13 +11,15 @@ from benchmarks.final import PERSONS
 from benchmarks.sheet import HARMS
 from journal.rounds import PROVISIONAL
 
-# What a reader chose, whole: the address of the page holds it, and each function takes it.
+# What a reader chose, whole: the address of the page holds it, and each function takes it. A round and a source have
+# their keys there, which stay the same in the next data file.
 # filters: {name: the values to keep}, for RUN_FILTERS and question_kind. One that is absent or empty keeps all.
 # outcome: the same on what the answer became: result (one of RESULTS), harm (one of HARMS), removed (true or false).
-# source: a place in the sources of the data file, or None for the one of the last round.
+# source: the key of a source of grades, or None for the one of the last round.
+# against: of a comparison only, the key of the round to compare with, or None.
 # measure, along, by, shared: of a chart only. along, by: the name of a filter. along can also be "harm".
 VIEW = {
-    **{"filters": {}, "outcome": {}, "source": None},
+    **{"filters": {}, "outcome": {}, "source": None, "against": None},
     **{"measure": "right", "along": "round", "by": "model_id", "shared": True},
 }
 RUN_FILTERS = ("round", "model_id", "shop_id", "program_sha256", "model_options", "provider")
@@ -29,24 +31,42 @@ Z = 1.959963984540054  # 95 % of a normal distribution is within Z standard devi
 
 
 def open_data(data):
-    """The data file with its answers as rows, and its tests.
+    """The data file ready for the other functions: {runs, answers, tests, rounds, sources}.
+
+    rounds, sources: {key: its line of the data file, with its place}. runs, answers: as rows. The file names a round
+    and a source by a number, to be short. Only this function reads these numbers: after it, there are only keys.
 
     A test is one model in one shop in one round, asked in one or more series: the unit that a filter keeps or not.
     Its answers are by question, the first series first, then the first try first.
     """
     names, tests = list(data["answers"]), {}
+    lines = {
+        name: {one["key"]: one | {"place": place} for place, one in enumerate(data[name])}
+        for name in ("rounds", "sources")
+    }
+    round_keys, source_keys = list(lines["rounds"]), list(lines["sources"])
+    runs = [
+        run | {"round": round_keys[run["round"]], "sources": [source_keys[one] for one in run["sources"]]}
+        for run in data["runs"]
+    ]
     rows = zip(*data["answers"].values(), strict=True)
     answers = [dict(zip(names, row, strict=True)) | {"place": place} for place, row in enumerate(rows)]
-    for place, run in enumerate(data["runs"]):  # from the oldest to the newest in each round
+    for answer in answers:
+        answer["grades"] = [grade | {"source": source_keys[grade["source"]]} for grade in answer["grades"]]
+    for place, run in enumerate(runs):  # from the oldest to the newest in each round
         key = run["round"], run["model_id"], run["shop_id"]
         test = tests.setdefault(key, {"run": run, "runs": [], "sources": set(), "asked": {}})
         test["runs"].append(place)
         test["sources"].update(run["sources"])
     for answer in sorted(answers, key=lambda one: (one["run"], one["attempt"])):
-        run = data["runs"][answer["run"]]
+        run = runs[answer["run"]]
         test = tests[run["round"], run["model_id"], run["shop_id"]]
         test["asked"].setdefault(answer["question"], []).append(answer)
-    return {"data": data, "answers": answers, "tests": list(tests.values())}
+    return {"data": data, "runs": runs, "answers": answers, "tests": list(tests.values()), **lines}
+
+
+def find_last_round(book, tests):
+    return max((test["run"]["round"] for test in tests), key=lambda key: book["rounds"][key]["place"], default=None)
 
 
 def keep_tests(book, view):
@@ -81,14 +101,18 @@ def find_source(book, view):
     tests = [test for test in keep_tests(book, runs) if test["sources"]]
     if not tests:
         return None
-    last = max(test["run"]["round"] for test in tests)
+    last = find_last_round(book, tests)
     counts = {}
     for test in tests:
         for answer in list_answers_of(test) if test["run"]["round"] == last else ():
             for grade in answer["grades"]:
                 counts[grade["source"]] = counts.get(grade["source"], 0) + 1
-    sources = book["data"]["sources"]
-    return min(counts, key=lambda one: (sources[one]["by"] == PROVISIONAL, -counts[one], one)) if counts else None
+
+    def order(key):
+        source = book["sources"][key]
+        return source["by"] == PROVISIONAL, -counts[key], source["place"]
+
+    return min(counts, key=order) if counts else None
 
 
 def list_answers_of(test):
@@ -132,7 +156,7 @@ def make_chart(book, view):
 
     ask: None, "one model" when a point would add two models, "fewer lines" above MOST_LINES. There is then no line.
     source: the one shown. series: how many series of each test the faults count. round: the only one shown, unless
-    the chart is along the rounds.
+    the chart is along the rounds. A round and a source are given by their keys.
     """
     view = VIEW | view
     along, by, is_graded = view["along"], view["by"], view["measure"] not in UNGRADED or view["along"] == "harm"
@@ -143,7 +167,7 @@ def make_chart(book, view):
 
     chart = {"ask": None, "source": source, "series": None, "round": None, "lines": []}
     if along != "round" and tests:
-        chart["round"] = max(test["run"]["round"] for test in list(filter(counts, tests)) or tests)
+        chart["round"] = find_last_round(book, list(filter(counts, tests)) or tests)
         tests = [test for test in tests if test["run"]["round"] == chart["round"]]
     counted = list(filter(counts, tests))
     chart["series"] = min((len(test["runs"]) for test in counted), default=None)
@@ -163,7 +187,9 @@ def make_chart(book, view):
         return chart | {"ask": "fewer lines"}
     for name, places in lines.items():
         points, before = [], None
-        for place, some in sorted(places.items()) if along == "round" else places.items():
+        in_order = sorted(places, key=lambda key: book["rounds"][key]["place"]) if along == "round" else places
+        for place in in_order:
+            some = places[place]
             for at, measure in [(harm, harm) for harm in HARMS] if along == "harm" else [(place, view["measure"])]:
                 point = {"at": at, "questions": len(some)} | measure_point(some, measure, view, source, chart["series"])
                 asked = {question for question, test, _ in some if counts(test)}

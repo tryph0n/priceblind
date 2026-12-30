@@ -70,7 +70,9 @@ def make_data(runs, answers, commit):
 
     dataset_commit: None when the tables are in no commit.
     rounds: the oldest first. A run gives the place of its round in this list, an answer that of its run and question.
-    sources: who gave the grades, one line for each pair that never shares a figure.
+    sources: who gave the grades, one line for each pair that never shares a figure. A grade gives its place.
+    key: the name of a round or of a source in an address. A place moves when a run is added or left out. The key of a
+    round, its first run, moves only when this run itself is left out.
     questions: a question is one line as long as its shop, its words and its expected answer stay the same.
     answers: one list for each column, all in the same order.
     left_out: the runs that no figure counts, with the reason. Their answers are not in the file.
@@ -93,6 +95,7 @@ def make_data(runs, answers, commit):
     for number, place in enumerate(rounds.make_rounds(kept)):
         shown_rounds.append(
             {
+                "key": place[0]["run_id"],
                 "started_at": place[0]["started_at"],
                 "program_sha256": place[0]["program_sha256"],
                 "program_commits": list(dict.fromkeys(run["program_commit"] for run in place)),
@@ -112,13 +115,22 @@ def make_data(runs, answers, commit):
         "rounds": shown_rounds,
         "runs": shown_runs,
         "left_out": left_out,
-        "sources": [dict(zip(("by", "rule_sha256", "reader"), key, strict=True)) for key in sources.keys],
+        "sources": [describe_source(*source) for source in sources.keys],
         "questions": [
             dict(zip(("shop_id", "question", "question_key"), key[:3], strict=True)) for key in questions.keys
         ],
         "answers": {
             name: [row[name] for row in rows] for name in ("run", "question", *OF_AN_ANSWER, "removed", "grades")
         },
+    }
+
+
+def describe_source(by, rule, reader):
+    return {
+        "key": f"{by}:{reader if by == rounds.PROVISIONAL else rule}",
+        "by": by,
+        "rule_sha256": rule,
+        "reader": reader,
     }
 
 

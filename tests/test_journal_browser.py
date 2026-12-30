@@ -9,7 +9,7 @@ from itertools import product
 from pathlib import Path
 
 import pytest
-from journal_story import FLOWERS, LARGE, MEDIUM, SMALL, TOOLS, tell_story
+from journal_story import FLOWERS, LARGE, MEDIUM, ROUNDS, SMALL, TOOLS, tell_story
 
 from journal import compare, figures
 from journal.data import make_data, write_json
@@ -21,11 +21,13 @@ if NODE is None and "CI" not in os.environ:  # in the CI, a missing tool must fa
 MEASURES = ("right", "not_right", "harm", *figures.HARMS, "removed", *figures.AMOUNTS)
 ALONG = ("round", "question_kind", "shop_id", "model_id", "program_sha256", "harm")
 BY = ("model_id", "shop_id", "question_kind", "program_sha256")
+# The key of each round: its first run. The first round asks nothing in the shop of flowers.
+ROUND = [f"{place}-{min(line[1])}-0-{FLOWERS if place else TOOLS}" for place, line in enumerate(ROUNDS)]
 FILTERS = (
     {},
     {"model_id": [SMALL]},
-    {"model_id": [LARGE], "round": [2, 3, 4, 5]},
-    {"model_id": [SMALL], "round": [2, 3, 4], "program_sha256": ["3" * 64, "4" * 64]},
+    {"model_id": [LARGE], "round": ROUND[2:6]},
+    {"model_id": [SMALL], "round": ROUND[2:5], "program_sha256": ["3" * 64, "4" * 64]},
     {"model_id": [SMALL, MEDIUM], "shop_id": [TOOLS]},
     {"model_id": [SMALL], "shop_id": [FLOWERS], "question_kind": ["price", "need"]},
     {"provider": ["INVENTED other provider"], "model_options": ['{"max_tokens":2000}']},
@@ -74,14 +76,17 @@ def assert_same(python, page, asked):
 
 def test_the_invented_rounds_hold_each_case(data):
     """Else the tests below prove less than they say."""
-    assert len(data["rounds"]) == 10
+    assert [one["key"] for one in data["rounds"]] == ROUND
     assert {source["by"] for source in data["sources"]} == {"provisional", "persons", "graders", "both"}
     assert {source["rule_sha256"] for source in data["sources"]} == {None, "r" * 64, "s" * 64}
     assert len(data["left_out"]) == 3
     book = figures.open_data(data)
     results = {figures.read_result(answer, grade["source"]) for answer in book["answers"] for grade in answer["grades"]}
     assert results | {"failed"} == set(figures.RESULTS)
-    compared = [compare.compare(book, {"filters": FILTERS[1]}, *pair) for pair in ((3, 5), (5, 8), (8, 9))]
+    compared = [
+        compare.compare(book, {"filters": {"model_id": [SMALL], "round": [ROUND[after]]}, "against": ROUND[before]})
+        for before, after in ((3, 5), (5, 8), (8, 9))
+    ]
     assert {row["kind"] for one in compared for row in one["rows"]} == set(compare.KINDS)
 
 
@@ -98,29 +103,29 @@ def test_the_page_gives_each_measure_along_each_choice_and_for_each_line(data):
         for measure, along, by, shared, filters in product(MEASURES, ALONG, BY, (True, False), FILTERS)
     ]
     book = figures.open_data(data)
-    page = run_page(data, charts=[[view] for view in views])["charts"]
+    page = run_page(data, charts=views)["charts"]
     assert_same([figures.make_chart(book, view) for view in views], page, views)
 
 
 def test_the_page_gives_the_figures_for_each_source_of_grades_and_each_outcome(data):
-    sources = (None, *range(len(data["sources"])))
+    sources = (None, "a source that is no more", *(source["key"] for source in data["sources"]))
     views = [
         {"measure": measure, "source": source, "outcome": outcome, "filters": filters}
         for measure, source, outcome, filters in product(MEASURES, sources, OUTCOMES, FILTERS[:3])
     ]
     book = figures.open_data(data)
-    page = run_page(data, charts=[[view] for view in views], lists=[[view] for view in views])
+    page = run_page(data, charts=views, lists=views)
     assert_same([figures.make_chart(book, view) for view in views], page["charts"], views)
     assert_same([figures.list_answers(book, view) for view in views], page["lists"], views)
 
 
 def test_the_page_compares_each_pair_of_rounds_as_the_reference_does(data):
-    places = range(len(data["rounds"]))
+    whole_test = next(source["key"] for source in data["sources"] if source["by"] == "both")
+    choices = product(FILTERS, OUTCOMES, (None, whole_test), (None, *ROUND), ([], *([key] for key in ROUND)))
     asked = [
-        [{"filters": filters, "outcome": outcome, "source": source}, before, after]
-        for filters, outcome, source, before, after in product(FILTERS, OUTCOMES, (None, 3), places, places)
-        if before < after
+        {"filters": filters | {"round": round_}, "outcome": outcome, "source": source, "against": against}
+        for filters, outcome, source, against, round_ in choices
     ]
     book = figures.open_data(data)
     page = run_page(data, comparisons=asked)["comparisons"]
-    assert_same([compare.compare(book, *one) for one in asked], page, asked)
+    assert_same([compare.compare(book, view) for view in asked], page, asked)

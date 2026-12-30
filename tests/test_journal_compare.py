@@ -7,11 +7,11 @@ from journal.figures import open_data
 FULL, NONE = final(2), final(0)
 
 
-def set_against(older, newer, before=0, after=1, others=(), **view):
+def set_against(older, newer, others=(), **view):
     """The comparison of two rounds of one shop, given by their answers, and the rows with the names of questions."""
     data = make_file(a_round(1, *older), a_round(2, *newer), *others)
     book = open_data(data)
-    found = compare.compare(book, view, before, after)
+    found = compare.compare(book, {"against": "run1"} | view)
     names = data["answers"]["question_id"]
     rows = [
         (row["kind"], *(None if row[side] is None else names[row[side]] for side in ("before", "after")), row["moved"])
@@ -109,6 +109,34 @@ def test_a_filter_on_the_questions_changes_the_count():
     newer = [an_answer("Q1", question_kind="need", **FULL), an_answer("Q2", **FULL)]
     found, _ = set_against(older, newer, filters={"question_kind": ["need"]})
     assert found["counts"]["better"] == 1
+
+
+FOUR = [a_round(day, an_answer(**FULL)) for day in (1, 2, 3, 4)]
+
+
+@pytest.mark.parametrize(
+    ("view", "rounds"),
+    [
+        pytest.param({"against": "run2"}, ["run2", "run4"], id="the last round"),
+        pytest.param({"against": "run4"}, ["run3", "run4"], id="against the last round"),
+        pytest.param({"against": "run1", "filters": {"round": ["run2"]}}, ["run1", "run2"], id="the chosen round"),
+        pytest.param({"against": "run3", "filters": {"round": ["run2"]}}, ["run2", "run3"], id="an older chosen round"),
+        pytest.param({"against": "run2", "filters": {"round": ["run2"]}}, None, id="a round against itself"),
+        pytest.param({"against": "a run that was withdrawn"}, None, id="a round that is no more"),
+        pytest.param({}, None, id="no round to compare with"),
+    ],
+)
+def test_the_view_names_the_two_rounds_and_the_older_one_comes_first(view, rounds):
+    found = compare.compare(open_data(make_file(*FOUR)), view)
+    assert (found["rounds"], found["ask"]) == (rounds, None if rounds else "another round")
+
+
+def test_a_kind_of_question_that_the_last_round_does_not_ask_brings_no_older_round():
+    rounds = [
+        a_round(day, an_answer(question_kind=kind, **FULL)) for day, kind in ((1, "need"), (2, "need"), (3, "price"))
+    ]
+    view = {"against": "run1", "filters": {"question_kind": ["need"]}}
+    assert compare.compare(open_data(make_file(*rounds)), view)["rounds"] == ["run1", "run3"]
 
 
 def test_two_models_ask_for_a_choice():

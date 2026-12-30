@@ -12,10 +12,13 @@ KINDS = ("worse", "better", "same", "not_compared", "changed", "new", "removed")
 CHANCE = 0.05
 
 
-def compare(book, view, before, after):
-    """Compare two rounds, given by their places in the data file, for one model.
+def compare(book, view):
+    """Compare two rounds for one model: the one of `against`, and the last other one that the filters keep.
 
-    ask: "one model" when the filters keep several. There is then nothing else.
+    "better" is always better in the newer of the two, whichever of them `against` names.
+
+    rounds: their keys, the older first. ask: "another round" when there are not two, "one model" when the filters keep
+    several. There is then nothing else.
     sources: that of each round. When they differ, nothing is counted or tested, and is_comparable is False.
     counts: {kind: how many questions}. test: see `weigh`. Both are on all the questions: a filter on the outcome
     only chooses the rows, by the newer answer.
@@ -23,13 +26,18 @@ def compare(book, view, before, after):
     same in an answer that is compared, "answer", "harm" or both. It can move in a question that stays "same".
     """
     view = figures.VIEW | view
-    kinds = view["filters"].get("question_kind")
+    found = {
+        **{"ask": None, "rounds": None, "sources": [None, None], "is_comparable": False},
+        **{"counts": None, "test": None, "rows": []},
+    }
     # A question can get another kind between two rounds and stay the same: the newer kind says if the filter keeps it.
-    sides = [
-        figures.keep_tests(book, view | {"filters": view["filters"] | {"round": [place], "question_kind": []}})
-        for place in (before, after)
-    ]
-    found = {"ask": None, "sources": [None, None], "is_comparable": False, "counts": None, "test": None, "rows": []}
+    kinds, runs = view["filters"].get("question_kind"), view["filters"] | {"question_kind": []}
+    others = [test for test in figures.keep_tests(book, {"filters": runs}) if test["run"]["round"] != view["against"]]
+    if not others or view["against"] not in book["rounds"]:
+        return found | {"ask": "another round"}
+    pair = view["against"], figures.find_last_round(book, others)
+    found["rounds"] = sorted(pair, key=lambda key: book["rounds"][key]["place"])
+    sides = [figures.keep_tests(book, {"filters": runs | {"round": [key]}}) for key in found["rounds"]]
     if len({test["run"]["model_id"] for tests in sides for test in tests}) > 1:
         return found | {"ask": "one model"}
     sources = find_sources(book, view, sides)

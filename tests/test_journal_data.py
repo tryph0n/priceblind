@@ -55,11 +55,13 @@ def test_the_command_writes_the_rows_with_the_commit_of_their_dataset(folder, mo
     data.main()
     made = json.loads(out.read_text(encoding="utf-8"))
     assert made["dataset_commit"] == COMMIT
-    assert (made["runs"][0]["started_at"], made["runs"][0]["round"]) == ("2027-01-05T09:00:00+00:00", 0)
+    assert made["runs"][0]["started_at"] == "2027-01-05T09:00:00+00:00"
+    assert [one["key"] for one in made["rounds"]] == ["run1"]
     assert made["answers"]["question"] == [0]
     assert made["questions"][0]["question"] == "INVENTED question Q1"
     assert made["answers"]["removed"] == [[["It costs 3 €.", "INVENTED reason"]]]
-    assert made["sources"] == [{"by": "graders", "rule_sha256": "r" * 64, "reader": None}]
+    rule = "r" * 64
+    assert made["sources"] == [{"key": f"graders:{rule}", "by": "graders", "rule_sha256": rule, "reader": None}]
     assert [(run["run_id"], run["reason"]) for run in made["left_out"]] == [
         ("run2", "It stopped before its last question")
     ]

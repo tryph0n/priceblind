@@ -9,6 +9,7 @@ export const VIEW = Object.freeze({
   filters: {},
   outcome: {},
   source: null,
+  against: null,
   measure: "right",
   along: "round",
   by: "model_id",
@@ -26,16 +27,25 @@ const PERSONS = "persons";
 const PROVISIONAL = "provisional";
 const Z = 1.959963984540054;
 
-/** The data file with its answers as rows, and its tests: one model in one shop in one round, in all its series. */
+/** The data file ready for the other functions: see `open_data` in journal/figures.py. rounds, sources: by key. */
 export function openData(data) {
+  const [rounds, sources] = [data.rounds, data.sources].map((lines) => {
+    return new Map(lines.map((line, place) => [line.key, { ...line, place }]));
+  });
+  const runs = data.runs.map((run) => ({
+    ...run,
+    round: data.rounds[run.round].key,
+    sources: run.sources.map((source) => data.sources[source].key),
+  }));
   const names = Object.keys(data.answers);
   const answers = data.answers.run.map((_, place) => {
     const answer = Object.fromEntries(names.map((name) => [name, data.answers[name][place]]));
-    return { ...answer, place };
+    const grades = answer.grades.map((grade) => ({ ...grade, source: data.sources[grade.source].key }));
+    return { ...answer, grades, place };
   });
   const tests = new Map();
   const findTest = (run) => tests.get(JSON.stringify([run.round, run.model_id, run.shop_id]));
-  data.runs.forEach((run, place) => {
+  runs.forEach((run, place) => {
     if (!findTest(run)) {
       const key = JSON.stringify([run.round, run.model_id, run.shop_id]);
       tests.set(key, { run, runs: [], sources: new Set(), asked: new Map() });
@@ -45,9 +55,15 @@ export function openData(data) {
     run.sources.forEach((source) => test.sources.add(source));
   });
   for (const answer of [...answers].sort((one, other) => one.run - other.run || one.attempt - other.attempt)) {
-    addTo(findTest(data.runs[answer.run]).asked, answer.question, answer);
+    addTo(findTest(runs[answer.run]).asked, answer.question, answer);
   }
-  return { data, answers, tests: [...tests.values()] };
+  return { data, runs, answers, tests: [...tests.values()], rounds, sources };
+}
+
+/** The key of the last round of these tests, or null. */
+export function findLastRound(book, tests) {
+  const places = tests.map((test) => book.rounds.get(test.run.round).place);
+  return places.length ? book.data.rounds[Math.max(...places)].key : null;
 }
 
 function addTo(lists, key, value) {
@@ -72,19 +88,21 @@ function kindOf(answers) {
   return answers[0].question_kind;
 }
 
-/** The place of the source that the reader chose, or of the one of the last round with grades. null: no grade. */
+/** The source that the reader chose, or the one of the last round with grades. null: no grade. */
 export function findSource(book, view) {
   if (view.source !== null) return view.source;
   const runs = { ...view, filters: { ...view.filters, question_kind: [] } };
   const tests = keepTests(book, runs).filter((test) => test.sources.size > 0);
-  const last = Math.max(...tests.map((test) => test.run.round));
+  const last = findLastRound(book, tests);
   const counts = new Map();
   for (const answer of tests.filter((test) => test.run.round === last).flatMap(listAnswersOf)) {
     for (const { source } of answer.grades) counts.set(source, (counts.get(source) ?? 0) + 1);
   }
-  const isProvisional = (source) => Number(book.data.sources[source].by === PROVISIONAL);
-  const order = ([one, some], [other, more]) => isProvisional(one) - isProvisional(other) || more - some || one - other;
-  return [...counts].sort(order)[0]?.[0] ?? null;
+  const order = ([key, count]) => {
+    const { by, place } = book.sources.get(key);
+    return [Number(by === PROVISIONAL), -count, place];
+  };
+  return [...counts].sort((one, other) => compareRanks(order(one), order(other)))[0]?.[0] ?? null;
 }
 
 function listAnswersOf(test) {
@@ -130,8 +148,7 @@ export function makeChart(book, given) {
   const chart = { ask: null, source, series: null, round: null, lines: [] };
   let tests = keepTests(book, view);
   if (along !== "round" && tests.length) {
-    const shown = tests.some(counts) ? tests.filter(counts) : tests;
-    chart.round = Math.max(...shown.map((test) => test.run.round));
+    chart.round = findLastRound(book, tests.some(counts) ? tests.filter(counts) : tests);
     tests = tests.filter((test) => test.run.round === chart.round);
   }
   const counted = tests.filter(counts);
@@ -154,7 +171,8 @@ export function makeChart(book, given) {
   for (const [name, line] of lines) {
     const points = [];
     let before = null;
-    const inOrder = along === "round" ? [...line].sort(([one], [other]) => one - other) : line;
+    const findPlace = ([key]) => book.rounds.get(key).place;
+    const inOrder = along === "round" ? [...line].sort((one, other) => findPlace(one) - findPlace(other)) : line;
     for (const [place, some] of inOrder) {
       for (const [at, what] of along === "harm" ? HARMS.map((harm) => [harm, harm]) : [[place, measure]]) {
         const point = { at, questions: some.length, ...measurePoint(some, what, view, source, chart.series) };

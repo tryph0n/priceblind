@@ -3,18 +3,33 @@
  * tests/test_journal_browser.py compares the two, so a change here goes there too, under the same names.
  */
 
-import { VIEW, compareRanks, findSource, isKept, keepTests, passes, rank, readHarms, readResult } from "./figures.js";
+import {
+  VIEW,
+  compareRanks,
+  findLastRound,
+  findSource,
+  isKept,
+  keepTests,
+  passes,
+  rank,
+  readHarms,
+  readResult,
+} from "./figures.js";
 
 export const KINDS = ["worse", "better", "same", "not_compared", "changed", "new", "removed"];
 const CHANCE = 0.05;
 
-/** Compare two rounds, given by their places in the data file. See `compare` in journal/compare.py. */
-export function compare(book, given, before, after) {
+/** Compare the round of `against` with the last other one that the filters keep: see `compare` in journal/compare.py. */
+export function compare(book, given) {
   const view = { ...VIEW, ...given };
-  const sides = [before, after].map((place) => {
-    return keepTests(book, { ...view, filters: { ...view.filters, round: [place], question_kind: [] } });
-  });
-  const found = { ask: null, sources: [null, null], is_comparable: false, counts: null, test: null, rows: [] };
+  const found = { ask: null, rounds: null, sources: [null, null], is_comparable: false };
+  Object.assign(found, { counts: null, test: null, rows: [] });
+  const runs = { ...view.filters, question_kind: [] };
+  const others = keepTests(book, { filters: runs }).filter((test) => test.run.round !== view.against);
+  if (!others.length || !book.rounds.has(view.against)) return { ...found, ask: "another round" };
+  const findPlace = (key) => book.rounds.get(key).place;
+  found.rounds = [view.against, findLastRound(book, others)].sort((one, other) => findPlace(one) - findPlace(other));
+  const sides = found.rounds.map((round) => keepTests(book, { filters: { ...runs, round: [round] } }));
   if (new Set(sides.flat().map((test) => test.run.model_id)).size > 1) return { ...found, ask: "one model" };
   const sources = findSources(book, view, sides);
   const isComparable = sources[0] !== null && sources[0] === sources[1];
