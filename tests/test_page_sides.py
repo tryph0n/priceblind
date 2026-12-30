@@ -1,10 +1,10 @@
-"""The conditions of the sides of a comparison, run in Node."""
+"""The sides that a comparison can have, their conditions, and the numbers beside its filters, run in Node."""
 
 import pytest
 from page_bridge import call, run_page
 
-from results_page.invented.rows import a_round, an_answer, final, make_file
-from results_page.invented.story import SMALL
+from results_page.invented.rows import a_round, an_answer, final, make_file, provisional
+from results_page.invented.story import FLOWERS, LARGE, MEDIUM, SMALL
 
 RIGHT = final(2)
 
@@ -15,6 +15,44 @@ def ask(day, run_id, *answers, **changes):
 
 def side(round_, model=SMALL):
     return {"model": model, "round": round_}
+
+
+# Small was asked in the three rounds, large in the second one, and medium for the flowers of the last one alone.
+THREE_MODELS = make_file(
+    ask(1, "r1"),
+    ask(2, "r2"),
+    ask(2, "r2-large", model_id=LARGE),
+    ask(3, "r3"),
+    ask(3, "r3-medium", model_id=MEDIUM, shop_id=FLOWERS),
+)
+
+
+def test_each_side_that_cannot_be_compared_says_why():
+    (sides,) = run_page([call("state/sides.js", "listSides", THREE_MODELS, side("r2"))])
+    assert {(one["model"], one["round"]): one["why"] for one in sides} == {
+        (SMALL, "r1"): None,
+        (SMALL, "r2"): "same",
+        (SMALL, "r3"): None,
+        (LARGE, "r1"): "not_asked",
+        (LARGE, "r2"): None,
+        (LARGE, "r3"): "not_asked",
+        (MEDIUM, "r1"): "not_asked",
+        (MEDIUM, "r2"): "not_asked",
+        (MEDIUM, "r3"): "other_shops",
+    }
+
+
+@pytest.mark.parametrize(
+    ("own", "other"),
+    [
+        pytest.param(side("r3"), side("r2"), id="the round before"),
+        pytest.param(side("r1"), side("r2"), id="the round after, when there is none before"),
+        pytest.param(side("r2", LARGE), side("r2"), id="another model of the round, when it has one round"),
+        pytest.param(side("r3", MEDIUM), None, id="none, when no other side has its shop"),
+    ],
+)
+def test_a_comparison_begins_with_the_nearest_side(own, other):
+    assert run_page([call("state/sides.js", "findOther", THREE_MODELS, own)]) == [other]
 
 
 def ask_served(day, run_id, served="small-1", **changes):
@@ -37,3 +75,25 @@ def test_the_conditions_that_differ_are_named(newer, names):
     sides = [side(round_) | {"source": data["sources"][0]["key"]} for round_ in ("r1", "r2")]
     conditions = run_page([call("calc/conditions.js", "readConditions", one, opened=True) for one in sides], data)
     assert run_page([call("calc/conditions.js", "listDifferent", *conditions)]) == [names]
+
+
+def test_the_numbers_beside_the_filters_read_the_first_side_with_the_grades_that_both_have():
+    data = make_file(
+        ask(1, "r1", an_answer("Q1", **RIGHT | provisional(0))),
+        ask(2, "r2", an_answer("Q1", **provisional(0))),
+    )
+    state = {
+        "tab": "answers",
+        "measure": "right",
+        "along": "round",
+        "split_by": "model",
+        "models": [SMALL],
+        "all_questions": False,
+        "filters": {},
+        **side("r1"),
+        "against": side("r2"),
+        "answer": None,
+    }
+    (view,) = run_page([call("state/view.js", "makeCountedView", state, opened=True)], data)
+    assert view["all_questions"] is True
+    assert view["filters"]["source"] == ["provisional:INVENTED/reader"]

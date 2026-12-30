@@ -49,6 +49,19 @@ export function orderSides({ data }, first, against) {
 }
 
 /**
+ * With what a comparison reads its first side: whose grades, and how many series.
+ * @param {Opened} opened
+ * @param {Side} first
+ * @param {Side} against
+ * @param {View["filters"]} filters
+ */
+export function readFirst(opened, first, against, filters) {
+  const { order, isFirstAfter } = orderSides(opened, first, against);
+  const { sources, series } = readSides(opened, order, listShops(opened, first, filters), filters);
+  return { source: sources[isFirstAfter ? 1 : 0], series };
+}
+
+/**
  * The question lines of each side, with the same number of series, so that a model that was asked more often does not
  * have more faults.
  * @param {Opened} opened

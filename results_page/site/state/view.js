@@ -1,7 +1,9 @@
 /* What the calculations read of the state: one view, made here for every screen, so that no two screens count apart. */
 
+import { readFirst } from "../calc/sides.js";
 import { listChosen, MODEL, SOURCE } from "../calc/view.js";
 
+/** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("./state.js").Data} Data */
 /** @typedef {import("./state.js").State} State */
 /** @typedef {import("../calc/view.js").View} View */
@@ -28,6 +30,22 @@ export function makeView(data, state) {
   const models = tab === "explore" ? state.models : [String(state.model)];
   const { round, series } = state;
   return { ...ways, all_questions, round, series, filters: { ...filters, [MODEL]: models } };
+}
+
+/**
+ * The view of the numbers beside the filters. A comparison lists all the questions of its first side, read with the
+ * grades that the two sides share: a number there is then the number of rows that a click gives.
+ * @param {Opened} opened
+ * @param {State} state
+ * @returns {View}
+ */
+export function makeCountedView(opened, state) {
+  const view = makeView(opened.data, state);
+  const { model, round, against, filters } = state;
+  if (model === null || round === null || against === null) return view;
+  const { source, series } = readFirst(opened, { model, round }, against, filters);
+  const kept = source === null ? view.filters : { ...view.filters, [SOURCE]: [source] };
+  return { ...view, all_questions: true, series, filters: kept };
 }
 
 /**
