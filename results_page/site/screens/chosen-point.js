@@ -3,7 +3,7 @@
  */
 
 import { isShare, writeFigure, writeRange } from "../calc/figure.js";
-import { findLabel, findMeasure, MODEL, ROUND } from "../calc/view.js";
+import { findLabel, findMeasure, KIND, MODEL, ROUND } from "../calc/view.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
 import { drawMark } from "../parts/marks.js";
 import { drawPickList } from "../parts/pick-list.js";
@@ -72,6 +72,7 @@ export function describePoint(data, state, chartView, changes) {
   const gap = gaps.find(({ line, at }) => line === shown.line && at === shown.at);
   const places = namePlace(data, state.along, shown.at);
   const holes = gap && say(words, "explore.hole", { places, why: nameReason(data, gap.why) });
+  const isKind = state.along === KIND;
   const why = holes ? [say(words, "explore.gap", { holes })] : [];
   const changed = describeChange(data, state, shown, changes);
   const asked = state.along === ROUND ? [say(words, "explore.asked_on", { day: findDay(data, shown.at) })] : [];
@@ -81,7 +82,13 @@ export function describePoint(data, state, chartView, changes) {
   return {
     figure: writeFigure(measure, limits, point),
     count: countPoint(data, measure, point),
-    more: [...describeRest(data, measure, point), ...why, ...asked, ...changed],
+    more: [
+      ...(isKind && point.total < limits.few ? [say(words, "explore.few_of_kind")] : []),
+      ...describeRest(data, measure, point),
+      ...(isKind ? [] : why), // the table has a figure for each kind, also of a few questions
+      ...asked,
+      ...changed,
+    ],
     see,
   };
 }

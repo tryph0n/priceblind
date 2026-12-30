@@ -16,6 +16,13 @@ WORDS = {
     "line": "{name}: {figure} in {place}",
     "no_line": "{name}: no point",
     "shown": "Shown: {name}, {place}",
+    # By kind of question.
+    "along": "Over the rounds, or by kind of question",
+    "kinds_round": "Round {round}.",
+    "squares": "One square for each question.",
+    "weakest_first": "The weakest kind first.",
+    "share_of": "{share} ({low} to {high})",
+    "few_of_kind": "Too few questions to compare two models on this kind alone.",
     # Under the chart.
     "changed_since": "changed since",
     "round_before": "the round before",

@@ -2,7 +2,7 @@
 
 import { measureLines, writeFigure } from "../calc/figure.js";
 import { findGrade, readGrade } from "../calc/lines.js";
-import { findLabel, findMeasure, SHOP } from "../calc/view.js";
+import { findLabel, findMeasure, KIND, SHOP } from "../calc/view.js";
 import { joinWords, say } from "../parts/words.js";
 
 /** @typedef {import("../calc/lines.js").QuestionLine} QuestionLine */
@@ -12,9 +12,6 @@ import { joinWords, say } from "../parts/words.js";
 
 /** The faults that a grader names, the worst first, as in `HARMS` of benchmarks/sheet.py. */
 const FAULTS = ["danger", "price", "rule", "product", "other"];
-
-/** The filter of the kinds of question. */
-const KIND = "kind";
 
 /**
  * What a grade says, of a question or of one try.

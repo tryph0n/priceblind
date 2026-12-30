@@ -4,7 +4,7 @@
  */
 
 import { listChanges } from "../calc/changes.js";
-import { findMeasure, findWay, ROUND } from "../calc/view.js";
+import { findMeasure, findWay, KIND, ROUND } from "../calc/view.js";
 import { drawChart } from "../parts/chart.js";
 import { el } from "../parts/dom.js";
 import { drawPickList } from "../parts/pick-list.js";
@@ -15,6 +15,7 @@ import { describeBasis, drawBasis } from "./basis.js";
 import { makeFigures } from "./chart-figures.js";
 import { explainNoChart, listNotes } from "./chart-notes.js";
 import { drawPoint } from "./chosen-point.js";
+import { drawKinds } from "./kinds.js";
 import { drawMeasureTable } from "./measure-table.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -43,12 +44,19 @@ export function draw(opened, state, show) {
   const { words } = data;
   const measure = findMeasure(data, state.measure);
   const chartView = openChart(opened, state);
-  const { rest, title } = nameChart(data, state);
+  const { each, title } = nameChart(data, state);
   const described = describeBasis(opened, state, chartView.chart);
   const basis = drawBasis(data, state, described);
   const unit = say(words, `explore.${measure.better}`, { unit: measure.unit });
   const head = [
-    el("h1", {}, drawMeasures(data, state, show), rest),
+    el(
+      "h1",
+      {},
+      drawMeasures(data, state, show),
+      " ",
+      el("span", { class: "is-whole" }, drawWays(data, state, show), ","),
+      ` ${each}`,
+    ),
     el("p", { class: "basis" }, [unit, ...(basis.length > 0 ? [" "] : [])].join(""), ...basis),
   ];
   if (described.isNoneCompared) return head;
@@ -62,6 +70,7 @@ export function draw(opened, state, show) {
   return [
     ...head,
     ...(drawn ? [place] : []),
+    ...(state.along === KIND ? [drawKinds(data, state, chartView, title, show)] : []),
     ...notes.map((note) => el("p", { class: "aside" }, note)),
     drawPoint(opened, state, chartView, changes, show),
     drawMeasureTable(opened, state, chartView),
@@ -69,15 +78,14 @@ export function draw(opened, state, show) {
 }
 
 /**
- * The title of the chart, and what comes in it after the measure: " over the rounds, one line for each model".
+ * The title of the chart, and how it ends: "one line for each model".
  * @param {Data} data
  * @param {State} state
  */
 function nameChart(data, { measure, along, split_by }) {
-  const way = findWay(data.along, along);
   const split = findWay(data.split_by, split_by);
-  const rest = ` ${way}, ${say(data.words, "choices.each", { split })}`;
-  return { rest, title: `${findMeasure(data, measure).label}${rest}` };
+  const each = say(data.words, along === KIND ? "choices.each_column" : "choices.each", { split });
+  return { each, title: `${findMeasure(data, measure).label} ${findWay(data.along, along)}, ${each}` };
 }
 
 /**
@@ -90,4 +98,19 @@ function drawMeasures(data, state, show) {
   const options = data.measures.map(({ key, label }) => ({ value: key, name: label }));
   const choose = (/** @type {string} */ measure) => show(change(data, state, { measure }));
   return drawPickList("measure", say(data.words, "explore.measure"), options, state.measure, choose).node;
+}
+
+/**
+ * What the chart goes along: the rounds or the kinds, or another way that the address already has.
+ * @param {Data} data
+ * @param {State} state
+ * @param {Show} show
+ */
+function drawWays(data, state, show) {
+  const ways = data.along.filter(({ filter }) => [ROUND, KIND, state.along].includes(filter));
+  const options = ways.map(({ filter, label }) => ({ value: filter, name: label }));
+  const choose = (/** @type {string} */ along) => show(change(data, state, { along }));
+  const { node } = drawPickList("along", say(data.words, "explore.along"), options, state.along, choose);
+  node.classList.toggle("is-chosen", state.along !== ROUND);
+  return node;
 }

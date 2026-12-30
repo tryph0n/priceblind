@@ -24,6 +24,7 @@ WORDS = {
     "more": "More filters",
     "show": "Show {questions}",
     "each": "one line for each {split}",
+    "each_column": "one column for each {split}",
     "all_questions": "all questions",
     "added": "{name} added. {left}.",
     "removed": "{name} removed. {left}.",

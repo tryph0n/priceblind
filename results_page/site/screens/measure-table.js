@@ -5,13 +5,14 @@
 import { isShare, writeCount, writeFigure } from "../calc/figure.js";
 import { measureAll } from "../calc/measures.js";
 import { findLabel, ROUND } from "../calc/view.js";
-import { breakAfterSlashes, el } from "../parts/dom.js";
+import { el } from "../parts/dom.js";
 import { drawMark } from "../parts/marks.js";
 import { joinWords, say } from "../parts/words.js";
 import { write } from "../state/address.js";
 import { change } from "../state/change.js";
 import { openCount } from "../state/chart.js";
 import { nameReason } from "./chart-notes.js";
+import { drawLineName } from "./figure-table.js";
 import { namePlace } from "./rounds.js";
 
 /** @typedef {import("../calc/measures.js").Measured} Measured */
@@ -68,7 +69,7 @@ export function drawMeasureTable(opened, state, chartView) {
  * @param {ChartView} chartView
  * @param {Measured} measured
  */
-function drawHead(data, { split_by, marks }, { gaps }, { line, rounds }) {
+function drawHead(data, state, { gaps }, { line, rounds }) {
   const [first, last] = rounds.map((round) => findLabel(data, ROUND, round));
   const why = [...new Set(gaps.filter((gap) => gap.line === line).map((gap) => nameReason(data, gap.why)))];
   const said = () => {
@@ -79,8 +80,7 @@ function drawHead(data, { split_by, marks }, { gaps }, { line, rounds }) {
   return el(
     "th",
     { role: "columnheader", scope: "col" },
-    drawMark(marks[line]),
-    el("span", { class: "of-line" }, ...breakAfterSlashes(findLabel(data, split_by, line))),
+    ...drawLineName(data, state, line),
     " ",
     el("span", { class: "of-rounds" }, said()),
   );

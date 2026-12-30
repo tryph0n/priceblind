@@ -1,0 +1,127 @@
+/* The chart by kind of question: a table ruled as the one of the measures is, with a square for each question. */
+
+.kinds {
+  container-type: inline-size;
+  max-width: 68rem;
+  margin: 1.25rem 0 0.75rem;
+
+  .legend {
+    margin-bottom: 0.5rem;
+  }
+  table {
+    display: grid;
+    grid-template-columns: minmax(8rem, 11rem) repeat(var(--lines), minmax(0, 1fr));
+    line-height: 1.35;
+  }
+  :is(thead, tbody, tr) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  :is(th, td) {
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--rule);
+    text-align: left;
+  }
+  th {
+    padding-left: 0;
+    font-weight: 400;
+  }
+  thead th {
+    align-content: end;
+    border-bottom: 2px solid var(--text);
+    font-weight: 600;
+  }
+  thead th:not(:first-child) {
+    padding-left: 0.75rem;
+  }
+  thead svg {
+    margin-right: 0.4rem;
+    vertical-align: -0.1em;
+  }
+  .of-line {
+    overflow-wrap: anywhere;
+  }
+
+  td {
+    cursor: pointer;
+  }
+  td > .mark {
+    display: none;
+  }
+  .of-kind {
+    display: block;
+  }
+  .quiet {
+    color: var(--quiet);
+  }
+  .squares {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 0.35rem;
+  }
+
+  /* The kind that the box describes, with the ground of the box. */
+  .is-shown {
+    background: var(--shown);
+  }
+  .is-shown.is-chosen {
+    color: var(--on-chosen);
+    background: var(--chosen);
+  }
+
+  .is-shown .quiet {
+    color: inherit;
+  }
+
+  /* A narrow page: the names first, then each kind as a block, with the mark of each line before its count. */
+  @container (max-width: 47.99rem) {
+    table,
+    :is(thead, tbody, tr) {
+      display: block;
+    }
+    thead {
+      padding-bottom: 0.75rem;
+      border-bottom: 2px solid var(--text);
+    }
+    tbody th {
+      display: block;
+      padding: 0 0 0.25rem;
+      border: 0;
+      font-weight: 600;
+    }
+    thead th {
+      display: block;
+      border: 0;
+    }
+    thead th:first-child {
+      display: none;
+    }
+    thead th:not(:first-child) {
+      padding: 0 0 0.15rem;
+    }
+    tbody tr {
+      padding: 0.7rem 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    td {
+      display: grid;
+      grid-template-columns: auto 4.5rem minmax(0, 1fr);
+      gap: 0 0.5rem;
+      align-items: start;
+      padding: 0.4rem;
+      border: 0;
+    }
+    td:not(:has(.squares)) .of-kind {
+      grid-column: 2 / -1;
+    }
+    td > .mark {
+      display: block;
+      margin-top: 0.2rem;
+    }
+    .squares {
+      margin-top: 0.2rem;
+    }
+  }
+}

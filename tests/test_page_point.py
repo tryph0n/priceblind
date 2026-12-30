@@ -36,6 +36,10 @@ def describe(*rounds, **choices):
     return said["figure"], said["count"], said["more"], said["see"]
 
 
+def at_kinds(*kinds):
+    return [{"line": SMALL, "at": kind} for kind in kinds]
+
+
 def list_notes(*rounds, top=None, **choices):
     data = make_file(*rounds)
     return run_page([call("screens/chart-notes.js", "listNotes", data, *open_chart(data, **choices), top)])[0]
@@ -95,6 +99,21 @@ def test_a_figure_of_too_few_questions_says_so_and_a_missing_figure_says_why():
     assert "No point in round 1 (fewer than 6 questions)." in few[2]
     assert none[:3] == (None, None, ["No point in round 2 (not graded).", "Changed since round 1: program."])
     assert none[3] == "See these 6 answers"
+
+
+def test_along_the_kinds_the_box_opens_on_the_weakest_one_and_says_when_its_questions_are_too_few():
+    warning = "Too few questions to compare two models on this kind alone."
+    price = ask(range(20), **FULL)
+    need = [an_answer(f"N{number}", question_kind="need", **WRONG) for number in range(19)]
+    small = a_round(1, *price, *need[:5])
+
+    few = describe(small, along="kind")
+    nearly, enough = (describe(a_round(1, *price, *need), along="kind", point=at) for at in at_kinds("need", "price"))
+
+    assert (few[0], few[1], few[3]) == ("0 of 5", "0 right of 5.", "See these 5 answers")
+    assert few[2] == [warning, "The true share is likely between 0 and 43%."]
+    assert warning in nearly[2]
+    assert warning not in enough[2]
 
 
 def test_the_page_says_each_round_without_a_point_and_the_lines_with_the_same_holes_together():

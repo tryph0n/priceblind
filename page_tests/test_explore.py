@@ -269,3 +269,52 @@ def test_a_count_of_faults_opens_these_answers_under_the_filters_and_back_gives_
     expect_chart(page, f"{SMALL}: 3 of 6 in round 3; {LARGE}: 3 of 6 in round 3. Shown: {LARGE}, round 3.")
     visitor.expect_total("6 questions")
     assert visitor.read_view() == chart
+
+
+def test_by_kind_the_weakest_comes_first_and_the_box_gives_each_kind_with_the_keyboard_alone(open_page):
+    data = make_file(ask_two_kinds(0, SMALL, 3), ask_two_kinds(0, LARGE, 1))
+    visitor = open_page(TICKED, data)
+    page = visitor.page
+    box = find_box(page)
+    expect_chart(page, f"{SMALL}: 3 of 8 in round 1; {LARGE}: 5 of 8 in round 1. Shown: {LARGE}, round 1.")
+    opening = visitor.read_view()
+
+    ways = page.get_by_role("combobox", name="Over the rounds, or by kind of question")
+    ways.focus()
+    page.keyboard.press("ArrowDown")
+    kinds = page.get_by_role("table", name="Right answers by kind of question, one column for each model")
+    expect(kinds.get_by_role("rowheader")).to_have_text(["Safety", "Price"])
+    expect(ways).to_be_focused()
+    price = kinds.get_by_role("row", name="Price").get_by_role("cell")
+    expect(price).to_have_text(["3 of 6", "5 of 6"])
+    expect(price.nth(0).locator(".square")).to_have_count(6)
+    expect(box).to_contain_text("0 right of 2.")
+
+    after = box.get_by_role("button", name="After Safety")
+    after.focus()
+    page.keyboard.press("Enter")
+    expect(box).to_contain_text("5 right of 6.")
+    expect(box.get_by_role("link")).to_have_text(["See these 6 answers"])
+    chosen = visitor.read_view()
+    price.nth(0).click()
+    expect(box).to_contain_text("3 right of 6.")
+
+    visitor.go_back()
+    expect(box).to_contain_text("5 right of 6.")
+    assert visitor.read_view() == chosen
+    for _ in range(2):
+        visitor.go_back()
+    expect_chart(page, f"{SMALL}: 3 of 8 in round 1; {LARGE}: 5 of 8 in round 1. Shown: {LARGE}, round 1.")
+    page.evaluate("document.activeElement.blur()")
+    assert visitor.read_view() == opening
+
+
+@pytest.mark.webkit
+@pytest.mark.parametrize("width", [320, 375])
+def test_on_a_phone_the_squares_of_four_long_names_fit_and_nothing_scrolls_to_the_side(open_page, width):
+    data = make_file(*(ask(0, name, 30 + index, count=60) for index, name in enumerate(LONG)))
+    models = "&".join(f"models={name.replace('/', '%2F')}" for name in LONG)
+    visitor = open_page(f"#explore?{models}&along=kind", data)
+    visitor.resize(width)
+    expect(visitor.page.locator(".kinds td .square")).to_have_count(240)
+    assert visitor.sideways_scroll() <= 0
