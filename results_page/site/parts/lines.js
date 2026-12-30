@@ -13,7 +13,7 @@ import { spreadBlocks, wrapName } from "./names.js";
  * @property {string} text its last figure, as it is written after the name
  * @property {number} look its place in LOOKS
  * @property {boolean} [dashed]
- * @property {{ at: string, value: number, low?: number, high?: number, hollow?: boolean, breaks?: boolean }[]} points
+ * @property {{ at: string, value: number, low?: number | null, high?: number | null, hollow?: boolean, breaks?: boolean }[]} points
  *   in the order of the rounds, one at least. `breaks`: no line comes from the point before
  */
 

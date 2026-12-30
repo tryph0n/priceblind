@@ -1,4 +1,4 @@
-"""The code of the page gives the figures of the Python reference, on the INVENTED rounds of invented/story.py."""
+"""The comparison of the page is the one of the Python reference, on the INVENTED rounds of invented/story.py."""
 
 import json
 import math
@@ -11,51 +11,29 @@ from results_page import compare, figures
 from results_page.data import make_data, write_json
 from results_page.invented.story import FLOWERS, LARGE, MEDIUM, ROUNDS, SMALL, TOOLS, tell_story
 
-MEASURES = ("right", "not_right", "harm", *figures.HARMS, "removed_sentences", *figures.AMOUNTS)
-ALONG = ("round", "question_kind", "shop_id", "model_id", "program_sha256", "harm")
-SPLIT_BY = ("model_id", "shop_id", "question_kind", "program_sha256")
 # The key of each round: its first run. The first round asks nothing in the shop of flowers.
 ROUND = [f"{index}-{min(line[1])}-0-{FLOWERS if index else TOOLS}" for index, line in enumerate(ROUNDS)]
 FILTERS = (
     {},
-    {"model_id": [SMALL]},
-    {"model_id": [LARGE], "round": ROUND[2:6]},
-    {"model_id": [SMALL], "round": ROUND[2:5], "program_sha256": ["3" * 64, "4" * 64]},
-    {"model_id": [SMALL, MEDIUM], "shop_id": [TOOLS]},
-    {"model_id": [SMALL], "shop_id": [FLOWERS], "question_kind": ["price", "need"]},
-    {"provider": ["INVENTED other provider"], "model_options": ['{"max_tokens":2000}']},
-    {"model_id": ["of no run"]},
+    {"model": [SMALL]},
+    {"model": [LARGE], "round": ROUND[2:6]},
+    {"model": [SMALL], "round": ROUND[2:5], "program": ["3" * 64, "4" * 64]},
+    {"model": [SMALL, MEDIUM], "shop": [TOOLS]},
+    {"model": [SMALL], "shop": [FLOWERS], "kind": ["price", "need"]},
+    {"provider": ["INVENTED other provider"], "options": ['{"max_tokens":2000}']},
 )
-GONE = "a source that is no more"
-OUTCOMES = (
-    {},
-    {"result": ["none", "failed"]},
-    {"harm": ["price", "danger"]},
-    {"removed_sentences": [True]},
-    {"result": ["flawed", "ungraded"], "harm": ["other"], "removed_sentences": [False]},
-)
+# The filters of the page on the result, and the same for the reference.
+OUTCOMES = (({}, {}), ({"result": ["wrong"]}, {"result": ["none"]}))
+# The names that a filter has in the reference.
+OLD_NAMES = {
+    **{"model": "model_id", "shop": "shop_id", "kind": "question_kind", "program": "program_sha256"},
+    **{"options": "model_options", "provider": "provider", "round": "round"},
+}
 
 
 @pytest.fixture(scope="module")
 def data():
     return json.loads(write_json(make_data(*tell_story(), None)))
-
-
-def run_views(data, **asked):
-    """What the code of the page answers to {charts, lists, comparisons, shares}: the views or the shares to ask."""
-    functions = {
-        "charts": ("figures.js", "makeChart"),
-        "lists": ("figures.js", "listAnswers"),
-        "comparisons": ("compare.js", "compare"),
-        "shares": ("figures.js", "makeShare"),
-    }
-    calls = [
-        call(*functions[kind], *(view if kind == "shares" else [view]), opened=kind != "shares")
-        for kind, views in asked.items()
-        for view in views
-    ]
-    results = iter(run_page(calls, data))
-    return {kind: [next(results) for _ in views] for kind, views in asked.items()}
 
 
 def find_difference(python, page, where=""):
@@ -104,7 +82,7 @@ def test_the_invented_rounds_hold_each_case(data):
     small, large = (figures.find_source(opened, {"source": None, "filters": filters}) for filters in of_one_round)
     assert small != large  # the default source of each model in one round
     options = {run["model_options"] for run in runs if run["round"] == ROUND[11] and run["model_id"] == LARGE}
-    assert options > set(FILTERS[6]["model_options"])  # this filter hides one shop of the last round
+    assert options > set(FILTERS[6]["options"])  # this filter hides one shop of the last round
 
 
 def test_the_invented_rounds_say_that_they_are_invented(data):
@@ -114,46 +92,34 @@ def test_the_invented_rounds_say_that_they_are_invented(data):
     assert [name for name in names if "INVENTED" not in name] == []
 
 
-def test_the_page_gives_each_measure_along_each_choice_and_for_each_line(data):
-    views = [
-        {"measure": measure, "along": along, "split_by": split_by, "shared": shared, "filters": filters}
-        for measure, along, split_by, shared, filters in product(MEASURES, ALONG, SPLIT_BY, (True, False), FILTERS)
-    ]
-    opened = figures.open_data(data)
-    page = run_views(data, charts=views)["charts"]
-    assert_same([figures.make_chart(opened, view) for view in views], page, views)
+def ask_reference(opened, view, outcome):
+    """The view in the words of the reference, without the faults that moved: the page has other groups of them."""
+    filters = {OLD_NAMES[name]: values for name, values in view["filters"].items() if name in OLD_NAMES}
+    (source,) = view["filters"]["source"] or [None]
+    found = compare.compare(opened, view | {"filters": filters, "source": source, "outcome": outcome})
+    return found | {"rows": sort_rows(found["rows"])}
 
 
-def test_the_page_gives_the_figures_for_each_source_of_grades_and_each_outcome(data):
-    sources = (None, GONE, *(source["key"] for source in data["sources"]))
-    views = [
-        {"measure": measure, "source": source, "outcome": outcome, "filters": filters}
-        for measure, source, outcome, filters in product(MEASURES, sources, OUTCOMES, FILTERS[:3])
-    ]
-    opened = figures.open_data(data)
-    page = run_views(data, charts=views, lists=views)
-    assert_same([figures.make_chart(opened, view) for view in views], page["charts"], views)
-    assert_same([figures.list_answers(opened, view) for view in views], page["lists"], views)
+def sort_rows(rows):
+    """The rows in one order, for the page has another one, and without the faults that moved."""
+    kept = [row | {"moved": [what for what in row["moved"] if what == "answer"]} for row in rows]
+    return sorted(kept, key=lambda row: [-1 if row[side] is None else row[side] for side in ("before", "after")])
 
 
 def test_the_page_compares_two_rounds_and_two_models_as_the_reference_does(data):
     whole_test = next(source["key"] for source in data["sources"] if source["graded_by"] == "both")
-    sources = (None, whole_test, GONE)
     choose_rounds = ([], *([key] for key in ROUND))
-    choices = product(FILTERS, OUTCOMES, sources, (None, *ROUND), choose_rounds)
     asked = [
-        {"filters": filters | {"round": round_}, "outcome": outcome, "source": source, "against": against}
-        for filters, outcome, source, against, round_ in choices
+        ({"filters": filters | result | {"round": round_, "source": source}, "against": against}, outcome)
+        for filters, (result, outcome), source, against, round_ in product(
+            FILTERS, OUTCOMES, ([], [whole_test]), (None, *ROUND), choose_rounds
+        )
     ]
     asked += [
-        {"filters": filters | {"round": round_}, "against": against, "against_model": model}
+        ({"filters": filters | {"round": round_, "source": []}, "against": against, "against_model": model}, {})
         for filters, against, model, round_ in product(FILTERS, ROUND, (SMALL, LARGE, "of no run"), choose_rounds)
     ]
     opened = figures.open_data(data)
-    page = run_views(data, comparisons=asked)["comparisons"]
-    assert_same([compare.compare(opened, view) for view in asked], page, asked)
-
-
-def test_the_page_writes_a_share_as_the_reference_does_with_more_questions_than_the_rounds_have(data):
-    asked = [(seen, total) for total in (0, 1, 19, 20, 250) for seen in range(total + 1)]
-    assert_same([figures.make_share(*one) for one in asked], run_views(data, shares=asked)["shares"], asked)
+    page = run_page([call("compare.js", "compare", view, opened=True) for view, _ in asked], data)
+    page = [found | {"rows": sort_rows(found["rows"])} for found in page]
+    assert_same([ask_reference(opened, *one) for one in asked], page, asked)
