@@ -25,11 +25,13 @@ def is_json(types, column, row):
 @pytest.fixture
 def folder(tmp_path):
     """Write rows in tables of the present schema, as benchmarks.history does. A column that no row says is empty."""
+    place = tmp_path / "tables"
+    place.mkdir()
 
-    def write(runs, answers):
+    def write(runs, answers, grades=()):
         loaded = schema.load()
         with duckdb.connect() as base:
-            for name, rows in (("runs", runs), ("answers", answers)):
+            for name, rows in (("runs", runs), ("answers", answers), ("grades", grades)):
                 types = {column: facts["type"] for column, facts in loaded[name].items()}
                 query = "SELECT row.* FROM (SELECT unnest(from_json_strict(?, ?)) AS row)"
                 filled = [
@@ -41,8 +43,8 @@ def folder(tmp_path):
                     for row in rows
                 ]
                 made = base.sql(query, params=[json.dumps(filled, default=str), json.dumps([types])])
-                made.write_parquet(str(tmp_path / f"{name}.parquet"))
-        return tmp_path
+                made.write_parquet(str(place / f"{name}.parquet"))
+        return place
 
     return write
 
@@ -51,8 +53,14 @@ def test_the_data_holds_the_rows_with_the_commit_of_their_dataset(folder):
     tables_folder = folder(
         [a_run(), a_run("run2", 1, finished=False)],
         [an_answer(removed_sentences=["It costs 3 €."], **final(2)), an_answer(run_id="run2")],
+        [{"screen_sha256": "f" * 64}],
     )
-    made = json.loads(data.write_json(data.make_data(*tables.load(tables_folder), COMMIT)))
+    made = json.loads(data.write_json(data.read_data(tables_folder, COMMIT)))
+    assert made["tables"] == [
+        {"name": "runs", "rows": 2},  # the run that no figure counts is in the files too
+        {"name": "answers", "rows": 2},
+        {"name": "grades", "rows": 1},
+    ]
     assert made["dataset_commit"] == COMMIT
     assert made["runs"][0]["started_at"] == "2027-01-05T09:00:00+00:00"
     assert [one["key"] for one in made["rounds"]] == ["run1"]
@@ -69,7 +77,7 @@ def test_the_data_holds_the_rows_with_the_commit_of_their_dataset(folder):
 def test_tables_without_a_run_to_show_stop_the_data(folder):
     tables_folder = folder([a_run(mark="uncommitted")], [an_answer()])
     with pytest.raises(Stop, match="No run can be shown"):
-        data.make_data(*tables.load(tables_folder), None)
+        data.read_data(tables_folder, None)
 
 
 def test_tables_older_than_the_page_stop_with_the_missing_columns(tmp_path):
@@ -91,12 +99,12 @@ def test_a_question_is_the_same_while_its_shop_its_words_and_its_key_stay():
         an_answer("Q1", "run2", **same | {"question_key": "Another key"}),
         an_answer("Q1", "run3", **same),
     ]
-    made = data.make_data(runs, answers, None)
+    made = data.make_data(runs, answers, None, grades=0)
     assert made["answers"]["question_index"] == [0, 1, 0, 2, 3]
 
 
 def of_one_answer(**changes):
-    made = data.make_data([a_run()], [an_answer(**changes)], None)
+    made = data.make_data([a_run()], [an_answer(**changes)], None, grades=0)
     return {name: column[0] for name, column in made["answers"].items()}
 
 
@@ -135,14 +143,14 @@ def test_a_question_has_the_language_of_its_shop_unless_it_is_in_the_list_and_th
     runs = [a_run(shop_id="bike_shop", shop_language="fr"), a_run("run2", 1, shop_id="bike_shop", shop_language="fr")]
     same = {"question": "how much is it?", "question_key": "The same key"}
     answers = [an_answer("B1"), an_answer("B2", **same), an_answer("B99", "run2", **same)]
-    made = data.make_data(runs, answers, None)
+    made = data.make_data(runs, answers, None, grades=0)
     assert [one["language"] for one in made["questions"]] == ["fr", "en"]
     assert made["answers"]["question_index"] == [0, 1, 1]
 
 
 def test_a_question_of_another_shop_in_the_same_words_has_the_language_of_that_shop():
     runs = [a_run(shop_language="fr"), a_run("run2", 1, shop_id="INVENTED_flower_shop", shop_language="en")]
-    made = data.make_data(runs, [an_answer("B2"), an_answer("B2", "run2")], None)
+    made = data.make_data(runs, [an_answer("B2"), an_answer("B2", "run2")], None, grades=0)
     assert [one["language"] for one in made["questions"]] == ["fr", "en"]
 
 
@@ -153,7 +161,8 @@ def test_the_form_of_data_json_changes_with_the_fields_that_describe_it():
         3: "213c45b5aab2b3b85b7fae707baf89aa79df99bafba4522c26fe8698c5af3fb2",
         4: "b842629b582fd96a38dd8e55603a79cc07c7b27f7cbfcb2371b18e15e793d075",
         5: "8bec1e75efc233c513d781066439682ffc6a23c3d33df3500f8eb0ea002f5888",
-        7: "19d7fb8348a15ef94c3f6b489534cb0a33761765ffc74419ba07320e4ca75a76",
+        6: "5cc84a01e4bbca0fe673f5e23a81dc7acefee4c2c6f5bc0e6d1031f612cdbc95",
+        7: "2435e3f9beca2163bf36ba413f5e7052bff9ccdfb069992c7f2acdc6d968cc58",
     }
     shape = {where: {name: field["type"] for name, field in fields.items()} for where, fields in fields.FIELDS.items()}
     made = hashlib.sha256(json.dumps(shape, sort_keys=True).encode()).hexdigest()
@@ -164,7 +173,7 @@ def test_the_changes_of_a_model_use_the_sources_of_the_file():
     same = {"program_sha256": "0" * 64, "questions_sha256": "e" * 64}
     rounds = [a_round(0, an_answer(**final(2, rule="r"))), a_round(1, an_answer(**final(2, rule="s")), **same)]
     made = json.loads(
-        data.write_json(data.make_data([r for r, _ in rounds], [a for _, some in rounds for a in some], None))
+        data.write_json(data.make_data([r for r, _ in rounds], [a for _, some in rounds for a in some], None, grades=0))
     )
     assert [(one["round"], one["since"], one["changed"]) for one in made["changes"]] == [
         (0, None, []),

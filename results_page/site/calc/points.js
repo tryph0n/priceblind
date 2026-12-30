@@ -80,6 +80,7 @@ function findReason(data, view, asked, count) {
 
 /**
  * The points of one line, in the order of the filter that gives the places.
+ * The tab Data says this rule: "few" in results_page/words/dataset.py.
  * @param {Opened} opened
  * @param {View} view
  * @param {QuestionLine[]} asked

@@ -24,7 +24,7 @@ CHOICES = (
 
 @pytest.fixture(scope="module")
 def invented():
-    return json.loads(write_json(make_data(*tell_story(), None)))
+    return json.loads(write_json(make_data(*tell_story(), None, grades=0)))
 
 
 def run_each(data, file, function, arguments):

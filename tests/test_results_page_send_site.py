@@ -18,8 +18,8 @@ from benchmarks import dataset as sender
 from benchmarks import hub
 from benchmarks.stop import Stop
 from results_page import __main__ as page
-from results_page import check_site, make_site, send_site, tables
-from results_page.data import make_data, write_json
+from results_page import check_site, make_site, send_site
+from results_page.data import read_data, write_json
 from results_page.invented.rows import a_round, an_answer, final, provisional
 
 folder, answered, here = checking.folder, checking.answered, checking.here
@@ -65,8 +65,8 @@ def dataset(space, write_tables):
     def hold(grade):
         run, answers = a_round(10, an_answer("Q1") | grade)
         place = write_tables([run], answers)
-        held.change({sender.TABLES[name]: (place / f"{name}.parquet").read_bytes() for name in ("runs", "answers")})
-        return write_json(make_data(*tables.load(place), held.head))
+        held.change({sender.TABLES[name]: (place / f"{name}.parquet").read_bytes() for name in sender.TABLES})
+        return write_json(read_data(place, held.head))
 
     held.hold = hold
     return held

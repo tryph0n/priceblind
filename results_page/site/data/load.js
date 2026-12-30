@@ -32,7 +32,7 @@ export const FORMAT = 7;
 
 /**
  * One measure, from results_page/measures.py, where `CALCULATIONS` says what each calculation is.
- * @typedef {{ key: string, label: string, unit: string, form: string, decimals: number, better: "higher" | "lower", needs_grade: boolean, calculation: "share_of_first" | "share_of_worst" | "mean_of_1000" | "middle" | "slowest_tenth", column: string, values: string[] }} Measure
+ * @typedef {{ key: string, label: string, unit: string, form: string, decimals: number, better: "higher" | "lower", needs_grade: boolean, calculation: "share_of_first" | "share_of_worst" | "mean_of_1000" | "middle" | "slowest_tenth", how: string, column: string, values: string[] }} Measure
  */
 
 /**

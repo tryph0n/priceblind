@@ -65,7 +65,7 @@ class Site:
         )
         second = an_answer("Q2", cost_usd=1.5e-05)
         run, answers = a_round(10, first | final(2), second | provisional(1, ["price"]))
-        data = make_data([run, a_run("stopped", finished=False)], answers, "c" * 40)
+        data = make_data([run, a_run("stopped", finished=False)], answers, "c" * 40, grades=0)
         self.put("data.json", write_json(data | changes))
 
     def change_log(self, change):
@@ -243,6 +243,7 @@ def build_from(site, monkeypatch, out):
     run, answers = a_round(10, an_answer("Q1", screen=f"Write to {SHOP_MAIL}.", **final(2)))
     monkeypatch.setattr(make_site, "ROOT", site.here)
     monkeypatch.setattr(tables, "load", lambda folder: ([run | {"log_file": site.name}], answers))
+    monkeypatch.setattr(tables, "count_grades", lambda folder: 0)
     make_site.build(None, site.data, "c" * 40, out)
 
 

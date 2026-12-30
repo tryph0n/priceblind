@@ -294,7 +294,7 @@ def test_a_side_that_the_data_do_not_have_is_an_error():
 
 
 def test_each_question_of_two_sides_is_in_one_group_and_only_one():
-    data = json.loads(write_json(make_data(*tell_story(), None)))
+    data = json.loads(write_json(make_data(*tell_story(), None, grades=0)))
     asked = {}
     for run, question in zip(data["answers"]["run"], data["answers"]["question_index"], strict=True):
         one = data["runs"][run]

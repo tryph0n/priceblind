@@ -91,6 +91,7 @@ export function makeLines(opened, view) {
 
 /**
  * The same number of series for all the cells of a view: a model that was asked more often would else have more faults.
+ * The tab Data says this rule: "tries" in results_page/words/dataset.py.
  * @param {Cell[]} graded
  */
 function findSeries(graded) {

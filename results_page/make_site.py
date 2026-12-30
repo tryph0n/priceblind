@@ -17,9 +17,10 @@ import tempfile
 from pathlib import Path
 
 from benchmarks.stop import Stop
-from results_page import charts, check_site, tables, viewer, weights
-from results_page.data import make_data, write_json
+from results_page import charts, check_site, viewer, weights
+from results_page.data import make_data, read_data, write_json
 from results_page.invented.story import tell_story
+from results_page.rounds import PERSONS
 
 ROOT = Path(__file__).resolve().parent.parent
 NO_LOGS = """<!doctype html>
@@ -70,7 +71,9 @@ def add_charts_page(site):
 
 def invented_data():
     """The data file of the invented rounds, which nobody measured: what `see` shows, and the tests in a browser."""
-    return make_data(*tell_story(), None, is_invented=True)
+    runs, answers = tell_story()
+    grades = sum(answer["final_by"] == PERSONS for answer in answers)
+    return make_data(runs, answers, None, is_invented=True, grades=grades)
 
 
 def stop_as_ctrl_c(*_):
@@ -80,7 +83,7 @@ def stop_as_ctrl_c(*_):
 
 def see(tables_folder, port):
     """Show the page on this machine until the person stops it. Without tables, it shows invented rounds."""
-    data = invented_data() if tables_folder is None else make_data(*tables.load(tables_folder), None)
+    data = invented_data() if tables_folder is None else read_data(tables_folder, None)
     with tempfile.TemporaryDirectory(prefix="results-page-see-") as folder:
         site = Path(folder, "site")
         make_site(site, data)
@@ -125,7 +128,7 @@ def build(tables_folder, logs, commit, out):
     """
     if out.exists():
         raise Stop(f"{out} is there already. Remove it, or give another folder")
-    data = make_data(*tables.load(tables_folder), commit)
+    data = read_data(tables_folder, commit)
     made = [folder for folder in out.parents if not folder.exists()]  # the nearest first
     try:
         out.parent.mkdir(parents=True, exist_ok=True)

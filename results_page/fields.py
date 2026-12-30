@@ -49,6 +49,10 @@ FIELDS = {
             "BOOLEAN", "True for the rounds that `see` makes up: no site is published with it"
         ),
         "dataset_commit": describe_field("VARCHAR", "The commit of the dataset that holds the tables", "in no commit"),
+        "tables": describe_field(
+            "STRUCT[]", "The three tables of the dataset, also with the runs that no figure counts"
+        ),
+        "example": describe_field("STRUCT", "Code that a visitor can copy to load the tables, and what it prints"),
         "rounds": describe_field("STRUCT[]", "The rounds, the oldest first"),
         "runs": describe_field("STRUCT[]", "The runs that a figure counts. An answer gives the index of its run"),
         "left_out": describe_field("STRUCT[]", "The runs that no figure counts, with the reason. Not their answers"),
@@ -72,6 +76,22 @@ FIELDS = {
         "limits": describe_field("STRUCT", "The limits of a figure, from results_page/measures.py, with their reasons"),
         "words": describe_field("STRUCT[]", "The words of the page, from the files of results_page/words/"),
     },
+    "tables": {
+        "name": describe_field("VARCHAR", "The name of its file, without .parquet: runs, answers or grades"),
+        "rows": describe_field("BIGINT", "How many rows it has"),
+    },
+    "example": {
+        "python": describe_field("VARCHAR", "The code, in Python. It reads the tables of `dataset_commit`"),
+        "sql": describe_field("VARCHAR", "The same query, alone"),
+        "grades": describe_field("VARCHAR", "The grades that it reads: final or provisional"),
+        "prints": describe_field("STRUCT[]", "The rows that it prints: the last runs, the newest first"),
+    },
+    "example.prints": {
+        **of_table("runs", ("model_id", "shop_id")),
+        "questions": describe_field("BIGINT", "How many questions have a first answer"),
+        "graded": describe_field("BIGINT", "How many of these answers have a grade of this kind"),
+        "right_answers": describe_field("BIGINT", "How many of these answers are right under this grade"),
+    },
     "measures": {
         "key": describe_field("VARCHAR", "Its name in an address"),
         "label": describe_field("VARCHAR", "Its words, for the visitor"),
@@ -86,6 +106,7 @@ FIELDS = {
             " it is not right",
         ),
         "calculation": describe_field("VARCHAR", "What the page works out: a name of CALCULATIONS in measures.py"),
+        "how": describe_field("VARCHAR", "How it is made, in one sentence for the visitor"),
         "column": describe_field("VARCHAR", "The column of `answers` that it reads, or of the grade of the answer"),
         "values": describe_field("VARCHAR[]", "For a share, the values of the column that count. Else an empty list"),
     },
