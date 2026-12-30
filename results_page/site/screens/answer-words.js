@@ -66,21 +66,35 @@ export function describeResult({ data, answers }, { lines, source }) {
   const isPercentage = share !== null && figure.total >= data.limits.few; // else the share is "3 of 6" again
   const count = (/** @type {(string | null)[]} */ ...groups) =>
     lines.filter(({ fault_group }) => groups.includes(fault_group)).length;
-  const phrases = [
-    isPercentage ? say(words, "answers.share", { right, share }) : say(words, "answers.no_share", { right }),
+  const faults = [
     say(words, "answers.with_false", { number: count("price_or_rule", "other") }),
     say(words, "answers.with_danger", { number: count("danger") }),
   ];
-  return { phrases, notes: describeLeftOut(words, { lines, source, total: figure.total }, answers) };
+  const reasons = describeLeftOut(words, { lines, source }, answers);
+  if (figure.total === 0) {
+    const hasFault = count("price_or_rule", "other", "danger") > 0; // of a later try
+    const phrase = say(words, "answers.no_result", { number: lines.length, reasons });
+    return { phrases: [phrase, ...(hasFault ? faults : [])], notes: [] };
+  }
+  return {
+    phrases: [
+      isPercentage ? say(words, "answers.share", { right, share }) : say(words, "answers.no_share", { right }),
+      ...faults,
+    ],
+    notes: [
+      ...(reasons ? [say(words, "answers.not_counted", { total: figure.total, reasons })] : []),
+      ...describeUnchecked(words, lines),
+    ],
+  };
 }
 
 /**
- * The answers that the numbers of the result leave out, and those that can have a fault that nobody looked for.
+ * How many answers have no result, for each reason. "": they all have one.
  * @param {Data["words"]} words
- * @param {{ lines: QuestionLine[], source: string | null, total: number }} asked total: how many the share counts
+ * @param {{ lines: QuestionLine[], source: string | null }} asked
  * @param {Answer[]} answers
  */
-function describeLeftOut(words, { lines, source, total }, answers) {
+function describeLeftOut(words, { lines, source }, answers) {
   const named = lines
     .filter(({ result }) => result === null)
     .map((line) => nameResult(line, answers[line.index], source));
@@ -88,12 +102,18 @@ function describeLeftOut(words, { lines, source, total }, answers) {
     .map(([name, word]) => ({ word, number: named.filter((one) => one === name).length }))
     .filter(({ number }) => number > 0)
     .map(({ word, number }) => say(words, `answers.${word}`, { number }));
+  return joinWords(reasons);
+}
+
+/**
+ * How many answers with a result can have a fault that nobody looked for.
+ * @param {Data["words"]} words
+ * @param {QuestionLine[]} lines
+ */
+function describeUnchecked(words, lines) {
   const unchecked = lines.filter(({ result, fault_group }) => result !== null && fault_group === null);
   const word = unchecked.some(({ counted }) => counted > 1) ? "answers.tries_unchecked" : "answers.unchecked";
-  return [
-    ...(reasons.length > 0 ? [say(words, "answers.not_counted", { total, reasons: joinWords(reasons) })] : []),
-    ...(unchecked.length > 0 ? [say(words, word, { number: unchecked.length })] : []),
-  ];
+  return unchecked.length > 0 ? [say(words, word, { number: unchecked.length })] : [];
 }
 
 /**

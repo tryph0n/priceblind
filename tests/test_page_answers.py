@@ -66,10 +66,24 @@ NO_FAULT = "0 with a false statement, 0 with dangerous advice."
             " Not checked for false statements: 1 of these answers.",
             id="some that the figure leaves out",
         ),
+        pytest.param(
+            [an_answer(**UNCHECKED), an_answer()],
+            "2 with no result yet: 1 not graded and 1 full but not checked for false statements.",
+            "",
+            id="all left out by the figure",
+        ),
     ],
 )
 def test_the_result_counts_the_answers_and_names_those_that_it_leaves_out(answers, said, notes):
     assert read_result(make_file(a_round(1, *name_answers(*answers)))) == (said, notes)
+
+
+def test_the_fault_of_a_second_try_is_in_the_result_when_nobody_graded_the_first_one():
+    data = ask_again(an_answer(), an_answer(**final(0, ["rule"])))
+    assert read_result(data) == (
+        "1 with no result yet: 1 not graded. 1 with a false statement, 0 with dangerous advice.",
+        "",
+    )
 
 
 def test_an_answer_that_never_came_in_a_shop_without_grades_is_named_and_not_counted():
