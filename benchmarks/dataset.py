@@ -9,10 +9,43 @@ from benchmarks.stop import Stop
 REPLIES = f"{replies.PLACE}/"
 TABLES = {name: f"tables/{name}.parquet" for name in history.TABLES}
 CARD = "README.md"
-# The licence of a public dataset, by its name in https://huggingface.co/docs/hub/repositories-licenses. It also covers
-# the rights on databases, and it asks to name the source: a figure copied without it would lose the warning of the card
-# on the provisional grades.
-LICENCE = "cc-by-4.0"
+PROGRAM = "https://github.com/tryph0n/priceblind"
+# The licence of a public dataset. CC BY alone would also let anybody train a model with the answers, and the terms of
+# some providers forbid this to their customers, who include the owner. Creative Commons asks to mark what a licence
+# does not cover ("Considerations for licensors", in the legal code of CC BY 4.0), and a licence cannot be taken back:
+# in doubt, a part is not covered. Hugging Face has no name for a licence with an exception, so it is `other`, with its
+# text in a file: https://huggingface.co/docs/hub/repositories-licenses
+LICENCE = "LICENSE.md"
+LICENCE_FIELDS = f"license: other\nlicense_name: cc-by-4.0-except-ai-outputs\nlicense_link: {LICENCE}\n"
+LICENCE_TEXT = f"""
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) covers the parts below, as far as the owner of this dataset
+has rights on them, and nothing else:
+
+- the questions and their expected answers (`question` and `question_key`), also where a log or a grade repeats them;
+- the grades and the notes of a person (`grades`, the `final_` columns where `final_by` is `persons`, and the folders
+  `withdrawn`);
+- what the program noted, measured or counted, such as the settings, the costs, the times and `removed_reasons`: all
+  the columns of `runs`, and those of `answers` that the list below does not name;
+- the choice and the order of all this in tables, and the page of the dataset.
+
+It does not cover what an AI model wrote:
+
+- the answers: the columns `screen` and `messages`, and the logs in the folder `runs`;
+- the grades given by an AI model, and their words: the `provisional_` columns, the `final_` columns where `final_by` is
+  `graders`, and the folders `provisional` and `graders`.
+
+This dataset gives no other licence on these parts. The terms of Hugging Face let its users use them through its
+services. The provider of a model can limit what its customers do with the answers, such as the training of another
+model: read its terms before you reuse them. `model_id`, in `runs`, names the model of an answer, and
+`provisional_reader` the one of a provisional grade. [`models.toml`]({PROGRAM}/blob/main/benchmarks/models.toml) gives
+the address of the terms of most providers, in `terms`.
+
+The program and the invented shops are in [their own repository]({PROGRAM}), under the MIT licence. Their texts keep
+this licence where a log or an answer repeats them.
+
+Name the source as `tryph0n`, with a link to this dataset. Please also say, with each figure, if it comes from
+provisional grades: they are not checked.
+"""
 CARD_TEXT = """# Answers of language models to the customers of a shop
 
 - `runs`: one row for each test of a model in a shop.
@@ -42,15 +75,10 @@ line with a name in `planted` is about an answer that was written to test the gr
 screens that were drawn for a person among those where the graders saw nothing wrong, and `second-look.json` those that
 the person saw again beside the words of the graders.
 """
-PUBLIC_TEXT = """
-## Licence and origin
-
-The licence is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Name the source as `tryph0n`, with a link to
-this page, and say with each figure if it comes from provisional grades. The licence covers what the owner of this
-dataset can license: the questions, the expected answers, the grades and the tables.
-
-AI models wrote the answers, and `model_id` names the model of each run: the terms of its provider also apply to what
-you do with them, such as the training of another model. The shops, their products and their prices are invented.
+PUBLIC_TEXT = f"""
+## Licence
+{LICENCE_TEXT}
+## What was taken away
 
 The machine that ran the program is not described here: `deployment` is empty, and the files inside each log all have
 the date 1 January 1980. The hours in their text are the real ones, in universal time.
@@ -66,7 +94,7 @@ def write_card(is_public, filled):
     subsets = "".join(
         f"- config_name: {name}\n  data_files:\n  - split: test\n    path: {TABLES[name]}\n" for name in filled
     )
-    licence, more = (f"license: {LICENCE}\n", PUBLIC_TEXT) if is_public else ("", "")
+    licence, more = (LICENCE_FIELDS, PUBLIC_TEXT) if is_public else ("", "")
     return f"---\n{licence}configs:\n{subsets}---\n{CARD_TEXT}{more}"
 
 
@@ -78,7 +106,7 @@ def compare(held, files, data):
 
     held: the names of the files of the dataset. files: those to send.
     """
-    made = {".gitattributes", CARD, *TABLES.values()}
+    made = {".gitattributes", CARD, LICENCE, *TABLES.values()}
     if absent := [path for path in held if path not in made and not (data / path).is_file()]:
         shown = "\n".join(absent)
         raise Stop(
@@ -143,7 +171,7 @@ def fill(folder, files, is_public):
     folder: its files. Give all that changes in it: {name: bytes}. It can be the tables only, after a person deleted a
     file there, or nothing.
     """
-    old = {name: read_held(folder, name) for name in (*files, *TABLES.values(), CARD)}
+    old = {name: read_held(folder, name) for name in (*files, *TABLES.values(), CARD, LICENCE)}
     new = {name: merge(name, old[name], content) for name, content in files.items()}
     for name, content in new.items():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
@@ -157,6 +185,8 @@ def fill(folder, files, is_public):
         raise Stop("The dataset holds no run of the program yet. Name a series that has one")
     others = [one for place, found in places.items() for one in withdrawals.leave_out(found, withdrawn[place])]
     tables = history.write_tables(folder, runs, withdrawn[folder / "runs"], others, is_whole=False)
-    card = write_card(is_public, [table.name for table in tables if table.rows])
-    new |= {path: (folder / path).read_bytes() for path in TABLES.values()} | {CARD: card.encode()}
+    new |= {path: (folder / path).read_bytes() for path in TABLES.values()}
+    new[CARD] = write_card(is_public, [table.name for table in tables if table.rows]).encode()
+    if is_public:
+        new[LICENCE] = f"# Licence of this dataset\n{LICENCE_TEXT}".encode()
     return {name: content for name, content in new.items() if content != old[name]}

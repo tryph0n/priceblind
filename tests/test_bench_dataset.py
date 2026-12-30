@@ -613,11 +613,14 @@ def test_a_public_copy_names_the_runs_that_stay_here(graded, run, send, service,
     assert stays == [f"runs/evening/{evening.name}: it is not in this copy, and nobody checked it"]
 
 
-def test_the_card_of_a_public_dataset_gives_its_licence_and_the_source_to_name(graded, send, service, public):
+def test_the_card_of_a_public_dataset_leads_to_its_licence_which_is_not_cc_by_for_all(graded, send, service, public):
     graded()
     send("morning", to=PUBLICLY)
     card = DatasetCard(service.files["README.md"].decode())
-    assert card.data.license == "cc-by-4.0" and "Name the source as `tryph0n`" in card.text
+    assert card.data.license == "other"
+    licence = service.files[card.data["license_link"]].decode()
+    assert "It does not cover what an AI model wrote" in licence and "Name the source as `tryph0n`" in licence
+    assert licence.partition("\n")[2] in card.text
 
 
 def test_a_public_copy_whose_answer_is_lost_is_not_said_to_be_absent(graded, send, service, public):
