@@ -93,10 +93,20 @@ function drawColumn(data) {
       ? el(
           "p",
           { class: "reference" },
-          say(words, "dataset.reference", { commit: commit.slice(0, 7), address: atCommit("tree", commit) }),
+          ...breakAfterSlashes(
+            say(words, "dataset.reference", { commit: commit.slice(0, 7), address: atCommit("tree", commit) }),
+          ),
         )
       : el("p", {}, say(words, "dataset.no_reference")),
   );
+}
+
+/**
+ * A text whose addresses go to the next line after a "/". A copy of it has the same characters.
+ * @param {string} text
+ */
+function breakAfterSlashes(text) {
+  return text.split(/(?<=\/)/).flatMap((part) => [part, el("wbr")]);
 }
 
 /**
@@ -135,38 +145,53 @@ function drawFiles({ words, tables, dataset_commit: commit }) {
     words,
     "files",
     el("p", {}, say(words, "dataset.warning")),
-    drawTable(say(words, "dataset.files"), heads, lines),
+    drawTable(say(words, "dataset.files"), heads, lines, "as-blocks"),
   );
 }
 
 /**
- * A table in a frame of its own, which scrolls to the side when the window is narrow. A number goes to the right.
+ * A table in a frame of its own, which scrolls to the side when it is narrow. A number goes to the right. With the
+ * class "as-blocks", a narrow frame shows each line as a block. A browser may then no longer read a table in it, so the
+ * roles say it: https://www.w3.org/TR/html-aria/#el-table
  * @param {string} label
  * @param {string[]} heads
  * @param {(string | number | Node)[][]} lines
+ * @param {"" | "as-blocks"} look
  */
-function drawTable(label, heads, lines) {
+function drawTable(label, heads, lines, look = "") {
   const kind = (/** @type {number} */ column) =>
     /** @type {Record<string, string>} */ (typeof lines[0]?.[column] === "number" ? { class: "number" } : {});
   const table = el(
     "table",
-    {},
-    el("thead", {}, el("tr", {}, ...heads.map((head, column) => el("th", { scope: "col", ...kind(column) }, head)))),
+    { role: "table" },
+    el(
+      "thead",
+      { role: "rowgroup" },
+      el(
+        "tr",
+        { role: "row" },
+        ...heads.map((head, column) => el("th", { scope: "col", role: "columnheader", ...kind(column) }, head)),
+      ),
+    ),
     el(
       "tbody",
-      {},
+      { role: "rowgroup" },
       ...lines.map((cells) =>
         el(
           "tr",
-          {},
+          { role: "row" },
           ...cells.map((cell, column) =>
-            el("td", kind(column), typeof cell === "number" ? cell.toLocaleString("en") : cell),
+            el(
+              "td",
+              { role: "cell", "data-head": heads[column], ...kind(column) },
+              typeof cell === "number" ? cell.toLocaleString("en") : cell,
+            ),
           ),
         ),
       ),
     ),
   );
-  return el("div", { class: "wide", role: "region", "aria-label": label, tabindex: "0" }, table);
+  return el("div", { class: `wide ${look}`, role: "region", "aria-label": label, tabindex: "0" }, table);
 }
 
 /**

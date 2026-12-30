@@ -110,6 +110,52 @@ main:has(> .dataset) {
   text-align: right;
 }
 
+/* The table of the files, when its frame is narrower than the table: a block for each file, with the head of each cell
+ * before it. The heads stay there for a screen reader, which so gets no second one from the cells.
+ */
+.as-blocks {
+  container-type: inline-size;
+}
+@container (max-width: 33.99rem) {
+  .as-blocks table {
+    display: block;
+    min-width: 0;
+    border-top: 2px solid var(--text);
+  }
+  .as-blocks thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .as-blocks tbody {
+    display: block;
+  }
+  .as-blocks tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.5rem 1.25rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .as-blocks td {
+    padding: 0;
+    border: 0;
+  }
+  .as-blocks td:nth-child(n + 3) {
+    grid-column: 1 / -1;
+  }
+  .as-blocks td:first-child {
+    font-weight: 600;
+  }
+  .as-blocks td:not(:first-child)::before {
+    content: attr(data-head) " " / "";
+    color: var(--quiet);
+  }
+  .as-blocks td:nth-child(n + 3)::before {
+    display: block;
+    font-size: 0.9375rem;
+  }
+}
+
 .dataset fieldset {
   display: flex;
   flex-wrap: wrap;

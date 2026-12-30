@@ -49,6 +49,14 @@ def test_a_page_of_local_tables_says_so_and_links_no_version(open_data):
     assert read_versions(page) == {f"{DATASET}/blob/main/LICENSE.md"}
 
 
+def test_on_a_phone_the_files_need_no_scroll_and_keep_the_heads_of_their_table(open_data):
+    page, _ = open_data()
+    page.set_viewport_size({"width": 320, "height": 800})
+    files = page.get_by_role("region", name="Three files")
+    assert files.evaluate("frame => frame.scrollWidth - frame.clientWidth") <= 0
+    expect(files.get_by_role("table").get_by_role("columnheader")).to_have_count(4)
+
+
 def test_the_code_changes_to_sql_and_back(open_data):
     page, data = open_data()
     code = page.get_by_role("region", name="Load them")
