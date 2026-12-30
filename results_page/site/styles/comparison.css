@@ -5,6 +5,10 @@
     line-height: 1.35;
     text-wrap: pretty;
   }
+  /* It has two names, so it is smaller than the title of one side. Beside an open answer, each title has its own size. */
+  > h1.sides {
+    font-size: 2rem;
+  }
   .new-fault {
     color: var(--fault);
   }
@@ -125,6 +129,11 @@
     }
   }
 
+  @media (max-width: 63.99rem) {
+    > h1.sides {
+      font-size: 1.625rem;
+    }
+  }
   @media (max-width: 47.99rem) {
     .two-models {
       width: 100%;

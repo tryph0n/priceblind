@@ -84,7 +84,7 @@ function nameSides(data, found) {
 }
 
 /**
- * "Answers of model A, round 8, against model A, round 7": each side is a list of all the sides that there are.
+ * "Answers of model A, round 8 against model A, round 7": each side is a list of all the sides that there are.
  * @param {Opened["data"]} data
  * @param {State} state
  * @param {Record<Name, Side>} sides
@@ -112,7 +112,7 @@ function drawTitle(data, state, { first, against }, show) {
     "h1",
     { class: "sides" },
     `${say(words, "comparison.of")} `,
-    el("span", { class: "is-whole" }, one, ","),
+    one,
     ` ${say(words, "comparison.against")} `,
     other,
   );
