@@ -80,7 +80,8 @@ function readCard(value) {
 
 /**
  * The products that the removed sentences name with "[P1]": what the AI writes where the program puts the product. The
- * tables do not keep which one it was, so only the name just before it can say it. null: no card has this name.
+ * tables do not keep which one it was, so only the name just before it can say it. This is no proof: the longer name of
+ * another product can end with the name of a card. null: no card has this name.
  * @param {string[]} sentences
  * @param {Card[]} cards
  * @returns {{ mark: string, title: string | null }[]}
@@ -90,13 +91,24 @@ export function findProducts(sentences, cards) {
   const found = new Map();
   for (const sentence of sentences) {
     for (const { 0: mark, index } of sentence.matchAll(/\[P\d+\]/g)) {
-      const before = sentence.slice(0, index).trim().toLowerCase();
-      const named = cards.map(({ title }) => title).filter((title) => before.endsWith(title.toLowerCase()));
+      const before = sentence.slice(0, index).trim();
+      const named = cards.map(({ title }) => title).filter((title) => endsWithName(before, title));
       const longest = named.sort((one, other) => other.length - one.length)[0]; // "Folding lock", not "Lock"
       found.set(mark, found.get(mark) ?? longest ?? null);
     }
   }
   return [...found].map(([mark, title]) => ({ mark, title }));
+}
+
+/**
+ * Does the text end with this name, as whole words? "The padlock" does not end with "Lock".
+ * @param {string} text
+ * @param {string} name
+ */
+function endsWithName(text, name) {
+  const start = text.length - name.length;
+  const isThere = name !== "" && text.slice(-name.length).toLowerCase() === name.toLowerCase();
+  return isThere && !/[\p{L}\p{M}\p{N}\p{Pd}]$/u.test(text.slice(0, start));
 }
 
 /**

@@ -139,7 +139,7 @@ function drawTry({ data, runs }, answer) {
 }
 
 /**
- * Each removed sentence with its reason, then which product "[P1]" stands for.
+ * Each removed sentence with its reason, then the name of the product before "[P1]".
  * @param {Data["words"]} words
  * @param {string[][]} removed
  * @param {import("./customer-screen.js").Card[]} cards

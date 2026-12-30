@@ -146,8 +146,8 @@ def test_the_panel_holds_what_a_person_needs_to_judge_each_text_in_its_language(
             "Perceuse filaire",
         ]
     )
-    expect(panel).to_contain_text("[P1] stands for Perceuse filaire")
-    expect(panel).to_contain_text("[P2] stands for a product. No card has the name")
+    expect(panel).to_contain_text("It comes after the name of this card: Perceuse filaire")
+    expect(panel).to_contain_text("[P2] stands for a product. It does not come after the name of a card.")
     expect(panel.get_by_role("listitem").filter(has_text="60 €")).to_contain_text("amount of money")
     expect(panel.get_by_role("definition")).to_have_text(["1, 5 Jan 2027", "INVENTED/small", "2.0 s", "$1.00"])
 
