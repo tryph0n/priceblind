@@ -3,6 +3,7 @@
  */
 
 import { isShare, writeFigure, writeShare } from "../calc/figure.js";
+import { findPoint } from "../calc/points.js";
 import { findLabel, findMeasure, MODEL, ROUND } from "../calc/view.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
 import { drawMark } from "../parts/marks.js";
@@ -11,7 +12,7 @@ import { nameQuestions } from "../parts/question-set.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
 import { change } from "../state/change.js";
-import { findPoint, openPoint } from "../state/chart.js";
+import { openPoint } from "../state/chart.js";
 import { nameReason } from "./chart-notes.js";
 import { findDay, namePlace } from "./rounds.js";
 
@@ -72,11 +73,11 @@ export function describePoint(data, state, chartView, changes) {
   const measure = findMeasure(data, state.measure);
   const gap = gaps.find(({ line, at }) => line === shown.line && at === shown.at);
   const places = namePlace(data, state.along, shown.at);
-  const holes = gap && say(words, "explore.hole", { places, why: nameReason(data, gap.why) });
+  const holes = gap && say(words, "explore.hole", { places, why: nameReason(data, state, gap.why) });
   const why = holes ? [say(words, "explore.gap", { holes })] : [];
   const changed = describeChange(data, state, shown, changes);
   const asked = state.along === ROUND ? [say(words, "explore.asked_on", { day: findDay(data, shown.at) })] : [];
-  const point = findPoint(chartView, shown);
+  const point = findPoint(chartView.chart, shown);
   const see = point ? nameList(data, measure, point) : null;
   if (!point || point.value === null) return { figure: null, count: null, more: [...why, ...changed], see };
   return {

@@ -113,9 +113,19 @@ def test_a_figure_of_too_few_questions_says_so_and_a_missing_figure_says_why():
     none = describe(a_round(1, *ask(range(6), **FULL)), a_round(2, *ask(range(6))), point={"line": SMALL, "at": "run2"})
 
     assert few[:2] == ("5 of 5", "5 right of 5.")
-    assert "No point in round 1 (fewer than 6 questions)." in few[2]
+    assert "No point in round 1 (fewer than 6 graded questions)." in few[2]
     assert none[:3] == (None, None, ["No point in round 2 (not graded).", "Changed since round 1: program."])
     assert none[3] == "See these 6 answers"
+
+    costs = describe(a_round(1, *ask(range(5), cost_usd=0.002)), measure="cost")
+    assert "No point in round 1 (fewer than 6 questions)." in costs[2]
+
+
+def test_a_round_with_grades_on_questions_that_are_not_compared_does_not_say_that_it_is_not_graded():
+    first = a_round(1, *ask(range(6), **FULL))
+    second = a_round(2, *ask(range(6)), *ask(range(6, 12), **FULL))
+    why = "no graded question that all its rounds asked in the same words"
+    assert describe(first, second, point={"line": SMALL, "at": "run2"})[2][0] == f"No point in round 2 ({why})."
 
 
 def test_the_page_says_each_round_without_a_point_and_the_lines_with_the_same_holes_together():
@@ -125,7 +135,7 @@ def test_the_page_says_each_round_without_a_point_and_the_lines_with_the_same_ho
     chosen = {"models": [SMALL, LARGE], "all_questions": True}
 
     assert list_notes(*rounds, *small, *large, **chosen) == [
-        f"{SMALL}: no point in rounds 1 and 5 to 7 (not graded) and round 4 (fewer than 6 questions).",
+        f"{SMALL}: no point in rounds 1 and 5 to 7 (not graded) and round 4 (fewer than 6 graded questions).",
         f"{LARGE}: no point in rounds 1 and 5 to 7 (not graded), round 3 (graded by others only) "
         "and round 4 (not asked).",
     ]

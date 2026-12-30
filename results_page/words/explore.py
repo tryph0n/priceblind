@@ -31,8 +31,10 @@ WORDS = {
     "why_other_grader": "graded by others only",
     "why_no_grade": "not graded",
     "why_not_common": "no question that all its rounds asked in the same words",
+    "why_no_common_grade": "no graded question that all its rounds asked in the same words",
     "why_no_value": "not measured",
     "why_few": "fewer than {fewest} questions",
+    "why_few_graded": "fewer than {fewest} graded questions",
     # The box of one point.
     "point": "The point in words",
     "line_of": "Line",

@@ -58,15 +58,6 @@ function findLast({ lines: drawn }, lines, places) {
 }
 
 /**
- * The figure at a place, or undefined.
- * @param {ChartView} chartView
- * @param {Place} place
- */
-export function findPoint({ chart }, { line, at }) {
-  return chart.lines.find(({ key }) => key === line)?.points.find((point) => point.at === at);
-}
-
-/**
  * The view of the answers behind a point: as many questions as its figure counts, read with the same grades.
  * @param {Opened} opened
  * @param {State} state

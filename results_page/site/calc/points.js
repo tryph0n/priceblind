@@ -169,3 +169,12 @@ function putInOrder(data, { along, measure }, lines) {
   }));
   return { places, lines: inOrder };
 }
+
+/**
+ * The figure of a line at a place, or undefined.
+ * @param {Pick<Chart, "lines">} chart
+ * @param {{ line: string, at: string }} place
+ */
+export function findPoint({ lines }, { line, at }) {
+  return lines.find(({ key }) => key === line)?.points.find((point) => point.at === at);
+}
