@@ -1,0 +1,10 @@
+# The rules of the root pyproject.toml, plus the docstrings in Google style for this folder only.
+extend = "../pyproject.toml"
+src = [".."]
+
+[lint]
+extend-select = ["D"]
+extend-ignore = ["D103"]    # a small function with a clear name needs no text
+
+[lint.pydocstyle]
+convention = "google"

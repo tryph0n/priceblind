@@ -3,6 +3,8 @@
 import argparse
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -75,3 +77,19 @@ def test_see_on_a_port_that_is_taken_says_so():
         port = taken.server_port
         with pytest.raises(Stop, match=f"The port {port} is taken"):
             make_site.serve(Path("."), port)
+
+
+def test_see_ended_by_a_signal_removes_its_folder(tmp_path):
+    env = os.environ | {"TMPDIR": str(tmp_path), "PYTHONUNBUFFERED": "1"}
+    see = subprocess.Popen(
+        [sys.executable, "-m", "results_page", "see"], env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8"
+    )
+    try:
+        assert "The page is at" in see.stdout.readline()
+        assert list(tmp_path.glob("results-page-see-*"))
+        see.terminate()
+        see.wait(timeout=10)
+    finally:
+        see.kill()
+        see.stdout.close()
+    assert list(tmp_path.iterdir()) == []

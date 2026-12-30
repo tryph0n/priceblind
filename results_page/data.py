@@ -118,9 +118,11 @@ class Indexes:
     """Gives each new key the next index of a list, and an old one its own."""
 
     def __init__(self):
+        """Start with no key."""
         self.keys = {}
 
     def find(self, key):
+        """The index of `key`: the next one the first time that it is asked, then always the same."""
         return self.keys.setdefault(key, len(self.keys))
 
 

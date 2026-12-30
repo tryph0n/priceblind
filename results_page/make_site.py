@@ -4,11 +4,13 @@ One function makes the folder: `make_site`. `see`, `build` and the tests use it.
 this check needs the logs, a commit and the files that the server holds.
 """
 
+import contextlib
 import errno
 import functools
 import http.server
 import os
 import shutil
+import signal
 import tempfile
 from pathlib import Path
 
@@ -50,24 +52,36 @@ def make_site(out, data, logs=None):
         viewer.make_viewer(logs, sorted({run["log_file"] for run in data["runs"]}), out / check_site.VIEWER)
 
 
+def invented_data():
+    """The data file of the invented rounds, which nobody measured: what `see` shows, and the tests in a browser."""
+    return make_data(*tell_story(), None, is_invented=True)
+
+
+def stop_as_ctrl_c(*_):
+    """Handle `kill` as Ctrl-C, so that `see` removes its folder when it is ended by a signal."""
+    raise KeyboardInterrupt
+
+
 def see(tables_folder, port):
     """Show the page on this machine until the person stops it. Without tables, it shows invented rounds."""
-    if tables_folder is None:
-        data = make_data(*tell_story(), None, is_invented=True)
-    else:
-        data = make_data(*tables.load(tables_folder), None)
+    data = invented_data() if tables_folder is None else make_data(*tables.load(tables_folder), None)
     with tempfile.TemporaryDirectory(prefix="results-page-see-") as folder:
         site = Path(folder, "site")
         make_site(site, data)
         with serve(site, port) as server:
             print(f"The page is at http://127.0.0.1:{server.server_port}/  Press Ctrl-C to stop it")
+            previous = signal.signal(signal.SIGTERM, stop_as_ctrl_c)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:
                 print()
+            finally:
+                signal.signal(signal.SIGTERM, previous)
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
+    """A handler that serves a folder and writes nothing to the terminal."""
+
     def log_message(self, *_):
         """No line for each request."""
 
@@ -93,8 +107,8 @@ def build(tables_folder, logs, commit, out):
         raise Stop(f"{out} is there already. Remove it, or give another folder")
     data = make_data(*tables.load(tables_folder), commit)
     made = [folder for folder in out.parents if not folder.exists()]  # the nearest first
-    out.parent.mkdir(parents=True, exist_ok=True)
     try:
+        out.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".site-", dir=out.parent) as draft:
             site = Path(draft, "site")
             make_site(site, data, logs)
@@ -102,6 +116,7 @@ def build(tables_folder, logs, commit, out):
             os.replace(site, out)
     except BaseException:
         for folder in made:
-            folder.rmdir()
+            with contextlib.suppress(OSError):  # a mkdir that failed halfway made only some of them
+                folder.rmdir()
         raise
     print(f"{len(data['rounds'])} rounds, {len(data['runs'])} runs: {out}")
