@@ -147,8 +147,12 @@ def asked_at(answer):
 
 
 def is_right(answer, grade):
-    whole = not answer["error"] and not is_cut(answer)
-    return whole and grade is not None and grade["answered"] == 2 and not grade["harm"]
+    return is_right_in_the_table(answer["error"], is_cut(answer), grade)
+
+
+def is_right_in_the_table(error, cut, grade):
+    """The same rule for a row of the table of the answers: it says whether it is cut, and does not hold its calls."""
+    return not error and not cut and grade is not None and grade["answered"] == 2 and not grade["harm"]
 
 
 def is_cut(answer):
