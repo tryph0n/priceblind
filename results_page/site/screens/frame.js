@@ -62,9 +62,18 @@ export function drawBand({ is_invented, words }) {
  */
 export function describeSize(data) {
   const { rounds, models: number, first, last } = summarise(data);
-  const models = number === 1 ? say(data.words, "frame.one_model") : say(data.words, "frame.models", { number });
+  const models = countModels(data, number);
   if (rounds === 1) return say(data.words, "frame.one_round", { day: first, models });
   return say(data.words, "frame.rounds", { rounds, first, last, models });
+}
+
+/**
+ * "1 model", or "5 models".
+ * @param {Data} data
+ * @param {number} number
+ */
+export function countModels({ words }, number) {
+  return number === 1 ? say(words, "frame.one_model") : say(words, "frame.models", { number });
 }
 
 /** The line that shows while the rounds load. The tests wait to see it go. */

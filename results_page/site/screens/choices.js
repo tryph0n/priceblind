@@ -8,6 +8,7 @@ import { drawMark } from "../parts/marks.js";
 import { makeGroup, makeRow } from "../parts/options.js";
 import { say } from "../parts/words.js";
 import { listShown } from "../state/lines.js";
+import { countModels } from "./frame.js";
 import { makeStrip } from "./rounds.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -157,7 +158,7 @@ function listAsked(data, model) {
 function describeTicked(data, state) {
   const number = state.models.length;
   if (number === 0) return say(data.words, "choices.no_model");
-  const models = number === 1 ? say(data.words, "frame.one_model") : say(data.words, "frame.models", { number });
+  const models = countModels(data, number);
   const rounds = countRounds(data, listShown(data, state, ROUND).length);
   return say(data.words, "choices.ticked", { models, rounds });
 }
