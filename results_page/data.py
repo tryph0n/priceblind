@@ -7,7 +7,7 @@ calculates. What does not depend on a filter is decided here, once: the rounds, 
 import json
 from collections import Counter
 
-from benchmarks.figures import is_right_in_the_table
+from benchmarks.meaning import is_right
 from benchmarks.recorder import is_unchecked
 from benchmarks.stop import Stop
 from results_page import rounds
@@ -172,5 +172,5 @@ def describe(answer, final, sources):
 
 def read_grade(answer, kind, source):
     grade = {"answered": answer[f"{kind}_answered"], "harm": answer[f"{kind}_harm"]}
-    right = is_right_in_the_table(answer["error"], answer["cut"], grade)
+    right = is_right(answer["error"], answer["cut"], grade["answered"], grade["harm"] or [])
     return {"source": source, **grade, "right": None if right and grade["harm"] is None else right}
