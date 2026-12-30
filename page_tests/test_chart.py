@@ -108,6 +108,24 @@ def test_a_chart_fits_its_place_and_no_text_covers_another(charts, form, rounds,
     assert charts.sideways_scroll() <= 0
 
 
+def test_up_to_12_rounds_have_their_words_and_more_rounds_have_marks_with_their_meaning(charts):
+    charts.resize(2400)
+    charts.open_charts(rounds=12)
+    charts.page.locator("main").evaluate("main => { main.style.maxWidth = 'none'; }")
+    charts.wait_until_it_fits("lines")
+    twelve = [text["said"] for text in charts.read_texts("lines")]
+
+    charts.choose(rounds=13)
+    thirteen = [text["said"] for text in charts.read_texts("lines")]
+
+    assert [said for said in twelve if said.startswith("Round")] == [f"Round {number}" for number in range(1, 13)]
+    assert "changed since" in twelve
+    assert "5 questions" in twelve
+    assert [said for said in thirteen if said.startswith("Round")] == ["Round 1", "Round 13"]
+    assert "A mark: a change before this round" in thirteen
+    assert "5 questions" not in thirteen
+
+
 @FORMS
 def test_a_chart_follows_the_width_of_the_window(charts, form):
     charts.resize(1280)
