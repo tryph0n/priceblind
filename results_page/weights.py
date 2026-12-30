@@ -26,9 +26,10 @@ DATA = "data.json"
 # colon.
 NAMED = re.compile(r'<(?:link|script)\b[^>]*\b(?:href|src)="([^":]+)"')
 IMPORTED = re.compile(r'^(?:import|export)\b[^"();]*"(\.[^"]+)"', re.MULTILINE)
-# The file that asks for what each tab shows. A line for each: `explore: { code: () => import("./a.js"), styles: [...`
+# The file that asks for what each tab shows. An entry for each, on one line or more:
+# `explore: { code: () => import("./a.js"), styles: [...`
 TABS = "screens/tab-content.js"
-TAB = re.compile(r"^  (\w+): \{ code: (.*)$", re.MULTILINE)
+TAB = re.compile(r"^  (\w+): \{\s*code: (.*?)\},$", re.MULTILINE | re.DOTALL)
 # What a module asks for later: another module, but not the name of its types, or the address of a stylesheet.
 LATER = re.compile(r'import\("(\.[^"]+)"\)(?!\.)|"(\.[^"]+\.css)"')
 
@@ -89,9 +90,13 @@ def list_opening(site):
 def list_tabs(site):
     """The files that each tab adds to the opening, from the name of the tab."""
     module, opening = site / TABS, list_opening(site)
+
+    def list_added(file, text):
+        # A tab can show another one, through the module that asks for each: that one is weighed on its own line.
+        return [] if file in opening else list_imports(file, text) + list_later(file, text)
+
     return {
-        name: follow(list_later(module, asked), lambda file, text: list_imports(file, text) + list_later(file, text))
-        - opening
+        name: follow(list_later(module, asked), list_added) - opening
         for name, asked in TAB.findall(module.read_text(encoding="utf-8"))
     }
 
