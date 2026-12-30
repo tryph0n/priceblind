@@ -4,6 +4,7 @@
  * tests/test_results_page_browser.py compares the two, so a change here goes there too, under the same names.
  */
 
+import { pairQuestions } from "./calc/pairs.js";
 import {
   VIEW,
   compareRanks,
@@ -52,7 +53,7 @@ export function compare(opened, given) {
   const isComparable = sources[0] !== null && sources[0] === sources[1] && isChosen;
   const graded = sides.flat().filter((cell) => isComparable && isGradedBy(cell, sources[0]));
   const compared = new Set(listFirsts(graded).map((answer) => answer.index));
-  const rows = match(opened.data.questions, ...sides.map(listFirsts))
+  const rows = pairQuestions(opened.data.questions, ...sides.map(listFirsts))
     .filter(({ before, after }) => isKept(view.filters.question_kind, (after ?? before).question_kind))
     .map((pair) => describe(pair, sources, compared));
   const countOf = (change) => rows.filter((row) => row.change === change).length;
@@ -91,32 +92,6 @@ function listShops(cells) {
 
 function listFirsts(cells) {
   return cells.flatMap((cell) => [...cell.asked.values()].map(([first]) => first));
-}
-
-/** Each question once, with its answer before and its answer after, or null. */
-function match(questions, before, after) {
-  const left = new Map(before.map((answer) => [answer.index, answer]));
-  const found = new Map();
-  const keys = [
-    (answer) => answer.question_index,
-    (answer) => JSON.stringify([questions[answer.question_index].shop_id, answer.question_id]),
-    (answer) => JSON.stringify([questions[answer.question_index].shop_id, questions[answer.question_index].question]),
-  ];
-  for (const key of keys) {
-    const waiting = new Map();
-    for (const answer of left.values()) if (!waiting.has(key(answer))) waiting.set(key(answer), answer);
-    for (const answer of after) {
-      const twin = found.has(answer.index) ? undefined : waiting.get(key(answer));
-      if (!twin) continue;
-      waiting.delete(key(answer));
-      left.delete(twin.index);
-      found.set(answer.index, twin);
-    }
-  }
-  return [
-    ...after.map((answer) => ({ before: found.get(answer.index) ?? null, after: answer })),
-    ...[...left.values()].map((answer) => ({ before: answer, after: null })),
-  ];
 }
 
 function describe({ before, after }, sources, compared) {
