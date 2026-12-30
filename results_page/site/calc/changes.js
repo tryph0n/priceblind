@@ -54,7 +54,8 @@ export function listChanges(opened, filters) {
 
 /**
  * The words of what is not the same after one round and up to another. A filter can leave out rounds between the two, and
- * what changed there and came back to its first value in each shop is no change.
+ * what changed there and came back to its first value in each shop is no change. Nor is a value that came after the first
+ * of the two rounds, also when it changed since: the first round gives nothing to compare it with.
  * @param {Opened} opened
  * @param {{ model: string, since: number, at: number }} between
  * @param {string[] | undefined} shops
@@ -73,8 +74,28 @@ function listWords({ data }, { model, since, at }, shops) {
     }
   }
   return [...values]
-    .filter(([, shown]) => [...shown].some(([shop, { first, now }]) => isKept(shops, shop) && first !== now))
+    .filter(([word, shown]) =>
+      [...shown].some(
+        ([shop, { first, now }]) =>
+          isKept(shops, shop) && first !== now && hasValue(data, word, { model, shop, upTo: since }),
+      ),
+    )
     .map(([word]) => word);
+}
+
+/**
+ * Whether a round up to this one gave a value to a word, for one model in one shop. Each run has a value for each word,
+ * but its answers can have no grade, and its provider can name no model: see `describe_state` in results_page/rounds.py.
+ * @param {Opened["data"]} data
+ * @param {string} word
+ * @param {{ model: string, shop: string, upTo: number }} of
+ */
+function hasValue({ runs, sources }, word, { model, shop, upTo }) {
+  const asked = runs.filter((run) => run.model_id === model && run.shop_id === shop && run.round <= upTo);
+  if (word === "serves") return asked.some(({ served }) => served.length > 0);
+  if (word === "graders") return asked.some((run) => run.sources.length > 0);
+  if (word === "rule") return asked.some((run) => run.sources.some((source) => sources[source].rule_sha256 !== null));
+  return asked.length > 0;
 }
 
 /**

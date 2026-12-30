@@ -95,6 +95,45 @@ def test_the_rule_changes_only_in_a_shop_that_had_a_grade_before(shop, words):
     assert change["words"] == words
 
 
+# The third round changes in both shops what the second one gave. The first round gave it in the shop of tools only: the
+# shop of flowers had no grade there, and its provider named no model.
+IN_SECOND = {"model_served": "INVENTED/a"} | final(2, graded_by="persons", rule="r")
+IN_THIRD = {"model_served": "INVENTED/b"} | final(2, graded_by="graders", rule="s")
+GIVEN_LATER = make_file(
+    a_round(1, an_answer(**IN_SECOND)),
+    a_round(1, an_answer("Q2", model_served=None), **FLOWERS_RUN | {"run_id": "flowers1"}),
+    a_round(2, an_answer(**IN_SECOND)),
+    a_round(2, an_answer("Q2", **IN_SECOND), **FLOWERS_RUN | {"run_id": "flowers2"}),
+    a_round(3, an_answer(**IN_THIRD)),
+    a_round(3, an_answer("Q2", **IN_THIRD), **FLOWERS_RUN),
+)
+
+
+@pytest.mark.parametrize(
+    ("shop", "words"),
+    [
+        pytest.param(TOOLS, ["program", "serves", "rule", "graders"], id="given in the first round"),
+        pytest.param(FLOWERS, ["program"], id="given later"),
+    ],
+)
+def test_a_value_that_came_after_the_first_kept_round_is_no_change_when_it_changes_again(shop, words):
+    first, _, third = (one["key"] for one in GIVEN_LATER["rounds"])
+    [change] = list_changes(GIVEN_LATER, round=[first, third], shop=[shop])
+    assert change["words"] == words
+
+
+def test_a_shop_that_came_after_the_first_kept_round_has_no_change():
+    data = make_file(
+        a_round(1, an_answer()),
+        a_round(2, an_answer("Q2"), **FLOWERS_RUN | {"run_id": "flowers2"}),
+        a_round(3, an_answer()),
+        a_round(3, an_answer("Q2"), **FLOWERS_RUN, **OTHER_OPTIONS),
+    )
+    first, _, third = (one["key"] for one in data["rounds"])
+    [change] = list_changes(data, round=[first, third])
+    assert change["words"] == ["program"]
+
+
 def test_each_model_has_the_questions_that_changed_since_its_own_last_round():
     data = make_file(
         a_round(1, *map(an_answer, ("Q1", "Q2", "Q3"))),
