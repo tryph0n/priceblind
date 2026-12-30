@@ -25,8 +25,9 @@ import { findFilter, findLabel, findMeasure, MODEL, ROUND, SOURCE } from "./view
  */
 
 /**
- * What the figures stand on. `isUngraded`: there are questions, and the source graded none of them.
- * @typedef {{ source: string | null, lines: Counted[], isUngraded: boolean }} Basis
+ * What the figures stand on. `isUngraded`: there are questions, and the source graded none of them. `hasCountable`: the
+ * measure can count some of them. It is false when the rounds have no question in common.
+ * @typedef {{ source: string | null, lines: Counted[], isUngraded: boolean, hasCountable: boolean }} Basis
  */
 
 /**
@@ -47,7 +48,7 @@ import { findFilter, findLabel, findMeasure, MODEL, ROUND, SOURCE } from "./view
  */
 export function countList(opened, view) {
   const { lines, source } = makeLines(opened, view);
-  if (lines.length === 0) return { source, lines: [], isUngraded: false };
+  if (lines.length === 0) return { source, lines: [], isUngraded: false, hasCountable: false };
   const total = lines.length;
   const unread = lines.filter(({ result }) => result === null);
   const line = {
@@ -57,7 +58,7 @@ export function countList(opened, view) {
     own: countOwn(findMeasure(opened.data, view.measure), lines),
     isElsewhere: hasOtherGrades(opened, unread, source),
   };
-  return { source, lines: [line], isUngraded: unread.length === total };
+  return { source, lines: [line], isUngraded: unread.length === total, hasCountable: true };
 }
 
 /**
@@ -88,7 +89,8 @@ export function countPoints(opened, view) {
     };
     return [isOverRounds && points.length > 1 ? { ...line, round: findLabel(data, ROUND, last.at) } : line];
   });
-  return { source, lines, isUngraded: drawn.length > 0 && lines.length === 0 };
+  const hasCountable = asked.some(({ is_graded }) => is_graded || !measure.needs_grade);
+  return { source, lines, isUngraded: drawn.length > 0 && lines.length === 0, hasCountable };
 }
 
 /**

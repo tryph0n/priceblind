@@ -5,7 +5,7 @@
 import { countList, countPoints, findGivingRounds } from "../calc/basis.js";
 import { findFilter, findLabel, findMeasure, MODEL, ROUND, SOURCE } from "../calc/view.js";
 import { el } from "../parts/dom.js";
-import { describeQuestions, describeRest, nameOtherSet } from "../parts/question-set.js";
+import { describeNoQuestion, describeQuestions, describeRest, nameOtherSet } from "../parts/question-set.js";
 import { describeGraders } from "../parts/who-graded.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
@@ -20,7 +20,7 @@ import { dropAnswerFilters, makeView } from "../state/view.js";
 /** @typedef {import("../state/state.js").State} State */
 
 /**
- * The sentences, to put in one paragraph. Nothing when the choices give no line.
+ * The sentences, to put in one paragraph. Nothing when the choices give no line in either set of questions.
  * @param {Opened} opened
  * @param {State} state one that has its choice
  * @returns {(string | Node)[]}
@@ -55,7 +55,7 @@ export function sayQuestions(opened, state) {
 }
 
 /**
- * The words of the sentences, and those of the link. null: there is nothing to say, or no other set.
+ * The words of the sentences, and those of the link. null: there is nothing to say, or no other set with a figure.
  * @param {Opened} opened
  * @param {State} state
  */
@@ -69,16 +69,20 @@ export function describeBasis(opened, state) {
   const basis = count(opened, view);
   const isGraded = isList || findMeasure(data, view.measure).needs_grade; // a list shows each grade
   const graders = isGraded ? nameGraders(opened, basis) : null;
-  const { lines, isUngraded } = basis;
-  if (lines.length === 0) return { questions: null, other: null, rest: null, graders };
-
+  const { lines, isUngraded, hasCountable } = basis;
   const otherView = { ...view, all_questions: !view.all_questions };
   const { lines: others } = count(opened, otherView);
-  const isSame = isSameSet(lines, others);
   const rounds = findGivingRounds(opened, view, basis.source);
+  const isSame = others.length === 0 || isSameSet(lines, others);
+  const other = isSame ? null : nameOtherSet(words, others, { kind: findKind(otherView, others, rounds), rounds });
+  if (lines.length === 0) {
+    if (other === null) return { questions: null, other, rest: null, graders };
+    const questions = describeNoQuestion(words, rounds, hasCountable);
+    return { questions, other, rest: null, graders: hasCountable ? graders : null };
+  }
   return {
     questions: describeQuestions(words, lines, { kind: findKind(view, lines, rounds), rounds }),
-    other: isSame ? null : nameOtherSet(words, others, { kind: findKind(otherView, others, rounds), rounds }),
+    other,
     rest: isUngraded ? null : describeRest(words, lines, { isList, isGraded }),
     graders,
   };

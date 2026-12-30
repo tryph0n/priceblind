@@ -45,16 +45,28 @@ export function describeQuestions(words, totals, { kind, rounds }) {
 }
 
 /**
+ * Why there is no figure on the questions that the rounds asked in the same words: "No question was asked in the same
+ * words in every round", or none of them has a figure.
+ * @param {Words} words
+ * @param {GivingRounds} rounds
+ * @param {boolean} hasCommon did the rounds ask some in the same words?
+ */
+export function describeNoQuestion(words, rounds, hasCommon) {
+  const word = hasCommon ? "basis.no_same_words_with_figure" : "basis.no_same_words";
+  return say(words, word, { rounds: nameRounds(words, rounds) });
+}
+
+/**
  * "use all 97", "use the 92 asked in every round", or "use only 24 of them" when some of these have other rounds.
  * @param {Words} words
- * @param {Totals} totals the questions of each line in the other set
+ * @param {Totals} totals the questions of each line in the other set, which has one line or more
  * @param {QuestionSet} other
  */
 export function nameOtherSet(words, totals, { kind, rounds }) {
   const values = { rounds: nameRounds(words, rounds) };
   const word = `basis.use_${kind}`;
   const [{ asked }] = totals;
-  const isSame = totals.every((one) => one.asked === asked);
+  const isSame = totals.every((one) => one.asked === asked) && !(kind === "all" && asked === 1); // no "all 1"
   return isSame ? say(words, word, { ...values, asked }) : say(words, `${word}_each`, values);
 }
 

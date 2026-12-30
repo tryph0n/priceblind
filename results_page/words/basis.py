@@ -17,6 +17,8 @@ WORDS = {
     "rounds_with_answers": "the answered rounds {rounds}",
     "round_with_grades": "round {round}, the only one with these grades",
     "round_with_answers": "round {round}, the only one with answers",
+    "no_same_words": "No question was asked in the same words in {rounds}",
+    "no_same_words_with_figure": "None of the questions that {rounds} asked in the same words has a figure",
     "all": "On all {questions}",
     "all_of": "On {total} of all {questions}",
     "all_each": "On all the questions, {each}",

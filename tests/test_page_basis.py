@@ -313,6 +313,47 @@ def test_the_sentence_names_only_the_rounds_that_give_the_questions(choice, ques
     assert said[:2] == (questions, other)
 
 
+# Two graded rounds without a question in common, then two whose only common question has no cost.
+APART = make_file(a_round(0, Q1), a_round(1, Q2, Q4))
+UNPRICED = make_file(a_round(0, an_answer("Q2", cost_usd=None)), a_round(1, an_answer("Q2", cost_usd=None), Q4))
+NONE_IN_COMMON = "No question was asked in the same words in every round"
+
+
+@pytest.mark.parametrize(
+    ("data", "choice", "none", "every"),
+    [
+        pytest.param(APART, {"models": [SMALL]}, NONE_IN_COMMON, "On all 2 questions", id="a chart"),
+        pytest.param(
+            APART,
+            {"tab": "answers", "model": SMALL, "round": APART["rounds"][1]["key"]},
+            NONE_IN_COMMON,
+            "On all 2 questions",
+            id="a list",
+        ),
+        pytest.param(
+            UNPRICED,
+            {"models": [SMALL], "measure": "cost"},
+            "None of the questions that every round asked in the same words has a figure",
+            "On 1 of all 2 questions",
+            id="a common question without a figure",
+        ),
+    ],
+)
+def test_without_a_common_figure_the_sentence_says_why_and_only_the_link_to_all_the_questions_is_there(
+    data, choice, none, every
+):
+    common, whole = describe(choice, choice | {"all_questions": True}, data=data)
+    assert common == (none, "use all 2", None, None)
+    assert whole[:2] == (every, None)
+
+
+def test_the_grades_of_the_other_questions_are_not_denied_when_the_rounds_share_none():
+    data = make_file(a_round(0, Q1), a_round(1, Q2), a_round(2, an_answer("Q5")))
+    assert describe({"models": [SMALL]}, data=data) == [
+        (f"{NONE_IN_COMMON} with these grades", "use all the questions", None, None)
+    ]
+
+
 def test_one_question_is_in_the_singular():
     data = make_file(a_round(0, Q1, an_answer("Q2", question_kind="need", **final(2, graded_by="persons"))))
     said = describe(*({"models": [SMALL], "filters": {"kind": [kind]}} for kind in ("price", "need")), data=data)
