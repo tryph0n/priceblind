@@ -49,6 +49,31 @@ def test_the_words_are_those_since_the_round_before_that_the_filters_keep(filter
     assert [(one["at"], one["since"], one["words"]) for one in list_changes(WORDS, **filters)] == said
 
 
+# Both shops lose their options in the second round, and only the first one has them again in the third.
+BACK = make_file(
+    a_round(1, an_answer()),
+    a_round(1, an_answer("Q2"), **FLOWERS_RUN | {"run_id": "flowers1"}),
+    a_round(2, an_answer(), **OTHER_OPTIONS),
+    a_round(2, an_answer("Q2"), **OTHER_OPTIONS, **FLOWERS_RUN | {"run_id": "flowers2"}),
+    a_round(3, an_answer()),
+    a_round(3, an_answer("Q2"), **OTHER_OPTIONS, **FLOWERS_RUN),
+)
+
+
+@pytest.mark.parametrize(
+    ("shop", "words"),
+    [
+        pytest.param({}, ["program", "options"], id="one shop of two is not as before"),
+        pytest.param({"shop": [TOOLS]}, ["program"], id="as before"),
+        pytest.param({"shop": [FLOWERS]}, ["program", "options"], id="not as before"),
+    ],
+)
+def test_what_came_back_to_its_first_value_between_two_kept_rounds_is_no_change(shop, words):
+    first, _, third = (one["key"] for one in BACK["rounds"])
+    [change] = list_changes(BACK, round=[first, third], **shop)
+    assert (change["since"], change["words"]) == (first, words)
+
+
 def test_each_model_has_the_questions_that_changed_since_its_own_last_round():
     data = make_file(
         a_round(1, *map(an_answer, ("Q1", "Q2", "Q3"))),
