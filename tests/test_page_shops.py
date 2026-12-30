@@ -85,11 +85,14 @@ def test_no_chart_is_drawn_when_no_shop_has_a_point_and_a_sentence_says_why():
     assert notes == ["No point in INVENTED book shop and INVENTED toy shop (fewer than 20 graded questions)."]
 
 
-def test_the_box_opens_on_the_weakest_line_of_the_first_shop_that_has_a_point():
-    rounds = [
-        ask(shop, count, right, model)
-        for shop, count in (("book", 19), ("toy", 20))
-        for model, right in ((SMALL, 5), (LARGE, 15))
-    ]
+@pytest.mark.parametrize(
+    ("small", "large"),
+    [
+        pytest.param((20, 5), (20, 15), id="two points"),
+        pytest.param((24, 20), (19, 3), id="the weakest line has no point"),
+    ],
+)
+def test_the_box_opens_on_the_weakest_line_of_the_first_shop_that_has_a_point(small, large):
+    rounds = ask("book", 19, 5), ask("book", 19, 15, LARGE), ask("toy", *small), ask("toy", *large, LARGE)
     _, _, chart = open_shops(*rounds, models=BOTH)
     assert chart["shown"] == {"line": SMALL, "at": "INVENTED_toy_shop"}
