@@ -72,8 +72,10 @@ def make_data(runs, answers, commit):
     dataset_commit: None when the tables are in no commit.
     rounds: the oldest first. A run gives the place of its round in this list, an answer that of its run and question.
     sources: who gave the grades, one line for each pair that never shares a figure. A grade gives its place.
-    key: the name of a round or of a source in an address. A place moves when a run is added or left out. The key of a
-    round, its first run, moves only when this run itself is left out.
+    key: the name of a round or of a source in an address, where a place would move with each run that is added or left
+    out. The key of a round is its first run: it changes when this run is left out, or when an older run of the same
+    round is added. The key of a source says who gave the grades of a round: it changes when persons read a round that
+    only the AI graders had read, or a later series of it, and when AI graders read a round that only persons had read.
     questions: a question is one line as long as its shop, its words and its expected answer stay the same.
     answers: one list for each column, all in the same order.
     left_out: the runs that no figure counts, with the reason. Their answers are not in the file.
