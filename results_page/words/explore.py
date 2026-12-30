@@ -23,6 +23,14 @@ WORDS = {
     "weakest_first": "The weakest kind first.",
     "share_of": "{share} ({low} to {high})",
     "few_of_kind": "Too few questions to compare two models on this kind alone.",
+    # The same figures without the drawing.
+    "view": "Chart or numbers",
+    "view_chart": "Chart",
+    "view_numbers": "Numbers",
+    "likely": "Likely between",
+    "counted": "Questions",
+    "changed": "What changed",
+    "no_point": "no point",
     # Under the chart.
     "changed_since": "changed since",
     "round_before": "the round before",

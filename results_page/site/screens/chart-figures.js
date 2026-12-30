@@ -63,7 +63,7 @@ export function makeFigures(data, state, chartView, changes, title) {
  * @param {Change[]} changes
  * @param {string} at
  */
-function nameChanges({ words }, changes, at) {
+export function nameChanges({ words }, changes, at) {
   const here = changes.filter((change) => change.at === at);
   const named = [...new Set(here.flatMap((change) => change.words))];
   const { size } = new Set(here.flatMap(({ questions }) => Object.values(questions).flat()));

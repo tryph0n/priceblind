@@ -61,9 +61,11 @@ def find_box(page):
 
 
 def read_heights(page, look):
-    """The heights of the points with this look, from the left to the right."""
-    points = sorted(page.locator(".lines").evaluate(READ_POINTS), key=lambda point: point["x"])
-    return [round(point["y"]) for point in points if point["look"] == look]
+    """The heights in the chart of the points with this look, from the left to the right."""
+    lines = page.locator(".lines")
+    points = sorted(lines.evaluate(READ_POINTS), key=lambda point: point["x"])
+    top = lines.bounding_box()["y"]  # the text above the chart can take one more line
+    return [round(point["y"] - top) for point in points if point["look"] == look]
 
 
 @pytest.mark.webkit
@@ -317,4 +319,39 @@ def test_on_a_phone_the_squares_of_four_long_names_fit_and_nothing_scrolls_to_th
     visitor = open_page(f"#explore?{models}&along=kind", data)
     visitor.resize(width)
     expect(visitor.page.locator(".kinds td .square")).to_have_count(240)
+    assert visitor.sideways_scroll() <= 0
+
+
+def test_numbers_takes_the_place_of_the_chart_with_the_same_figures_and_chart_gives_the_whole_view_again(open_page):
+    visitor = open_page(TICKED)
+    page = visitor.page
+    drawn = f"{SMALL}: 6 of 8 in round 3; {LARGE}: 8 of 8 in round 3. Shown: {LARGE}, round 3."
+    expect_chart(page, drawn)
+    _, *opening = visitor.read_view()
+    switch = page.get_by_role("group", name="Chart or numbers")
+
+    switch.get_by_role("link", name="Numbers").focus()
+    page.keyboard.press("Enter")
+
+    numbers = page.get_by_role("table", name="Right answers over the rounds, one line for each model")
+    expect(numbers.locator("td.of-value")).to_have_text(["2 of 8", "3 of 8", "4 of 8", "5 of 8", "6 of 8", "8 of 8"])
+    expect(page.locator(".lines")).to_have_count(0)
+    expect(switch.get_by_role("link", name="Numbers")).to_be_focused()
+    expect(find_box(page)).to_contain_text("8 right of 8.")
+
+    switch.get_by_role("link", name="Chart").click()
+    expect_chart(page, drawn)
+    page.evaluate("document.activeElement.blur()")
+    address, *after = visitor.read_view()
+    assert after == opening
+    assert "numbers" not in address
+
+
+@pytest.mark.webkit
+@pytest.mark.parametrize("width", [320, 375])
+def test_on_a_phone_the_numbers_of_four_long_names_fit_and_nothing_scrolls_to_the_side(open_page, width):
+    models = "&".join(f"models={name.replace('/', '%2F')}" for name in LONG)
+    visitor = open_page(f"#explore?{models}&numbers=yes", MANY)
+    visitor.resize(width)
+    expect(visitor.page.locator(".numbers td.of-value")).to_have_count(120)
     assert visitor.sideways_scroll() <= 0

@@ -9,6 +9,7 @@ import { drawChart } from "../parts/chart.js";
 import { el } from "../parts/dom.js";
 import { drawPickList } from "../parts/pick-list.js";
 import { say } from "../parts/words.js";
+import { write } from "../state/address.js";
 import { change } from "../state/change.js";
 import { openChart } from "../state/chart.js";
 import { describeBasis, drawBasis } from "./basis.js";
@@ -17,6 +18,7 @@ import { explainNoChart, listNotes } from "./chart-notes.js";
 import { drawPoint } from "./chosen-point.js";
 import { drawKinds } from "./kinds.js";
 import { drawMeasureTable } from "./measure-table.js";
+import { drawNumbers } from "./numbers.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
@@ -33,8 +35,8 @@ const place = el("div", { class: "lines" });
 let redraw;
 
 /**
- * The ticked models: what is measured and what it stands on, the chart with what it does not show by itself, the box of
- * one point, then every measure. When no question can be compared, no line has a point, and the head says it.
+ * The ticked models: what is measured and what it stands on, the chart or its numbers, the box of one point, then every
+ * measure. When no question can be compared, no line has a point, and the head says it.
  * @param {Opened} opened
  * @param {State} state
  * @param {Show} show
@@ -48,33 +50,64 @@ export function draw(opened, state, show) {
   const described = describeBasis(opened, state, chartView.chart);
   const basis = drawBasis(data, state, described);
   const unit = say(words, `explore.${measure.better}`, { unit: measure.unit });
-  const head = [
-    el(
-      "h1",
-      {},
-      drawMeasures(data, state, show),
-      " ",
-      el("span", { class: "is-whole" }, drawWays(data, state, show), ","),
-      ` ${each}`,
-    ),
-    el("p", { class: "basis" }, [unit, ...(basis.length > 0 ? [" "] : [])].join(""), ...basis),
-  ];
-  if (described.isNoneCompared) return head;
-  if (chartView.chart.reason) return [...head, el("p", { class: "aside" }, explainNoChart(data, state, chartView))];
+  const way = el("span", { class: "is-whole" }, drawWays(data, state, show), ",");
+  const heading = el("h1", {}, drawMeasures(data, state, show), " ", way, ` ${each}`);
+  const under = el("p", { class: "basis" }, [unit, ...(basis.length > 0 ? [" "] : [])].join(""), ...basis);
+  if (described.isNoneCompared) return [heading, under];
+  if (chartView.chart.reason) {
+    return [heading, under, el("p", { class: "aside" }, explainNoChart(data, state, chartView))];
+  }
   const changes = listChanges(opened, chartView.view.filters);
-  const drawn = state.along === ROUND ? makeFigures(data, state, chartView, changes, title) : null;
-  if (drawn && redraw) redraw(drawn.figures);
-  else if (drawn) redraw = /** @type {typeof redraw} */ (drawChart(place, drawn.figures));
-  const top = drawn?.isCut ? (drawn.figures.axis.steps.at(-1)?.text ?? null) : null;
-  const notes = state.along === ROUND ? listNotes(data, state, chartView, top) : [];
+  const drawView = () => {
+    if (state.numbers) return [drawNumbers(data, state, chartView, changes, title)];
+    if (state.along === KIND) return [drawKinds(data, state, chartView, title, show)];
+    return state.along === ROUND ? drawRounds(data, state, chartView, changes, title) : [];
+  };
   return [
-    ...head,
-    ...(drawn ? [place] : []),
-    ...(state.along === KIND ? [drawKinds(data, state, chartView, title, show)] : []),
-    ...notes.map((note) => el("p", { class: "aside" }, note)),
+    heading,
+    el("div", { class: "under-title" }, under, drawSwitch(data, state)),
+    ...drawView(),
     drawPoint(opened, state, chartView, changes, show),
     drawMeasureTable(opened, state, chartView),
   ];
+}
+
+/**
+ * The chart along the rounds, with what it does not show by itself.
+ * @param {Data} data
+ * @param {State} state
+ * @param {import("../state/chart.js").ChartView} chartView
+ * @param {import("../calc/changes.js").Change[]} changes
+ * @param {string} title
+ */
+function drawRounds(data, state, chartView, changes, title) {
+  const drawn = makeFigures(data, state, chartView, changes, title);
+  if (drawn && redraw) redraw(drawn.figures);
+  else if (drawn) redraw = /** @type {typeof redraw} */ (drawChart(place, drawn.figures));
+  const top = drawn?.isCut ? (drawn.figures.axis.steps.at(-1)?.text ?? null) : null;
+  const notes = listNotes(data, state, chartView, top);
+  return [...(drawn ? [place] : []), ...notes.map((note) => el("p", { class: "aside" }, note))];
+}
+
+/**
+ * The chart, or the table of its numbers. Both are links, so that each has its address.
+ * @param {Data} data
+ * @param {State} state
+ */
+function drawSwitch(data, state) {
+  const drawLink = (/** @type {string} */ name, /** @type {boolean} */ numbers) => {
+    const href = write(data, change(data, state, { numbers }));
+    const link = el("a", { id: `view-${name}`, href }, say(data.words, `explore.view_${name}`));
+    if (state.numbers === numbers) link.setAttribute("aria-current", "true");
+    return link;
+  };
+  const label = say(data.words, "explore.view");
+  return el(
+    "div",
+    { class: "switch", role: "group", "aria-label": label },
+    drawLink("chart", false),
+    drawLink("numbers", true),
+  );
 }
 
 /**

@@ -1,0 +1,157 @@
+/* The switch between the chart and its numbers, and the table of these numbers. */
+
+.under-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  max-width: 68rem;
+
+  .basis {
+    flex: 1 1 24rem;
+    min-width: 0;
+    margin: 0;
+  }
+}
+/* Two cells of one strip, as the rounds are: the ink says which one the page shows. */
+.switch {
+  display: flex;
+  border: 1px solid var(--text);
+
+  a {
+    padding: 0.35rem 0.9rem;
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+  a[aria-current] {
+    color: var(--page);
+    background: var(--text);
+  }
+}
+
+.numbers {
+  container-type: inline-size;
+  max-width: 68rem;
+  margin: 1.25rem 0 0.75rem;
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    line-height: 1.35;
+  }
+  :is(th, td) {
+    padding: 0.5rem 1rem 0.5rem 0;
+    border-bottom: 1px solid var(--rule);
+    font-weight: 400;
+    text-align: left;
+    vertical-align: baseline;
+  }
+  thead th {
+    border-bottom: 2px solid var(--text);
+    font-weight: 600;
+    vertical-align: bottom;
+  }
+  tbody {
+    border-bottom: 1px solid var(--quiet);
+  }
+  .of-place::first-letter {
+    text-transform: uppercase;
+  }
+  .quiet {
+    color: var(--quiet);
+  }
+  .of-place .quiet {
+    display: block;
+    white-space: nowrap;
+  }
+  :is(.of-range, .of-questions) {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .mark {
+    margin-right: 0.4rem;
+    vertical-align: -0.1em;
+  }
+  /* A long name goes on under itself, not under its mark. */
+  tbody th[scope="row"] {
+    padding-left: 1.6rem;
+    text-indent: -1.4rem;
+  }
+  .of-line {
+    overflow-wrap: anywhere;
+  }
+
+  /* The round is beside all its lines, so only the cells of the shown one have its ground. */
+  .is-shown > :not(.of-place) {
+    background: var(--shown);
+  }
+  .is-shown.is-chosen > :not(.of-place) {
+    color: var(--on-chosen);
+    background: var(--chosen);
+  }
+  .is-shown td .quiet {
+    color: inherit;
+  }
+
+  /* A narrow page: each round, then a block for each line, with the name of the column before each cell. */
+  @container (max-width: 47.99rem) {
+    table,
+    tbody {
+      display: block;
+    }
+    thead {
+      display: none;
+    }
+    tr {
+      display: grid;
+      grid-template-columns: 9.5rem minmax(0, 1fr);
+    }
+    :is(th, td) {
+      display: block;
+      grid-column: 1 / -1;
+      padding: 0.1rem 0.75rem;
+      border: 0;
+    }
+    tr > :last-child {
+      padding-bottom: 0.6rem;
+    }
+    tbody th[scope="row"] {
+      padding-top: 0.4rem;
+      padding-left: 2.15rem;
+    }
+    tbody .of-place {
+      padding: 0.75rem 0 0.25rem;
+      font-weight: 600;
+    }
+    .of-place .quiet {
+      display: inline;
+      margin-left: 0.4rem;
+      font-weight: 400;
+    }
+    td[data-name] {
+      display: grid;
+      grid-template-columns: subgrid;
+      column-gap: 1rem;
+      text-align: left;
+      white-space: normal;
+    }
+    td[data-name]::before {
+      content: attr(data-name);
+    }
+    td[data-name]:empty {
+      display: none;
+    }
+    /* It keeps the space under the block. */
+    td[data-name]:empty:last-child {
+      display: block;
+    }
+    td[data-name]:empty:last-child::before {
+      content: none;
+    }
+  }
+}
