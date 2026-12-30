@@ -153,6 +153,11 @@ def load(data):
     grades = []
     for path in sorted((data / PLACE).glob("*.jsonl")):
         grades += read(path, lambda path: parse(path.read_text(encoding="utf-8"), path))
+    return keep_last(grades)
+
+
+def keep_last(grades):
+    """The same, of the grades that `parse` gives."""
     # By the date and not by its text: two files can write their hours in other zones.
     ordered = sorted(grades, key=lambda grade: grade.graded_at)
     return {(grade.screen_sha256, grade.question_key): grade.model_dump() for grade in ordered}

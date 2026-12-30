@@ -271,16 +271,26 @@ def refused_in_public(folder):
     return check
 
 
-def test_nothing_is_public_while_a_run_of_this_folder_waits_for_a_grade(run, read_as, folder, refused_in_public):
-    waits = "an answer waits for a grade, and nothing is public before the last one"
-    morning, evening = run("morning", BITS, None), run("evening", BITS, "It is 12 €.")
-    lines = [f"runs/{path.relative_to(folder / 'runs')}: {waits}" for path in (evening, morning)]
-    assert refused_in_public("morning") == lines
-    assert backup.check(folder, ["morning", "evening"])  # a private copy waits for nothing
+WAITS = "an answer waits for a grade, and a run is public only once all its answers have one"
+
+
+def test_a_public_copy_waits_for_the_grades_of_its_own_runs_only(run, read_as, folder, refused_in_public):
+    morning, _ = run("morning", BITS, None), run("evening", BITS, "It is 12 €.")
+    assert refused_in_public("morning") == [f"runs/morning/{morning.name}: {WAITS}"]
+    assert backup.check(folder, ["morning"])  # a private copy waits for nothing
     read_as("1", {"": FULL}, "morning")  # it graded all, but for the answer that never came
-    assert refused_in_public("morning") == lines[:1]
-    grade_provisionally(folder, "evening", **PROVISIONAL)
     assert refused_in_public("morning") == []
+
+
+def test_two_runs_of_one_model_in_a_series_are_refused_in_public(run, folder, refused_in_public):
+    first, second = run("morning", BITS, NO_IDEA), run("evening", NO_IDEA, "It is 12 €.")
+    for series in ("morning", "evening"):
+        grade_provisionally(folder, series, **PROVISIONAL)
+    second.rename(first.with_name(second.name))
+    problem = "its series has another run of this model in this shop, and the tables hold only one"
+    names = sorted([first.name, second.name])
+    assert refused_in_public("morning") == [f"runs/morning/{name}: {problem}" for name in names]
+    assert backup.check(folder, ["morning"])  # a private copy does not change
 
 
 def test_a_withdrawn_run_waits_for_no_grade(run, folder, refused_in_public):
@@ -491,24 +501,20 @@ def test_a_series_with_nothing_to_check_is_named(run, folder, series, problem):
         backup.check(folder, ["morning", series])
 
 
-@pytest.mark.parametrize(
-    ("name", "is_public"),
-    [("runs/morning", False), ("runs/withdrawn", False), ("grades", False), ("runs/evening", True)],
-)
-def test_a_folder_that_cannot_be_read_does_not_look_empty(run, folder, name, is_public):
-    """For the public, also a series that is not sent: a person can have to grade it."""
+@pytest.mark.parametrize("name", ["runs/morning", "runs/withdrawn", "grades"])
+def test_a_folder_that_cannot_be_read_does_not_look_empty(run, folder, name):
     run()
     (folder / name).mkdir(exist_ok=True)
     (folder / name).chmod(0)
     try:
         with pytest.raises(Stop, match=rf"^The folder {name.split('/')[-1]} cannot be read \(PermissionError\)$"):
-            backup.check(folder, ["morning"], is_public)
+            backup.check(folder, ["morning"])
     finally:
         (folder / name).chmod(0o700)
 
 
-def test_a_series_on_a_disk_that_is_away_does_not_look_empty(run, folder):
+def test_a_folder_on_a_disk_that_is_away_does_not_look_empty(run, folder):
     run()
-    (folder / "runs/evening").symlink_to(folder / "away")
-    with pytest.raises(Stop, match="The folder evening cannot be read"):
-        backup.check(folder, ["morning"], is_public=True)
+    (folder / "grades").symlink_to(folder / "away")
+    with pytest.raises(Stop, match="The folder grades cannot be read"):
+        backup.check(folder, ["morning"])

@@ -27,7 +27,7 @@ from test_bench_backup import NOTE, SHOP_MAIL, put_replies
 from test_bench_grade import BITS, FULL, NO_IDEA, grade_provisionally
 from test_bench_graders import line_of_a_reply
 
-from benchmarks import backup, history, hub, logs, shops
+from benchmarks import backup, dataset, history, hub, logs, shops
 from benchmarks.stop import Stop
 
 folder, answered, command, read_as = grading.folder, grading.answered, grading.command, grading.read_as
@@ -46,8 +46,8 @@ class Service:
     def __init__(self):
         self.private, self.commits, self.tokens = True, [{".gitattributes": b""}], []
         self.names = [NAME]  # the last one is that of today, and the server still answers to the others
-        # What takes place on the server or on the way, at three moments of a copy.
-        self.when_asked = self.before_commit = self.after_commit = lambda: None
+        # What takes place on the server or on the way, at four moments of a copy.
+        self.when_asked = self.during_download = self.before_commit = self.after_commit = lambda: None
 
     @property
     def files(self):
@@ -106,6 +106,7 @@ class FalseApi:
         assert repo_id in self.service.names and (repo_type, revision) == ("dataset", self.service.head)
         for name, content in self.service.files.items():
             put(Path(local_dir) / name, content)
+        self.service.during_download()
 
     def create_commit(
         self,
@@ -557,6 +558,53 @@ def test_a_dataset_that_is_not_what_the_person_says_gets_nothing(graded, send, s
     service.private = private
     status, _ = send("morning", to=to)
     assert problem in status and status.endswith("\nNothing was sent") and len(service.commits) == 1
+
+
+def do_nothing(folder):
+    pass
+
+
+def keep_a_reply(folder):
+    put_replies(folder, line_of_a_reply("e" * 64, planted="entry-7"))
+
+
+def delete_the_replies(folder):
+    shutil.rmtree(folder / "graders")
+
+
+@pytest.mark.parametrize(
+    ("on_the_way", "at_the_end"),
+    [
+        pytest.param(do_nothing, keep_a_reply, id="after the last read of the notes"),
+        pytest.param(keep_a_reply, delete_the_replies, id="and its folder is gone once it is read"),
+    ],
+)
+def test_a_whole_test_that_begins_during_the_command_stops_a_public_copy(
+    graded, settings, send, service, public, folder, monkeypatch, on_the_way, at_the_end
+):
+    def fill_then(*given, fill=dataset.fill):
+        changed = fill(*given)
+        at_the_end(folder)
+        return changed
+
+    graded()
+    assert send("morning", to=PUBLICLY)[0] is None  # what was written about its run is read again from now on
+    graded("evening", "Another screen", NO_IDEA)
+    service.during_download = lambda: on_the_way(folder)
+    monkeypatch.setattr(dataset, "fill", fill_then)
+    status, _ = send("evening", to=PUBLICLY)
+    assert "the whole test has begun here" in status and status.endswith("\nNothing was sent")
+    assert len(service.commits) == 2
+
+
+def test_a_public_copy_names_the_runs_that_stay_here(graded, run, send, service, public):
+    graded()
+    assert send("morning", to=PUBLICLY)[0] is None
+    graded("noon", "Another screen", NO_IDEA)
+    evening = run("evening", "It is 12 €.", NO_IDEA)
+    shown = send("noon", to=PUBLICLY)[1]
+    stays = [line for line in shown.splitlines() if line.endswith("it is not in this copy, and nobody checked it")]
+    assert stays == [f"runs/evening/{evening.name}: it is not in this copy, and nobody checked it"]
 
 
 def test_the_card_of_a_public_dataset_gives_its_licence_and_the_source_to_name(graded, send, service, public):

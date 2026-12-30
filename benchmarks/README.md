@@ -547,7 +547,8 @@ what was found. It refuses, unless all of this is true:
   tag, not one that is only here. If not, [keep it with a tag](#ask). In a shallow clone, first type
   `git fetch --unshallow`.
 - **Each file is known and whole.** The folder of a series holds logs only (the files that Inspect writes beside them
-  are not sent), and no link. No run is there twice.
+  are not sent), and no link. No run is there twice. For a public copy, no series holds two runs of one model in one
+  shop either, because the tables hold only one of them: give each its own series.
 - **Nothing private is in them.** No key, account number, home or temporary folder, e-mail, phone, card or bank account.
   The e-mails and the numbers in the files of the shop are public already, so they can be there.
 
@@ -572,9 +573,10 @@ The person who grades must see no result before their grades, so a public datase
 - **From step 1 of [the whole test](#the-whole-test-in-order)**, nothing goes. This step makes the folder `graders` in
   the data, and this folder is enough for the refusal, whatever it holds. No file says yet that this test is over, so
   the same data sends nothing public after it either.
-- **Before it**, a series goes once each answer of the folder has a grade of a person, or a provisional one that
-  `benchmarks.provisional` wrote. This holds for all the series, and the refusal names the runs that wait. An answer that
-  never came waits for nothing. A run that nobody will grade does not either, once it is withdrawn.
+- **Before it**, a series goes once each of its answers has a grade of a person, or a provisional one that
+  `benchmarks.provisional` wrote. An answer that never came waits for nothing, nor does a run that you withdrew. The
+  other series can still wait for their grades: they stay on your machine, and the command names their runs. If the
+  person who will grade them must not see the figures of this one, wait for their grades first.
 
 **Before a run goes public, read the terms of the provider of its model**: they can limit the publication of results. The
 command cannot know that you did. [`models.toml`](models.toml) gives the address of most of them, in `terms`. The page

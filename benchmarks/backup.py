@@ -93,12 +93,15 @@ class Check:
 
 
 def main():
-    given = read_command()
+    given, held = read_command(), []
     try:
         files = check(given.data, given.series, given.public)
         if given.send:
             server, files = prepare(given.data, given.send, files, given.public)
+            held = server.files
         show(files)
+        if given.public:
+            show_what_stays(given.data, {*files, *held})
     except Stop as problem:
         raise SystemExit(f"{problem}\nNothing was sent") from None
     except KeyboardInterrupt:
@@ -136,10 +139,24 @@ def show(files):
     print("\n".join(lines), flush=True)  # now: what goes wrong next is said after it, in a file too
 
 
+def show_what_stays(data, public):
+    """The logs of the other runs, which nobody checked: a person can still have to grade them.
+
+    public: the names of the files that leave, and of those that the dataset holds.
+    """
+    found = [path for place in ways.list_places(data / "runs") for path in sorted(place.glob("*/*.eval"))]
+    if names := [name for path in found if (name := path.relative_to(data).as_posix()) not in public]:
+        reason, values = "it is not in this copy, and nobody checked it", Check(data).values
+        print("\n".join(["", *(describe(name, reason, values) for name in names)]), flush=True)
+
+
 def prepare(data, name, files, is_public):
     """The dataset with this name, and all that must change in it: {name: bytes}.
 
     files: those of new series, checked. What was written since about the runs that it holds goes with them.
+
+    A download can be long, and the whole test can begin meanwhile. So the rule of a public copy is applied once more at
+    the end, when all that leaves is in memory: nothing written after that can enter the copy.
     """
     server = hub.Dataset(name, is_public)
     dataset.compare(server.files, files, data)
@@ -153,6 +170,10 @@ def prepare(data, name, files, is_public):
             changed = dataset.fill(folder, files, is_public)
         except Stop as problem:  # this folder is gone when a person reads its name
             raise Stop(str(problem).replace(str(folder), server.name)) from None
+    if is_public:
+        last = Check(data)
+        refuse_early(data, files, last)
+        last.end()
     if not changed:
         raise Stop("The dataset holds all the grades and withdrawals of its runs already: there is nothing to send")
     return server, changed
@@ -173,20 +194,25 @@ def check(data, series, is_public=False):
         name = path.relative_to(data).as_posix()
         if log := checked.attempt(name, read_log, path, data, kept, is_public):
             found[name] = log
-    if is_public:
-        refuse_early(data, found, checked)
     for log in found.values():
         checked.values |= log.values
     notes = read_notes(data, [(log.run, log.answers) for log in found.values()], checked)
     add_keys_of_graders(notes, checked)
     numbers = Counter(log.run["run_id"] for log in found.values())
+    # As `logs.read_copies` sorts them: the tables hold one run of a model in a shop for each series.
+    pairs = {name: (Path(name).parent, log.run["model"], log.run["shop_id"]) for name, log in found.items()}
+    in_tables = Counter(pairs.values())
     files = {}
     for name, log in found.items():
         if numbers[log.run["run_id"]] > 1:
             checked.refuse(name, "another file of these series holds the same run")
+        elif is_public and in_tables[pairs[name]] > 1:
+            checked.refuse(name, "its series has another run of this model in this shop, and the tables hold only one")
         checked.attempt(name, search, {"its name": name} | log.texts, checked.values, log.public)
         files[name] = log.content
     files |= search_notes(notes, set().union(*(log.public for log in found.values())), checked)
+    if is_public:
+        refuse_early(data, files, checked)
     checked.end()
     return files
 
@@ -311,21 +337,25 @@ def read_file(path, data):
     return path.read_bytes()
 
 
-def refuse_early(data, names, checked):
+def refuse_early(data, files, checked):
     """A person who grades must see no result before their grades, and nobody can take a public copy back.
 
-    One rule for the whole folder, with no list of cases: a case that it forgets is a copy sent too early.
-    names: the logs to send.
+    During the whole test, nothing leaves. Before it, only what leaves is judged, from its bytes. The other runs stay
+    here, so nobody has to find them all: a search that forgets one would be a copy sent too early.
+
+    files: all that leaves, {name: bytes}.
     """
-    if has_begun(data):
-        for name in names or ["what was written since the last copy"]:
+    # Their names too: the folder can be gone since its files were read.
+    if has_begun(data) or any(name.startswith(dataset.REPLIES) for name in files):
+        for name in list_names_of_logs(files) or ["what was written since the last copy"]:
             checked.refuse(name, "the whole test has begun here, and nothing is public before its final result is kept")
         return
-    for path in itertools.chain(*map(list_folder, ways.list_places(data / "runs"))):
-        if not path.is_file():
-            list_folder(path)  # only for its stop: what reads the runs takes a closed series for an empty one
-    for name in checked.attempt("the grades", list_waiting, data) or ():
-        checked.refuse(name, "an answer waits for a grade, and nothing is public before the last one")
+    for name in checked.attempt("the grades", list_waiting, files) or ():
+        checked.refuse(name, "an answer waits for a grade, and a run is public only once all its answers have one")
+
+
+def list_names_of_logs(files):
+    return [name for name in files if name.endswith(".eval")]
 
 
 def has_begun(data):
@@ -339,21 +369,29 @@ def has_begun(data):
     return replies.PLACE in [path.name for path in list_folder(data)]
 
 
-def list_waiting(data):
-    """The runs with an answer that has no grade, of a person or provisional. An answer that never came needs none, nor
+def list_waiting(files):
+    """The logs with an answer that has no grade, of a person or provisional. An answer that never came needs none, nor
     does one of a withdrawn run.
 
-    Of all the runs here and not only of those to send: the person who grades one can read what is public of another.
+    Each log is read alone, and not with `logs.read_series`, which keeps one run of a model in a shop.
+    files: the logs, with the grades and the withdrawals that go with them, {name: bytes}.
     """
-    places = ways.list_places(data / "runs")
-    every = logs.without_copies(itertools.chain(*logs.read_places(data / "runs").values()))
-    runs = withdrawals.leave_out(every, withdrawals.load_for(places, every))
-    shown = [(name_log(run), answer) for run, answers in runs for answer in answers if answer["screen"]]
-    first_look, by_persons = provisional.load(data), sheet.by_screen(sheet.load_grades(data / "grades"))
+    runs = {name: logs.read_run(Path(name), files[name]) for name in list_names_of_logs(files)}
+    withdrawn = {Path(name).stem for name in files if Path(name).parent.name == withdrawals.PLACE}
+    texts = {name: content.decode() for name, content in files.items() if name.endswith(".jsonl")}
+    of_ai = [provisional.parse(text) for name, text in texts.items() if name.startswith(f"{provisional.PLACE}/")]
+    first_look = provisional.keep_last(itertools.chain(*of_ai))
+    of_persons = {name: sheet.parse_session(text) for name, text in texts.items() if name.startswith("grades/")}
+    by_persons = sheet.by_screen(sheet.sort(of_persons))
     # With the keys of the day: a key corrected since does not make a provisional grade wait again.
-    bare = [(name, answer) for name, answer in shown if not provisional.find(answer, first_look)]
-    folders = {shops.GARDEN, *(shops.HERE / run["shop_id"] for run, _ in runs)}
-    logs.use_present_keys(runs, shops.load_questions(folder for folder in folders if folder.exists()))
+    bare = [
+        (name, answer)
+        for name, (run, answers) in runs.items()
+        for answer in answers
+        if run["run_id"] not in withdrawn and answer["screen"] and not provisional.find(answer, first_look)
+    ]
+    folders = {shops.GARDEN, *(shops.HERE / run["shop_id"] for run, _ in runs.values())}
+    logs.use_present_keys(runs.values(), shops.load_questions(folder for folder in folders if folder.exists()))
     return sorted(
         {
             name
