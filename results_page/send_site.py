@@ -10,12 +10,12 @@ import tempfile
 from pathlib import Path
 
 from benchmarks import backup, hub, repository
+from benchmarks.credit import DATASET
 from benchmarks.stop import Stop, nothing_sent
 from results_page import check_site, tables, viewer
 from results_page.data import make_data, write_json
 
 SPACE = "sam-bot/priceblind-tests"
-DATASET = "sam-bot/priceblind-runs"  # the page itself names it too: index.html, data/load.js and the card
 CARD = "README.md"
 PAGE = "index.html"
 NEEDED = (CARD, PAGE, check_site.DATA.as_posix(), (check_site.VIEWER / PAGE).as_posix())
