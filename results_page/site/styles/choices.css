@@ -169,6 +169,10 @@
     border-width: 0 2px 2px 0;
     transform: rotate(45deg);
   }
+  .opener::after {
+    flex: none;
+    margin-left: 0;
+  }
   :is(.fold, .opener)[aria-expanded="true"]::after {
     margin-bottom: 0;
     transform: rotate(225deg);
