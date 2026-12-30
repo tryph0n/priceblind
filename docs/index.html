@@ -163,19 +163,35 @@
   .plain-list { margin: 1rem 0 0; padding: 0; list-style: none; }
   .plain-list li { padding-block: .65rem; border-top: 1px solid; }
 
-  /* The drawing: white, ink and blue lanes on a wide screen, one box under the other on a phone.
-     The small triangles show who comes next. */
-  .path { margin: 1.5rem 0 2rem; padding: 0; list-style: none; counter-reset: step; border: 2px solid var(--ink); border-radius: 16px; overflow: hidden; }
-  .path li { position: relative; padding: 1rem 1.25rem 1.25rem 3.5rem; counter-increment: step; }
-  .path li::before { content: counter(step); position: absolute; left: 1.25rem; top: 1rem; font: 700 2rem/.9 var(--signs); }
-  .path li:not(:last-child)::after { content: ""; position: absolute; z-index: 1; left: 1.1rem; top: 100%; width: 1.4rem; height: .8rem; background: var(--lane); clip-path: polygon(0 0, 100% 0, 50% 100%); }
-  .path .customer-step { --lane: #fff; background: #fff; }
-  .path .program { --lane: var(--ink); color: #fff; background: var(--ink); }
-  .path .ai { --lane: var(--room); color: var(--carbon); background: var(--room); }
+  /* The drawing: one thread goes from the question to the price, and crosses the lane of the program each time that it goes
+     between the customer and the AI. The black label and the price are the same label, before and after the program shows it.
+     On a narrow screen the lanes are three strips, with the text beside them. */
+  .path {
+    /* This blue has a contrast of at least 3:1 on each of the three lanes. No other colour of the page does. */
+    --thread: #5270c4; --thick: 5px; --bead: 1.75rem; --hole: 1.1rem;
+    /* --y: from the top of a step to its bead. --next: from one lane to the next. */
+    --strip: 1.9rem; --text: calc(3 * var(--strip) + .9rem); --y: 1.9rem; --next: var(--strip);
+    margin: 1.5rem 0 2rem; border: 2px solid var(--ink); border-radius: 16px; overflow: hidden;
+    background: linear-gradient(to right, #fff var(--strip), var(--ink) 0 calc(2 * var(--strip)), var(--room) 0 calc(3 * var(--strip)), #fff 0);
+  }
+  .path .lanes { display: none; }
+  .path ol { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+  .path li { --x: calc((var(--lane) + .5) * var(--strip)); position: relative; padding: 1rem 1rem 1rem var(--text); counter-increment: step; }
+  .path .customer-step { --lane: 0; }
+  .path .program { --lane: 1; }
+  .path .ai { --lane: 2; color: var(--carbon); }
+  .path li::before { content: counter(step); position: absolute; z-index: 1; left: calc(var(--x) - var(--bead) / 2); top: calc(var(--y) - var(--bead) / 2); width: var(--bead); height: var(--bead); border-radius: 50%; font: 700 1.3rem/var(--bead) var(--signs); text-align: center; color: #fff; background: var(--thread); }
+  /* Each step draws the thread from its bead to the next one: down, then to the right, or to the left. */
+  .path li::after { content: ""; position: absolute; left: calc(var(--x) - var(--thick) / 2); top: calc(var(--y) - var(--thick) / 2); width: calc(var(--next) + var(--thick)); height: calc(100% + var(--thick)); border: solid var(--thread); border-width: 0 0 var(--thick) var(--thick); border-bottom-left-radius: .8rem; }
+  .path li:first-child::after { width: calc(2 * var(--next) + var(--thick)); }
+  .path li:is(.ai, :nth-child(5))::after { left: calc(var(--x) - var(--next) - var(--thick) / 2); border-width: 0 var(--thick) var(--thick) 0; border-radius: 0 0 .8rem; }
+  .path li:last-child::after { content: none; }
   .path b { display: block; font: 700 1.5rem/1.2 var(--signs); }
+  .path p { text-wrap: pretty; }
+  .path .relay { margin-top: .35rem; }
   .path .tag { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; margin-top: .6rem; }
-  .path .program .blind { background: #000; outline: 1px solid #8b98ba; }
-  .path .price { padding: .15em .4em .2em; }
+  .path .tag span { --label-colour: var(--label); position: relative; z-index: 1; flex: none; min-width: 6.7rem; height: 2.25rem; padding: .15em .4em .2em 2.1rem; border-radius: 6px; background: radial-gradient(circle at var(--hole), var(--thread) .3rem, var(--label-colour) .35rem); }
+  .path .tag .blind { --label-colour: #000; outline: 1px solid #8b98ba; }
   .three { display: grid; gap: 1.5rem 2.5rem; margin-top: 2rem; }
   .three > div { padding-top: .9rem; border-top: 2px solid var(--ink); }
   .three h3, .limits h3 { margin-bottom: .5rem; }
@@ -226,6 +242,8 @@
     .shopfront::after { right: auto; width: 35rem; }
     .product { gap: .9em 1.1em; }
     .bill { max-width: 36rem; }
+    .path { --strip: 3.5rem; --bead: 2.25rem; --text: calc(3 * var(--strip) + 1.5rem); }
+    .path li::before { font-size: 1.6rem; }
   }
   @media (min-width: 48em) {
     .three { grid-template-columns: repeat(3, 1fr); }
@@ -266,22 +284,37 @@
     .chat .box { padding-block: 1.1rem 1rem; }
     .more-questions button { padding-block: .8rem; }
     .again { display: none; }
-    .path { display: grid; grid-template-columns: repeat(3, 1fr); background: linear-gradient(to right, #fff 33.33%, var(--ink) 33.33% 66.67%, var(--room) 66.67%); }
-    .path .customer-step { --from: var(--ink); grid-column: 1; }
-    .path .program { --from: var(--room); grid-column: 2; }
-    .path .ai { --from: var(--ink); grid-column: 3; }
-    /* Going down the drawing is going forward in time. */
+    .path { --text: 4.25rem; --y: 1.6rem; --next: 100%; background: linear-gradient(to right, #fff calc(100% / 3), var(--ink) 0 calc(200% / 3), var(--room) 0); }
+    .path .lanes, .path ol { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .path .lanes { max-width: none; font: 700 1.75rem/1.2 var(--signs); }
+    .path .lanes span { padding: 1rem 1.25rem .5rem; }
+    .path .lanes span:nth-child(2), .path .program, .path .relay { color: #fff; }
+    .path .lanes span:nth-child(3) { color: var(--carbon); }
+    /* Going down the drawing is going forward in time. The third row leaves room for the thread between steps 4 and 5. */
+    .path ol { grid-template-rows: auto auto minmax(4.25rem, auto) auto; }
+    .path li { --x: 2.375rem; grid-row: 4; padding: calc(var(--y) + .7rem) 1.25rem 1.25rem var(--text); }
+    .path .customer-step { grid-column: 1; }
+    .path .program { grid-column: 2; }
+    .path .ai { grid-column: 3; }
     .path li:nth-child(1) { grid-row: 1; }
     .path li:nth-child(2) { grid-row: 1 / span 2; }
-    .path li:nth-child(3) { grid-row: 2 / span 2; }
+    .path li:nth-child(3) { grid-row: 2; }
     .path li:nth-child(4) { grid-row: 3 / span 2; }
-    .path li:nth-child(n+5) { grid-row: 4; }
-    /* Here each step carries the arrow that leads to it, level with its title, in the colour of the lane it comes from. */
-    .path li:first-child::after { content: none; }
-    .path li:not(:first-child)::after { content: ""; position: absolute; z-index: 1; top: 1.1rem; right: 0; left: auto; width: .8rem; height: 1.4rem; background: var(--from); clip-path: polygon(100% 0, 0 50%, 100% 100%); }
-    .path .ai:not(:first-child)::after { right: auto; left: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
-    /* The question goes through the lane of the program. */
-    .path li:nth-child(2):not(:first-child)::after { right: 100%; left: auto; width: 100%; background: #fff; clip-path: polygon(0 45%, calc(100% - .8rem) 45%, calc(100% - .8rem) 0, 100% 50%, calc(100% - .8rem) 100%, calc(100% - .8rem) 55%, 0 55%); }
+    /* The text of the AI is beside two rows, and its thread goes down only one. */
+    .path .ai { display: grid; grid-template-rows: subgrid; padding-block: 0; }
+    .path .ai p { grid-row: 1 / -1; padding-block: calc(var(--y) + .7rem) 1.25rem; }
+    .path .ai::after { grid-row: 1 / 2; }
+    .path li:is(:first-child, :nth-child(5))::after { height: var(--thick); border-radius: 0; }
+    /* The name of each lane is at its top: here the name in each step is only for a screen reader. */
+    .path b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .path .relay { position: absolute; left: 100%; top: 0; width: 100%; margin: 0; padding: inherit; }
+    /* The labels hang on the thread. The price is its end: the thread stops a fixed length below the first row of the step,
+       and the price stays level with the first line of its text, so the two meet at any length of the texts. */
+    .path .tag { flex-wrap: nowrap; margin: .8rem 0 0 calc(var(--x) - var(--text) - var(--hole)); }
+    .path .tag span { order: -1; }
+    .path li:last-child { display: grid; align-self: start; }
+    .path li:last-child .tag { align-items: baseline; }
+    .path li:last-child::after { content: ""; grid-row: auto / 2; bottom: -1.5rem; width: 0; height: auto; border-width: 0 0 0 var(--thick); border-radius: 0; }
   }
   @media (prefers-reduced-motion: reduce) {
     .played s { animation: none; }
@@ -457,16 +490,20 @@
   <section class="wrap section" id="fonctionnement">
     <h2>Comment ça marche</h2>
     <p class="lead">Le client et l’IA ne se parlent jamais directement&nbsp;: le programme est toujours entre les deux.</p>
-    <ol class="path">
-      <li class="customer-step"><b>Le client</b><p>«&nbsp;Quel est votre antivol le moins cher&nbsp;?&nbsp;»</p></li>
-      <li class="ai"><b>L’IA</b><p>Comprend la question et demande au programme de chercher «&nbsp;antivol&nbsp;», le moins cher d’abord.</p></li>
-      <li class="program"><b>Le programme</b><p>Cherche dans votre catalogue, trie avec les vrais prix, et rend les produits sans leur prix.</p>
-        <p class="tag">Câble antivol à code 180&nbsp;cm <span class="blind" role="img" aria-label="prix caché à l’IA"></span></p></li>
-      <li class="ai"><b>L’IA</b><p>Écrit la réponse&nbsp;: le câble antivol à code est le moins cher.</p></li>
-      <li class="program"><b>Le programme</b><p>Relit chaque phrase avant que le client la lise. Rien à retirer cette fois. Il ajoute le prix.</p>
-        <p class="tag">Câble antivol à code 180&nbsp;cm <span class="price">15,90&nbsp;€</span></p></li>
-      <li class="customer-step"><b>Le client</b><p>Lit le conseil et le vrai prix.</p></li>
-    </ol>
+    <div class="path">
+      <p class="lanes" aria-hidden="true"><span>Le client</span><span>Le programme</span><span>L’IA</span></p>
+      <ol>
+        <li class="customer-step"><b>Le client</b><p>«&nbsp;Quel est votre antivol le moins cher&nbsp;?&nbsp;»</p>
+          <p class="relay">Le programme transmet la question.</p></li>
+        <li class="ai"><b>L’IA</b><p>Comprend la question et demande au programme de chercher «&nbsp;antivol&nbsp;», le moins cher d’abord.</p></li>
+        <li class="program"><b>Le programme</b><p>Cherche dans votre catalogue, trie avec les vrais prix, et rend les produits sans leur prix.</p>
+          <p class="tag">Câble antivol à code 180&nbsp;cm <span class="blind" role="img" aria-label="prix caché à l’IA"></span></p></li>
+        <li class="ai"><b>L’IA</b><p>Écrit la réponse&nbsp;: le câble antivol à code est le moins cher.</p></li>
+        <li class="program"><b>Le programme</b><p>Relit chaque phrase avant que le client la lise. Rien à retirer cette fois. Il ajoute le prix.</p></li>
+        <li class="customer-step"><b>Le client</b><p>Lit le conseil et le vrai prix.</p>
+          <p class="tag">Câble antivol à code 180&nbsp;cm <span class="price">15,90&nbsp;€</span></p></li>
+      </ol>
+    </div>
     <div class="limits">
       <h3>Ce que le programme vérifie</h3>
       <p>Il retire les montants, les promesses et les règles de la boutique qu’il reconnaît dans les phrases de l’IA. Les prix viennent de
