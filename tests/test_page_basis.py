@@ -229,6 +229,90 @@ def test_a_shop_that_another_source_graded_is_not_said_to_have_the_common_questi
     ]
 
 
+# The first round has no grade, and has only Q2 in common with the graded ones, which share Q2 and Q3. The large model
+# was not asked in the second round.
+FEW = [an_answer(name, **final(2)) for name in ("Q2", "Q3", "Q4")]
+PARTLY = make_file(
+    a_round(0, an_answer("Q1"), an_answer("Q2"), run_id="0 small"),
+    a_round(1, Q1, *FEW[:2], run_id="1 small"),
+    a_round(2, *FEW, run_id="2 small"),
+    a_round(0, an_answer("Q1"), an_answer("Q2"), run_id="0 large", series="large", model_id=LARGE),
+    a_round(2, *FEW, run_id="2 large", series="large", model_id=LARGE),
+)
+P1, P2, P3 = [one["key"] for one in PARTLY["rounds"]]
+
+
+@pytest.mark.parametrize(
+    ("choice", "questions", "other"),
+    [
+        pytest.param(
+            {"models": [SMALL]},
+            "On the 2 questions that every graded round asked in the same words",
+            "use all 3",
+            id="a round without a grade",
+        ),
+        pytest.param(
+            {"models": [SMALL], "all_questions": True},
+            "On all 3 questions",
+            "use the 2 asked in every graded round",
+            id="the link to them",
+        ),
+        pytest.param(
+            {"models": [SMALL], "measure": "cost"},
+            "On the 1 question that every round asked in the same words",
+            "use all 3",
+            id="a measure without grades, and one question",
+        ),
+        pytest.param(
+            {"models": [SMALL], "filters": {"round": [P1, P2, P3]}},
+            "On the 2 questions that the graded rounds 2 and 3 asked in the same words",
+            "use all 3",
+            id="a chosen round without a grade",
+        ),
+        pytest.param(
+            {"models": [SMALL], "filters": {"round": [P1, P3]}},
+            "On the 3 questions of round 3, the only one with these grades",
+            None,
+            id="one graded round among the chosen ones",
+        ),
+        pytest.param(
+            {"models": [LARGE], "measure": "cost", "filters": {"round": [P2, P3]}},
+            "On the 3 questions of round 3, the only one with answers",
+            None,
+            id="a chosen round that did not ask the model",
+        ),
+        pytest.param(
+            {"models": [LARGE], "measure": "cost", "filters": {"round": [P1, P2, P3]}},
+            "On the 1 question that the answered rounds 1 and 3 asked in the same words",
+            "use all 3",
+            id="two rounds of the model among the chosen ones",
+        ),
+        pytest.param(
+            {"models": [SMALL, LARGE], "filters": {"round": [P1, P2, P3]}},
+            "On the questions that every chosen round with these grades asked in the same words,"
+            f" 3 for {LARGE} and 2 for {SMALL}",
+            "use all 3",
+            id="other graded rounds for each model",
+        ),
+        pytest.param(
+            {"tab": "answers", "model": SMALL, "round": P2},
+            "On the 2 questions that every graded round asked in the same words",
+            "use all 3",
+            id="a list",
+        ),
+        pytest.param(
+            {"models": [SMALL], "along": "kind", "filters": {"round": [P1]}, "measure": "cost", "all_questions": True},
+            "On all 2 questions",
+            None,
+            id="along the kinds",
+        ),
+    ],
+)
+def test_the_sentence_names_only_the_rounds_that_give_the_questions(choice, questions, other):
+    [said] = describe(choice, data=PARTLY)
+    assert said[:2] == (questions, other)
+
+
 def test_one_question_is_in_the_singular():
     data = make_file(a_round(0, Q1, an_answer("Q2", question_kind="need", **final(2, graded_by="persons"))))
     said = describe(*({"models": [SMALL], "filters": {"kind": [kind]}} for kind in ("price", "need")), data=data)
@@ -256,7 +340,7 @@ def test_the_lines_with_the_same_number_of_questions_are_named_together(numbers,
     totals = [
         {"name": name, "total": total, "asked": asked} for name, (total, asked) in zip("ABCD", numbers, strict=False)
     ]
-    question_set = {"kind": "all", "rounds": []}
+    question_set = {"kind": "all", "rounds": {"numbers": None, "isChosen": False, "lack": None}}
     call_it = call("parts/question-set.js", "describeQuestions", WORDS, totals, question_set)
     assert run_page([call_it]) == [f"On all the questions, {said}"]
 

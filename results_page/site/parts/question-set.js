@@ -9,9 +9,13 @@ import { say } from "./words.js";
  * @typedef {{ name: string, total: number, asked: number }[]} Totals
  */
 /**
- * Which questions they are: all of them, those that the rounds asked in the same words, or some of each sort, when the
- * source did not grade every shop. `rounds`: the numbers of the chosen ones. None: every round.
- * @typedef {{ kind: "all" | "same_words" | "some", rounds: string[] }} QuestionSet
+ * The rounds that give the questions, as `calc/basis.js` finds them.
+ * @typedef {{ numbers: string[] | null, isChosen: boolean, lack: "grades" | "answers" | null }} GivingRounds
+ */
+/**
+ * Which questions they are: all of them, those of the only round that gives some, those that the rounds asked in the same
+ * words, or some of each sort, when the source did not grade every shop.
+ * @typedef {{ kind: "all" | "one_round" | "same_words" | "some", rounds: GivingRounds }} QuestionSet
  */
 
 /**
@@ -41,14 +45,14 @@ export function describeQuestions(words, totals, { kind, rounds }) {
 }
 
 /**
- * "use all 97", or "use the 92 asked in every round".
+ * "use all 97", "use the 92 asked in every round", or "use only 24 of them" when some of these have other rounds.
  * @param {Words} words
  * @param {Totals} totals the questions of each line in the other set
- * @param {{ isAll: boolean, rounds: string[] }} other is the other set the one of all the questions?
+ * @param {QuestionSet} other
  */
-export function nameOtherSet(words, totals, { isAll, rounds }) {
+export function nameOtherSet(words, totals, { kind, rounds }) {
   const values = { rounds: nameRounds(words, rounds) };
-  const word = isAll ? "basis.use_all" : "basis.use_same_words";
+  const word = `basis.use_${kind}`;
   const [{ asked }] = totals;
   const isSame = totals.every((one) => one.asked === asked);
   return isSame ? say(words, word, { ...values, asked }) : say(words, `${word}_each`, values);
@@ -83,14 +87,17 @@ function nameRest(words, lines, sum, isList) {
 }
 
 /**
- * The words of the chosen rounds, the same in the sentence and in the link.
+ * "every round", "every graded round", "rounds 1 and 8", or "the graded rounds 8 and 10" when the visitor chose others
+ * too. The same words in the sentence and in the link.
  * @param {Words} words
- * @param {string[]} rounds
+ * @param {GivingRounds} rounds
  */
-function nameRounds(words, rounds) {
-  return rounds.length > 0
-    ? say(words, "basis.some_rounds", { rounds: join(rounds) })
-    : say(words, "basis.every_round");
+function nameRounds(words, { numbers, isChosen, lack }) {
+  const end = lack === null ? "" : `_with_${lack}`;
+  if (numbers?.length === 1 && lack !== null) return say(words, `basis.round_with_${lack}`, { round: numbers[0] });
+  if (!isChosen) return say(words, `basis.every_round${end}`);
+  if (numbers === null) return say(words, `basis.every_chosen_round${end}`);
+  return say(words, `basis.rounds${end}`, { rounds: join(numbers) });
 }
 
 /**

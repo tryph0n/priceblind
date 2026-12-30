@@ -2,7 +2,7 @@
  * Answers both write it under their title.
  */
 
-import { countList, countPoints } from "../calc/basis.js";
+import { countList, countPoints, findGivingRounds } from "../calc/basis.js";
 import { findFilter, findLabel, findMeasure, MODEL, ROUND, SOURCE } from "../calc/view.js";
 import { el } from "../parts/dom.js";
 import { describeQuestions, describeRest, nameOtherSet } from "../parts/question-set.js";
@@ -10,13 +10,13 @@ import { describeGraders } from "../parts/who-graded.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
 import { change } from "../state/change.js";
-import { listShown } from "../state/lines.js";
 import { dropAnswerFilters, makeView } from "../state/view.js";
 
 /** @typedef {import("../calc/basis.js").Basis} Basis */
 /** @typedef {import("../calc/basis.js").Counted} Counted */
 /** @typedef {import("../calc/view.js").View} View */
 /** @typedef {import("../data/opened.js").Opened} Opened */
+/** @typedef {import("../parts/question-set.js").QuestionSet} QuestionSet */
 /** @typedef {import("../state/state.js").State} State */
 
 /**
@@ -72,12 +72,13 @@ export function describeBasis(opened, state) {
   const { lines, isUngraded } = basis;
   if (lines.length === 0) return { questions: null, other: null, rest: null, graders };
 
-  const { lines: others } = count(opened, { ...view, all_questions: !view.all_questions });
+  const otherView = { ...view, all_questions: !view.all_questions };
+  const { lines: others } = count(opened, otherView);
   const isSame = isSameSet(lines, others);
-  const rounds = (view.filters[ROUND] ?? []).map((round) => findLabel(data, ROUND, round));
+  const rounds = findGivingRounds(opened, view, basis.source);
   return {
-    questions: describeQuestions(words, lines, { kind: findKind(data, view, lines), rounds }),
-    other: isSame ? null : nameOtherSet(words, others, { isAll: !state.all_questions, rounds }),
+    questions: describeQuestions(words, lines, { kind: findKind(view, lines, rounds), rounds }),
+    other: isSame ? null : nameOtherSet(words, others, { kind: findKind(otherView, others, rounds), rounds }),
     rest: isUngraded ? null : describeRest(words, lines, { isList, isGraded }),
     graders,
   };
@@ -95,14 +96,15 @@ function isSameSet(lines, others) {
 
 /**
  * Which questions the lines have. With one round alone, or along the shops or the kinds, they are all those of a round.
- * @param {Opened["data"]} data
  * @param {View} view
  * @param {Counted[]} lines
- * @returns {import("../parts/question-set.js").QuestionSet["kind"]}
+ * @param {QuestionSet["rounds"]} rounds
+ * @returns {QuestionSet["kind"]}
  */
-function findKind(data, { filters, along, all_questions }, lines) {
-  const isOneRound = listShown(data, { models: filters[MODEL], filters }, ROUND).length === 1;
-  if (all_questions || along !== ROUND || isOneRound || lines.every(({ own, asked }) => own === asked)) return "all";
+function findKind({ along, all_questions }, lines, { numbers, lack }) {
+  if (along !== ROUND || lines.every(({ own, asked }) => own === asked)) return "all";
+  if (numbers?.length === 1) return lack === null ? "all" : "one_round";
+  if (all_questions) return "all";
   return lines.some(({ own }) => own > 0) ? "some" : "same_words";
 }
 

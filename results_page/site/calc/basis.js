@@ -2,7 +2,7 @@
 
 import { makeLines, readLine } from "./lines.js";
 import { makeChart } from "./points.js";
-import { findFilter, findLabel, findMeasure, MODEL, ROUND } from "./view.js";
+import { findFilter, findLabel, findMeasure, MODEL, ROUND, SOURCE } from "./view.js";
 
 /** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("./lines.js").QuestionLine} QuestionLine */
@@ -27,6 +27,16 @@ import { findFilter, findLabel, findMeasure, MODEL, ROUND } from "./view.js";
 /**
  * What the figures stand on. `isUngraded`: there are questions, and the source graded none of them.
  * @typedef {{ source: string | null, lines: Counted[], isUngraded: boolean }} Basis
+ */
+
+/**
+ * The rounds that give the common questions. A round gives them when the line has questions in it, and grades of this
+ * source when the measure needs some.
+ * @typedef {object} GivingRounds
+ * @property {string[] | null} numbers null: not the same rounds for each line
+ * @property {boolean} isChosen did the visitor choose some rounds?
+ * @property {"grades" | "answers" | null} lack what the other rounds shown lack. Without a choice, nobody expects a round
+ *   without answers. null: there is no other round
  */
 
 /**
@@ -79,6 +89,42 @@ export function countPoints(opened, view) {
     return [isOverRounds && points.length > 1 ? { ...line, round: findLabel(data, ROUND, last.at) } : line];
   });
   return { source, lines, isUngraded: drawn.length > 0 && lines.length === 0 };
+}
+
+/**
+ * Which rounds give the common questions of a view over the rounds.
+ * @param {Opened} opened
+ * @param {View} view
+ * @param {string | null} source of the grades of this view
+ * @returns {GivingRounds}
+ */
+export function findGivingRounds(opened, view, source) {
+  const { data } = opened;
+  const chosen = view.filters[ROUND] ?? [];
+  const filters = { ...view.filters, ...(source === null ? {} : { [SOURCE]: [source] }) };
+  const { lines } = makeLines(opened, { ...view, filters, round: null, along: ROUND, all_questions: true });
+  const { needs_grade } = findMeasure(data, view.measure);
+  const { column } = findFilter(data, view.split_by);
+  /** @type {Map<unknown, { asked: Set<string>, giving: Set<string> }>} */
+  const found = new Map();
+  for (const line of lines) {
+    const key = readLine(line, column);
+    const { asked, giving } = found.get(key) ?? { asked: new Set(), giving: new Set() };
+    asked.add(line.round);
+    if (line.is_graded || !needs_grade) giving.add(line.round);
+    found.set(key, { asked, giving });
+  }
+  const drawn = [...found.values()].filter(({ giving }) => giving.size > 0);
+  const lists = drawn.map(({ giving }) => data.rounds.filter(({ key }) => giving.has(key)).map(({ key }) => key));
+  const [first] = lists;
+  const isSame = lists.length > 0 && lists.every((list) => list.join() === first.join());
+  const isUngraded = drawn.some(({ asked, giving }) => giving.size < asked.size);
+  const isUnanswered = drawn.some(({ asked }) => chosen.some((round) => !asked.has(round)));
+  return {
+    numbers: isSame ? first.map((round) => findLabel(data, ROUND, round)) : null,
+    isChosen: chosen.length > 0,
+    lack: isUngraded ? "grades" : isUnanswered ? "answers" : null,
+  };
 }
 
 /**

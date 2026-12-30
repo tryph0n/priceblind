@@ -56,7 +56,8 @@ WORDS = {
     "tries": "For the faults, the page counts each model that it shows the same number of times, with the second try"
     " after a failure: a model asked more often would else have more faults.",
     "same": "A line over the rounds uses only the questions that each of its rounds asked in the same words, with"
-    " the same expected answer, unless you choose all the questions.",
+    " the same expected answer, unless you choose all the questions. For a figure that needs grades, a round"
+    " without grades from the same source takes no question away.",
     "range": "The range of a share is its Wilson interval at 95%.",
     "few": "With fewer than {few} questions, a share is written as two numbers and not as a percentage. With fewer than"
     " {fewest}, a chart has no point; along the shops, a point needs {few}.",
