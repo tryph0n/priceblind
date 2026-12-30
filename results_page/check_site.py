@@ -242,6 +242,8 @@ def check_data(content, values, public):
         raise backup.Refusal("results_page.data does not write the same text from it")
     if not isinstance(data, dict) or set(data) != set(FIELDS[""]) or list(find_unknown(data, FIELDS)):
         raise backup.Refusal("it does not have the fields that results_page.data writes")
+    if data["is_invented"] is not False:
+        raise backup.Refusal("it holds rounds that nobody measured")
     # Without the digits after the point: a cost has those of a bank account. A card that a program read as a decimal
     # number has all of its own before it.
     whole = json.loads(text, parse_float=lambda digits: int(float(digits)))

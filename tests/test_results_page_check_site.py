@@ -162,6 +162,10 @@ REFUSED = {
         lambda site: site.put("data.json", '["a laptop"]'),
         "data.json: it does not have the fields that results_page.data writes",
     ),
+    "invented-rounds-in-the-data": (
+        lambda site: site.put_data(is_invented=True),
+        "data.json: it holds rounds that nobody measured",
+    ),
     "a-mail-that-only-the-page-shows": (
         lambda site: site.put_data(dataset_commit=OF_THE_PAGE),
         "data.json: it holds e-mail",

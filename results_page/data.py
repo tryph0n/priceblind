@@ -17,6 +17,8 @@ from benchmarks.stop import Stop, whole_path, write_whole
 from results_page import rounds, tables
 
 LOCAL = "local"
+# The number of the form of data.json. Change it with each change of FIELDS: a page that reads another one says so.
+FORMAT = 1
 # Of a run, what the page shows as the tables give it. A value in JSON stays a text: a query can then look for it.
 OF_A_RUN = (
     *("run_id", "series", "started_at", "log_file", "model_id", "model_asked", "model_options", "timeout"),
@@ -26,7 +28,7 @@ OF_A_RUN = (
 OF_AN_ANSWER = ("question_id", "attempt", "question_kind", "screen", "error", "cut", "cost_usd", "wait_seconds")
 # All the fields of the file, {location: names}. The check of the site refuses any other one.
 FIELDS = {
-    "": ("dataset_commit", "rounds", "runs", "left_out", "sources", "questions", "answers"),
+    "": ("format", "is_invented", "dataset_commit", "rounds", "runs", "left_out", "sources", "questions", "answers"),
     "rounds": ("key", "started_at", "program_sha256", "program_commits"),
     "runs": (*OF_A_RUN, "served", "round", "sources"),
     "left_out": (*OF_A_RUN, "reason"),
@@ -77,9 +79,10 @@ def write_time(time):
     return time.isoformat()
 
 
-def make_data(runs, answers, commit):
+def make_data(runs, answers, commit, is_invented=False):
     """The whole data file. runs, answers: rows of the tables, from `load` of tables.py.
 
+    format: FORMAT. is_invented: true only for the rounds that `see` makes up: no site is published with it.
     dataset_commit: None when the tables are in no commit.
     rounds: the oldest first. A run gives the index of its round in this list, an answer that of its run and question.
     sources: who gave the grades, one line for each pair that never shares a figure. A grade gives its index.
@@ -127,6 +130,8 @@ def make_data(runs, answers, commit):
             graded_by = sorted({grade["source"] for row in some for grade in row["grades"]})
             shown_runs.append(pick(run, OF_A_RUN) | {"served": run["served"], "round": number, "sources": graded_by})
     return {
+        "format": FORMAT,
+        "is_invented": is_invented,
         "dataset_commit": commit,
         "rounds": shown_rounds,
         "runs": shown_runs,
