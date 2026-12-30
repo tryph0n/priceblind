@@ -2,10 +2,10 @@
  * Answers both write it under their title.
  */
 
-import { countList, countPoints, findGivingRounds } from "../calc/basis.js";
-import { findFilter, findLabel, findMeasure, MODEL, ROUND, SOURCE } from "../calc/view.js";
+import { countList, countPoints } from "../calc/basis.js";
+import { findFilter, findLabel, findMeasure, MODEL, SOURCE } from "../calc/view.js";
 import { el } from "../parts/dom.js";
-import { describeNoQuestion, describeQuestions, describeRest, nameOtherSet } from "../parts/question-set.js";
+import { describeQuestions, describeRest, nameOtherSet } from "../parts/question-set.js";
 import { describeGraders } from "../parts/who-graded.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
@@ -14,9 +14,7 @@ import { dropAnswerFilters, makeView } from "../state/view.js";
 
 /** @typedef {import("../calc/basis.js").Basis} Basis */
 /** @typedef {import("../calc/basis.js").Counted} Counted */
-/** @typedef {import("../calc/view.js").View} View */
 /** @typedef {import("../data/opened.js").Opened} Opened */
-/** @typedef {import("../parts/question-set.js").QuestionSet} QuestionSet */
 /** @typedef {import("../state/state.js").State} State */
 
 /**
@@ -67,23 +65,25 @@ export function describeBasis(opened, state) {
   const isList = state.tab === "answers";
   const count = isList ? countList : countPoints;
   const basis = count(opened, view);
+  const other = count(opened, { ...view, all_questions: !view.all_questions });
+  const isSame = isSameSet(basis.lines, other.lines);
+  const isAll = view.all_questions || (isList && isSame);
+  const lines = isList && isAll ? basis.lines.map((line) => ({ ...line, total: line.asked })) : basis.lines;
   const isGraded = isList || findMeasure(data, view.measure).needs_grade; // a list shows each grade
-  const graders = isGraded ? nameGraders(opened, basis) : null;
-  const { lines, hasCountable } = basis;
-  const otherView = { ...view, all_questions: !view.all_questions };
-  const { lines: others } = count(opened, otherView);
-  const rounds = findGivingRounds(opened, view, basis.source);
-  const isSame = others.length === 0 || isSameSet(lines, others);
-  const other = isSame ? null : nameOtherSet(words, others, { kind: findKind(otherView, others, rounds), rounds });
-  if (lines.length === 0) {
-    if (other === null) return { questions: null, other, rest: null, graders };
-    const questions = describeNoQuestion(words, rounds, hasCountable);
-    return { questions, other, rest: null, graders: hasCountable ? graders : null };
+  const graders = isGraded ? nameGraders(opened, { ...basis, lines }) : null;
+
+  const hasOther = !isSame && other.hasCountable && other.lines.length > 0;
+  const link = hasOther ? nameOtherSet(words, other.lines, { isAll: !view.all_questions, present: lines }) : null;
+  if (hasOther && (lines.length === 0 || !basis.hasCountable)) {
+    const why = say(words, `basis.${findReason(basis, isList, isAll)}`);
+    return { questions: why, other: link, rest: null, graders: basis.hasCountable ? graders : null };
   }
+  if (lines.length === 0) return { questions: null, other: null, rest: null, graders };
+  const kind = isList ? (isAll ? "all" : "compared_list") : findKind(lines, isAll, isSame);
   return {
-    questions: describeQuestions(words, lines, { kind: findKind(view, lines, rounds), rounds }),
-    other,
-    rest: describeRest(words, lines, { isGraded }),
+    questions: describeQuestions(words, lines, kind),
+    other: link,
+    rest: isList ? null : describeRest(words, lines, { isGraded }), // a list says itself what it does not count
     graders,
   };
 }
@@ -99,17 +99,34 @@ function isSameSet(lines, others) {
 }
 
 /**
- * Which questions the lines have. With one round alone, or along the shops or the kinds, they are all those of a round.
- * @param {View} view
- * @param {Counted[]} lines
- * @param {QuestionSet["rounds"]} rounds
- * @returns {QuestionSet["kind"]}
+ * The words for a set without a figure, when the other set has some.
+ * @param {Basis} basis
+ * @param {boolean} isList
+ * @param {boolean} isAll the chart then has too many lines, and says it itself
  */
-function findKind({ along, all_questions }, lines, { numbers, lack }) {
-  if (along !== ROUND || lines.every(({ own, asked }) => own === asked)) return "all";
-  if (numbers?.length === 1) return lack === null ? "all" : "one_round";
-  if (all_questions) return "all";
-  return lines.some(({ own }) => own > 0) ? "some" : "same_words";
+function findReason({ hasCountable }, isList, isAll) {
+  if (isAll) return "all_any";
+  if (hasCountable) return "none_with_figure";
+  return isList ? "none_compared_list" : "none_compared";
+}
+
+/**
+ * Which questions the lines of a chart have. A line can have one round alone that gives some: there is then nothing to
+ * compare them with.
+ * @param {Counted[]} lines
+ * @param {boolean} isAll
+ * @param {boolean} isSame are they all the questions, and those that can be compared too?
+ * @returns {import("../parts/question-set.js").Kind}
+ */
+function findKind(lines, isAll, isSame) {
+  const [{ round }] = lines;
+  if (lines.every((line) => line.round === undefined))
+    return lines.some(({ total, asked }) => total < asked) ? "some" : "all";
+  if (lines.every((line) => line.isAlone && line.round === round)) return "one_round";
+  const hasAlone = lines.some((line) => line.isAlone !== false);
+  if (isSame) return hasAlone ? "each_round" : "compared";
+  if (isAll) return "each_round";
+  return hasAlone ? "some" : "compared";
 }
 
 /**

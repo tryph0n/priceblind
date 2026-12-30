@@ -266,9 +266,9 @@ def test_the_link_to_the_other_questions_says_which_ones_it_gives_and_the_next_o
     before = visitor.read_view()
 
     visitor.page.get_by_role("link", name="use all 3").click()
-    visitor.expect_heard("On all 3 questions.")
+    visitor.expect_heard("On the questions of each round, 3 in round 2.")
     visitor.expect_number("Price", 3)
-    visitor.page.get_by_role("link", name="use the 2 asked in every round").click()
-    visitor.expect_heard("On the 2 questions that every round asked in the same words.")
+    visitor.page.get_by_role("link", name="use only the 2 that can be compared").click()
+    visitor.expect_heard("On the 2 questions that can be compared between these rounds.")
     visitor.expect_number("Price", 2)
     assert visitor.read_view() == before

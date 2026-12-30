@@ -2,7 +2,7 @@
 
 import { makeLines, readLine } from "./lines.js";
 import { makeChart } from "./points.js";
-import { findFilter, findLabel, findMeasure, MODEL, ROUND, SOURCE } from "./view.js";
+import { findFilter, findLabel, findMeasure, MODEL, ROUND } from "./view.js";
 
 /** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("./lines.js").QuestionLine} QuestionLine */
@@ -13,15 +13,13 @@ import { findFilter, findLabel, findMeasure, MODEL, ROUND, SOURCE } from "./view
  * The questions of one line: those of its last round with a figure, when the line has one point for each round.
  * @typedef {object} Counted
  * @property {string} name
- * @property {number} total those that its sentence counts: with a figure for a chart, all of them for a list
+ * @property {number} total those with a figure. In a list, those of the shops that the source graded
  * @property {number} asked
- * @property {number} left those without a figure. None in a list, which says itself what its result does not count
- * @property {number} own those of the shops that the source did not grade: they keep their own questions, and not only
- *   the common ones
- * @property {boolean} isElsewhere did another source grade one of those that are `left`?
+ * @property {boolean} isElsewhere did another source grade one of those without a figure?
  * @property {number} persons
  * @property {number} all the questions of all its points: two sets with the same number are the same set
  * @property {string} [round] the number of its round, when the line has others
+ * @property {boolean} [isAlone] does this round alone give its questions? The others have none that the measure can count
  */
 
 /**
@@ -31,33 +29,18 @@ import { findFilter, findLabel, findMeasure, MODEL, ROUND, SOURCE } from "./view
  */
 
 /**
- * The rounds that give the common questions. A round gives them when the line has questions in it, and grades of this
- * source when the measure needs some.
- * @typedef {object} GivingRounds
- * @property {string[] | null} numbers null: not the same rounds for each line
- * @property {boolean} isChosen did the visitor choose some rounds?
- * @property {"grades" | "answers" | null} lack what the other rounds shown lack. Without a choice, nobody expects a round
- *   without answers. null: there is no other round
- */
-
-/**
  * The questions of the list of Answers. It is one line.
  * @param {Opened} opened
  * @param {View} view
  * @returns {Basis}
  */
 export function countList(opened, view) {
-  const { lines, source } = makeLines(opened, view);
-  if (lines.length === 0) return { source, lines: [], isUngraded: false, hasCountable: false };
-  const total = lines.length;
-  const line = {
-    name: MODEL,
-    ...{ total, asked: total, left: 0, all: total },
-    persons: lines.filter((one) => one.is_first_by_person).length,
-    own: countOwn(findMeasure(opened.data, view.measure), lines),
-    isElsewhere: false,
-  };
-  return { source, lines: [line], isUngraded: lines.every(({ result }) => result === null), hasCountable: true };
+  const { lines: asked, source } = makeLines(opened, view);
+  const { length: total } = asked.filter(findCountable(opened, view));
+  const persons = asked.filter((one) => one.is_first_by_person).length;
+  const line = { name: MODEL, total, asked: asked.length, all: asked.length, persons, isElsewhere: false };
+  const isUngraded = asked.length > 0 && asked.every(({ result }) => result === null);
+  return { source, lines: asked.length > 0 ? [line] : [], isUngraded, hasCountable: total > 0 };
 }
 
 /**
@@ -72,60 +55,24 @@ export function countPoints(opened, view) {
   const { source, lines: drawn } = makeChart(opened, view);
   const measure = findMeasure(data, view.measure);
   const { column } = findFilter(data, view.split_by);
+  const countable = asked.filter(findCountable(opened, view));
   const lines = drawn.flatMap(({ key, points }) => {
     const last = points.findLast(({ total }) => total > 0);
     if (!last) return [];
     const isOverRounds = view.along === ROUND; // along the shops or the kinds, each point has its own questions
     const mine = asked.filter((one) => readLine(one, column) === key && (!isOverRounds || one.round === last.at));
     const unread = measure.needs_grade ? mine.filter((one) => readLine(one, measure.column) === null) : [];
-    const total = add(isOverRounds ? [last] : points, "total");
     const line = {
       name: findLabel(data, view.split_by, key),
-      ...{ total, asked: mine.length, left: mine.length - total, all: add(points, "questions") },
+      ...{ total: add(isOverRounds ? [last] : points, "total"), asked: mine.length, all: add(points, "questions") },
       persons: add(isOverRounds ? [last] : points, "persons"),
-      own: countOwn(measure, mine),
       isElsewhere: hasOtherGrades(opened, unread, source),
     };
-    return [isOverRounds && points.length > 1 ? { ...line, round: findLabel(data, ROUND, last.at) } : line];
+    if (!isOverRounds || points.length === 1) return [line];
+    const giving = new Set(countable.filter((one) => readLine(one, column) === key).map((one) => one.round));
+    return [{ ...line, round: findLabel(data, ROUND, last.at), isAlone: giving.size === 1 }];
   });
-  const hasCountable = asked.some(({ is_graded }) => is_graded || !measure.needs_grade);
-  return { source, lines, isUngraded: drawn.length > 0 && lines.length === 0, hasCountable };
-}
-
-/**
- * Which rounds give the common questions of a view over the rounds.
- * @param {Opened} opened
- * @param {View} view
- * @param {string | null} source of the grades of this view
- * @returns {GivingRounds}
- */
-export function findGivingRounds(opened, view, source) {
-  const { data } = opened;
-  const chosen = view.filters[ROUND] ?? [];
-  const filters = { ...view.filters, ...(source === null ? {} : { [SOURCE]: [source] }) };
-  const { lines } = makeLines(opened, { ...view, filters, round: null, along: ROUND, all_questions: true });
-  const { needs_grade } = findMeasure(data, view.measure);
-  const { column } = findFilter(data, view.split_by);
-  /** @type {Map<unknown, { asked: Set<string>, giving: Set<string> }>} */
-  const found = new Map();
-  for (const line of lines) {
-    const key = readLine(line, column);
-    const { asked, giving } = found.get(key) ?? { asked: new Set(), giving: new Set() };
-    asked.add(line.round);
-    if (line.is_graded || !needs_grade) giving.add(line.round);
-    found.set(key, { asked, giving });
-  }
-  const drawn = [...found.values()].filter(({ giving }) => giving.size > 0);
-  const lists = drawn.map(({ giving }) => data.rounds.filter(({ key }) => giving.has(key)).map(({ key }) => key));
-  const [first] = lists;
-  const isSame = lists.length > 0 && lists.every((list) => list.join() === first.join());
-  const isUngraded = drawn.some(({ asked, giving }) => giving.size < asked.size);
-  const isUnanswered = drawn.some(({ asked }) => chosen.some((round) => !asked.has(round)));
-  return {
-    numbers: isSame ? first.map((round) => findLabel(data, ROUND, round)) : null,
-    isChosen: chosen.length > 0,
-    lack: isUngraded ? "grades" : isUnanswered ? "answers" : null,
-  };
+  return { source, lines, isUngraded: drawn.length > 0 && lines.length === 0, hasCountable: countable.length > 0 };
 }
 
 /**
@@ -137,12 +84,14 @@ function add(points, field) {
 }
 
 /**
- * How many questions are of a shop that the source did not grade, when the measure needs a grade.
- * @param {import("../data/load.js").Measure} measure
- * @param {QuestionLine[]} lines
+ * Which questions the measure can count: a shop that the source did not grade gives none, when it needs a grade.
+ * @param {Opened} opened
+ * @param {View} view
+ * @returns {(line: QuestionLine) => boolean}
  */
-function countOwn({ needs_grade }, lines) {
-  return needs_grade ? lines.filter(({ is_graded }) => !is_graded).length : 0;
+function findCountable({ data }, view) {
+  const { needs_grade } = findMeasure(data, view.measure);
+  return ({ is_graded }) => is_graded || !needs_grade;
 }
 
 /**

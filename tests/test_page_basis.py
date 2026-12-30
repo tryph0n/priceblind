@@ -62,7 +62,8 @@ DATA = make_file(
 )
 FIRST, SECOND, _ = [one["key"] for one in DATA["rounds"]]
 READING = {"tab": "answers", "model": SMALL, "round": SECOND}
-COMMON = "On the 2 questions that every round asked in the same words"
+COMPARED = "On the 2 questions that can be compared between these rounds"
+COMPARED_LIST = "On the 2 questions that can be compared with the other rounds"
 
 
 @pytest.mark.parametrize(
@@ -70,24 +71,24 @@ COMMON = "On the 2 questions that every round asked in the same words"
     [
         pytest.param(
             {"models": [SMALL]},
-            COMMON,
+            COMPARED,
             "use all 4",
             "In round 2, a person read 1 of these 2.",
             id="one line over rounds",
         ),
         pytest.param(
             {"models": [SMALL], "all_questions": True},
-            "On all 4 questions",
-            "use the 2 asked in every round",
+            "On the questions of each round, 4 in round 2",
+            "use only the 2 that can be compared",
             "In round 2, a person read 1 of these 4.",
             id="all the questions",
         ),
         pytest.param(
             {"models": [SMALL, LARGE]},
-            f"On the questions that every round asked in the same words, 2 for {SMALL} and 4 for {LARGE}",
-            "use all 4",
+            f"On some of the questions, 2 for {SMALL} and 4 for {LARGE}",
+            "use all the questions",
             "In the last round of each line, a person read 2 of the 6 answers.",
-            id="lines with another number of questions",
+            id="two lines, and one of them has a single round",
         ),
         pytest.param(
             {"models": [SMALL, LARGE], "along": "kind", "all_questions": True},
@@ -95,20 +96,6 @@ COMMON = "On the 2 questions that every round asked in the same words"
             None,
             "A person read 1 of these 4.",
             id="by kind of question, in the last round",
-        ),
-        pytest.param(
-            {"models": [SMALL], "filters": {"round": [FIRST, SECOND]}},
-            "On the 2 questions that rounds 1 and 2 asked in the same words",
-            "use all 4",
-            "In round 2, a person read 1 of these 2.",
-            id="chosen rounds",
-        ),
-        pytest.param(
-            {"models": [SMALL], "filters": {"round": [FIRST, SECOND]}, "all_questions": True},
-            "On all 4 questions",
-            "use the 2 asked in rounds 1 and 2",
-            "In round 2, a person read 1 of these 4.",
-            id="chosen rounds, all the questions",
         ),
         pytest.param(
             {"models": [SMALL], "filters": {"round": [FIRST]}},
@@ -119,7 +106,7 @@ COMMON = "On the 2 questions that every round asked in the same words"
         ),
         pytest.param(
             READING | {"filters": {"result": ["wrong"]}},
-            COMMON,
+            COMPARED_LIST,
             "use all 4",
             "A person read 1 of these 2.",
             id="the answers of one round, whatever part of them is shown",
@@ -134,8 +121,8 @@ def test_the_sentences_give_the_questions_behind_the_figures_and_how_many_a_pers
 
 def test_the_grades_are_named_for_a_list_and_for_a_figure_that_needs_them():
     chart, reading = describe({"models": [SMALL], "measure": "cost"}, READING | {"measure": "cost"})
-    assert chart == (COMMON, "use all 4", None, None)
-    assert reading == (COMMON, "use all 4", None, "Graded by two AI graders. A person read 1 of these 2.")
+    assert chart == (COMPARED, "use all 4", None, None)
+    assert reading == (COMPARED_LIST, "use all 4", None, "Graded by two AI graders. A person read 1 of these 2.")
 
 
 def test_the_company_of_an_ai_that_graded_alone_is_compared_with_the_tested_ones():
@@ -164,35 +151,35 @@ NO_PERSON = "Persons, rule ppppppp graded none of these answers."
     [
         pytest.param(
             {"models": [SMALL]},
-            "On 3 of the 5 questions that every round asked in the same words",
+            "On the 3 questions that can be compared between these rounds",
             "use all 6",
-            "The other 2 have no grade for this yet.",
-            id="the common questions",
+            "2 others have no grade for this yet.",
+            id="those that can be compared",
         ),
         pytest.param(
             {"models": [SMALL], "all_questions": True},
-            "On 4 of all 6 questions",
-            "use the 5 asked in every round",
-            "The other 2 have no grade for this yet.",
+            "On the questions of each round, 4 in round 2",
+            "use only the 3 that can be compared",
+            "2 others have no grade for this yet.",
             id="all the questions",
         ),
         pytest.param(
             {"models": [SMALL, LARGE]},
-            f"On the questions that every round asked in the same words, 5 for {LARGE} and 3 of 5 for {SMALL}",
-            "use all 6",
-            "The others have no grade for this yet.",
+            f"On the questions that can be compared between these rounds, 5 for {LARGE} and 3 for {SMALL}",
+            "use all the questions",
+            "Others have no grade for this yet.",
             id="two lines, one of them whole",
         ),
         pytest.param(
             {"models": [SMALL], "measure": "cost"},
-            "On 4 of the 5 questions that every round asked in the same words",
+            "On the 4 questions that can be compared between these rounds",
             "use all 6",
-            "The other one has no figure for this.",
+            "1 other has no figure for this.",
             id="a measure without grades",
         ),
         pytest.param(
             {"tab": "answers", "model": SMALL, "round": GAPS["rounds"][1]["key"]},
-            "On the 5 questions that every round asked in the same words",
+            "On the 5 questions that can be compared with the other rounds",
             "use all 6",
             None,
             id="a list, whose result says itself what is not counted",
@@ -214,30 +201,42 @@ def test_a_source_that_graded_none_of_the_answers_shown_is_not_said_to_grade_the
     assert reading == ("On all 6 questions", None, None, NO_PERSON)
 
 
-def test_a_shop_that_another_source_graded_is_not_said_to_have_the_common_questions():
-    other_shop = {"run_id": "flowers", "shop_id": "INVENTED_flower_shop"}
+# The flower shop has no grade in the first round, so none of its questions can be compared by a measure with grades.
+FLOWERS = {"shop_id": "INVENTED_flower_shop"}
+FLOWER = an_answer("Q5", **final(2))
+SHOPS = make_file(
+    *(a_round(day, Q1, Q2) for day in (0, 1)),
+    a_round(0, an_answer("Q5"), run_id="0 flowers", **FLOWERS),
+    a_round(1, FLOWER, run_id="1 flowers", **FLOWERS),
+)
+
+
+def test_a_question_can_be_compared_only_when_its_shop_has_the_grades_that_the_measure_needs():
+    graded, priced = describe({"models": [SMALL]}, {"models": [SMALL], "measure": "cost"}, data=SHOPS)
+    assert graded[:3] == (COMPARED, "use all 3", None)
+    assert priced[:3] == ("On the 3 questions that can be compared between these rounds", None, None)
+
+
+def test_a_shop_that_another_source_graded_is_counted_apart():
     data = make_file(
-        a_round(0, Q1, Q2), a_round(1, Q2, Q4), a_round(1, an_answer("Q5", **provisional(2)), **other_shop)
+        *(a_round(day, Q1, Q2) for day in (0, 1)),
+        a_round(1, an_answer("Q5", **provisional(2)), run_id="flowers", **FLOWERS),
     )
-    assert describe({"models": [SMALL]}, data=data) == [
-        (
-            "On 1 of 2 questions",
-            "use all 3",
-            "The other one has no grade for this from the same source.",
-            "Graded by two AI graders. In round 2, no person read the answer.",
-        )
-    ]
+    chart, reading = describe(
+        {"models": [SMALL]}, {"tab": "answers", "model": SMALL, "round": data["rounds"][1]["key"]}, data=data
+    )
+    assert chart[:3] == (COMPARED, None, "1 other has no grade for this from the same source.")
+    assert reading[:3] == ("On all 3 questions", None, None)
 
 
-# The first round has no grade, and has only Q2 in common with the graded ones, which share Q2 and Q3. The large model
-# was not asked in the second round.
+# The small model has grades in two of its three rounds, and the large one in one round of two.
 FEW = [an_answer(name, **final(2)) for name in ("Q2", "Q3", "Q4")]
 PARTLY = make_file(
     a_round(0, an_answer("Q1"), an_answer("Q2"), run_id="0 small"),
     a_round(1, Q1, *FEW[:2], run_id="1 small"),
     a_round(2, *FEW, run_id="2 small"),
     a_round(0, an_answer("Q1"), an_answer("Q2"), run_id="0 large", series="large", model_id=LARGE),
-    a_round(2, *FEW, run_id="2 large", series="large", model_id=LARGE),
+    a_round(2, *FEW[:2], an_answer("Q4"), run_id="2 large", series="large", model_id=LARGE),
 )
 P1, P2, P3 = [one["key"] for one in PARTLY["rounds"]]
 
@@ -245,70 +244,31 @@ P1, P2, P3 = [one["key"] for one in PARTLY["rounds"]]
 @pytest.mark.parametrize(
     ("choice", "questions", "other"),
     [
+        pytest.param({"models": [SMALL]}, COMPARED, "use all 3", id="a round without a grade takes nothing away"),
         pytest.param(
-            {"models": [SMALL]},
-            "On the 2 questions that every round with these grades asked in the same words",
-            "use all 3",
-            id="a round without a grade",
-        ),
-        pytest.param(
-            {"models": [SMALL], "all_questions": True},
-            "On all 3 questions",
-            "use the 2 asked in every round with these grades",
-            id="the link to them",
-        ),
-        pytest.param(
-            {"models": [SMALL], "measure": "cost"},
-            "On the 1 question that every round asked in the same words",
-            "use all 3",
-            id="a measure without grades, and one question",
-        ),
-        pytest.param(
-            {"models": [SMALL], "filters": {"round": [P1, P2, P3]}},
-            "On the 2 questions that the graded rounds 2 and 3 asked in the same words",
-            "use all 3",
-            id="a chosen round without a grade",
-        ),
-        pytest.param(
-            {"models": [SMALL], "filters": {"round": [P1, P3]}},
-            "On the 3 questions of round 3, the only one with these grades",
+            {"models": [SMALL], "filters": {"round": [P1, P2]}},
+            "On the 3 questions of round 2",
             None,
-            id="one graded round among the chosen ones",
+            id="one round alone has grades",
         ),
         pytest.param(
-            {"models": [LARGE], "measure": "cost", "filters": {"round": [P2, P3]}},
-            "On the 3 questions of round 3, the only one with answers",
+            {"models": [LARGE]}, "On 2 questions of round 3", None, id="one round alone, and a part of its questions"
+        ),
+        pytest.param(
+            {"models": [SMALL, LARGE], "filters": {"round": [P1, P3]}},
+            f"On the questions of round 3, 2 for {LARGE} and 3 for {SMALL}",
             None,
-            id="a chosen round that did not ask the model",
+            id="the same round alone for two lines",
         ),
         pytest.param(
-            {"models": [LARGE], "measure": "cost", "filters": {"round": [P1, P2, P3]}},
-            "On the 1 question that the answered rounds 1 and 3 asked in the same words",
-            "use all 3",
-            id="two rounds of the model among the chosen ones",
-        ),
-        pytest.param(
-            {"models": [SMALL, LARGE], "filters": {"round": [P1, P2, P3]}},
-            "On the questions that every chosen round with these grades asked in the same words,"
-            f" 3 for {LARGE} and 2 for {SMALL}",
-            "use all 3",
-            id="other graded rounds for each model",
-        ),
-        pytest.param(
-            {"tab": "answers", "model": SMALL, "round": P2},
-            "On the 2 questions that every round with these grades asked in the same words",
-            "use all 3",
-            id="a list",
-        ),
-        pytest.param(
-            {"models": [SMALL], "along": "kind", "filters": {"round": [P1]}, "measure": "cost", "all_questions": True},
-            "On all 2 questions",
-            None,
-            id="along the kinds",
+            {"models": [SMALL, LARGE], "all_questions": True},
+            f"On the questions of each round, 2 for {LARGE} and 3 for {SMALL} in its last round with a figure",
+            "use only those that can be compared",
+            id="all the questions of two lines",
         ),
     ],
 )
-def test_the_sentence_names_only_the_rounds_that_give_the_questions(choice, questions, other):
+def test_the_sentence_says_which_questions_the_lines_have(choice, questions, other):
     [said] = describe(choice, data=PARTLY)
     assert said[:2] == (questions, other)
 
@@ -316,42 +276,54 @@ def test_the_sentence_names_only_the_rounds_that_give_the_questions(choice, ques
 # Two graded rounds without a question in common, then two whose only common question has no cost.
 APART = make_file(a_round(0, Q1), a_round(1, Q2, Q4))
 UNPRICED = make_file(a_round(0, an_answer("Q2", cost_usd=None)), a_round(1, an_answer("Q2", cost_usd=None), Q4))
-NONE_IN_COMMON = "No question was asked in the same words in every round"
 
 
 @pytest.mark.parametrize(
     ("data", "choice", "none", "every"),
     [
-        pytest.param(APART, {"models": [SMALL]}, NONE_IN_COMMON, "On all 2 questions", id="a chart"),
+        pytest.param(
+            APART,
+            {"models": [SMALL]},
+            "No question can be compared between these rounds",
+            "On the questions of each round, 2 in round 2",
+            id="a chart",
+        ),
         pytest.param(
             APART,
             {"tab": "answers", "model": SMALL, "round": APART["rounds"][1]["key"]},
-            NONE_IN_COMMON,
+            "No question can be compared with the other rounds",
             "On all 2 questions",
             id="a list",
         ),
         pytest.param(
             UNPRICED,
             {"models": [SMALL], "measure": "cost"},
-            "None of the questions that every round asked in the same words has a figure",
-            "On 1 of all 2 questions",
-            id="a common question without a figure",
+            "No question that can be compared between these rounds has a figure",
+            "On the questions of each round, 1 in round 2",
+            id="a question without a figure",
         ),
     ],
 )
-def test_without_a_common_figure_the_sentence_says_why_and_only_the_link_to_all_the_questions_is_there(
-    data, choice, none, every
-):
-    common, whole = describe(choice, choice | {"all_questions": True}, data=data)
-    assert common == (none, "use all 2", None, None)
+def test_without_a_figure_to_compare_the_sentence_says_why_and_links_to_all_the_questions(data, choice, none, every):
+    compared, whole = describe(choice, choice | {"all_questions": True}, data=data)
+    assert compared == (none, "use all 2", None, None)
     assert whole[:2] == (every, None)
 
 
 def test_the_grades_of_the_other_questions_are_not_denied_when_the_rounds_share_none():
     data = make_file(a_round(0, Q1), a_round(1, Q2), a_round(2, an_answer("Q5")))
-    assert describe({"models": [SMALL]}, data=data) == [
-        (f"{NONE_IN_COMMON} with these grades", "use all the questions", None, None)
-    ]
+    [said] = describe({"models": [SMALL]}, data=data)
+    assert said == ("No question can be compared between these rounds", "use all the questions", None, None)
+
+
+def test_too_many_lines_with_all_the_questions_keep_the_link_to_those_that_can_be_compared():
+    kinds = ["need", "budget", "safety", "arithmetic", "comparison"]
+    first, second = (
+        [an_answer(f"{name} {kind}", question_kind=kind, **final(2)) for kind in kinds] for name in ("Q1", "Q2")
+    )
+    data = make_file(a_round(0, *first), a_round(1, first[0], *second[1:]))
+    [said] = describe({"models": [SMALL], "split_by": "kind", "all_questions": True}, data=data)
+    assert said[:2] == ("On all the questions", "use only the 1 that can be compared")
 
 
 def test_one_question_is_in_the_singular():
@@ -363,26 +335,25 @@ def test_one_question_is_in_the_singular():
     ]
 
 
+def test_the_link_gives_no_number_that_the_sentence_has_already():
+    data = make_file(a_round(0, Q1, Q2), a_round(1, Q2, an_answer("Q4")))
+    choice = {"models": [SMALL]}
+    compared, whole = describe(choice, choice | {"all_questions": True}, data=data)
+    assert compared[:2] == ("On the 1 question that can be compared between these rounds", "use all 2")
+    assert whole[:2] == ("On the questions of each round, 1 in round 2", "use only those that can be compared")
+
+
 @pytest.mark.parametrize(
     ("numbers", "said"),
     [
-        pytest.param(
-            [(20, 20), (20, 20), (20, 20), (25, 25)], "25 for D and 20 for each of the others", id="one is different"
-        ),
-        pytest.param(
-            [(21, 24), (24, 24), (21, 24), (30, 30)],
-            "24 for B, 30 for D and 21 of 24 for each of the others",
-            id="two are different, and the others have questions without a figure",
-        ),
-        pytest.param([(20, 20), (21, 21)], "20 for A and 21 for B", id="no two are equal"),
+        pytest.param([20, 20], "20 for each line", id="all are equal"),
+        pytest.param([20, 20, 20, 25], "25 for D and 20 for each other line", id="one is different"),
+        pytest.param([20, 21], "20 for A and 21 for B", id="no two are equal"),
     ],
 )
 def test_the_lines_with_the_same_number_of_questions_are_named_together(numbers, said):
-    totals = [
-        {"name": name, "total": total, "asked": asked} for name, (total, asked) in zip("ABCD", numbers, strict=False)
-    ]
-    question_set = {"kind": "all", "rounds": {"numbers": None, "isChosen": False, "lack": None}}
-    call_it = call("parts/question-set.js", "describeQuestions", WORDS, totals, question_set)
+    totals = [{"name": name, "total": number, "asked": number} for name, number in zip("ABCD", numbers, strict=False)]
+    call_it = call("parts/question-set.js", "describeQuestions", WORDS, totals, "all")
     assert run_page([call_it]) == [f"On all the questions, {said}"]
 
 

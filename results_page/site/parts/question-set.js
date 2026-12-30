@@ -5,17 +5,13 @@ import { say } from "./words.js";
 /** @typedef {Parameters<typeof say>[0]} Words */
 
 /**
- * The questions of each line: a model, a shop or a kind. `total` of them have a figure, among those `asked`.
- * @typedef {{ name: string, total: number, asked: number }[]} Totals
+ * The questions of each line: a model, a shop or a kind. `total` of them have a figure, among those `asked`. `round`:
+ * the number of the round that they are of, when the line has others.
+ * @typedef {{ name: string, total: number, asked: number, round?: string }} Total
  */
 /**
- * The rounds that give the questions, as `calc/basis.js` finds them.
- * @typedef {{ numbers: string[] | null, isChosen: boolean, lack: "grades" | "answers" | null }} GivingRounds
- */
-/**
- * Which questions they are: all of them, those of the only round that gives some, those that the rounds asked in the same
- * words, or some of each sort, when the source did not grade every shop.
- * @typedef {{ kind: "all" | "one_round" | "same_words" | "some", rounds: GivingRounds }} QuestionSet
+ * Which questions they are: all of them or some, those of one round, those of each round, or those that can be compared.
+ * @typedef {"all" | "some" | "one_round" | "each_round" | "compared" | "compared_list"} Kind
  */
 
 /**
@@ -28,111 +24,70 @@ export function nameQuestions(words, number) {
 }
 
 /**
- * "On the 92 questions that every round asked in the same words", or "On all 97 questions". "On 90 of the 92 ..." when
- * some have no figure. When the lines do not have the same numbers, those of each.
+ * "On the 21 questions that can be compared between these rounds", or "On all 33 questions". For several lines, the
+ * number of each: they can have other questions, also when the numbers are the same.
  * @param {Words} words
- * @param {Totals} totals
- * @param {QuestionSet} set
+ * @param {Total[]} totals
+ * @param {Kind} kind
  */
-export function describeQuestions(words, totals, { kind, rounds }) {
-  const values = { rounds: nameRounds(words, rounds) };
-  const word = `basis.${kind}`;
-  if (!areEqual(totals)) return say(words, `${word}_each`, { ...values, each: countEach(words, totals) });
+export function describeQuestions(words, totals, kind) {
+  const [{ total, asked, round = "" }] = totals;
+  if (totals.length > 1) return say(words, `basis.${kind}_each`, { round, each: countEach(words, totals) });
+  const isPart = kind === "one_round" && total < asked;
+  const word = kind === "all" && total === 1 ? "some" : kind; // no "all 1"
+  return say(words, `basis.${isPart ? "part_of_round" : word}`, {
+    round,
+    total,
+    questions: nameQuestions(words, total),
+  });
+}
+
+/**
+ * "use all 33", or "use only the 21 that can be compared". Without the number for several lines, and when it is the one
+ * that the sentence has already.
+ * @param {Words} words
+ * @param {Total[]} totals the questions of each line in the other set, which has one line or more
+ * @param {{ isAll: boolean, present: Total[] }} set is the other set the one of all the questions?
+ */
+export function nameOtherSet(words, totals, { isAll, present }) {
+  const word = isAll ? "basis.use_all" : "basis.use_compared";
   const [{ total, asked }] = totals;
-  const questions = nameQuestions(words, asked);
-  if (total < asked) return say(words, `${word}_of`, { ...values, total, questions });
-  return say(words, kind === "all" && asked === 1 ? "basis.some" : word, { ...values, questions }); // no "all 1 question"
+  const number = isAll ? asked : total;
+  const isSaid = present.some((one) => one.total === number);
+  const isTelling = totals.length === 1 && !isSaid && !(isAll && number === 1); // no "all 1"
+  return isTelling ? say(words, word, { number }) : say(words, `${word}_any`);
 }
 
 /**
- * Why there is no figure on the questions that the rounds asked in the same words: "No question was asked in the same
- * words in every round", or none of them has a figure.
+ * What the questions without a figure lack: "3 others have no grade for this yet." null: there is none.
  * @param {Words} words
- * @param {GivingRounds} rounds
- * @param {boolean} hasCommon did the rounds ask some in the same words?
- */
-export function describeNoQuestion(words, rounds, hasCommon) {
-  const word = hasCommon ? "basis.no_same_words_with_figure" : "basis.no_same_words";
-  return say(words, word, { rounds: nameRounds(words, rounds) });
-}
-
-/**
- * "use all 97", "use the 92 asked in every round", or "use only 24 of them" when some of these have other rounds.
- * @param {Words} words
- * @param {Totals} totals the questions of each line in the other set, which has one line or more
- * @param {QuestionSet} other
- */
-export function nameOtherSet(words, totals, { kind, rounds }) {
-  const values = { rounds: nameRounds(words, rounds) };
-  const word = `basis.use_${kind}`;
-  const [{ asked }] = totals;
-  const isSame = totals.every((one) => one.asked === asked) && !(kind === "all" && asked === 1); // no "all 1"
-  return isSame ? say(words, word, { ...values, asked }) : say(words, `${word}_each`, values);
-}
-
-/**
- * What the questions without a figure lack: "The other 3 have no grade for this yet." null: there is none.
- * @param {Words} words
- * @param {(Totals[number] & { left: number, isElsewhere: boolean })[]} lines
+ * @param {(Total & { isElsewhere: boolean })[]} lines
  * @param {{ isGraded: boolean }} measure does it need grades?
  */
 export function describeRest(words, lines, { isGraded }) {
-  const left = lines.reduce((sum, one) => sum + one.left, 0);
+  const left = lines.reduce((sum, { asked, total }) => sum + asked - total, 0);
   if (left === 0) return null;
   const isElsewhere = lines.some((one) => one.isElsewhere);
-  const lack = isGraded ? "no_grade" : "no_figure";
-  const what = isGraded && isElsewhere ? `${lack}_there` : lack;
-  return say(words, "basis.rest", { who: nameRest(words, lines, left), what: say(words, `basis.${what}`) });
+  const what = say(words, `basis.${isGraded ? (isElsewhere ? "no_grade_there" : "no_grade") : "no_figure"}`);
+  if (lines.length > 1) return say(words, "basis.others", { what });
+  return left === 1 ? say(words, "basis.one_other", { what }) : say(words, "basis.some_others", { left, what });
 }
 
 /**
+ * "33 for each line", or "25 for D and 20 for each other line": the number that most lines have comes once, at the end.
  * @param {Words} words
- * @param {(Totals[number] & { left: number })[]} lines
- * @param {number} sum of what is left of the lines
- */
-function nameRest(words, lines, sum) {
-  const [{ left }] = lines;
-  if (sum === 1 || (left === 1 && areEqual(lines))) return say(words, "basis.other_one");
-  return areEqual(lines) ? say(words, "basis.other_some", { left }) : say(words, "basis.others");
-}
-
-/**
- * "every round", "every round with these grades", "rounds 1 and 8", or "the graded rounds 8 and 10" when the visitor chose others
- * too. The same words in the sentence and in the link.
- * @param {Words} words
- * @param {GivingRounds} rounds
- */
-function nameRounds(words, { numbers, isChosen, lack }) {
-  const end = lack === null ? "" : `_with_${lack}`;
-  if (numbers?.length === 1 && lack !== null) return say(words, `basis.round_with_${lack}`, { round: numbers[0] });
-  if (!isChosen) return say(words, `basis.every_round${end}`);
-  if (numbers === null) return say(words, `basis.every_chosen_round${end}`);
-  return say(words, `basis.rounds${end}`, { rounds: join(numbers) });
-}
-
-/**
- * "25 for D and 20 for each of the others": the numbers that most lines have come once, at the end.
- * @param {Words} words
- * @param {Totals} totals
+ * @param {Total[]} totals
  */
 function countEach(words, totals) {
-  const groups = totals.map((one) => totals.filter((other) => areEqual([one, other])));
+  const groups = totals.map(({ total }) => totals.filter((other) => other.total === total));
   const most = groups.reduce((best, group) => (group.length > best.length ? group : best));
+  if (most.length === totals.length) return say(words, "basis.each_line", most[0]);
   const others = most.length > 1 ? most : [];
   const alone = totals.filter((one) => !others.includes(one));
-  const name = (/** @type {string} */ word, /** @type {Totals[number]} */ one) =>
-    say(words, isWhole(one) ? `basis.${word}` : `basis.${word}_of`, one);
-  return join([...alone.map((one) => name("each", one)), ...others.slice(0, 1).map((one) => name("each_other", one))]);
-}
-
-/** @param {Totals} totals */
-function areEqual([first, ...others]) {
-  return others.every(({ total, asked }) => total === first.total && asked === first.asked);
-}
-
-/** @param {Totals[number]} one */
-function isWhole({ total, asked }) {
-  return total === asked;
+  return join([
+    ...alone.map((one) => say(words, "basis.each", one)),
+    ...others.slice(0, 1).map((one) => say(words, "basis.each_other", one)),
+  ]);
 }
 
 /** @param {string[]} names */
