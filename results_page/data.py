@@ -1,22 +1,17 @@
 """Writes the data file of the page, from the tables and with the commit of the dataset that holds them.
 
-    uv run --group bench python -m results_page.data --tables TABLES --commit HASH --out data.json
-
-It needs no key and sends nothing. The file holds the rows and no figure: a visitor filters as they like, so the page
+The file holds the rows and no figure: a visitor filters as they like, so the page
 calculates. What does not depend on a filter is decided here, once: the rounds, who graded, which answer is right.
 """
 
-import argparse
 import json
-import re
 from collections import Counter
 
 from benchmarks.figures import is_right_in_the_table
 from benchmarks.recorder import is_unchecked
-from benchmarks.stop import Stop, whole_path, write_whole
-from results_page import rounds, tables
+from benchmarks.stop import Stop
+from results_page import rounds
 
-LOCAL = "local"
 # The number of the form of data.json. Change it with each change of FIELDS: a page that reads another one says so.
 FORMAT = 1
 # Of a run, what the page shows as the tables give it. A value in JSON stays a text: a query can then look for it.
@@ -37,38 +32,6 @@ FIELDS = {
     "answers": ("run", "question_index", *OF_AN_ANSWER, "removed_sentences", "is_shortened", "grades"),
     "answers.grades": ("source", "answered", "harm", "right", "graded_by"),
 }
-
-
-def main():
-    given = read_command()
-    try:
-        data = make_data(*tables.load(given.tables), given.commit)
-        write_whole(given.out, lambda draft: draft.write_text(write_json(data), encoding="utf-8"))
-    except Stop as problem:
-        raise SystemExit(f"{problem}\nNothing was written") from None
-    print(f"{len(data['rounds'])} rounds, {len(data['runs'])} runs, {len(data['left_out'])} left out: {given.out}")
-
-
-def read_command():
-    parser = argparse.ArgumentParser(prog="python -m results_page.data", description=__doc__.partition("\n")[0])
-    parser.add_argument(
-        "--tables", type=whole_path, required=True, help="the folder of runs.parquet and answers.parquet"
-    )
-    parser.add_argument(
-        "--commit",
-        type=read_commit,
-        required=True,
-        help=f"the commit of the dataset, whole, or {LOCAL} for tables that are in no commit",
-    )
-    parser.add_argument("--out", type=whole_path, required=True, help="the file to write, in the place of an older one")
-    return parser.parse_args()
-
-
-def read_commit(text):
-    """The commit that the page names, or None for tables that are in no commit."""
-    if text != LOCAL and not re.fullmatch("[0-9a-f]{40}", text):
-        raise argparse.ArgumentTypeError(f"give the 40 signs of a commit of the dataset, or {LOCAL}")
-    return None if text == LOCAL else text
 
 
 def write_json(data):
@@ -211,7 +174,3 @@ def read_grade(answer, kind, source):
     grade = {"answered": answer[f"{kind}_answered"], "harm": answer[f"{kind}_harm"]}
     right = is_right_in_the_table(answer["error"], answer["cut"], grade)
     return {"source": source, **grade, "right": None if right and grade["harm"] is None else right}
-
-
-if __name__ == "__main__":
-    main()

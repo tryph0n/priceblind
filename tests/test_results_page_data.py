@@ -46,15 +46,12 @@ def folder(tmp_path):
     return write
 
 
-def test_the_command_writes_the_rows_with_the_commit_of_their_dataset(folder, monkeypatch, capsys):
+def test_the_data_holds_the_rows_with_the_commit_of_their_dataset(folder):
     tables_folder = folder(
         [a_run(), a_run("run2", 1, finished=False)],
         [an_answer(removed_sentences=["It costs 3 €."], **final(2)), an_answer(run_id="run2")],
     )
-    out = tables_folder / "data.json"
-    monkeypatch.setattr("sys.argv", ["data", "--tables", str(tables_folder), "--commit", COMMIT, "--out", str(out)])
-    data.main()
-    made = json.loads(out.read_text(encoding="utf-8"))
+    made = json.loads(data.write_json(data.make_data(*tables.load(tables_folder), COMMIT)))
     assert made["dataset_commit"] == COMMIT
     assert made["runs"][0]["started_at"] == "2027-01-05T09:00:00+00:00"
     assert [one["key"] for one in made["rounds"]] == ["run1"]
@@ -68,21 +65,10 @@ def test_the_command_writes_the_rows_with_the_commit_of_their_dataset(folder, mo
     ]
 
 
-def test_tables_without_a_run_to_show_leave_the_older_file(folder, monkeypatch):
+def test_tables_without_a_run_to_show_stop_the_data(folder):
     tables_folder = folder([a_run(mark="uncommitted")], [an_answer()])
-    out = tables_folder / "data.json"
-    out.write_text("the older file", encoding="utf-8")
-    monkeypatch.setattr("sys.argv", ["data", "--tables", str(tables_folder), "--commit", "local", "--out", str(out)])
-    with pytest.raises(SystemExit, match="No run can be shown"):
-        data.main()
-    assert out.read_text(encoding="utf-8") == "the older file"
-
-
-def test_a_short_commit_is_refused(monkeypatch, capsys, tmp_path):
-    monkeypatch.setattr("sys.argv", ["data", "--tables", str(tmp_path), "--commit", "0123456", "--out", "x"])
-    with pytest.raises(SystemExit):
-        data.main()
-    assert "give the 40 signs" in capsys.readouterr().err
+    with pytest.raises(Stop, match="No run can be shown"):
+        data.make_data(*tables.load(tables_folder), None)
 
 
 def test_tables_older_than_the_page_stop_with_the_missing_columns(tmp_path):

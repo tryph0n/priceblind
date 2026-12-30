@@ -15,7 +15,7 @@ from test_bench_repository import commit, git
 
 from benchmarks import basis, logs
 from benchmarks.stop import Stop
-from results_page import check_site, viewer
+from results_page import check_site, make_site, tables, viewer
 from results_page.data import make_data, write_json
 from results_page.invented.rows import a_round, a_run, an_answer, final, provisional
 
@@ -235,3 +235,27 @@ def test_a_site_with_anything_else_or_that_cannot_be_read_is_refused(site, chang
     shown = str(stop.value)
     assert said in shown
     assert not [one for one in (SOMEBODY, OF_THE_PAGE, os.environ["EXAMPLE_API_KEY"]) if one in shown]
+
+
+def build_from(site, monkeypatch, out):
+    """`build` with the page of the repository of this site, and the rounds of its log."""
+    run, answers = a_round(10, an_answer("Q1", screen=f"Write to {SHOP_MAIL}.", **final(2)))
+    monkeypatch.setattr(make_site, "ROOT", site.here)
+    monkeypatch.setattr(tables, "load", lambda folder: ([run | {"log_file": site.name}], answers))
+    make_site.build(None, site.data, "c" * 40, out)
+
+
+def test_build_writes_a_site_that_the_check_accepts_with_its_viewer_and_page(site, monkeypatch):
+    out = site.folder.parent / "new" / "site"
+    build_from(site, monkeypatch, out)
+    assert (out / "index.html").read_bytes() == b"<p>By author@page.org</p>"
+    assert (out / site.log.relative_to(site.folder)).is_file()
+    assert json.loads((out / "data.json").read_text(encoding="utf-8"))["is_invented"] is False
+
+
+def test_build_that_the_check_refuses_names_the_file_and_leaves_no_folder_that_it_made(site, monkeypatch):
+    (site.here / "results_page/site/other.js").write_text("alert(1)", encoding="utf-8")
+    out = site.folder.parent / "new" / "site"
+    with pytest.raises(Stop, match=r"other\.js"):
+        build_from(site, monkeypatch, out)
+    assert not out.parent.exists()

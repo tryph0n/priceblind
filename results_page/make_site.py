@@ -1,0 +1,107 @@
+"""Makes the folder of the site, and shows it (`see`) or writes it for the server (`build`).
+
+One function makes the folder: `make_site`. `see`, `build` and the tests use it. Only `build` runs `check_site`, because
+this check needs the logs, a commit and the files that the server holds.
+"""
+
+import errno
+import functools
+import http.server
+import os
+import shutil
+import tempfile
+from pathlib import Path
+
+from benchmarks.stop import Stop
+from results_page import check_site, tables, viewer
+from results_page.data import make_data, write_json
+from results_page.invented.story import tell_story
+
+ROOT = Path(__file__).resolve().parent.parent
+NO_LOGS = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>No full record here</title>
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/base.css">
+</head>
+<body>
+<main><p class="lead">No full record here: <code>see</code> has no logs.</p></main>
+</body>
+</html>
+"""
+
+
+def make_site(out, data, logs=None):
+    """Write the site in `out`, a folder that is not there yet. data: the data file, as `make_data` gives it.
+
+    logs: the folder of the logs that the runs name, for the viewer. Without it, the viewer is one page that says that
+    there is none.
+    """
+    shutil.copytree(ROOT / check_site.SOURCE, out, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(ROOT / "docs" / check_site.FONTS, out / check_site.FONTS)
+    (out / check_site.DATA).write_text(write_json(data), encoding="utf-8")
+    if logs is None:
+        (out / check_site.VIEWER).mkdir()
+        (out / check_site.VIEWER / "index.html").write_text(NO_LOGS, encoding="utf-8")
+    else:
+        viewer.make_viewer(logs, sorted({run["log_file"] for run in data["runs"]}), out / check_site.VIEWER)
+
+
+def see(tables_folder, port):
+    """Show the page on this machine until the person stops it. Without tables, it shows invented rounds."""
+    if tables_folder is None:
+        data = make_data(*tell_story(), None, is_invented=True)
+    else:
+        data = make_data(*tables.load(tables_folder), None)
+    with tempfile.TemporaryDirectory(prefix="results-page-see-") as folder:
+        site = Path(folder, "site")
+        make_site(site, data)
+        with serve(site, port) as server:
+            print(f"The page is at http://127.0.0.1:{server.server_port}/  Press Ctrl-C to stop it")
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                print()
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        """No line for each request."""
+
+
+def serve(site, port):
+    """A server of this folder, on this machine only. It does not run until `serve_forever`."""
+    handler = functools.partial(Quiet, directory=str(site))
+    try:
+        return http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+    except OSError as problem:
+        if problem.errno != errno.EADDRINUSE:
+            raise
+        raise Stop(f"The port {port} is taken. Give another one, or none") from None
+
+
+def build(tables_folder, logs, commit, out):
+    """Write the site that can be published in `out`, or stop and write nothing. It sends nothing.
+
+    The site is made beside `out`, checked, and moved in one step: a refusal leaves no folder, and no
+    parent folder that it made.
+    """
+    if out.exists():
+        raise Stop(f"{out} is there already. Remove it, or give another folder")
+    data = make_data(*tables.load(tables_folder), commit)
+    made = [folder for folder in out.parents if not folder.exists()]  # the nearest first
+    out.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with tempfile.TemporaryDirectory(prefix=".site-", dir=out.parent) as draft:
+            site = Path(draft, "site")
+            make_site(site, data, logs)
+            check_site.check_site(site, logs)
+            os.replace(site, out)
+    except BaseException:
+        for folder in made:
+            folder.rmdir()
+        raise
+    print(f"{len(data['rounds'])} rounds, {len(data['runs'])} runs: {out}")
