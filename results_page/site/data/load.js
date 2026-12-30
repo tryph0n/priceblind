@@ -53,7 +53,7 @@ export const FORMAT = 7;
 
 /**
  * One run: one model, one shop, one series. `round` and `sources` are indexes in the lists of the data.
- * @typedef {{ run_id: string, round: number, model_id: string, shop_id: string, program_sha256: string, model_options: string, provider: string, log_file: string, shop_language: string, sources: number[] }} Run
+ * @typedef {{ run_id: string, round: number, model_id: string, shop_id: string, program_sha256: string, model_asked: string, model_options: string, timeout: number | null, provider: string, host: string | null, serving: string | null, served: string[], shop_sha256: string, log_file: string, shop_language: string, sources: number[] }} Run
  */
 
 /**

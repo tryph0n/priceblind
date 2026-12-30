@@ -54,6 +54,16 @@ function nameList(data, state) {
 }
 
 /**
+ * A model in a round: "model A, round 8".
+ * @param {Data} data
+ * @param {import("../calc/sides.js").Side} side
+ */
+export function nameSide(data, { model, round }) {
+  const names = { model: findLabel(data, MODEL, model), round: findLabel(data, ROUND, round) };
+  return say(data.words, "choices.side", names);
+}
+
+/**
  * "Shop: Garden shop and Bike shop", for each filter.
  * @param {Data} data
  * @param {Pick<State, "filters" | "all_questions">} state

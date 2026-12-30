@@ -6,6 +6,7 @@ WORDS = {
     "round": "Round",
     "round_number": "round {number}",
     "round_day": "Round {number}, {day}",
+    "side": "{model}, round\u00a0{round}",
     "rounds": "{number} rounds",
     "one_round": "1 round",
     "most": "{most} at most",

@@ -1,0 +1,31 @@
+"""The conditions of a round for one model: all that can change a result, but for the model itself."""
+
+WORDS = {
+    "open": "All the conditions",
+    "open_round": "All the conditions of the round",
+    "condition": "Condition",
+    "differ": "Not the same",
+    "alike": "The same",
+    "asked": "Model asked",
+    "served": "Model served",
+    "options": "Options",
+    "timeout": "Time limit",
+    "provider": "Provider",
+    "serving": "Serving",
+    "program": "Program",
+    "catalogue": "Shops and their catalogues",
+    "questions": "Questions",
+    "graders": "Who graded",
+    "rule": "Grading rule",
+    "seconds": "{number} s",
+    "of_shop": "{shop}, {catalogue}",
+    "only_here": "{questions}, {number} of them only here",
+    "none": "not given",
+    "no_grade": "no grade yet",
+    "no_rule": "none",
+    "behind": "What the provider runs behind this name",
+    "behind_unknown": "We cannot see it. It can change with no notice.",
+    "what_differs": "Not the same: {conditions}.",
+    "same_settings": "The program, the name of the model and its settings are the same. The provider can change what is"
+    " behind the name.",
+}

@@ -1,0 +1,133 @@
+/* The conditions of a side, or of two beside each other: all that can change a result, but for the model itself. */
+
+import { CONDITIONS, listDifferent, readCatalogue, readConditions, readGrader, SETTINGS } from "../calc/conditions.js";
+import { findFilter, findLabel, MODEL } from "../calc/view.js";
+import { breakAfterSlashes, el, loadInHead } from "../parts/dom.js";
+import { nameQuestions } from "../parts/question-set.js";
+import { describeGrader } from "../parts/who-graded.js";
+import { joinWords, say } from "../parts/words.js";
+import { nameSide } from "./view-name.js";
+
+/** @typedef {import("../calc/conditions.js").Condition} Condition */
+/** @typedef {import("../calc/conditions.js").ReadSide} ReadSide */
+/** @typedef {import("../data/opened.js").Opened} Opened */
+/** @typedef {Record<Condition, string[]>} Read */
+
+// The comparison and the open answer both load this module, so the styles come with it.
+const STYLES = new URL("../styles/conditions.css", import.meta.url).href;
+await loadInHead(el("link", { rel: "stylesheet", href: STYLES }));
+
+/** How much of a hash is written, as in the labels of data.json. */
+const SHOWN = 7;
+
+/** The conditions that have the words of a filter: its values are the same ones. */
+const FILTERS = { options: "options", program: "program" };
+
+/** The words for a condition with no value, when they are not the usual ones. @type {Partial<Record<Condition, string>>} */
+const NONE = { graders: "no_grade", rule: "no_rule" };
+
+/**
+ * What is not the same between two sides, in one line. The same settings never say that nothing changed: the provider
+ * alone knows what it runs behind the name of a model.
+ * @param {Opened} opened
+ * @param {[ReadSide, ReadSide]} sides
+ */
+export function describeDifference(opened, sides) {
+  const { words } = opened.data;
+  const [one, other] = sides.map((side) => readConditions(opened, side));
+  const differ = listDifferent(one, other);
+  const isSame = sides[0].model === sides[1].model && !SETTINGS.some((name) => differ.includes(name));
+  const names = differ.map((name) => say(words, `conditions.${name}`).toLowerCase());
+  return [
+    ...(isSame ? [say(words, "conditions.same_settings")] : []),
+    ...(names.length > 0 ? [say(words, "conditions.what_differs", { conditions: joinWords(names) })] : []),
+  ].join(" ");
+}
+
+/**
+ * The table of the conditions, closed until the visitor asks for it. With two sides, the rows that differ come first.
+ * @param {Opened} opened
+ * @param {ReadSide[]} sides one or two, in the order of the columns
+ */
+export function drawConditions(opened, sides) {
+  const { words } = opened.data;
+  const reads = sides.map((side) => readConditions(opened, side));
+  const [one, other] = reads;
+  const differ = other ? listDifferent(one, other) : [];
+  const alike = CONDITIONS.filter((name) => !differ.includes(name));
+  const drawRows = (/** @type {Condition[]} */ names) => names.map((name) => drawRow(opened, name, reads));
+  const head = (/** @type {string} */ text) => el("th", { scope: "col" }, ...breakAfterSlashes(text));
+  const width = String(sides.length + 1);
+  const part = (/** @type {string} */ name, /** @type {Condition[]} */ names) => {
+    if (names.length === 0) return [];
+    const title = el("th", { scope: "rowgroup", colspan: width }, say(words, `conditions.${name}`));
+    return [el("tbody", {}, el("tr", {}, title), ...drawRows(names))];
+  };
+  const unknown = el("td", { colspan: String(sides.length) }, say(words, "conditions.behind_unknown"));
+  const last = el("tr", { class: "behind" }, el("th", { scope: "row" }, say(words, "conditions.behind")), unknown);
+  const heads = [say(words, "conditions.condition"), ...sides.map((side) => nameSide(opened.data, side))];
+  const table = el(
+    "table",
+    {},
+    el("thead", {}, el("tr", {}, ...heads.map(head))),
+    ...(other ? [...part("differ", differ), ...part("alike", alike)] : [el("tbody", {}, ...drawRows(alike))]),
+    el("tbody", {}, last),
+  );
+  const name = say(words, other ? "conditions.open" : "conditions.open_round");
+  return el("details", { class: "conditions" }, el("summary", {}, name), table);
+}
+
+/**
+ * One condition, and what each side has for it.
+ * @param {Opened} opened
+ * @param {Condition} name
+ * @param {Read[]} reads
+ */
+function drawRow(opened, name, reads) {
+  const { words } = opened.data;
+  const cells = reads.map((read, index) => {
+    const written = writeValues(opened, name, read, reads[1 - index]);
+    return el("td", {}, ...written.map((text) => el("p", {}, ...breakAfterSlashes(text))));
+  });
+  return el("tr", {}, el("th", { scope: "row" }, say(words, `conditions.${name}`)), ...cells);
+}
+
+/**
+ * @param {Opened} opened
+ * @param {Condition} name
+ * @param {Read} read
+ * @param {Read | undefined} other that of the other side, when there is one
+ * @returns {string[]}
+ */
+function writeValues({ data }, name, read, other) {
+  const { words } = data;
+  const values = read[name];
+  if (name === "questions") return [countQuestions(words, values, other?.questions)];
+  if (values.length === 0) return [say(words, `conditions.${NONE[name] ?? "none"}`)];
+  if (name === "graders") {
+    const models = findFilter(data, MODEL).values.map(({ key }) => key);
+    return values.map((value) => describeGrader(words, readGrader(value), models));
+  }
+  if (name === "timeout") return values.map((number) => say(words, "conditions.seconds", { number }));
+  if (name === "rule") return values.map((hash) => hash.slice(0, SHOWN));
+  if (name === "catalogue") {
+    const catalogues = values.map((value) => readCatalogue(data, value));
+    return catalogues.map(({ shop, hash }) =>
+      say(words, "conditions.of_shop", { shop, catalogue: hash.slice(0, SHOWN) }),
+    );
+  }
+  if (name === "options" || name === "program") return values.map((value) => findLabel(data, FILTERS[name], value));
+  return values;
+}
+
+/**
+ * How many questions a side was asked, and how many of them the other one was not asked in the same words.
+ * @param {Opened["data"]["words"]} words
+ * @param {string[]} own
+ * @param {string[]} [others]
+ */
+function countQuestions(words, own, others = own) {
+  const questions = nameQuestions(words, own.length);
+  const number = own.filter((one) => !others.includes(one)).length;
+  return number === 0 ? questions : say(words, "conditions.only_here", { questions, number });
+}

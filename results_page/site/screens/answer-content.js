@@ -14,6 +14,7 @@ import { write } from "../state/address.js";
 import { keepAllAnswers, makeView } from "../state/view.js";
 import { drawSign } from "./answer-sign.js";
 import { describeRow, describeTry, listMessages } from "./answer-words.js";
+import { drawConditions } from "./conditions.js";
 import { drawTurns, findProducts, readTurns } from "./customer-screen.js";
 import { findDay } from "./rounds.js";
 import { linkToRecord } from "./viewer-link.js";
@@ -50,6 +51,7 @@ export function drawContent(opened, line, { source, state }) {
       words,
       "about",
       drawFacts(words, { ...describePlace(data, line), ...(isOne && describeAmounts(data, only)) }),
+      drawConditions(opened, [{ model: line.model_id, round: line.round, source }]),
     ),
     drawPart(words, "other_rounds", drawOtherRounds(opened, line, state)),
     ...(isOne ? [drawRecord(opened, only)] : []),
