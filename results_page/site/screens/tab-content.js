@@ -10,7 +10,10 @@ import { say } from "../parts/words.js";
 /** @typedef {import("../state/state.js").Tab} Tab */
 /** @typedef {import("../state/store.js").Show} Show */
 
-/** A tab, or the comparison, which Answers shows in place of its list. @typedef {Tab | "comparison"} Name */
+/**
+ * A tab, the comparison, which Answers shows in place of its list, or what a reader takes away, under each view.
+ * @typedef {Tab | "comparison" | "take_away"} Name
+ */
 
 /**
  * What the module of a tab gives. `prepare` asks for what its first drawing needs more, for a visitor who still has a
@@ -44,6 +47,10 @@ const LATER = {
   comparison: {
     code: () => import("./comparison.js"),
     styles: ["../styles/comparison.css", "../styles/pick-list.css"],
+  },
+  take_away: {
+    code: () => import("./take-away.js"),
+    styles: ["../styles/take-away.css"],
   },
 };
 

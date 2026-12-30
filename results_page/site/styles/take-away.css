@@ -1,0 +1,21 @@
+/* What is under each view, to take it away: links and one rule, because it is not part of what the view says. */
+
+.take-away {
+  max-width: 68ch;
+  margin-top: 2.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+
+  h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.125rem;
+  }
+  p {
+    margin: 0.5rem 0;
+  }
+  .quiet {
+    display: block;
+    color: var(--quiet);
+    font-size: 0.9375rem;
+  }
+}

@@ -1,0 +1,112 @@
+"""Journey 9: what a reader takes away from a view. The rows of each view are in tests/test_page_rows.py."""
+
+import csv
+
+import pytest
+from playwright.sync_api import expect
+from test_comparison import link
+from visitor import Visitor
+
+from results_page.invented.rows import a_round, an_answer, final, make_file
+from results_page.invented.story import LARGE, SMALL
+
+RIGHT, WRONG = final(2), final(0)
+WORDS = '=1+1, "une clé"\nou un étau ?'
+KINDS = {"price": 14, "need": 7}
+
+
+def ask(day, wrong, **changes):
+    """The answers to the same questions, of which the first ones are wrong. One of them is hard to write in a file."""
+    names = [(f"{kind}{number}", kind) for kind, count in KINDS.items() for number in range(count)]
+    answers = [
+        an_answer(name, question_kind=kind, question=WORDS if name == "price1" else name, **grade)
+        for index, (name, kind) in enumerate(names)
+        for grade in [WRONG if index < wrong else RIGHT]
+    ]
+    return a_round(day, *answers, **changes)
+
+
+DATA = make_file(ask(1, 1), ask(2, 2), ask(2, 4, run_id="with-large", model_id=LARGE))
+CHART = "#explore?models=INVENTED%2Fsmall&models=INVENTED%2Flarge"
+LIST = "#answers?model=INVENTED%2Fsmall&round=run2&filter.result=wrong"
+COMPARISON = link(DATA, (SMALL, 2), (SMALL, 1))
+
+
+@pytest.fixture
+def open_view(serve, visit):
+    """Opens a view of the file, and waits until its last part is there."""
+
+    def open_at(address, width=1280):
+        visitor = visit(serve(DATA))
+        visitor.resize(width)
+        visitor.open(address)
+        expect(visitor.page.get_by_role("region", name="Take this view away")).to_be_visible()
+        return visitor
+
+    return open_at
+
+
+def save(page, name, folder):
+    """The file that a button gives."""
+    with page.expect_download() as found:
+        page.get_by_role("button", name=name).click()
+    file = folder / found.value.suggested_filename
+    found.value.save_as(file)
+    return file
+
+
+@pytest.mark.webkit
+@pytest.mark.parametrize(
+    ("address", "columns", "rows"),
+    [
+        pytest.param(
+            f"{CHART}&numbers=yes",
+            ["round", "model_id", "seen", "questions"],
+            [["1", SMALL, "20", "21"], ["2", SMALL, "19", "21"], ["2", LARGE, "17", "21"]],
+            id="a chart",
+        ),
+        pytest.param(
+            LIST,
+            ["question", "result"],
+            [["price0", "wrong"], [WORDS, "wrong"]],
+            id="a list with a filter",
+        ),
+        pytest.param(
+            f"{COMPARISON}&filter.kind=price&filter.result=wrong",
+            ["group", "question"],
+            [["worse", WORDS], ["same", "price0"]],
+            id="a comparison with filters",
+        ),
+    ],
+)
+def test_the_downloaded_rows_are_those_of_the_view(open_view, tmp_path, address, columns, rows):
+    visitor = open_view(address)
+
+    file = save(visitor.page, "Rows (CSV)", tmp_path)
+
+    with file.open(encoding="utf-8-sig", newline="") as opened:
+        assert [[row[name] for name in columns] for row in csv.DictReader(opened)] == rows
+
+
+def test_a_copied_link_gives_the_same_view_in_a_new_browser(open_view, browser, context):
+    context.grant_permissions(["clipboard-read", "clipboard-write"])
+    visitor = open_view(LIST)
+    view = visitor.read_view()
+
+    visitor.page.get_by_role("button", name="Copy the link to this view").click()
+
+    expect(visitor.page.get_by_text("The link is copied.")).to_be_visible()
+    copied = visitor.page.evaluate("navigator.clipboard.readText()")
+    with browser.new_context(viewport={"width": 1280, "height": 800}) as another:
+        other = Visitor(another.new_page(), copied.split("#")[0])
+        other.open(f"#{copied.split('#')[1]}")
+        expect(other.page.get_by_role("region", name="Take this view away")).to_be_visible()
+        assert other.read_view() == view
+
+
+@pytest.mark.webkit
+@pytest.mark.parametrize("width", [320, 375])
+@pytest.mark.parametrize("address", [CHART, LIST, COMPARISON], ids=["chart", "list", "comparison"])
+def test_what_is_under_a_view_does_not_make_a_phone_scroll_to_the_side(open_view, address, width):
+    visitor = open_view(address, width)
+    assert visitor.sideways_scroll() <= 0

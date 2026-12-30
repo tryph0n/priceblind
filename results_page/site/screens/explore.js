@@ -18,6 +18,7 @@ import { drawPoint } from "./chosen-point.js";
 import { drawKinds } from "./kinds.js";
 import { drawMeasureTable } from "./measure-table.js";
 import { drawNumbers } from "./numbers.js";
+import { drawTab } from "./tab-content.js";
 import { nameEach } from "./view-name.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -69,6 +70,7 @@ export function draw(opened, state, show) {
     ...drawView(),
     drawPoint(opened, state, chartView, changes, show),
     drawMeasureTable(opened, state, chartView),
+    ...drawTab("take_away", opened, state, show),
   ];
 }
 

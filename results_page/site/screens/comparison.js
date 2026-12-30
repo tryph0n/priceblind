@@ -13,6 +13,7 @@ import { describeRow } from "./answer-words.js";
 import { drawSummary } from "./comparison-summary.js";
 import { drawGroups, LIST } from "./comparison-table.js";
 import { describeFilters, drawLink, drawMissed, drawNothing } from "./list-notes.js";
+import { drawTab } from "./tab-content.js";
 import { nameSide } from "./view-name.js";
 
 /** @typedef {import("../calc/compare.js").Comparison} Comparison */
@@ -65,6 +66,7 @@ export function draw(opened, state, show) {
     el("p", { class: "count" }, say(data.words, "answers.warning")),
     ...notes,
     found.rows.length > 0 ? drawGroups(opened, found, sides, { state, open: null }) : drawNothing(data, state, LIST),
+    ...(found.rows.length > 0 ? drawTab("take_away", opened, state, show) : []),
   ];
 }
 

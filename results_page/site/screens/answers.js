@@ -78,6 +78,7 @@ export function draw(opened, state, show) {
     el("p", { class: "count" }, [...(language === null ? [] : [language]), say(words, "answers.warning")].join(" ")),
     ...filters,
     ...(isEmpty ? [] : [listed.lines.length > 0 ? drawList(opened, state, listed) : drawNothing(data, state, LIST)]),
+    ...(listed.lines.length > 0 ? drawTab("take_away", opened, state, show) : []),
   ];
 }
 

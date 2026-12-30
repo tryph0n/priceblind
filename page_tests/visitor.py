@@ -57,14 +57,14 @@ class Visitor:
         """Open the page, at an address that follows the site, and wait until its view is there."""
         self.page.goto(self.base + address)
         expect(self.page.get_by_text("Loading the rounds")).to_have_count(0)
-        expect(self.page.get_by_text("Loading this tab")).to_have_count(0)
+        expect(self.page.get_by_text("Loading this part of the page")).to_have_count(0)
 
     def go_to_tab(self, name):
         """Click the tab with this name, and wait until it is the present one."""
         tab = self.page.get_by_role("link", name=name, exact=True)
         tab.click()
         expect(tab).to_have_attribute("aria-current", "page")
-        expect(self.page.get_by_text("Loading this tab")).to_have_count(0)
+        expect(self.page.get_by_text("Loading this part of the page")).to_have_count(0)
 
     def find_row(self, name):
         """The row of the column with this name, or the cell of a round: "Round 1, 5 Jan 2027"."""
@@ -84,7 +84,7 @@ class Visitor:
 
     def expect_heard(self, text):
         """Wait until a screen reader is told this text."""
-        expect(self.page.get_by_role("status")).to_have_text(text)
+        expect(self.page.locator("p.unseen").and_(self.page.get_by_role("status"))).to_have_text(text)
 
     def read_view(self):
         """The address, the title of the window, the text of the page and the state of each box: what an undo gives."""
