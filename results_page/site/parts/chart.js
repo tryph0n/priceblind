@@ -141,10 +141,12 @@ function findLibrary() {
   return library;
 }
 
-/** Each file needs the one before. The first two are not modules: they leave `vega` and `vegaLite` on the window. */
+/**
+ * Each file needs the one before. The first two are not modules: they leave `vega` and `vegaLite` on the window. They are
+ * asked for together, and run in this order.
+ */
 async function loadLibrary() {
-  await loadScript("vendor/vega.min.js");
-  await loadScript("vendor/vega-lite.min.js");
+  await Promise.all(["vendor/vega.min.js", "vendor/vega-lite.min.js"].map(loadScript));
   const { expressionInterpreter } = await import(findFile("vendor/vega-interpreter.js"));
   const { vega, vegaLite } = /** @type {any} */ (globalThis);
   return { vega, vegaLite, expressionInterpreter };
@@ -153,7 +155,8 @@ async function loadLibrary() {
 /** @param {string} path */
 function loadScript(path) {
   return new Promise((resolve, reject) => {
-    const script = el("script", { src: findFile(path) });
+    const script = /** @type {HTMLScriptElement} */ (el("script", { src: findFile(path) }));
+    script.async = false; // keeps the order of the scripts
     script.addEventListener("load", resolve);
     script.addEventListener("error", () => reject(new Error(`${path} did not load`)));
     document.head.append(script);
