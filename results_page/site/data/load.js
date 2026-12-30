@@ -1,7 +1,7 @@
 /* Reads data.json for the page: the data, or the reason why there are none. It never touches the page. */
 
 /** The number of the form of data.json that this page reads: `FORMAT` of results_page/fields.py. */
-export const FORMAT = 5;
+export const FORMAT = 7;
 
 /**
  * What an answer became, as `final_result` of the table answers says. Null on an answer: it has a grade that holds it,
@@ -16,13 +16,13 @@ export const FORMAT = 5;
  */
 
 /**
- * One grade of an answer. `right` is an old field, for the present figures only.
- * @typedef {{ source: number, answered: number, harm: string[] | null, right: boolean | null, graded_by: string, result: Result, fault_group: FaultGroup }} Grade
+ * One grade of an answer.
+ * @typedef {{ source: number, answered: number, harm: string[] | null, graded_by: string, result: Result, fault_group: FaultGroup }} Grade
  */
 
 /**
  * One list for each column: the entry at an index is one answer.
- * @typedef {{ run: number[], question_index: number[], result: Result[], fault_group: FaultGroup[], removed_sentences: string[][][], removed_reasons: string[][], grades: Grade[][] }} Answers
+ * @typedef {{ run: number[], question_index: number[], question_id: string[], attempt: number[], question_kind: string[], screen: (string | null)[], error: (string | null)[], cut: boolean[], cost_usd: (number | null)[], wait_seconds: (number | null)[], result: Result[], fault_group: FaultGroup[], removed_sentences: string[][][], removed_reasons: string[][], grades: Grade[][] }} Answers
  */
 
 /**
@@ -32,7 +32,7 @@ export const FORMAT = 5;
 
 /**
  * One measure, from results_page/measures.py, where `CALCULATIONS` says what each calculation is.
- * @typedef {{ key: string, label: string, unit: string, form: string, decimals: number, better: "higher" | "lower", needs_grade: boolean, calculation: "share_of_first" | "share_of_worst" | "mean_of_1000" | "middle" | "slowest_tenth", column: string, values: string[] }} Measure
+ * @typedef {{ key: string, label: string, unit: string, form: string, decimals: number, better: "higher" | "lower", needs_grade: boolean, calculation: "share_of_first" | "share_of_worst" | "mean_of_1000" | "middle" | "slowest_tenth", how: string, column: string, values: string[] }} Measure
  */
 
 /**
@@ -52,8 +52,18 @@ export const FORMAT = 5;
  */
 
 /**
+ * One run: one model, one shop, one series. `round` and `sources` are indexes in the lists of the data.
+ * @typedef {{ run_id: string, round: number, model_id: string, shop_id: string, program_sha256: string, model_options: string, provider: string, log_file: string, shop_language: string, sources: number[] }} Run
+ */
+
+/**
+ * Who gave some of the grades. Two sources never share a figure.
+ * @typedef {{ key: string, graded_by: "persons" | "graders" | "both" | "provisional", rule_sha256: string | null, grader: string | null }} Source
+ */
+
+/**
  * What the page reads of the data, for now. All the fields are described in `FIELDS` of results_page/fields.py.
- * @typedef {{ format: number, is_invented?: boolean, rounds: { started_at: string }[], runs: { model_id: string }[], questions: { shop_id: string, question: string, question_key: string, language: string }[], answers: Answers, changes: Change[], measures: Measure[], filters: Filter[], along: (Way & { is_weakest_first: boolean })[], split_by: Way[], limits: Limits, words: { key: string, text: string }[] }} Data
+ * @typedef {{ format: number, is_invented?: boolean, rounds: { key: string, started_at: string }[], runs: Run[], sources: Source[], questions: { shop_id: string, question: string, question_key: string, language: string }[], answers: Answers, changes: Change[], measures: Measure[], filters: Filter[], along: (Way & { is_weakest_first: boolean })[], split_by: Way[], limits: Limits, words: { key: string, text: string }[] }} Data
  */
 
 export const DATASET = "https://huggingface.co/datasets/sam-bot/priceblind-runs";

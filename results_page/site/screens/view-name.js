@@ -1,0 +1,67 @@
+/* The title of the window. It names the view, so that a visitor can tell two windows apart, and two steps of Back. */
+
+import { findFilter, findLabel, findMeasure, findWay, MODEL, ROUND } from "../calc/view.js";
+import { joinWords, say } from "../parts/words.js";
+import { namePlace } from "./rounds.js";
+
+/** @typedef {import("../data/load.js").Data} Data */
+/** @typedef {import("../state/state.js").State} State */
+
+/**
+ * The choices of a tab, then its name: a narrow window shows only the first words. A tab with nothing chosen gives its
+ * name alone. Each choice that gives a step of Back has its words here.
+ * @param {Data} data
+ * @param {State} state
+ * @param {string} title the word of the name of the tab
+ */
+export function describeView(data, state, title) {
+  const choices = { explore: nameChart, answers: nameList, data: () => [] }[state.tab](data, state);
+  return [...choices, say(data.words, title)].join(", ");
+}
+
+/**
+ * @param {Data} data
+ * @param {State} state
+ */
+function nameChart(data, state) {
+  const { measure, along, split_by, models, point } = state;
+  const isUsual = measure === data.measures[0].key && along === data.along[0].filter;
+  const names = models.map((model) => findLabel(data, MODEL, model));
+  const way = findWay(data.along, along);
+  const split = findWay(data.split_by, split_by);
+  const place = point ? namePlace(data, along, point.at) : "";
+  return [
+    ...names,
+    ...(names.length > 0 || !isUsual ? [`${findMeasure(data, measure).label} ${way}`] : []),
+    ...(point ? [say(data.words, "explore.shown", { name: findLabel(data, split_by, point.line), place })] : []),
+    ...(split_by === data.split_by[0].filter ? [] : [say(data.words, "choices.each", { split })]),
+    ...nameFilters(data, state),
+  ];
+}
+
+/**
+ * @param {Data} data
+ * @param {State} state
+ */
+function nameList(data, state) {
+  const { model, round, answer } = state;
+  return [
+    ...(answer === null ? [] : [say(data.words, "answer.question", { question: answer.question_id })]),
+    ...(model === null ? [] : [findLabel(data, MODEL, model)]),
+    ...(round === null ? [] : [say(data.words, "choices.round_number", { number: findLabel(data, ROUND, round) })]),
+    ...nameFilters(data, state),
+  ];
+}
+
+/**
+ * "Shop: Garden shop and Bike shop", for each filter.
+ * @param {Data} data
+ * @param {Pick<State, "filters" | "all_questions">} state
+ */
+export function nameFilters(data, { filters, all_questions }) {
+  const named = Object.entries(filters).map(([key, values]) => {
+    const names = values.map((value) => findLabel(data, key, value));
+    return `${findFilter(data, key).label}: ${joinWords(names)}`;
+  });
+  return all_questions ? [...named, say(data.words, "choices.all_questions")] : named;
+}

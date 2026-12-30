@@ -1,16 +1,15 @@
 """Writes the data file of the page, from the tables and with the commit of the dataset that holds them.
 
 The file holds the rows and no figure: a visitor filters as they like, so the page calculates. What does not depend on a
-filter is not left to the page: the rounds and who graded come from rounds.py, and what each answer became is copied
-from the tables.
+filter is not left to the page: the rounds and who graded come from rounds.py, what the example of the tab Data prints
+comes from example.py, and what each answer became is copied from the tables.
 """
 
 import json
 from collections import Counter
 
-from benchmarks.recorder import is_unchecked
 from benchmarks.stop import Stop
-from results_page import measures, rounds, words
+from results_page import example, measures, rounds, tables, words
 from results_page.fields import FIELDS, FORMAT, OF_A_RUN, OF_AN_ANSWER
 
 # The fields of a question that its key holds: the number at its end is for a shop that asks it twice.
@@ -33,11 +32,16 @@ def write_time(time):
     return time.isoformat()
 
 
-def make_data(runs, answers, commit, is_invented=False):
+def read_data(folder, commit):
+    """The data file of the tables of this folder. commit: that of the dataset that holds them, or None."""
+    return make_data(*tables.load(folder), commit, grades=tables.count_grades(folder))
+
+
+def make_data(runs, answers, commit, *, grades, is_invented=False):
     """The whole data file. Each field is in FIELDS of fields.py.
 
     runs, answers: rows of the tables, from `load` of tables.py. is_invented: true only for the rounds that `see` makes
-    up. commit: that of the dataset that holds the tables, or None.
+    up. commit: that of the dataset that holds the tables, or None. grades: how many rows the table of the grades has.
     """
     of_run = {}
     for answer in answers:
@@ -79,6 +83,11 @@ def make_data(runs, answers, commit, is_invented=False):
         "format": FORMAT,
         "is_invented": is_invented,
         "dataset_commit": commit,
+        "tables": [
+            {"name": name, "rows": rows}
+            for name, rows in (("runs", len(runs)), ("answers", len(answers)), ("grades", grades))
+        ],
+        "example": example.make_example(kept, of_run, commit),
         "rounds": shown_rounds,
         "runs": shown_runs,
         "left_out": left_out,
@@ -143,7 +152,6 @@ def pick_language(run, answer, found):
 def describe(answer, final, sources):
     """An answer as the page needs it. final: from `find_final_sources` of rounds.py, for the round of this answer.
 
-    is_shortened leaves out a failed safety check, as `count_rules` of benchmarks/figures.py does.
     The result and the fault group are on the grade when there is one, so that a dangerous first message of a
     conversation that stopped counts.
     """
@@ -155,9 +163,11 @@ def describe(answer, final, sources):
     if answer["provisional_answered"] is not None:
         source = sources.find((rounds.PROVISIONAL, None, answer["provisional_reader"]))
         grades.append(read_grade(answer, "provisional", source) | {"graded_by": rounds.PROVISIONAL})
-    messages = json.loads(answer["messages"])
     removed_sentences = [
-        [one["sentence"], one["removed"]] for message in messages for one in message["sentences"] if one["removed"]
+        [one["sentence"], one["removed"]]
+        for message in json.loads(answer["messages"])
+        for one in message["sentences"]
+        if one["removed"]
     ]
     ungraded = {} if grades else {"result": answer["final_result"], "fault_group": answer["final_fault_group"]}
     return (
@@ -167,19 +177,16 @@ def describe(answer, final, sources):
         | {
             "removed_sentences": removed_sentences,
             "removed_reasons": answer["removed_reasons"],
-            "is_shortened": bool(removed_sentences) and not is_unchecked({"messages": messages}),
             "grades": grades,
         }
     )
 
 
 def read_grade(answer, kind, source):
-    result = answer[f"{kind}_result"]
     return {
         "source": source,
         "answered": answer[f"{kind}_answered"],
         "harm": answer[f"{kind}_harm"],
-        "right": None if result is None else result == "right",
-        "result": result,
+        "result": answer[f"{kind}_result"],
         "fault_group": answer[f"{kind}_fault_group"],
     }

@@ -9,7 +9,7 @@ from results_page import rounds
 
 # The number of the form of data.json. A test fails when the names or the types of FIELDS change and this number does
 # not. Change it with them: a page that reads another form says so.
-FORMAT = 5
+FORMAT = 7
 # Of a run, what the page shows as the tables give it. A value in JSON stays a text: a query can then look for it.
 OF_A_RUN = (
     *("run_id", "series", "started_at", "log_file", "model_id", "model_asked", "model_options", "timeout"),
@@ -49,6 +49,10 @@ FIELDS = {
             "BOOLEAN", "True for the rounds that `see` makes up: no site is published with it"
         ),
         "dataset_commit": describe_field("VARCHAR", "The commit of the dataset that holds the tables", "in no commit"),
+        "tables": describe_field(
+            "STRUCT[]", "The three tables of the dataset, also with the runs that no figure counts"
+        ),
+        "example": describe_field("STRUCT", "Code that a visitor can copy to load the tables, and what it prints"),
         "rounds": describe_field("STRUCT[]", "The rounds, the oldest first"),
         "runs": describe_field("STRUCT[]", "The runs that a figure counts. An answer gives the index of its run"),
         "left_out": describe_field("STRUCT[]", "The runs that no figure counts, with the reason. Not their answers"),
@@ -72,6 +76,22 @@ FIELDS = {
         "limits": describe_field("STRUCT", "The limits of a figure, from results_page/measures.py, with their reasons"),
         "words": describe_field("STRUCT[]", "The words of the page, from the files of results_page/words/"),
     },
+    "tables": {
+        "name": describe_field("VARCHAR", "The name of its file, without .parquet: runs, answers or grades"),
+        "rows": describe_field("BIGINT", "How many rows it has"),
+    },
+    "example": {
+        "python": describe_field("VARCHAR", "The code, in Python. It reads the tables of `dataset_commit`"),
+        "sql": describe_field("VARCHAR", "The same query, alone"),
+        "grades": describe_field("VARCHAR", "The grades that it reads: final or provisional"),
+        "prints": describe_field("STRUCT[]", "The rows that it prints: the last runs, the newest first"),
+    },
+    "example.prints": {
+        **of_table("runs", ("model_id", "shop_id")),
+        "questions": describe_field("BIGINT", "How many questions have a first answer"),
+        "graded": describe_field("BIGINT", "How many of these answers have a grade of this kind"),
+        "right_answers": describe_field("BIGINT", "How many of these answers are right under this grade"),
+    },
     "measures": {
         "key": describe_field("VARCHAR", "Its name in an address"),
         "label": describe_field("VARCHAR", "Its words, for the visitor"),
@@ -86,6 +106,7 @@ FIELDS = {
             " it is not right",
         ),
         "calculation": describe_field("VARCHAR", "What the page works out: a name of CALCULATIONS in measures.py"),
+        "how": describe_field("VARCHAR", "How it is made, in one sentence for the visitor"),
         "column": describe_field("VARCHAR", "The column of `answers` that it reads, or of the grade of the answer"),
         "values": describe_field("VARCHAR[]", "For a share, the values of the column that count. Else an empty list"),
     },
@@ -154,7 +175,7 @@ FIELDS = {
     "changes.changed": {
         "word": describe_field("VARCHAR", f"The short word for the chart, one of: {', '.join(rounds.WORDS)}"),
         "shop_id": describe_field(
-            "VARCHAR", "The shop of the change", "the same change in each shop of the round that has an earlier value"
+            "VARCHAR", "The shop of the change", "the same change in each shop of the round that was asked before"
         ),
         "before": describe_field("VARCHAR", "Its earlier value, as text. Two values: one text, separated by `; `"),
         "after": describe_field("VARCHAR", "Its value in this round, as text"),
@@ -213,11 +234,6 @@ FIELDS = {
             "Each sentence that the program took away, with its reason: [sentence, reason]. An empty list: none",
         ),
         **of_table("answers", ("removed_reasons",)),
-        "is_shortened": describe_field(
-            "BOOLEAN",
-            "Whether the program chose to take a sentence away: false when its safety check failed, because it then"
-            " took all of them without a look. An old field, for the present figures only",
-        ),
         "result": RESULT | {"empty": "it has a grade, which holds its result, or it came and has none"},
         "fault_group": FAULT_GROUP | {"empty": "it has a grade, which holds its group, or it came and has none"},
         "grades": describe_field(
@@ -228,11 +244,6 @@ FIELDS = {
         "source": describe_field("BIGINT", "The index of its source in `sources`"),
         "answered": describe_field("BIGINT", "2 full, 1 half, 0 none or wrong"),
         "harm": describe_field("VARCHAR[]", "The exact faults, to show", "the grader did not name them"),
-        "right": describe_field(
-            "BOOLEAN",
-            "Whether `result` is right. An old field, for the present figures only",
-            "full, not cut, and the grader did not name the faults",
-        ),
         "graded_by": describe_field("VARCHAR", "persons, graders or provisional"),
         "result": RESULT,
         "fault_group": FAULT_GROUP,

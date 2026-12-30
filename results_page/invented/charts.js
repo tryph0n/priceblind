@@ -70,7 +70,10 @@ function makeLines(models, count, chosen) {
     first: { line: 0, at: rounds[0].at, byReader: true },
   }[chosen];
   const label = `Invented shares of ${models} models over ${count} rounds, chosen: ${chosen}`;
-  return { form: "lines", label, rounds, lines, axis: SHARES, chosen: picked };
+  // As long as the real ones: the sentence is wider than a small phone.
+  const words = ["changed since", "the model's round before"];
+  const meaning = { words, mark: "A mark: a change since the model's round before" };
+  return { form: "lines", label, rounds, lines, axis: SHARES, chosen: picked, meaning };
 }
 
 /**
@@ -82,7 +85,7 @@ function makeShops(models, count) {
   const shops = SHOPS.slice(0, count).map(({ name, questions, value }) => ({
     name,
     points: MODELS.slice(0, models).map((_, look) => {
-      if (questions < 20) return { look, text: `${questions} questions` };
+      if (questions < 20) return { look, value: null, text: `${questions} questions` };
       const share = Math.round((value + look * 0.006) * 1000) / 1000;
       return { look, value: share, ...giveRange(share), text: writeShare(share), hollow: look === 3 };
     }),

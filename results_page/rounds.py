@@ -116,8 +116,9 @@ def find_changes(runs, sources):
     compared with the last earlier value that this model had in this shop, also from a round before the last one when
     the value was empty there (no grade, no model named). It is a change only when both exist and differ: a model with
     no earlier value in a shop has no change there, because it was not asked the same thing before.
-    When each shop that has an earlier value gives the same change, there is one change with no shop; else one for each
-    shop concerned. `since`: the last earlier round that asked this model, None for its first.
+    When each shop of the round that was asked before gives the same change, there is one change with no shop; else one
+    for each shop concerned: a shop with no grade before has no change of rule, also when the others have one.
+    `since`: the last earlier round that asked this model, None for its first.
     """
     asked = {}
     for run in runs:
@@ -131,7 +132,8 @@ def find_changes(runs, sources):
         changed = [change for word in WORDS for change in list_changed(word, model, now, known)]
         changes.append({"round": number, "model_id": model, "since": last.get(model), "changed": changed})
         last[model] = number
-        known |= {(model, shop, word): value for shop, state in now.items() for word, value in state.items() if value}
+        for shop, state in now.items():
+            known.setdefault((model, shop), {}).update({word: value for word, value in state.items() if value})
     return changes
 
 
@@ -179,9 +181,9 @@ def join(values):
 
 
 def list_changed(word, model, now, known):
-    """The changes of one word for one model: one with no shop when each shop that has an earlier value agrees."""
-    before = {shop: known[model, shop, word] for shop in now if (model, shop, word) in known}
-    moved = {shop: (before[shop], state[word]) for shop, state in now.items() if shop in before and state[word]}
+    """The changes of one word for one model: one with no shop when each shop that was asked before has the same."""
+    before = {shop: known[model, shop].get(word) for shop in now if (model, shop) in known}
+    moved = {shop: (value, now[shop][word]) for shop, value in before.items() if value and now[shop][word]}
     moved = {shop: values for shop, values in moved.items() if values[0] != values[1]}
     if moved and len(moved) == len(before) and len(set(moved.values())) == 1:
         return [

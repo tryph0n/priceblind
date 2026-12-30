@@ -248,7 +248,9 @@ def test_a_copy_is_one_commit_of_the_bytes_that_were_read_and_of_tables_made_fro
 
 def list_subsets(service):
     card = DatasetCard(service.files["README.md"].decode())
-    return {one["config_name"]: one["data_files"] for one in card.data.to_dict()["configs"]}
+    subsets = card.data.to_dict()["configs"]
+    assert [one["config_name"] for one in subsets if one.get("default")] == ["answers"]
+    return {one["config_name"]: one["data_files"] for one in subsets}
 
 
 def test_a_table_is_a_subset_in_the_card_of_the_dataset_once_it_has_a_row(run, read_as, send, service):
@@ -634,7 +636,7 @@ def test_the_card_of_a_public_dataset_leads_to_its_licence_which_is_not_cc_by_fo
     graded()
     send("morning", to=PUBLICLY)
     card = DatasetCard(service.files["README.md"].decode())
-    assert card.data.license == "other"
+    assert card.data.license == "other" and f"'hf://datasets/{NAME}/tables/answers.parquet'" in card.text
     licence = service.files[card.data["license_link"]].decode()
     assert "It does not cover what an AI model wrote" in licence and "Name the source as `tryph0n`" in licence
     assert licence.partition("\n")[2] in card.text
@@ -714,6 +716,16 @@ def test_with_no_series_only_what_was_written_since_is_sent_and_once(run, read_a
     status, _ = send()
     assert "holds all the grades and withdrawals of its runs already" in status
     assert status.endswith("\nNothing was sent") and len(service.commits) == 3
+
+
+def test_a_new_text_of_the_page_is_sent_alone(run, send, service):
+    run()
+    send("morning")
+    page = service.files["README.md"]
+    service.change({"README.md": b"An older page"})
+    before = service.files
+    assert send()[0] is None
+    assert service.files == before | {"README.md": page} and len(service.commits) == 4
 
 
 def test_the_runs_of_the_other_ways_go_with_their_series_and_enter_no_table(run, read_as, send, service, folder):

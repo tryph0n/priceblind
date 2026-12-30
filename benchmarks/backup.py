@@ -107,7 +107,7 @@ def main():
         return
     names = ", ".join(dict.fromkeys(given.series))
     try:
-        number = server.send(files, f"Add {names}" if names else "Update the grades, the withdrawals and the tables")
+        number = server.send(files, f"Add {names}" if names else "Update the grades, withdrawals, tables or page")
     except Stop as problem:
         raise SystemExit(f"\n{problem}") from None
     who = "public" if given.public else "private"
@@ -163,7 +163,7 @@ def prepare(data, name, files, is_public):
         try:
             for path, content in check_later_notes(data, folder).items():
                 files[path] = dataset.merge(path, files.get(path, b""), content)
-            changed = dataset.fill(folder, files, is_public)
+            changed = dataset.fill(folder, files, server.name, is_public)
         except Stop as problem:  # this folder is gone when a person reads its name
             raise Stop(str(problem).replace(str(folder), server.name)) from None
     if is_public:

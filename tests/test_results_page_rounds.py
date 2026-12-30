@@ -199,5 +199,5 @@ def test_a_model_that_skipped_a_round_is_compared_with_the_last_one_that_asked_i
         ),
     ],
 )
-def test_a_change_names_its_shop_unless_each_shop_with_an_earlier_value_gives_the_same(second, changed):
+def test_a_change_names_its_shop_unless_each_shop_asked_before_gives_the_same(second, changed):
     assert sorted(changed_in(1, shown(0), shown(0, "flowers"), *second)) == sorted(changed)

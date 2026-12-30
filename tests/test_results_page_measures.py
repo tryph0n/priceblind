@@ -154,7 +154,7 @@ def test_no_answer_came_is_offered_only_when_there_is_one():
         pytest.param("round", {"run0": "1", "run1": "2"}, id="round"),
         pytest.param(
             "source",
-            {f"graders:{'r' * 64}": "Two AI graders, rule rrrrrrr", "provisional:reader": "Provisional, by reader"},
+            {f"graders:{'r' * 64}": "Two AI graders, rule rrrrrrr", "provisional:reader": "reader (provisional)"},
             id="who graded",
         ),
     ],

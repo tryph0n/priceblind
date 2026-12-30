@@ -18,7 +18,19 @@ def test_a_missing_function_or_file_is_named_in_the_error(asked, said):
         run_page([asked])
 
 
-def test_a_result_that_json_would_turn_into_null_is_refused():
-    no_rounds = {"runs": [], "rounds": []}  # summarise then has no first day: undefined
-    with pytest.raises(AssertionError, match='holds undefined at "first"'):
-        run_page([call("calc/summary.js", "summarise", no_rounds)])
+@pytest.mark.parametrize(
+    ("asked", "said"),
+    [
+        pytest.param(  # no round: then no first day
+            call("calc/summary.js", "summarise", {"runs": [], "rounds": []}),
+            'holds undefined at "first"',
+            id="undefined",
+        ),
+        pytest.param(  # more questions than the total: then no range
+            call("calc/share.js", "makeShare", 3, 2), 'holds NaN at "low"', id="a number that is not finite"
+        ),
+    ],
+)
+def test_a_result_that_json_would_turn_into_null_is_refused(asked, said):
+    with pytest.raises(AssertionError, match=said):
+        run_page([asked])

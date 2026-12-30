@@ -16,7 +16,7 @@ from test_bench_repository import commit, git
 
 from benchmarks import basis, logs
 from benchmarks.stop import Stop
-from results_page import check_site, make_site, tables, viewer
+from results_page import check_site, make_site, tables, viewer, weights
 from results_page.data import make_data, write_json
 from results_page.invented.rows import a_round, a_run, an_answer, final, provisional
 
@@ -65,7 +65,7 @@ class Site:
         )
         second = an_answer("Q2", cost_usd=1.5e-05)
         run, answers = a_round(10, first | final(2), second | provisional(1, ["price"]))
-        data = make_data([run, a_run("stopped", finished=False)], answers, "c" * 40)
+        data = make_data([run, a_run("stopped", finished=False)], answers, "c" * 40, grades=0)
         self.put("data.json", write_json(data | changes))
 
     def change_log(self, change):
@@ -243,6 +243,7 @@ def build_from(site, monkeypatch, out):
     run, answers = a_round(10, an_answer("Q1", screen=f"Write to {SHOP_MAIL}.", **final(2)))
     monkeypatch.setattr(make_site, "ROOT", site.here)
     monkeypatch.setattr(tables, "load", lambda folder: ([run | {"log_file": site.name}], answers))
+    monkeypatch.setattr(tables, "count_grades", lambda folder: 0)
     make_site.build(None, site.data, "c" * 40, out)
 
 
@@ -252,6 +253,20 @@ def test_build_writes_a_site_that_the_check_accepts_with_its_viewer_and_page(sit
     assert (out / "index.html").read_bytes() == b"<p>By author@page.org</p>"
     assert (out / site.log.relative_to(site.folder)).is_file()
     assert json.loads((out / "data.json").read_text(encoding="utf-8"))["is_invented"] is False
+
+
+@pytest.mark.parametrize(("spare", "warnings"), [pytest.param(0, 0, id="at"), pytest.param(-1, 1, id="one byte over")])
+def test_build_warns_when_the_data_file_passes_its_limit_and_still_writes_it(
+    site, monkeypatch, capsys, spare, warnings
+):
+    first, out = (site.folder.parent / name for name in ("first", "site-of-the-test"))
+    build_from(site, monkeypatch, first)
+    capsys.readouterr()
+    size = (first / "data.json").stat().st_size
+    monkeypatch.setattr(weights, "DATA_LIMIT", size + spare)
+    build_from(site, monkeypatch, out)
+    assert (out / "data.json").stat().st_size == size
+    assert capsys.readouterr().err.count(f"data.json weighs {size} bytes") == warnings
 
 
 def test_build_that_the_check_refuses_names_the_file_and_leaves_no_folder_that_it_made(site, monkeypatch):

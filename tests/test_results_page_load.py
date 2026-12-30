@@ -24,7 +24,7 @@ def test_the_page_reads_the_format_that_python_writes():
 
 def test_a_file_of_the_present_format_is_given_as_it_is():
     run, answers = a_round(0, an_answer(**final(2)))
-    made = json.loads(data.write_json(data.make_data([run], answers, None)))
+    made = json.loads(data.write_json(data.make_data([run], answers, None, grades=0)))
     assert load(serve(made)) == [{"data": made}]
 
 

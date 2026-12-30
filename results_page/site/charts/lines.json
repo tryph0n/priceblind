@@ -496,8 +496,12 @@
       },
       "mark": {
         "opacity": 1,
-        "size": 110,
-        "strokeWidth": 1.5,
+        "size": {
+          "expr": "clamp(pow(1.75 * apart, 2), 16, 110)"
+        },
+        "strokeWidth": {
+          "expr": "min(1.5, apart / 4)"
+        },
         "type": "point"
       }
     },
@@ -759,6 +763,41 @@
         "fontWeight": 400,
         "type": "text"
       }
+    },
+    {
+      "data": {
+        "name": "meaning"
+      },
+      "encoding": {
+        "text": {
+          "field": "text",
+          "type": "nominal"
+        },
+        "x": {
+          "field": "x_px",
+          "scale": null,
+          "title": null,
+          "type": "quantitative"
+        },
+        "y": {
+          "field": "y_px",
+          "scale": null,
+          "title": null,
+          "type": "quantitative"
+        }
+      },
+      "mark": {
+        "align": "left",
+        "baseline": "middle",
+        "color": {
+          "expr": "quiet"
+        },
+        "fontSize": {
+          "expr": "size"
+        },
+        "fontWeight": 400,
+        "type": "text"
+      }
     }
   ],
   "params": [
@@ -785,6 +824,9 @@
     },
     {
       "name": "rounds"
+    },
+    {
+      "name": "apart"
     },
     {
       "name": "band"

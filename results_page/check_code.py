@@ -15,7 +15,9 @@ from results_page import weights
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "results_page"
-NODE_OLDEST = (18, 0)  # the first with the global `Response`, which the bridge of the tests gives to `loadData`
+# The oldest version that Node.js still maintains (https://github.com/nodejs/Release). 18 ended in April 2025 and 20 in
+# April 2026, and no job of the CI proves an old version.
+NODE_OLDEST = (22, 0)
 INSTALL_NODE = "Install Node.js from https://nodejs.org/en/download"
 INSTALL_TOOLS = "npm ci --prefix results_page"
 INSTALL_GROUP = "uv run --group page"
@@ -106,9 +108,9 @@ def check(webkit):
     ]
     failed = [name for name, command, folder in steps if not run(name, command, folder)]
     print("== weights", flush=True)
-    too_heavy = weights.weigh(PAGE / "site", ROOT / "docs" / "fonts")
-    if too_heavy:
-        print("\n".join(too_heavy))
+    parts = weights.weigh(PAGE / "site", ROOT / "docs" / "fonts")
+    print("\n".join(part.describe() for part in parts))
+    if any(part.is_over() for part in parts):
         failed.append("weights")
     if failed:
         print(f"Failed: {', '.join(failed)}", file=sys.stderr)

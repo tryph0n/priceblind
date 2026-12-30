@@ -8,21 +8,37 @@
 <title>priceblind tests</title>
 <link rel="stylesheet" href="styles/tokens.css">
 <link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/options.css">
+<link rel="stylesheet" href="styles/choices.css">
 <link rel="modulepreload" href="main.js">
 <link rel="modulepreload" href="data/load.js">
+<link rel="modulepreload" href="data/opened.js">
+<link rel="modulepreload" href="state/address.js">
+<link rel="modulepreload" href="state/change.js">
+<link rel="modulepreload" href="state/lines.js">
+<link rel="modulepreload" href="state/settle.js">
+<link rel="modulepreload" href="state/state.js">
 <link rel="modulepreload" href="state/store.js">
+<link rel="modulepreload" href="state/view.js">
+<link rel="modulepreload" href="calc/cells.js">
+<link rel="modulepreload" href="calc/lines.js">
+<link rel="modulepreload" href="calc/list.js">
 <link rel="modulepreload" href="calc/summary.js">
+<link rel="modulepreload" href="calc/view.js">
 <link rel="modulepreload" href="parts/dom.js">
-<link rel="modulepreload" href="parts/words.js">
-<link rel="modulepreload" href="parts/chart.js">
-<link rel="modulepreload" href="parts/lines.js">
-<link rel="modulepreload" href="parts/shops.js">
 <link rel="modulepreload" href="parts/marks.js">
-<link rel="modulepreload" href="parts/names.js">
+<link rel="modulepreload" href="parts/options.js">
+<link rel="modulepreload" href="parts/question-set.js">
+<link rel="modulepreload" href="parts/words.js">
+<link rel="modulepreload" href="screens/choices.js">
+<link rel="modulepreload" href="screens/filter.js">
+<link rel="modulepreload" href="screens/filters.js">
 <link rel="modulepreload" href="screens/frame.js">
-<link rel="modulepreload" href="screens/explore.js">
-<link rel="modulepreload" href="screens/answers.js">
-<link rel="modulepreload" href="screens/data.js">
+<link rel="modulepreload" href="screens/layout.js">
+<link rel="modulepreload" href="screens/rounds.js">
+<link rel="modulepreload" href="screens/tab-content.js">
+<link rel="modulepreload" href="screens/tabs.js">
+<link rel="modulepreload" href="screens/view-name.js">
 <link rel="preload" href="fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script type="module" src="main.js"></script>
@@ -31,13 +47,13 @@
 <header class="top">
   <a class="brand" href="#explore"><span class="label" aria-hidden="true"></span>priceblind tests</a>
   <nav id="tabs" aria-label="Pages"></nav>
-  <p class="about">An AI shop assistant whose AI never gets a price. We ask it the same questions at each round.</p>
+  <p class="about">An AI shop assistant whose AI never gets a price: the program writes the prices. We ask it the same questions at each round.</p>
 </header>
 <div id="band" class="band"></div>
 <main id="main">
   <p>This page draws the results of priceblind tests: an AI shop assistant whose AI never gets a price, asked the same
   questions at each round. It needs JavaScript. The same rounds are in
-  <a href="https://huggingface.co/datasets/sam-bot/priceblind-runs">the dataset</a>.</p>
+  <a href="https://huggingface.co/datasets/sam-bot/priceblind-runs" target="_blank">the dataset (new tab)</a>.</p>
 </main>
 </body>
 </html>

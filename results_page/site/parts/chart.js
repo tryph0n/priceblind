@@ -1,46 +1,54 @@
 /* A chart: a form of site/charts/, which results_page/charts.py writes, drawn with the figures of the page.
  *
- * The library is loaded by the first chart, or earlier by a screen that will draw one. Vega makes functions from the
+ * The library is loaded by the first chart, or earlier by a screen that will draw one. The module that lays a form out
+ * comes at the same time, because the opening of the page has no use for it. Vega makes functions from the
  * texts of a form, which the policy of the page refuses, so it reads these texts with the interpreter. The colours are
  * names of styles/tokens.css: the browser changes them with the theme, and nothing is drawn again.
  */
 
-import { el } from "./dom.js";
-import { layLines } from "./lines.js";
-import { layShops } from "./shops.js";
+import { el, loadInHead } from "./dom.js";
 
 /** @typedef {{ form: "lines", label: string } & import("./lines.js").Lines} LinesFigures */
 /** @typedef {{ form: "shops", label: string } & import("./shops.js").Shops} ShopsFigures */
 /** @typedef {LinesFigures | ShopsFigures} Figures `label`: what the chart shows, for a person who does not see it */
 /** @typedef {any} View a view of Vega, whose types are not in the page */
-/** @typedef {import("./marks.js").Sizes} Sizes */
-/** @typedef {{ view: View, sizes: Sizes, measure: import("./names.js").Measure }} Opened */
+/** @typedef {import("./form.js").Sizes} Sizes */
+/** @typedef {(figures: any, width: number, sizes: Sizes, measure: import("./names.js").Measure) => import("./form.js").Layout} Lay */
+/** @typedef {{ view: View, lay: Lay, sizes: Sizes, measure: import("./names.js").Measure }} Opened */
 
 export const NOT_DRAWN = "The chart could not be drawn. Reload the page to try again.";
+const LOADING = "Loading the chart";
 const COLOURS = { text: "var(--text)", quiet: "var(--quiet)", grid: "var(--grid)", page: "var(--page)" };
+/** @type {Record<Figures["form"], () => Promise<Lay>>} */
+const LAYOUTS = {
+  lines: async () => (await import("./lines.js")).layLines,
+  shops: async () => (await import("./shops.js")).layShops,
+};
 const findFile = (/** @type {string} */ path) => new URL(`../${path}`, import.meta.url).href;
 
 /** @type {Promise<any> | undefined} */
 let library;
 
 /**
- * Ask for the library, for a chart that comes later. A failure says nothing here: the first chart asks again, and gives
- * the sentence.
+ * Ask for the library and the layouts, for a chart that comes later. A failure says nothing here: the first chart asks
+ * again, and gives the sentence.
  */
 export function prepareLibrary() {
-  findLibrary().catch(() => {});
+  Promise.all([findLibrary(), ...Object.values(LAYOUTS).map((load) => load())]).catch(() => {});
 }
 
 /**
- * Draw these figures in a place, and again each time that its width changes. A chart that cannot be drawn gives a
- * sentence in its place. This sentence stays until the page is loaded again, whatever the next figures are.
- * @param {HTMLElement} place an element whose width the page decides
+ * Draw these figures in a place, and again each time that its width changes. A sentence is there until the first drawing.
+ * A chart that cannot be drawn gives another one in its place. That one stays until the page is loaded again, whatever
+ * the next figures are.
+ * @param {HTMLElement} place an element whose width the page decides. The page can take it away and put it back
  * @param {Figures} figures
  * @returns {(figures: Figures) => void} draws other figures in the same form
  */
 export function drawChart(place, figures) {
   const box = el("div", { class: "chart" });
-  place.replaceChildren(box);
+  const loading = el("p", { class: "loading" }, LOADING);
+  place.replaceChildren(loading, box);
   let present = figures;
   let width = 0;
   /** @type {Opened | undefined} */
@@ -50,44 +58,50 @@ export function drawChart(place, figures) {
     opened = undefined;
     place.replaceChildren(el("p", { role: "alert" }, NOT_DRAWN));
   };
-  const draw = () => {
-    if (opened && width > 0) showFigures(opened, box, present, width).catch(giveUp);
+  const draw = async () => {
+    width = box.clientWidth;
+    if (!opened || width === 0) return;
+    const drawn = present;
+    try {
+      await showFigures(opened, drawn, width);
+    } catch (problem) {
+      return giveUp(problem);
+    }
+    if (drawn !== present) return; // the label of an older choice never comes over that of the newer one
+    // The label comes once these figures are drawn, so a chart that is found by its label shows them.
+    box.setAttribute("aria-label", drawn.label);
+    loading.remove();
   };
   const followWidth = () => {
-    if (box.clientWidth === width) return;
-    width = box.clientWidth;
-    draw();
+    if (box.clientWidth !== width) draw();
   };
   // A drawing changes the height of the box. Done in the notice itself, it is an error of the page in WebKit.
   const watch = new ResizeObserver(() => requestAnimationFrame(followWidth));
   openForm(figures.form, box)
     .then((made) => {
       opened = made;
-      followWidth();
+      draw();
       watch.observe(box);
     })
     .catch(giveUp);
   return (changed) => {
     present = changed;
-    draw();
+    // After the page has put its elements in place, and before the browser shows them: the old lines are never seen.
+    queueMicrotask(draw);
   };
 }
 
 /**
- * The label comes once these figures are drawn, so a chart that is found by its label shows them.
  * @param {Opened} opened
- * @param {HTMLElement} box
  * @param {Figures} figures
  * @param {number} width
  */
-async function showFigures({ view, sizes, measure }, box, figures, width) {
-  const layout =
-    figures.form === "lines" ? layLines(figures, width, sizes, measure) : layShops(figures, width, sizes, measure);
+async function showFigures({ view, lay, sizes, measure }, figures, width) {
+  const layout = lay(figures, width, sizes, measure);
   view.width(layout.width).height(layout.height).padding(layout.padding);
   for (const [name, value] of Object.entries({ ...COLOURS, ...layout.signals })) view.signal(name, value);
   for (const [name, rows] of Object.entries(layout.data)) view.data(name, rows);
   await view.runAsync();
-  box.setAttribute("aria-label", figures.label);
 }
 
 /**
@@ -97,7 +111,11 @@ async function showFigures({ view, sizes, measure }, box, figures, width) {
  * @returns {Promise<Opened>}
  */
 async function openForm(name, box) {
-  const [{ vega, vegaLite, expressionInterpreter }, form] = await Promise.all([findLibrary(), loadForm(name)]);
+  const [{ vega, vegaLite, expressionInterpreter }, form, lay] = await Promise.all([
+    findLibrary(),
+    loadForm(name),
+    LAYOUTS[name](),
+  ]);
   /** @type {any} */
   const sizes = Object.fromEntries(form.params.map((/** @type {any} */ param) => [param.name, param.value]));
   const font = getComputedStyle(box).fontFamily;
@@ -117,6 +135,7 @@ async function openForm(name, box) {
   box.removeAttribute("aria-roledescription");
   return {
     view,
+    lay,
     sizes,
     measure: (text, weight) => {
       pen.font = describeFont(weight);
@@ -154,11 +173,7 @@ async function loadLibrary() {
 
 /** @param {string} path */
 function loadScript(path) {
-  return new Promise((resolve, reject) => {
-    const script = /** @type {HTMLScriptElement} */ (el("script", { src: findFile(path) }));
-    script.async = false; // keeps the order of the scripts
-    script.addEventListener("load", resolve);
-    script.addEventListener("error", () => reject(new Error(`${path} did not load`)));
-    document.head.append(script);
-  });
+  const script = /** @type {HTMLScriptElement} */ (el("script", { src: findFile(path) }));
+  script.async = false; // keeps the order of the scripts
+  return loadInHead(script);
 }

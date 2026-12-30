@@ -1,0 +1,193 @@
+/* The lists of the column: their titles, their rows, and the strip of the rounds. The yellow is what the reader chose,
+ * on the whole width of its row, as on the shelf label of the header.
+ */
+
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.group + .group {
+  margin-top: 1.1rem;
+}
+.group legend {
+  width: 100%;
+  padding: 0 0 0.35rem;
+}
+.title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 var(--end) 0 var(--edge);
+  font-weight: 600;
+}
+.note {
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+:is(.only, .why) {
+  margin: 0;
+  padding: 0 var(--end) 0 var(--edge);
+}
+.why {
+  padding-top: 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* The numbers of the rounds, on as many lines as they need. */
+.strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--cell-width), 1fr));
+  gap: 1px;
+  margin: 1px calc(var(--end) + 1px) 1px calc(var(--edge) + 1px);
+}
+.cell {
+  position: relative;
+  display: grid;
+  place-content: center;
+  min-height: var(--cell-height);
+  background: var(--page);
+  outline: 1px solid var(--quiet);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.cell input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.cell:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.cell:has(:disabled) {
+  color: var(--quiet);
+  background: var(--column);
+  text-decoration: line-through;
+  cursor: auto;
+}
+.cell:has(:checked) {
+  color: var(--on-chosen);
+  background: var(--chosen);
+  font-weight: 600;
+}
+.cell:has(:focus-visible) {
+  z-index: 1;
+  outline: 3px solid var(--text);
+}
+
+.row {
+  --ink: var(--text);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: var(--row) var(--end) var(--row) var(--edge);
+  line-height: 1.25rem;
+  cursor: pointer;
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sign {
+  display: flex;
+  gap: 0.3rem;
+  padding-block: 0.125rem;
+}
+.sign:empty {
+  display: none;
+}
+
+/* The box and the round button: ink on the ground of their row, so that both keep their contrast on the yellow. */
+.row input {
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 1rem;
+  height: 1rem;
+  margin: 0.125rem 0;
+  appearance: none;
+  background: var(--page);
+  border: 1.5px solid var(--quiet);
+  cursor: inherit;
+}
+.row input::before {
+  width: 0.3rem;
+  height: 0.6rem;
+  margin-top: -0.15rem;
+  border: solid var(--ink);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.row input[type="radio"] {
+  border-radius: 50%;
+}
+.row input[type="radio"]::before {
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: 0;
+  border-width: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  transform: none;
+}
+.row input[aria-disabled] {
+  background: var(--column);
+  border-style: dashed;
+}
+.row input:checked {
+  background: transparent;
+  border-color: var(--ink);
+  outline-color: var(--ink);
+}
+.row input:checked::before {
+  content: "";
+}
+
+.row:is(.is-none, :has([aria-disabled])) {
+  color: var(--quiet);
+  cursor: auto;
+}
+/* `is-usual`: it is on although the reader chose nothing, so it has no yellow. */
+.row:not(.is-usual):has(:checked) {
+  --ink: var(--on-chosen);
+  color: var(--ink);
+  background: var(--chosen);
+}
+.row:not(.is-usual):has(:checked) .name {
+  font-weight: 600;
+}
+.row:not(.is-usual):has(:checked) .note {
+  color: inherit;
+}
+.row:hover:not(.is-none, :has([aria-disabled])) .name {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.row.is-none input {
+  visibility: hidden;
+}
+
+/* The colours of the visitor win: the boxes are then those of the browser. */
+@media (forced-colors: active) {
+  .row input {
+    appearance: auto;
+  }
+  .row input::before {
+    display: none;
+  }
+  .cell:has(:checked) {
+    outline: 3px solid Highlight;
+  }
+}
