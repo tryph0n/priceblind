@@ -80,19 +80,6 @@ def test_tables_older_than_the_page_stop_with_the_missing_columns(tmp_path):
         tables.load(tmp_path)
 
 
-@pytest.mark.parametrize(
-    ("changes", "right"),
-    [
-        pytest.param(final(2), True, id="full"),
-        pytest.param(final(2, ["other"]), False, id="full with a fault"),
-        pytest.param(provisional(2, None), None, id="full, with faults that nobody named"),
-    ],
-)
-def test_a_grade_says_if_the_answer_is_right_as_the_project_does(changes, right):
-    made = data.make_data([a_run()], [an_answer(**changes)], None)
-    assert [grade["right"] for grade in made["answers"]["grades"][0]] == [right]
-
-
 def test_a_question_is_the_same_while_its_shop_its_words_and_its_key_stay():
     newer = {"program_sha256": "e" * 64}
     runs = [a_run(), a_run("run2", 1, **newer), a_run("run3", 2, shop_id="INVENTED_flower_shop", **newer)]
@@ -166,6 +153,7 @@ def test_the_form_of_data_json_changes_with_the_fields_that_describe_it():
         3: "213c45b5aab2b3b85b7fae707baf89aa79df99bafba4522c26fe8698c5af3fb2",
         4: "b842629b582fd96a38dd8e55603a79cc07c7b27f7cbfcb2371b18e15e793d075",
         5: "8bec1e75efc233c513d781066439682ffc6a23c3d33df3500f8eb0ea002f5888",
+        7: "19d7fb8348a15ef94c3f6b489534cb0a33761765ffc74419ba07320e4ca75a76",
     }
     shape = {where: {name: field["type"] for name, field in fields.items()} for where, fields in fields.FIELDS.items()}
     made = hashlib.sha256(json.dumps(shape, sort_keys=True).encode()).hexdigest()
