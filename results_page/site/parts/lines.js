@@ -156,8 +156,9 @@ function placeNames(names, points, [low, high], { height, leading }, x) {
 }
 
 /**
- * The texts under the rounds. When they do not all fit, or are too many, only the first and the last round keep their
- * name, and a mark says before which rounds something changed. The first one goes too when the two would touch.
+ * The texts under the rounds. When the changes do not all fit, a mark says before which rounds something changed. When
+ * the names do not fit, or are too many, only the first and the last round keep theirs, without a day. The first one
+ * goes too when the two would touch.
  * @param {Round[]} rounds
  * @param {(Meaning & { places: { words: number, mark: number } }) | null} meaning with the left of its two texts
  * @param {Plot} plot
@@ -167,9 +168,12 @@ function placeNames(names, points, [low, high], { height, leading }, x) {
 function layRounds(rounds, meaning, { width, height, leading }, sizes, measure) {
   const step = width / rounds.length;
   const widths = rounds.map(({ name }) => measure(name, sizes.strong));
-  const small = rounds.flatMap(({ day = "", changes = [] }) => [day, ...changes]);
+  const dates = rounds.map(({ day = "" }) => day);
+  const hasNames = rounds.length <= MOST_NAMED && Math.max(...widths, findWidest(dates, measure)) + 10 <= step;
+  const changed = rounds.flatMap(({ changes = [] }) => changes);
   const y = height + leading;
-  if (rounds.length <= MOST_NAMED && Math.max(...widths, findWidest(small, measure)) + 10 <= step) {
+  const days = hasNames ? rounds.map(({ at, day = "" }) => ({ at, text: day, y_px: y + leading })) : [];
+  if (hasNames && findWidest(changed, measure) + 10 <= step) {
     const rows = [meaning?.words ?? [], ...rounds.map(({ changes = [] }) => changes)].map(({ length }) => length);
     const findRow = (/** @type {number} */ row) => y + (2 + row) * leading + 6;
     return {
@@ -177,7 +181,7 @@ function layRounds(rounds, meaning, { width, height, leading }, sizes, measure) 
       data: {
         marks: [],
         round_names: rounds.map(({ at, name }) => ({ at, text: name, y_px: y })),
-        days: rounds.map(({ at, day = "" }) => ({ at, text: day, y_px: y + leading })),
+        days,
         changes: rounds.flatMap(({ at, changes = [] }) =>
           changes.map((text, row) => ({ at, text, y_px: findRow(row) })),
         ),
@@ -187,18 +191,20 @@ function layRounds(rounds, meaning, { width, height, leading }, sizes, measure) 
   }
   const [first, last] = [0, rounds.length - 1];
   const apart = step * last - (widths[first] + widths[last]) / 2;
+  const ends = apart > 10 ? [first, last] : [last];
+  const under = hasNames ? leading : 0;
   return {
-    bottom: (meaning ? 2.75 : 1.5) * leading + 6,
+    bottom: (meaning ? 2.75 : 1.5) * leading + under + 6,
     data: {
       marks: rounds.filter(({ changes = [] }) => changes.length > 0).map(({ at }) => ({ at })),
-      round_names: (apart > 10 ? [first, last] : [last]).map((index) => ({
-        at: rounds[index].at,
-        text: rounds[index].name,
+      round_names: (hasNames ? rounds : ends.map((index) => rounds[index])).map(({ at, name }) => ({
+        at,
+        text: name,
         y_px: y + 6,
       })),
-      days: [],
+      days: days.map((day) => ({ ...day, y_px: day.y_px + 6 })),
       changes: [],
-      meaning: meaning ? [{ text: meaning.mark, x_px: meaning.places.mark, y_px: y + 1.25 * leading + 6 }] : [],
+      meaning: meaning ? [{ text: meaning.mark, x_px: meaning.places.mark, y_px: y + 1.25 * leading + under + 6 }] : [],
     },
   };
 }

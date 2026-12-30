@@ -126,6 +126,20 @@ def test_up_to_12_rounds_have_their_words_and_more_rounds_have_marks_with_their_
     assert "5 questions" not in thirteen
 
 
+def test_the_rounds_keep_their_names_and_days_when_the_words_of_their_changes_do_not_fit(charts):
+    charts.resize(768)
+    charts.open_charts(models=1, rounds=8)
+    charts.wait_until_it_fits("lines")
+    texts = charts.read_texts("lines")
+    said = [text["said"] for text in texts]
+
+    assert [one for one in said if one.startswith("Round")] == [f"Round {number}" for number in range(1, 9)]
+    assert "8 Jan" in said
+    assert "A mark: a change before this round" in said
+    assert "5 questions" not in said
+    assert find_covered(texts) == []
+
+
 @FORMS
 def test_a_chart_follows_the_width_of_the_window(charts, form):
     charts.resize(1280)
