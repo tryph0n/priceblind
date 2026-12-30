@@ -191,7 +191,7 @@ REMOVED = {
     "promise": "Promise with no source",
     "number": "Number with no source",
     "product_or_address": "Points to nothing, or to another product",
-    "not_read_as_checked": "Shown in another way than the check reads it",
+    "not_read_as_checked": "Written in a form that the check cannot read",
     "repeated": "Repeated",
     meaning.NOT_CHECKED: "Not checked",
     NOTHING: "No sentence removed",
