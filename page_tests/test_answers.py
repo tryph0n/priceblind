@@ -5,6 +5,18 @@ from playwright.sync_api import expect
 
 from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file, provisional
 
+# The top of the first and of the last character of the version, "5-5", in the title.
+READ_TOPS = """title => {
+    const text = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+    while (!text.nextNode().data.includes("5-5")) continue;
+    const start = text.currentNode.data.indexOf("5-5");
+    return [start, start + 2].map(place => {
+        const range = document.createRange();
+        range.setStart(text.currentNode, place);
+        range.setEnd(text.currentNode, place + 1);
+        return range.getBoundingClientRect().top;
+    });
+}"""
 TWO_MESSAGES = {"question": "Bonjour, vous avez une perceuse ?\nPour du béton."}
 
 
@@ -119,6 +131,18 @@ def test_filters_that_leave_no_answer_are_named_and_a_link_clears_them(open_answ
     expect(visitor.find_answers()).to_have_count(3)
     expect(visitor.page.get_by_role("region", name="The answers")).to_be_focused()
     expect(visitor.find_option("Round 1, 5 Jan 2027")).to_be_checked()
+
+
+def test_a_title_on_a_phone_never_leaves_the_last_character_of_a_model_alone(serve, visit):
+    data = make_file(a_round(0, an_answer(), model_id="anthropic/claude-haiku-5-5"))
+    visitor = visit(serve(data))
+    visitor.open(f"#answers?model=anthropic/claude-haiku-5-5&round={data['rounds'][0]['key']}")
+    title = visitor.page.get_by_role("heading", name="Answers of anthropic/claude-haiku-5-5, round 1, 5 Jan 2027")
+    tops = {}
+    for width in range(320, 440, 4):
+        visitor.resize(width)
+        tops[width] = title.evaluate(READ_TOPS)
+    assert [width for width, (first, last) in tops.items() if first != last] == []
 
 
 def test_provisional_grades_are_said_above_the_first_row(open_answers):

@@ -2,6 +2,9 @@
  * no card, and only a false or dangerous statement is red.
  */
 
+.on-one-line {
+  white-space: nowrap;
+}
 .seen {
   margin: 0 0 0.75rem;
   font-size: 1.25rem;

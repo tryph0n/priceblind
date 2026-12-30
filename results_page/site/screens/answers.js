@@ -2,7 +2,7 @@
 
 import { listQuestions } from "../calc/list.js";
 import { findLabel, MODEL, ROUND } from "../calc/view.js";
-import { el } from "../parts/dom.js";
+import { el, wrapNames } from "../parts/dom.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
 import { change, goToTab } from "../state/change.js";
@@ -63,7 +63,7 @@ function drawResult(opened, state) {
   const language = describeLanguages(data, all.lines);
   const day = findDay(data, round).replaceAll(" ", "\u00a0"); // on one line
   return [
-    el("h1", {}, say(words, "answers.view", { ...names, day })),
+    el("h1", {}, ...wrapNames(say(words, "answers.view", { ...names, day }))),
     el("p", { class: "seen" }, ...phrases.flatMap(drawPhrase)),
     ...(notes.length > 0 ? [el("p", { class: "basis" }, notes.join(" "))] : []),
     el("p", { class: "basis" }, ...drawBasis(opened, state)),

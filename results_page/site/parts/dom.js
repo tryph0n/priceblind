@@ -50,6 +50,17 @@ export function breakAfterSlashes(text) {
 }
 
 /**
+ * A sentence with the name of a model in it: "company/model-5-5" goes to the next line after its "/", and its last
+ * hyphen never leaves one character alone there. A copy of it has the same characters.
+ * @param {string} text
+ */
+export function wrapNames(text) {
+  return text.split(/([^\s/-]+-[^\s/-](?![^\s,]))/).flatMap((part, index) => {
+    return index % 2 === 0 ? breakAfterSlashes(part) : [el("wbr"), el("span", { class: "on-one-line" }, part)];
+  });
+}
+
+/**
  * Do something once the browser has drawn what changed, so that the visitor does not wait for it.
  * @param {() => void} task
  */
