@@ -9,9 +9,17 @@ from page_bridge import a_view, call, run_page
 from priceblind import advice
 from results_page.data import make_data, write_json
 from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file, provisional
-from results_page.invented.story import LARGE, SMALL, TOOLS, tell_story
+from results_page.invented.story import LARGE, MEDIUM, SMALL, TOOLS, tell_story
 
 FULL = final(2)
+# Two models have not the same number of series, so the second and the third ones change what counts for the faults.
+CHOICES = (
+    {},
+    {"model": [SMALL]},
+    {"model": [LARGE]},
+    {"model": [SMALL], "kind": ["price", "need"]},
+    {"model": [LARGE, MEDIUM], "shop": [TOOLS]},
+)
 
 
 @pytest.fixture(scope="module")
@@ -39,6 +47,35 @@ def find_faults(places, numbers, lists):
         for place, number, lines in zip(places, numbers, lists, strict=True)
         if number != len(lines)
     ]
+
+
+def test_the_number_of_each_point_is_the_length_of_the_list_that_it_opens(invented):
+    ways = [(along["filter"], line["filter"]) for along in invented["along"] for line in invented["split_by"]]
+    views = [
+        a_view(measure=measure["key"], along=along, split_by=split_by, all_questions=all_questions, filters=filters)
+        for measure, (along, split_by), all_questions, filters in product(
+            invented["measures"], ways, (False, True), CHOICES
+        )
+        if along != split_by
+    ]
+    charts = run_each(invented, "calc/points.js", "makeChart", [[view] for view in views])
+    points = [
+        (view, chart, line["key"], point)
+        for view, chart in zip(views, charts, strict=True)
+        for line in chart["lines"]
+        for point in line["points"]
+    ]
+    places = [f"{view}, {line}, {point['at']}" for view, _, line, point in points]
+    opened = run_page(
+        [call("calc/list.js", "openPoint", view, chart, line, point["at"]) for view, chart, line, point in points]
+    )
+    names = {name: invented[name] for name in ("measures", "filters")}
+    of_shares = [index for index, (*_, point) in enumerate(points) if point["seen"] is not None]
+    counted = run_page([call("calc/list.js", "openCount", names, opened[index]) for index in of_shares])
+    lists = list_all(invented, opened + counted)
+    numbers = [point["questions"] for *_, point in points] + [points[index][-1]["seen"] for index in of_shares]
+    assert {along for (along, _) in ways} == {view["along"] for view, *_ in points}
+    assert find_faults(places + [places[index] for index in of_shares], numbers, lists) == []
 
 
 def test_the_number_beside_each_value_of_a_filter_is_the_length_of_the_list_after_the_click(invented):
@@ -157,3 +194,9 @@ def test_a_filter_on_the_removed_sentences_keeps_the_answers_that_lost_one_for_t
     data = make_file(a_round(1, *answers))
     kept = [list_names(data, a_view(filters={"removed": [value]})) for value in ("price_or_amount", "none")]
     assert kept == [["money"], ["whole"]]
+
+
+def test_an_amount_opens_no_list_of_the_questions_that_it_counts():
+    data = make_file(a_round(1, an_answer()))
+    with pytest.raises(AssertionError, match='"cost" counts no question'):
+        run_page([call("calc/list.js", "openCount", data, a_view(measure="cost"))])

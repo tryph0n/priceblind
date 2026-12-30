@@ -1,12 +1,13 @@
-/* The list of the answers and the number beside each value of a filter. */
+/* The list of the answers, the number beside each value of a filter, and the list that a figure opens. */
 
 import { listFaultGroups, listOf, makeLines, pickLines } from "./lines.js";
-import { findFilter } from "./view.js";
+import { findFilter, findMeasure, ROUND } from "./view.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("./lines.js").Asked} Asked */
 /** @typedef {import("./lines.js").QuestionLine} QuestionLine */
+/** @typedef {import("./points.js").Chart} Chart */
 /** @typedef {import("./view.js").View} View */
 
 /**
@@ -81,4 +82,31 @@ export function countQuestions(opened, view) {
   const { lines, last_round } = makeLines(opened, view);
   const ofLast = pickLines(opened.data, lines, view.filters).filter(({ round }) => round === last_round);
   return new Set(ofLast.map(({ question_index }) => question_index)).size;
+}
+
+/**
+ * The view of the list behind a point: its questions, read with the same source and the same number of series.
+ * @param {View} view of the chart
+ * @param {Pick<Chart, "source" | "series" | "round">} chart
+ * @param {string} line the key of the line of the chart
+ * @param {string} at the place of the point
+ * @returns {View}
+ */
+export function openPoint(view, { source, series, round }, line, at) {
+  const place = view.along === ROUND ? {} : { [view.along]: [at] };
+  const filters = { ...view.filters, ...place, [view.split_by]: [line], source: source === null ? [] : [source] };
+  return { ...view, filters, series, round: view.along === ROUND ? at : round };
+}
+
+/**
+ * The same list with only the questions that the share counts.
+ * @param {Data} data
+ * @param {View} view of the list behind a point
+ * @returns {View}
+ */
+export function openCount(data, view) {
+  const { column, values } = findMeasure(data, view.measure);
+  const filter = data.filters.find((one) => one.reads === "answer" && one.column === column);
+  if (!filter) throw new Error(`The measure "${view.measure}" counts no question`);
+  return { ...view, filters: { ...view.filters, [filter.key]: values } };
 }
