@@ -1,6 +1,8 @@
 import json
 import os
-import zipfile
+import shutil
+import socket
+from pathlib import Path
 
 import pytest
 
@@ -8,108 +10,222 @@ if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide t
     pytest.importorskip("inspect_ai", reason="needs: uv sync --group bench")
 
 import test_bench_backup as sending
-from inspect_ai.log import read_eval_log, write_eval_log
-from test_bench_backup import SHOP_MAIL, rewrite
+from journal_rows import a_round, a_run, an_answer, final, provisional
+from test_bench_backup import SHOP_MAIL
+from test_bench_repository import commit, git
 
-from benchmarks import logs
+from benchmarks import basis, logs
 from benchmarks.stop import Stop
-from journal import private
+from journal import private, viewer
+from journal.data import make_data, write_json
 
 folder, answered, here = sending.folder, sending.answered, sending.here
 published, run = sending.published, sending.run
 SOMEBODY = "somebody@shop.fr"
+OF_THE_PAGE = "author@page.org"
+MACHINE = {"country": "FR", "cores": 8}
+NOT_OURS = "it is not a file of the page on the main branch of origin, nor one of its viewer"
+DESCRIBED = "it describes the machine that asked, or names this one"
+UNKNOWN = "it holds what no public log has"
+
+
+class Site:
+    """A site made as the owner makes it, from the public copy of one log and from a page that the server holds."""
+
+    def __init__(self, folder, here, log):
+        self.folder, self.here, self.data = folder / "site", here, folder / "public"
+        self.original = log.read_bytes()
+        self.name = f"morning/{log.name}"
+        copy = self.data / self.name
+        copy.parent.mkdir(parents=True)
+        copy.write_bytes(logs.without_machine(self.original))
+        viewer.make_viewer(self.data, [self.name], self.folder / "viewer")
+        self.log = (self.folder / "viewer/logs" / self.name).with_suffix(".json")
+        for source, name, content in (
+            ("journal/site", "index.html", f"<p>By {OF_THE_PAGE}</p>".encode()),
+            ("docs", "fonts/one.woff2", b"\x00\x01"),
+        ):
+            for path in (here / source / name, self.folder / name):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(content)
+        shutil.copy(basis.RULES, here / "benchmarks")
+        commit(here, "page")
+        git(here, "push", "-q", "origin", "main")
+        self.put_data()
+
+    def put(self, name, text):
+        (self.folder / name).write_text(text, encoding="utf-8")
+
+    def put_data(self, **changes):
+        """Write the data of two runs, with a value in each field, then with these changes."""
+        removed = [f"A longer word: x{socket.gethostname()}x"]
+        first = an_answer("Q1", screen=f"Write to {SHOP_MAIL}.", removed=removed, cost_usd=0.0012624000000000001)
+        second = an_answer("Q2", cost_usd=1.5e-05)
+        run, answers = a_round(10, first | final(2), second | provisional(1, ["price"]))
+        data = make_data([run, a_run("stopped", finished=False)], answers, "c" * 40)
+        self.put("data.json", write_json(data | changes))
+
+    def change_log(self, change):
+        """Write the text of the log again, as Inspect does, after a change of what it holds."""
+        held = json.loads(self.log.read_text(encoding="utf-8"))
+        change(held)
+        self.log.write_bytes(viewer.convert(json.dumps(held).encode(), "json", "json"))
+
+    def replace(self, name, target):
+        """Put a link in the place of this file or folder."""
+        path = self.folder / name
+        if path.exists():
+            path.rename(self.data / "moved")
+        path.symlink_to(target or self.data / "moved")
 
 
 @pytest.fixture
-def site(folder, run):
-    """A site with the public copy of one log, whose answers are given. Return its folder and the path of the log."""
-
-    def write(*screens):
-        log = run("morning", *screens)
-        place = folder / "site/viewer/logs/morning" / log.name
-        place.parent.mkdir(parents=True)
-        place.write_bytes(logs.without_machine(log.read_bytes()))
-        return folder / "site", place
-
-    return write
+def site(folder, here, run):
+    return Site(folder, here, run("morning", f"Write to {SHOP_MAIL}.", "A drill.", deployment=MACHINE))
 
 
-def as_text(log):
-    """The same log as the viewer holds it. Return its path."""
-    text = log.with_suffix(".json")
-    write_eval_log(read_eval_log(str(log)), str(text), format="json")
-    log.unlink()
-    return text
+def test_a_site_with_only_the_page_the_public_logs_and_their_viewer_is_accepted(site):
+    files = private.check_site(site.folder, site.data)
+    there = {path.relative_to(site.folder): path.read_bytes() for path in site.folder.rglob("*") if path.is_file()}
+    assert files == there
 
 
-def keep(log):
-    return log
+def test_a_log_that_only_older_versions_of_the_models_and_of_the_limits_explain_is_accepted(folder, here, run):
+    log = run("morning", serving={"engine": "vLLM 0.11", "since": "2026-10-01"})
+    settings, limits = here / "benchmarks/models.toml", here / "benchmarks/advice.toml"
+    newer = settings.read_text(encoding="utf-8").replace("max_tokens = 600", "max_tokens = 900")
+    served = 'serving = { engine = "vLLM 0.11", since = 2026-10-01 }\n[models.large]'
+    settings.write_text(settings.read_text(encoding="utf-8").replace("[models.large]", served), encoding="utf-8")
+    site = Site(folder, here, log)
+    settings.write_text(newer, encoding="utf-8")
+    limits.write_text(limits.read_text(encoding="utf-8").replace("2027-06-01", "2027-06-02"), encoding="utf-8")
+    commit(here, "newer")
+    git(here, "push", "-q", "origin", "main")
+    assert site.log.relative_to(site.folder) in private.check_site(site.folder, site.data)
 
 
-IN_EACH_FORM = pytest.mark.parametrize("change", [keep, as_text], ids=["archive", "text"])
+def replace_by_a_file(site):
+    shutil.rmtree(site.folder)
+    site.folder.touch()
 
 
-def refuse(site, folder):
+def commit_a_shop_that_was_never_sent(site):
+    git(site.here, "update-ref", "refs/remotes/origin/main", "origin/main~2")
+
+
+def commit_a_page_that_was_never_sent(site):
+    """With a tag that git reads before the branch of the server, when it gets the short name."""
+    for folder in (site.here / "journal/site", site.folder):
+        (folder / "index.html").write_text("<p>New</p>", encoding="utf-8")
+    commit(site.here, "new page")
+    git(site.here, "tag", "origin/main")
+
+
+def rename_the_folder_of_the_log(site):
+    site.log.parent.rename(site.log.parent.with_name(SOMEBODY))
+
+
+def add_a_field(site):
+    """One that Inspect drops when it reads the log."""
+    text = site.log.read_text(encoding="utf-8")
+    site.log.write_text(text.replace("{", '{"machine": "a laptop",', 1), encoding="utf-8")
+
+
+REFUSED = {
+    "no-site": (lambda site: shutil.rmtree(site.folder), "the site: it is not there"),
+    "a-file-as-site": (replace_by_a_file, "the site: it is not a folder that can be read"),
+    "an-empty-folder": (lambda site: (site.folder / "empty").mkdir(), "one of its folders is empty"),
+    "a-folder-that-is-closed": (lambda site: (site.folder / "fonts").chmod(0), "or one of its folders is not"),
+    "a-link-as-site": (lambda site: site.replace(".", None), "the site: a symbolic link leads to it"),
+    "a-link-to-nothing": (lambda site: site.replace("one.js", "nowhere"), "one.js: a symbolic link leads to it"),
+    "a-link-to-a-folder": (lambda site: site.replace("viewer/assets", None), "viewer/assets: a symbolic link leads"),
+    "another-kind-of-file": (lambda site: (site.folder / "a.eval").write_bytes(site.original), f"a.eval: {NOT_OURS}"),
+    "a-page-not-committed": (lambda site: site.put("index.html", "<p>New</p>"), f"index.html: {NOT_OURS}"),
+    "a-page-that-only-this-machine-holds": (commit_a_page_that_was_never_sent, f"index.html: {NOT_OURS}"),
+    "a-text-as-a-font": (lambda site: site.put("fonts/one.woff2", SOMEBODY), f"fonts/one.woff2: {NOT_OURS}"),
+    "a-file-beside-the-code-of-the-viewer": (lambda site: site.put("viewer/assets/a.js", ""), f"a.js: {NOT_OURS}"),
+    "another-page-of-the-viewer": (lambda site: site.put("viewer/index.html", "<p>New</p>"), f"index.html: {NOT_OURS}"),
+    "another-list-of-the-logs": (lambda site: site.put("viewer/logs/listing.json", "{}"), f"listing.json: {NOT_OURS}"),
+    "a-name-of-somebody": (lambda site: site.put(f"{SOMEBODY}.js", ""), "a file whose name holds what must not be"),
+    "the-machine-in-the-data": (lambda site: site.put_data(deployment=MACHINE), f"data.json: {DESCRIBED}"),
+    "a-new-field-in-the-data": (
+        lambda site: site.put_data(rounds=[MACHINE]),
+        "data.json: it does not have the fields that journal.data writes",
+    ),
+    "a-field-that-is-missing-in-the-data": (
+        lambda site: site.put("data.json", "{}"),
+        "data.json: it does not have the fields that journal.data writes",
+    ),
+    "another-thing-than-the-data": (
+        lambda site: site.put("data.json", '["a laptop"]'),
+        "data.json: it does not have the fields that journal.data writes",
+    ),
+    "a-mail-that-only-the-page-shows": (
+        lambda site: site.put_data(dataset_commit=OF_THE_PAGE),
+        "data.json: it holds e-mail",
+    ),
+    "a-mail-in-the-first-of-two-fields": (
+        lambda site: site.put("data.json", f'{{"dataset_commit":"{SOMEBODY}","dataset_commit":1}}'),
+        "data.json: journal.data does not write the same text from it",
+    ),
+    "a-card-as-a-decimal-number": (lambda site: site.put_data(dataset_commit=4111111111111111.0), "it holds number"),
+    "a-key": (lambda site: site.put_data(dataset_commit=os.environ["EXAMPLE_API_KEY"]), "the value of EXAMPLE_API_KEY"),
+    "the-folder-of-the-logs": (lambda site: site.put_data(dataset_commit=str(site.data)), "a folder of this machine"),
+    "the-name-of-the-machine": (
+        lambda site: site.put_data(dataset_commit=f"on_{socket.gethostname()}\n"),
+        f"data.json: {DESCRIBED}",
+    ),
+    "a-mail-in-a-log": (
+        lambda site: site.change_log(lambda log: log["samples"][0]["metadata"].update(note=SOMEBODY)),
+        "it holds e-mail (in its text)",
+    ),
+    "a-mail-in-the-folder-of-a-log": (rename_the_folder_of_the_log, "a file whose name holds what must not be shown"),
+    "an-original-log": (
+        lambda site: site.log.write_bytes(viewer.convert(site.original, "eval", "json")),
+        f".json: {DESCRIBED}",
+    ),
+    "the-clock-of-the-machine-in-a-log": (
+        lambda site: site.change_log(lambda log: log["samples"][0]["events"][0].update(working_start=90_000.5)),
+        f".json: {DESCRIBED}",
+    ),
+    "a-field-that-inspect-does-not-know": (add_a_field, ".json: it holds more than its log"),
+    "a-new-fact-on-the-run": (
+        lambda site: site.change_log(lambda log: log["eval"]["metadata"].update(machine="a laptop")),
+        ".json: its run holds a fact that benchmarks/schema.toml does not know",
+    ),
+    "names-inside-another-fact": (
+        lambda site: site.change_log(lambda log: log["eval"]["metadata"].update(way=MACHINE)),
+        f"{UNKNOWN}: eval.metadata.way",
+    ),
+    "a-field-that-inspect-knows-and-no-public-log-fills": (
+        lambda site: site.change_log(lambda log: log["eval"]["dataset"].update(location="a laptop")),
+        f"{UNKNOWN}: eval.dataset.location",
+    ),
+    "names-that-somebody-chose": (
+        lambda site: site.change_log(lambda log: log["eval"].update(task_args={"laptop": None})),
+        f"{UNKNOWN}: eval.task_args",
+    ),
+    "an-option-that-is-not-on-the-server": (
+        lambda site: site.change_log(lambda log: log["eval"]["metadata"]["model_options"].update(MACHINE)),
+        "no version of benchmarks/models.toml on the server has the options of its model",
+    ),
+    "a-fact-on-what-serves-the-model": (
+        lambda site: site.change_log(lambda log: log["eval"]["metadata"].update(serving=MACHINE)),
+        "no version of benchmarks/models.toml on the server has the options of its model",
+    ),
+    "a-limit-that-is-not-on-the-server": (
+        lambda site: site.change_log(lambda log: log["eval"]["metadata"]["limits"].update(MACHINE)),
+        "no version of benchmarks/advice.toml on the server has its limits",
+    ),
+    "a-shop-that-is-not-on-the-server": (commit_a_shop_that_was_never_sent, "the files of its shop are not those"),
+}
+
+
+@pytest.mark.parametrize(("change", "said"), REFUSED.values(), ids=REFUSED)
+def test_a_site_with_anything_else_or_that_cannot_be_read_is_refused(site, change, said):
+    change(site)
     with pytest.raises(Stop) as stop:
-        private.check_site(site, folder / "runs")
-    assert "somebody" not in str(stop.value)
-    return str(stop.value)
-
-
-@IN_EACH_FORM
-def test_a_site_that_shows_only_what_is_public_is_accepted(site, folder, change):
-    place, log = site(f"Write to {SHOP_MAIL}.", "A drill.")
-    change(log)
-    (place / "viewer/logs/listing.json").write_text("{}", encoding="utf-8")
-    (place / "index.html").write_text(f"<p>Write to {SHOP_MAIL}.</p>", encoding="utf-8")
-    (place / "figures.js").write_bytes((private.SOURCE / "figures.js").read_bytes())
-    (place / "data.json").write_text('{"cost_usd":[0.0012624000000000001,0.00033759999999999997]}', encoding="utf-8")
-    (place / "viewer/assets").mkdir()
-    (place / "viewer/assets/index.js").write_text('author = "author@library.org"', encoding="utf-8")
-    private.check_site(place, folder / "runs")
-
-
-@pytest.mark.parametrize(
-    ("name", "text", "said"),
-    [
-        pytest.param("index.html", f"<p>{SOMEBODY}</p>", "index.html: it holds e-mail (in its text)", id="a-page"),
-        pytest.param("data.json", json.dumps({"a": [SOMEBODY]}), "data.json: it holds e-mail", id="the-data"),
-        pytest.param("photo.png", "", "photo.png: this kind of file is not known here", id="an-unknown-kind"),
-        pytest.param(f"{SOMEBODY}.html", "", "a file whose name holds what must not be shown", id="a-name"),
-    ],
-)
-def test_a_file_with_a_private_text_stops_the_site(tmp_path, name, text, said):
-    (tmp_path / "site").mkdir()
-    (tmp_path / "site" / name).write_text(text, encoding="utf-8")
-    assert said in refuse(tmp_path / "site", tmp_path)
-
-
-@IN_EACH_FORM
-def test_a_log_with_a_private_text_stops_the_site(site, folder, change):
-    place, log = site(f"Write to {SOMEBODY}.", "A drill.")
-    log = change(log)
-    assert f"viewer/logs/morning/{log.name}: it holds e-mail (in " in refuse(place, folder)
-
-
-@IN_EACH_FORM
-def test_a_log_that_is_not_a_public_copy_stops_the_site(site, run, folder, change):
-    place, log = site("A drill.", "Bits.")
-    log.write_bytes((folder / "runs/morning" / log.name).read_bytes())
-    log = change(log)
-    assert f"{log.name}: it describes the machine that asked" in refuse(place, folder)
-
-
-def test_a_fact_on_the_machine_in_any_part_of_a_log_stops_the_site(site, folder):
-    place, log = site("A drill.", "Bits.")
-    rewrite(log)  # as a whole archive, that Python can add to
-    with zipfile.ZipFile(log, "a", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("new-place.json", json.dumps([{"deployment": {"country": "FR"}}]))
-    assert f"{log.name}: it describes the machine that asked" in refuse(place, folder)
-
-
-def test_a_fact_on_the_machine_that_inspect_does_not_know_in_a_log_kept_as_text_stops_the_site(site, folder):
-    place, log = site("A drill.", "Bits.")
-    log = as_text(log)
-    held = json.loads(log.read_text(encoding="utf-8"))
-    log.write_text(json.dumps(held | {"new_place": [{"deployment": {"country": "FR"}}]}), encoding="utf-8")
-    assert f"{log.name}: it describes the machine that asked" in refuse(place, folder)
+        private.check_site(site.folder, Path(os.path.relpath(site.data)))
+    shown = str(stop.value)
+    assert said in shown
+    assert not [one for one in (SOMEBODY, OF_THE_PAGE, os.environ["EXAMPLE_API_KEY"]) if one in shown]

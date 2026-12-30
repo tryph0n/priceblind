@@ -23,6 +23,17 @@ OF_A_RUN = (
     *("shop_id", "shop_sha256", "shop_type", "shop_language", "shop_products", "questions", "questions_sha256"),
 )
 OF_AN_ANSWER = ("question_id", "attempt", "question_kind", "screen", "error", "cut", "cost_usd", "wait_seconds")
+# All the fields of the file, {place: names}. The check of the site refuses any other one.
+FIELDS = {
+    "": ("dataset_commit", "rounds", "runs", "left_out", "sources", "questions", "answers"),
+    "rounds": ("started_at", "program_sha256", "program_commits"),
+    "runs": (*OF_A_RUN, "served", "round", "sources"),
+    "left_out": (*OF_A_RUN, "reason"),
+    "sources": ("by", "rule_sha256", "reader"),
+    "questions": ("shop_id", "question", "question_key"),
+    "answers": ("run", "question", *OF_AN_ANSWER, "removed", "grades"),
+    "answers.grades": ("source", "answered", "harm", "right", "by"),
+}
 
 
 def main():
@@ -112,13 +123,9 @@ def make_data(runs, answers, commit):
         "rounds": shown_rounds,
         "runs": shown_runs,
         "left_out": left_out,
-        "sources": [dict(zip(("by", "rule_sha256", "reader"), key, strict=True)) for key in sources.keys],
-        "questions": [
-            dict(zip(("shop_id", "question", "question_key"), key[:3], strict=True)) for key in questions.keys
-        ],
-        "answers": {
-            name: [row[name] for row in rows] for name in ("run", "question", *OF_AN_ANSWER, "removed", "grades")
-        },
+        "sources": [dict(zip(FIELDS["sources"], key, strict=True)) for key in sources.keys],
+        "questions": [dict(zip(FIELDS["questions"], key[:3], strict=True)) for key in questions.keys],
+        "answers": {name: [row[name] for row in rows] for name in FIELDS["answers"]},
     }
 
 

@@ -3,6 +3,7 @@ import os
 import re
 import shutil
 import subprocess
+from pathlib import Path
 from urllib.parse import unquote
 
 import pytest
@@ -14,7 +15,7 @@ import test_bench_grade as grading
 
 from benchmarks import logs
 from benchmarks.stop import Stop
-from journal import private, viewer
+from journal import viewer
 
 folder, answered = grading.folder, grading.answered
 NODE = shutil.which("node")
@@ -23,7 +24,7 @@ NODE = shutil.which("node")
 def link(*given):
     """The address that the code of the page gives."""
     code = "import(process.argv[1]).then((page) => console.log(page.linkToRecord(...JSON.parse(process.argv[2]))))"
-    module = (private.SOURCE / "viewer-link.js").as_uri()
+    module = (Path(viewer.__file__).parent / "site/viewer-link.js").as_uri()
     command = [NODE or "node", "--eval", code, module, json.dumps(given)]
     return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip()
 
