@@ -253,7 +253,8 @@ function countGroups(rows) {
 
 /**
  * The exact test of McNemar, on both sides: when chance alone decides, each question that moved goes one way or the
- * other, as a coin does. It is `sign_test` of benchmarks/advice.py, and a test compares the two.
+ * other, as a coin does. It is `sign_test` of benchmarks/advice.py, and a test compares the two. The tab Data says this
+ * rule: "compare" in results_page/words/dataset.py.
  * @param {number} better
  * @param {number} worse
  * @param {number} luck above this, chance alone explains the split
