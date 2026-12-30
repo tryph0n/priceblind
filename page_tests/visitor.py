@@ -53,8 +53,26 @@ class Visitor:
         self.page.get_by_role("link", name=name, exact=True).click()
         expect(self.page.get_by_role("heading", level=1, name=name)).to_be_visible()
 
+    def go_back(self):
+        """Use the Back button of the browser."""
+        self.page.go_back()
+
+    def go_forward(self):
+        """Use the Forward button of the browser."""
+        self.page.go_forward()
+
+    def read_tab(self):
+        """The name of the present tab, once its title is there."""
+        name = self.page.get_by_role("navigation").locator("[aria-current=page]").inner_text()
+        expect(self.page.get_by_role("heading", level=1, name=name)).to_be_visible()
+        return name
+
+    def read_address(self):
+        """The address of the view, from its "#"."""
+        return "#" + urlsplit(self.page.url).fragment
+
     def read_problem(self):
-        """The sentence that the page gives when it cannot draw the rounds."""
+        """The sentence that the page gives when it cannot draw the rounds, or follow a link."""
         return self.page.get_by_role("alert").inner_text()
 
     def resize(self, width):

@@ -22,7 +22,7 @@ export const FORMAT = 5;
 
 /**
  * One list for each column: the entry at an index is one answer.
- * @typedef {{ run: number[], question_index: number[], result: Result[], fault_group: FaultGroup[], removed_sentences: string[][][], removed_reasons: string[][], grades: Grade[][] }} Answers
+ * @typedef {{ run: number[], question_index: number[], question_id: string[], result: Result[], fault_group: FaultGroup[], removed_sentences: string[][][], removed_reasons: string[][], grades: Grade[][] }} Answers
  */
 
 /**
@@ -53,7 +53,7 @@ export const FORMAT = 5;
 
 /**
  * What the page reads of the data, for now. All the fields are described in `FIELDS` of results_page/fields.py.
- * @typedef {{ format: number, is_invented?: boolean, rounds: { started_at: string }[], runs: { model_id: string }[], questions: { shop_id: string, question: string, question_key: string, language: string }[], answers: Answers, changes: Change[], measures: Measure[], filters: Filter[], along: (Way & { is_weakest_first: boolean })[], split_by: Way[], limits: Limits, words: { key: string, text: string }[] }} Data
+ * @typedef {{ format: number, is_invented?: boolean, rounds: { key: string, started_at: string }[], runs: { model_id: string, shop_id: string, round: number }[], questions: { shop_id: string, question: string, question_key: string, language: string }[], answers: Answers, changes: Change[], measures: Measure[], filters: Filter[], along: (Way & { is_weakest_first: boolean })[], split_by: Way[], limits: Limits, words: { key: string, text: string }[] }} Data
  */
 
 export const DATASET = "https://huggingface.co/datasets/sam-bot/priceblind-runs";
