@@ -1,0 +1,107 @@
+"""The sides that a comparison can have, their conditions, and the numbers beside its filters, run in Node."""
+
+import pytest
+from page_bridge import call, run_page
+
+from results_page.invented.rows import a_round, an_answer, final, make_file, provisional
+from results_page.invented.story import FLOWERS, LARGE, MEDIUM, SMALL, TOOLS
+
+RIGHT = final(2)
+DANGER = provisional(0, ["danger"])
+
+
+def ask(day, run_id, *answers, **changes):
+    return a_round(day, *answers or [an_answer("Q1", **RIGHT)], run_id=run_id, program_sha256=str(day) * 64, **changes)
+
+
+def side(round_, model=SMALL):
+    return {"model": model, "round": round_}
+
+
+# Small was asked in the three rounds, large in the second one, and medium for the flowers of the last one alone.
+THREE_MODELS = make_file(
+    ask(1, "r1"),
+    ask(2, "r2"),
+    ask(2, "r2-large", model_id=LARGE),
+    ask(3, "r3"),
+    ask(3, "r3-medium", model_id=MEDIUM, shop_id=FLOWERS),
+)
+
+
+def test_each_side_that_cannot_be_compared_says_why():
+    (sides,) = run_page([call("state/sides.js", "listSides", THREE_MODELS, side("r2"))])
+    assert {(one["model"], one["round"]): one["why"] for one in sides} == {
+        (SMALL, "r1"): None,
+        (SMALL, "r2"): "same",
+        (SMALL, "r3"): None,
+        (LARGE, "r1"): "not_asked",
+        (LARGE, "r2"): None,
+        (LARGE, "r3"): "not_asked",
+        (MEDIUM, "r1"): "not_asked",
+        (MEDIUM, "r2"): "not_asked",
+        (MEDIUM, "r3"): "other_shops",
+    }
+
+
+@pytest.mark.parametrize(
+    ("own", "other"),
+    [
+        pytest.param(side("r3"), side("r2"), id="the round before"),
+        pytest.param(side("r1"), side("r2"), id="the round after, when there is none before"),
+        pytest.param(side("r2", LARGE), side("r2"), id="another model of the round, when it has one round"),
+        pytest.param(side("r3", MEDIUM), None, id="none, when no other side has its shop"),
+    ],
+)
+def test_a_comparison_begins_with_the_nearest_side(own, other):
+    assert run_page([call("state/sides.js", "findOther", THREE_MODELS, own)]) == [other]
+
+
+def ask_served(day, run_id, served="small-1", **changes):
+    """One question, with the model that the provider names in its reply."""
+    return ask(day, run_id, an_answer("Q1", **RIGHT, model_served=served), **changes)
+
+
+@pytest.mark.parametrize(
+    ("newer", "differ", "unknown"),
+    [
+        pytest.param({}, ["program"], [], id="the program alone"),
+        pytest.param({"model_options": "{}", "timeout": 9.0}, ["options", "timeout", "program"], [], id="the settings"),
+        pytest.param({"shop_sha256": "e" * 64}, ["program", "catalogue"], [], id="the catalogue"),
+        pytest.param({"served": "small-2"}, ["served", "program"], [], id="the model that answered"),
+        pytest.param({"served": None}, ["program"], ["served"], id="a provider that names no model says nothing"),
+    ],
+)
+def test_the_conditions_that_differ_and_those_that_are_not_known_are_named(newer, differ, unknown):
+    data = make_file(ask_served(1, "r1"), ask_served(2, "r2", **newer))
+    sides = [side(round_) | {"source": data["sources"][0]["key"]} for round_ in ("r1", "r2")]
+    conditions = run_page([call("calc/conditions.js", "readConditions", one, opened=True) for one in sides], data)
+    (found,) = run_page([call("calc/conditions.js", "sortConditions", *conditions)])
+    assert (found["differ"], found["unknown"]) == (differ, unknown)
+    assert not {*differ, *unknown} & {*found["alike"]}
+
+
+def test_a_number_beside_a_filter_is_the_number_of_rows_after_the_click():
+    """The first side was asked twice, and has final grades that the other side does not have."""
+    data = make_file(
+        ask(1, "r1", an_answer("Q1", **RIGHT | provisional(0)), an_answer("Q2", **DANGER)),
+        ask(1, "r1-again", an_answer("Q1", **DANGER), an_answer("Q2", **DANGER), series="INVENTED-again"),
+        ask(2, "r2", an_answer("Q1", **provisional(0)), an_answer("only-there", **DANGER)),
+    )
+    state = {
+        "tab": "answers",
+        "measure": "right",
+        "along": "round",
+        "split_by": "model",
+        "models": [SMALL],
+        "all_questions": False,
+        "series": None,
+        "filters": {},
+        **side("r1"),
+        "against": side("r2"),
+        "answer": None,
+    }
+    values = [call("state/counts.js", "countEachValue", state, key, opened=True) for key in ("fault", "result", "shop")]
+    fault, result, shop, listed = run_page([*values, call("state/counts.js", "countListed", state, opened=True)], data)
+    assert fault["danger"] == 1
+    assert (result["wrong"], result["right"]) == (2, 0)
+    assert (shop, listed) == ({TOOLS: 3}, 3)

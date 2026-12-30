@@ -52,13 +52,35 @@ export function nameEach(data, { along, split_by }) {
  * @param {State} state
  */
 function nameList(data, state) {
-  const { model, round, answer } = state;
+  const { model, round, against, answer } = state;
   return [
-    ...(answer === null ? [] : [say(data.words, "answer.question", { question: answer.question_id })]),
+    ...(answer === null ? [] : [nameAnswer(data, state, answer)]),
     ...(model === null ? [] : [findLabel(data, MODEL, model)]),
     ...(round === null ? [] : [say(data.words, "choices.round_number", { number: findLabel(data, ROUND, round) })]),
+    ...(against === null ? [] : [say(data.words, "choices.against", { side: nameSide(data, against) })]),
     ...nameFilters(data, state),
   ];
+}
+
+/**
+ * The open answer. In a comparison, both sides have one for the same question.
+ * @param {Data} data
+ * @param {Pick<State, "against">} state
+ * @param {NonNullable<State["answer"]>} answer
+ */
+function nameAnswer(data, { against }, { question_id: question, is_against }) {
+  if (against === null || !is_against) return say(data.words, "answer.question", { question });
+  return say(data.words, "answer.question_of", { question, side: nameSide(data, against) });
+}
+
+/**
+ * A model in a round: "model A, round 8".
+ * @param {Data} data
+ * @param {import("../calc/sides.js").Side} side
+ */
+export function nameSide(data, { model, round }) {
+  const names = { model: findLabel(data, MODEL, model), round: findLabel(data, ROUND, round) };
+  return say(data.words, "choices.side", names);
 }
 
 /**

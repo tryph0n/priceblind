@@ -1,0 +1,149 @@
+/* Two sides beside each other. The list, its rows and the open answer are those of Answers; this file has the rest. */
+
+.of-answers {
+  h1.sides {
+    line-height: 1.35;
+    text-wrap: pretty;
+  }
+  /* It has two names, so it is smaller than the title of one side. Beside an open answer, each title has its own size. */
+  > h1.sides {
+    font-size: 2rem;
+  }
+  .new-fault {
+    color: var(--fault);
+  }
+  .two-models {
+    margin: 0 0 1.25rem;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  .two-models caption {
+    padding-bottom: 0.4rem;
+    color: var(--quiet);
+    text-align: left;
+  }
+  .two-models :is(th, td) {
+    padding: 0.45rem 2rem 0.45rem 0;
+    border-bottom: 1px solid var(--rule);
+    text-align: left;
+    vertical-align: baseline;
+  }
+  .two-models thead :is(th, td) {
+    border-bottom: 2px solid var(--text);
+  }
+  .two-models tbody th {
+    color: var(--quiet);
+    font-weight: 400;
+  }
+  .two-models tbody td {
+    font-weight: 600;
+  }
+  .two-models .mark {
+    position: relative;
+    top: 0.15em;
+  }
+
+  .not-counted {
+    max-width: 60ch;
+    margin: 0 0 0.75rem;
+    font-size: 1.25rem;
+    line-height: 1.35;
+  }
+  .test {
+    margin: 0 0 0.25rem;
+    font-weight: 600;
+  }
+
+  .compared:focus {
+    outline: none;
+  }
+  .compared th.of-question {
+    width: 34%;
+  }
+  .compared th.of-side {
+    width: 22%;
+  }
+  .compared .wide th {
+    position: static;
+    padding-top: 1.75rem;
+    font: 700 1.5rem / 1.15 var(--signs);
+  }
+  .compared .wide .new-fault {
+    margin-left: 0.9rem;
+    font: 600 1rem / 1.15 var(--body);
+  }
+  .compared .show-others {
+    margin: 0;
+  }
+  .compared tbody tr.wide {
+    cursor: default;
+  }
+  .compared .whose {
+    display: none;
+  }
+
+  .open-answer .whose {
+    margin-bottom: 0.15rem;
+    font-weight: 600;
+  }
+  .other-side {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 1.25rem;
+    margin-bottom: 0.9rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  /* A narrow list: the question, then each side on its own line, with its name before its result. */
+  @container (max-width: 41.99rem) {
+    .compared tbody tr.wide {
+      display: block;
+      padding: 1.5rem 0 0.4rem;
+      border-bottom: 2px solid var(--text);
+    }
+    .compared tbody tr.wide:has(td) {
+      padding: 0.6rem 0;
+      border-bottom: 0;
+    }
+    .compared .wide th {
+      display: block;
+      padding: 0;
+      border: 0;
+    }
+    .compared .wide .new-fault {
+      display: block;
+      margin: 0.2rem 0 0;
+    }
+    .compared td.of-side {
+      width: 100%;
+      margin-top: 0.35rem;
+    }
+    .compared .whose {
+      display: block;
+      color: var(--quiet);
+      font-size: 0.9375rem;
+    }
+    .compared [aria-current] .whose {
+      color: inherit;
+    }
+  }
+
+  @media (max-width: 63.99rem) {
+    > h1.sides {
+      font-size: 1.625rem;
+    }
+  }
+  @media (max-width: 47.99rem) {
+    .two-models {
+      width: 100%;
+    }
+    .two-models :is(th, td) {
+      padding-right: 0.75rem;
+      overflow-wrap: anywhere;
+    }
+    .two-models :is(th, td):last-child {
+      padding-right: 0;
+    }
+  }
+}

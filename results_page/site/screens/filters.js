@@ -2,14 +2,15 @@
  * phone, they are behind one button.
  */
 
-import { countQuestions, countValues } from "../calc/list.js";
 import { afterDrawing, byId, el } from "../parts/dom.js";
 import { nameQuestions } from "../parts/question-set.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
+import { countEachValue, countListed } from "../state/counts.js";
 import { openPage } from "../state/state.js";
-import { isChosen, makeView } from "../state/view.js";
+import { isChosen } from "../state/view.js";
 import { buildFilter } from "./filter.js";
+import { nameSide } from "./view-name.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
@@ -52,14 +53,17 @@ export function buildFilters(opened, tab, { choose, announce }) {
     showChosen(state);
     clear.hidden = write(data, state) === write(data, opening);
     for (const group of ofLines) group.showMarks(state.split_by === group.key ? state.marks : {});
+    const { model, round, against } = state;
+    const side = against && model && round ? nameSide(data, { model, round }) : null;
     for (const group of groups) {
       group.node.hidden = group.picksAnswers && !isChosen(state);
       group.update(state.filters[group.key] ?? []);
+      group.nameSide(side);
     }
     if (groups.some(({ isMore, key }) => isMore && state.filters[key])) more.open = true;
     afterDrawing(() => {
       if (state !== present) return;
-      const questions = nameQuestions(words, countQuestions(opened, makeView(data, state)));
+      const questions = nameQuestions(words, countListed(opened, state));
       showTotal(questions);
       if (news) announce(say(words, "choices.filtered", { change: news, questions }));
       countGroups(state);
@@ -104,13 +108,15 @@ function countInTurn(opened, groups) {
     const group = groups.find((one) => !counted.has(one) && one.node.checkVisibility());
     if (!group) return;
     counted.add(group);
-    group.showNumbers(countValues(opened, makeView(opened.data, counting), group.key));
+    group.showNumbers(countEachValue(opened, counting, group.key));
     isWaiting = true;
     setTimeout(next);
   };
   return (/** @type {State} */ state) => {
-    if (state !== counting) counted = new Set();
-    counting = state;
+    if (state !== counting) {
+      counted = new Set();
+      counting = state;
+    }
     if (!isWaiting) next();
   };
 }

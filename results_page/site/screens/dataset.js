@@ -34,7 +34,7 @@ const LINKS = {
 };
 /** The columns that join a file to another. */
 const JOINS = { runs: ["run_id"], answers: ["run_id"], grades: ["screen_sha256", "question_key"] };
-const METHOD = ["right", "not_known", "tries", "same", "range", "few"];
+const METHOD = ["right", "not_known", "tries", "same", "compare", "range", "few"];
 const LIMITS = ["two_ways", "danger", "chance", "same_name", "unchecked"];
 
 /** @param {import("../data/opened.js").Opened} opened */

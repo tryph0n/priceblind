@@ -5,14 +5,16 @@ import { findLabel, MODEL, ROUND } from "../calc/view.js";
 import { el, wrapNames } from "../parts/dom.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
-import { change, goToTab } from "../state/change.js";
-import { dropAnswerFilters, keepAllAnswers, makeView } from "../state/view.js";
+import { goToTab } from "../state/change.js";
+import { dropAnswerFilters, makeView } from "../state/view.js";
 import { drawAnswer, isShown, leavePanel, openAnswer, prepareAnswer } from "./answer.js";
 import { drawTable } from "./answer-table.js";
 import { describeLanguages, describeResult } from "./answer-words.js";
 import { describeBasis, drawBasis } from "./basis.js";
+import { drawOpening } from "./compare-link.js";
+import { describeFilters, drawLink, drawMissed, drawNothing, drawPhrase } from "./list-notes.js";
 import { findDay } from "./rounds.js";
-import { nameFilters } from "./view-name.js";
+import { drawTab } from "./tab-content.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
@@ -37,6 +39,7 @@ let whole = "";
  * @param {Show} show
  */
 export function draw(opened, state, show) {
+  if (state.against !== null) return drawTab("comparison", opened, state, show);
   const { data } = opened;
   const { words } = data;
   const round = String(state.round);
@@ -66,10 +69,15 @@ export function draw(opened, state, show) {
     ...(phrases.length > 0 ? [el("p", { class: "seen" }, ...phrases.flatMap(drawPhrase))] : []),
     ...(notes.length > 0 ? [el("p", { class: "basis" }, notes.join(" "))] : []),
     el("p", { class: "basis" }, ...drawBasis(data, state, basis)),
-    el("p", { class: "ways" }, drawLink(data, goToTab(data, state, "explore"), "answers.back")),
+    el(
+      "p",
+      { class: "ways" },
+      drawLink(data, goToTab(data, state, "explore"), "answers.back"),
+      drawOpening(data, state),
+    ),
     el("p", { class: "count" }, [...(language === null ? [] : [language]), say(words, "answers.warning")].join(" ")),
     ...filters,
-    ...(isEmpty ? [] : [listed.lines.length > 0 ? drawList(opened, state, listed) : drawNothing(data, state)]),
+    ...(isEmpty ? [] : [listed.lines.length > 0 ? drawList(opened, state, listed) : drawNothing(data, state, LIST)]),
   ];
 }
 
@@ -99,41 +107,6 @@ function drawReading(opened, { listed, open, above }, { state, show }) {
 }
 
 /**
- * A link can ask for an answer that its own list leaves out, for example after a later round that asked fewer questions.
- * @param {Data} data
- * @param {State} state
- */
-function drawMissed(data, state) {
-  const link = drawLink(data, keepAllAnswers(state), "answers.show_missed");
-  return el("p", { role: "alert" }, say(data.words, "answers.missed"), " ", link);
-}
-
-/**
- * A phrase of the result, with the number that begins it in large figures.
- * @param {string} phrase
- */
-function drawPhrase(phrase) {
-  const [number, ...rest] = phrase.split(" ");
-  return [el("b", {}, number), ` ${rest.join(" ")} `];
-}
-
-/**
- * The chosen filters, and the length of the list when they pick some of the answers: the result above counts them all.
- * The rounds are not there, because the sentence on the questions names them.
- * @param {Data} data
- * @param {State} state
- * @param {{ listed: number, total: number }} numbers
- */
-function describeFilters(data, state, { listed, total }) {
-  const { [ROUND]: _, ...filters } = state.filters;
-  const named = nameFilters(data, { filters, all_questions: false });
-  if (named.length === 0 || listed === 0) return [];
-  const sentences = [say(data.words, "answers.filters", { filters: named.join("; ") })];
-  if (listed < total) sentences.push(say(data.words, "answers.listed", { number: listed, total }));
-  return [el("p", { class: "basis" }, sentences.join(" "))];
-}
-
-/**
  * @param {Opened} opened
  * @param {State} state
  * @param {Asked} listed
@@ -150,27 +123,4 @@ function drawList(opened, state, listed, present = null) {
     { id: LIST, tabindex: "-1", "aria-label": say(opened.data.words, "answers.list") },
     ...drawTable(opened, listed, { isWhole: whole === address, onWhole }, { present, link }),
   );
-}
-
-/**
- * The filters that empty the list, and the way out. The model and the round stay: the visitor chose them to read this list.
- * @param {Data} data
- * @param {State} state
- */
-function drawNothing(data, state) {
-  const { words } = data;
-  const named = nameFilters(data, { filters: state.filters, all_questions: false });
-  const sentence = say(words, "answers.nothing", { filters: named.join("; ") });
-  const link = drawLink(data, change(data, state, { filters: {} }), "answers.clear", { id: LIST });
-  return el("p", { class: "nothing" }, sentence, " ", link);
-}
-
-/**
- * @param {Data} data
- * @param {State} state
- * @param {string} word
- * @param {{ id?: string }} [id]
- */
-function drawLink(data, state, word, id = {}) {
-  return el("a", { ...id, href: write(data, state) }, say(data.words, word));
 }

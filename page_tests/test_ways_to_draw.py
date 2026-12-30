@@ -129,6 +129,20 @@ def test_the_point_of_a_shop_opens_its_questions_and_back_gives_the_whole_view_a
     assert visitor.read_view() == chart
 
 
+def test_a_shop_is_compared_with_the_round_before_that_asked_it_and_stays_as_a_filter(open_page):
+    asked = [(0, "tool"), (0, "toy"), (1, "tool"), (2, "tool"), (2, "toy")]
+    data = make_file(*(ask(day, SMALL, shop, 2) for day, shop in asked))
+    visitor = open_page(
+        f"{SMALL_TICKED}&split_by=shop&point_line=INVENTED_toy_shop&point_at={data['rounds'][2]['key']}", data
+    )
+
+    visitor.page.get_by_role("link", name="Compare with round 1").click()
+
+    visitor.expect_total("5 questions")
+    expect(visitor.find_option("INVENTED toy shop")).to_be_checked()
+    expect(visitor.page.locator(".seen")).to_contain_text("of 5 questions.")
+
+
 def test_a_point_along_the_shops_opens_its_questions_and_back_gives_the_whole_view_again(open_page):
     visitor = open_page(TICKED)
     page = visitor.page

@@ -14,6 +14,7 @@ import { write } from "../state/address.js";
 import { change } from "../state/change.js";
 import { openPoint } from "../state/chart.js";
 import { nameReason } from "./chart-notes.js";
+import { drawRoundOpening } from "./compare-link.js";
 import { findDay, namePlace } from "./rounds.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -38,7 +39,8 @@ export function drawPoint(opened, state, chartView, changes, show) {
   const choose = (/** @type {Partial<typeof shown>} */ part) =>
     show(change(data, state, { point: { ...shown, ...part } }));
   const { figure, count, more, see } = describePoint(data, state, chartView, changes);
-  const href = write(data, openPoint(opened, state, chartView, shown));
+  const answers = openPoint(opened, state, chartView, shown);
+  const href = write(data, answers);
   return el(
     "section",
     { class: state.point ? "point is-chosen" : "point", "aria-label": say(words, "explore.point") },
@@ -54,6 +56,9 @@ export function drawPoint(opened, state, chartView, changes, show) {
       "div",
       { class: "actions" },
       ...(see === null ? [] : [el("a", { class: "action", id: "see-answers", href }, see)]),
+      ...(see === null || state.along !== ROUND
+        ? []
+        : drawRoundOpening(data, answers, findChange(shown, changes)?.since)),
     ),
   );
 }
@@ -147,9 +152,9 @@ function describeRest({ words }, measure, point) {
  * @param {import("../state/chart.js").Place} shown
  * @param {LineChange[]} changes
  */
-function describeChange(data, { along }, { line, at }, changes) {
+function describeChange(data, { along }, shown, changes) {
   const { words } = data;
-  const found = changes.find((one) => one.line === line && one.at === at);
+  const found = findChange(shown, changes);
   if (!found) return [];
   const { changed, added, removed } = found.questions;
   const parts = [
@@ -162,6 +167,14 @@ function describeChange(data, { along }, { line, at }, changes) {
   const place = namePlace(data, along, found.since);
   if (parts.length === 0) return [say(words, "explore.since_nothing", { place })];
   return [say(words, "explore.since", { place, changes: parts.join(", ") })];
+}
+
+/**
+ * @param {ChartView["shown"]} shown
+ * @param {LineChange[]} changes
+ */
+function findChange({ line, at }, changes) {
+  return changes.find((one) => one.line === line && one.at === at);
 }
 
 /**

@@ -17,7 +17,8 @@ import { findDay, makeStrip } from "./rounds.js";
 
 /**
  * `picksAnswers`: it keeps some of the answers, and does not change which questions are asked. `update` ticks the chosen
- * values, and `showNumbers` puts the number of questions beside each one.
+ * values, and `showNumbers` puts the number of questions beside each one. In a comparison, `nameSide` says whose answers
+ * the filter picks. null: there is one side only.
  * @typedef {object} Group
  * @property {string} key
  * @property {string} label
@@ -27,6 +28,7 @@ import { findDay, makeStrip } from "./rounds.js";
  * @property {(chosen: string[]) => void} update
  * @property {(numbers: Record<string, number>) => void} showNumbers
  * @property {(marks: Record<string, number>) => void} showMarks puts the mark of its line beside each value that has one
+ * @property {(side: string | null) => void} nameSide
  */
 /**
  * What a click calls, with all the values that are then chosen, and with the words for a screen reader.
@@ -43,7 +45,9 @@ export function buildFilter(data, filter, pick) {
   const { key, label, is_more: isMore, reads, values } = filter;
   const { words } = data;
   const { nodes, list, usual } = buildValues(data, filter);
-  const { node, note } = makeGroup(label, ...nodes);
+  const title = el("span", {}, label);
+  const { node, note } = makeGroup(title, ...nodes);
+  const picksAnswers = reads === "answer";
   /** @type {string[]} */
   let present = [];
   for (const { input, ...value } of list) {
@@ -74,7 +78,10 @@ export function buildFilter(data, filter, pick) {
   const showMarks = (/** @type {Record<string, number>} */ marks) => {
     for (const value of list) value.sign?.replaceChildren(...(value.key in marks ? [drawMark(marks[value.key])] : []));
   };
-  return { key, label, isMore, picksAnswers: reads === "answer", node, update, showNumbers, showMarks };
+  const nameSide = (/** @type {string | null} */ side) => {
+    title.textContent = side === null || !picksAnswers ? label : say(words, "choices.of_side", { filter: label, side });
+  };
+  return { key, label, isMore, picksAnswers, node, update, showNumbers, showMarks, nameSide };
 }
 
 /**
