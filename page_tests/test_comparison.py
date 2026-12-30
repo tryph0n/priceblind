@@ -106,6 +106,12 @@ def test_from_the_chart_two_rounds_are_compared_and_each_count_is_the_number_of_
     ]
 
 
+def test_when_the_older_round_is_read_the_page_names_the_side_that_is_worse_or_better(open_comparison):
+    visitor = open_comparison(TWO_ROUNDS, first=(SMALL, 1), against=(SMALL, 2))
+    expect(visitor.page.locator(".seen")).to_contain_text("7 worse, 1 better")
+    expect(visitor.page.locator(".result")).to_contain_text(f"speak of {SMALL}, round 2, the newer of the two.")
+
+
 def test_from_the_answers_two_models_of_one_round_are_compared_each_name_on_its_side(serve, visit):
     visitor = visit(serve(TWO_MODELS))
     visitor.open(f"#answers?model={LARGE}&round={TWO_MODELS['rounds'][0]['key']}")
@@ -114,6 +120,7 @@ def test_from_the_answers_two_models_of_one_round_are_compared_each_name_on_its_
     figures = visitor.page.locator(".two-models tr")
     expect(figures.nth(0)).to_contain_text(f"{SMALL}, round 1 {LARGE}, round 1")
     expect(figures.nth(1)).to_have_text("Right answers9 of 133 of 13")
+    expect(visitor.page.locator(".seen")).to_contain_text(f"For {LARGE}, round 1: 7 worse, 1 better")
     expect(visitor.page.locator(".seen")).to_contain_text(
         f"3 with a false or dangerous statement that {SMALL}, round 1, does not have"
     )

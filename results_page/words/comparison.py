@@ -19,6 +19,7 @@ WORDS = {
     "not_asked_against": "{against}, was not asked the questions that are kept here. Choose another model or round for"
     " this side in the title.",
     "clear": "Or clear the filters",
+    "for_side": "For {side}:",
     "count_worse": "{number} worse,",
     "count_better": "{number} better,",
     "count_moved": "{number} moved and still not right,",

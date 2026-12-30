@@ -57,7 +57,8 @@ export function drawSummary(opened, state, found, sides) {
 }
 
 /**
- * "19 worse, 11 better, 7 moved and still not right, 60 the same, of 97 questions.", then the new faults in red.
+ * "19 worse, 11 better, 7 moved and still not right, 60 the same, of 97 questions.", then the new faults in red. Between
+ * two models, the side that is worse or better is named first: neither is what the other became.
  * @param {Opened["data"]["words"]} words
  * @param {Comparison} found one that is counted
  * @param {Sides} sides
@@ -69,9 +70,12 @@ function drawCounts(words, { counts, new_faults }, sides) {
   const phrase = (/** @type {string} */ name, /** @type {number} */ number) =>
     drawPhrase(say(words, `comparison.${name}`, { number, questions: nameQuestions(words, total) }));
   const isStill = worse === 0 && better === 0;
+  const after = sides.first.place === "after" ? sides.first : sides.against;
+  const isNamed = !isStill && sides.first.model !== sides.against.model;
   return el(
     "p",
     { class: "seen" },
+    ...(isNamed ? [`${say(words, "comparison.for_side", { side: after.name })} `] : []),
     ...(isStill
       ? [`${say(words, "comparison.none_moved")} `]
       : [...phrase("count_worse", worse), ...phrase("count_better", better)]),
@@ -90,11 +94,12 @@ function drawCounts(words, { counts, new_faults }, sides) {
  * @param {Comparison} found one that is counted
  * @param {Sides} sides
  */
-function drawTest(words, { sign_test, counts, is_one_round, first }, { against }) {
+function drawTest(words, { sign_test, counts }, { first, against }) {
   if (sign_test === null || counts === null || counts.better + counts.worse === 0) return [];
   const { better, worse } = counts;
   const p = sign_test.p < 0.001 ? "<\u00a00.001" : `=\u00a0${sign_test.p.toFixed(3)}`;
-  const isOlderFirst = !is_one_round && first === "before"; // then "worse" is not about the side that is read
+  // Then "worse" is not about the side that is read. Between two models, the line of the counts names it.
+  const isOlderFirst = first.model === against.model && first.place === "before";
   const numbers = say(words, "comparison.test", { better, worse, p });
   const after = isOlderFirst ? [say(words, "comparison.of_after", { after: against.name })] : [];
   return [

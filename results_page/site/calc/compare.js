@@ -60,7 +60,6 @@ import { checkFilters, findChosenSource, listChosen, MODEL, ROUND } from "./view
  * @property {Side & { source: string | null }} before the older round. In one round neither side is newer: `against`
  * @property {Side & { source: string | null }} after
  * @property {Place} first where the side that the visitor reads is
- * @property {boolean} is_one_round then no word of the page says that a side is newer
  * @property {string[]} shops those that the filters keep: the others are on neither side
  * @property {number | null} series how many series of each cell count for the faults, on both sides
  * @property {NotCounted | null} not_counted null: the questions are counted and tested
@@ -105,8 +104,7 @@ export function compare(opened, { first, against, filters }) {
     [sides.first.round, sides.against.round],
   ];
   checkFilters(opened.data, { ...filters, [MODEL]: models, [ROUND]: rounds });
-  const isOneRound = rounds[0] === rounds[1];
-  if (isOneRound && models[0] === models[1]) return { problem: "same_side", side: "against" };
+  if (rounds[0] === rounds[1] && models[0] === models[1]) return { problem: "same_side", side: "against" };
   const shops = listShops(opened, sides.first, filters);
   if (shops.length === 0) return { problem: "not_asked", side: "first" };
 
@@ -126,7 +124,6 @@ export function compare(opened, { first, against, filters }) {
     before: { ...order[0], source: sources[0] },
     after: { ...order[1], source: sources[1] },
     first: place,
-    is_one_round: isOneRound,
     shops,
     series,
     not_counted: notCounted,

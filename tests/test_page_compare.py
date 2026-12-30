@@ -260,23 +260,21 @@ TWO_MODELS = [
 
 
 @pytest.mark.parametrize(
-    ("first", "against", "first_is", "is_one_round", "counts"),
+    ("first", "against", "first_is", "counts"),
     [
-        pytest.param(side("run2"), side("run1"), "after", False, {"worse": 1}, id="against an older round"),
-        pytest.param(side("run1"), side("run2"), "before", False, {"worse": 1}, id="against a newer round"),
-        pytest.param(side("run2", LARGE), side("run2"), "after", True, {"better": 1}, id="two models of one round"),
-        pytest.param(side("run2"), side("run2", LARGE), "after", True, {"worse": 1}, id="the two models, turned"),
-        pytest.param(side("run1", LARGE), side("run2"), "before", False, {"worse": 1}, id="two models, two rounds"),
+        pytest.param(side("run2"), side("run1"), "after", {"worse": 1}, id="against an older round"),
+        pytest.param(side("run1"), side("run2"), "before", {"worse": 1}, id="against a newer round"),
+        pytest.param(side("run2", LARGE), side("run2"), "after", {"better": 1}, id="two models of one round"),
+        pytest.param(side("run2"), side("run2", LARGE), "after", {"worse": 1}, id="the two models, turned"),
+        pytest.param(side("run1", LARGE), side("run2"), "before", {"worse": 1}, id="two models, two rounds"),
     ],
 )
-def test_the_older_round_is_before_and_in_one_round_the_side_that_is_read_is_after(
-    first, against, first_is, is_one_round, counts
-):
+def test_the_older_round_is_before_and_in_one_round_the_side_that_is_read_is_after(first, against, first_is, counts):
     found = compare(make_file(*TWO_MODELS), first, against)
     places = {place: {name: found[place][name] for name in ("model", "round")} for place in ("before", "after")}
     [other] = {"before", "after"} - {first_is}
     assert places == {first_is: first, other: against}
-    assert (found["first"], found["is_one_round"], count(found)) == (first_is, is_one_round, counts)
+    assert (found["first"], count(found)) == (first_is, counts)
 
 
 @pytest.mark.parametrize("first", [SMALL, LARGE])
