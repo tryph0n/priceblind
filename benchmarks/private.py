@@ -57,7 +57,7 @@ OF_THE_TOOL = re.compile(
     r'(?<=":)\s*-?(?:0\.0{0,4}|(?!(?:\.?[0-9]){18})[1-9][0-9]{0,9}\.)[0-9]{1,17}'
     r"(?:[eE][-+]?[0-9]{1,3})?(?=\s*[,}\]])"
     # When a warning was written, in milliseconds: 13 digits, so 4 after the point. In its own field only.
-    r'|(?<="created":)\s*1[0-9]{12}\.[0-9]{1,4}(?=\s*,"filename":")'
+    r'|(?<="created":)\s*1[0-9]{12}\.[0-9]{1,4}(?=\s*,\s*"filename"\s*:\s*")'
     # A UUID (RFC 9562, 4).
     r"|(?<![0-9a-fA-F])[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(?![0-9a-fA-F])"
     # The hash of a text, of a file or of a commit. No number lies inside: its digits are not a whole word. It is here
