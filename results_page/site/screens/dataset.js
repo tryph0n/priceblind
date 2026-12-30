@@ -5,7 +5,7 @@ import { describeLastRound } from "../calc/last-round.js";
 import { formatDay } from "../calc/summary.js";
 import { DATASET } from "../data/load.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
-import { say } from "../parts/words.js";
+import { joinWords, say } from "../parts/words.js";
 import { describeSize } from "./frame.js";
 
 /**
@@ -259,7 +259,7 @@ function drawLimits(data) {
     say(words, "dataset.precision", { questions, points }),
     ...LIMITS.map((name) => say(words, `dataset.${name}`)),
     say(words, "dataset.languages", {
-      languages: new Intl.ListFormat("en-GB").format(languages.map((code) => names.of(code) ?? code)),
+      languages: joinWords(languages.map((code) => names.of(code) ?? code)),
     }),
   ];
   const runs = left_out.map(({ model_id: model, shop_id: shop, started_at, reason }) =>

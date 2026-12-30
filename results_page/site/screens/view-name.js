@@ -1,7 +1,7 @@
 /* The title of the window. It names the view, so that a visitor can tell two windows apart, and two steps of Back. */
 
 import { findFilter, findLabel, findMeasure, MODEL, ROUND } from "../calc/view.js";
-import { say } from "../parts/words.js";
+import { joinWords, say } from "../parts/words.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../state/state.js").State} State */
@@ -57,7 +57,7 @@ function nameList(data, state) {
 function nameFilters(data, { filters, all_questions }) {
   const named = Object.entries(filters).map(([key, values]) => {
     const names = values.map((value) => findLabel(data, key, value));
-    return `${findFilter(data, key).label}: ${new Intl.ListFormat("en-GB").format(names)}`;
+    return `${findFilter(data, key).label}: ${joinWords(names)}`;
   });
   return all_questions ? [...named, say(data.words, "choices.all_questions")] : named;
 }
