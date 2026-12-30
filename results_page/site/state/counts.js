@@ -1,4 +1,4 @@
-/* The numbers of the column of filters. Each one is the length of the list that the visitor sees, now or after a click. */
+/* The numbers of the column of filters. Each one is the length of a list of the visitor. */
 
 import { countRows } from "../calc/compare.js";
 import { countQuestions, countValues } from "../calc/list.js";
@@ -18,7 +18,8 @@ export function countListed(opened, state) {
 }
 
 /**
- * How many questions are left after a click on each value of a filter.
+ * How many questions there are with each value of a filter alone. A click on a second value adds its questions to those of
+ * the first one.
  * @param {Opened} opened
  * @param {State} state
  * @param {string} key of the filter
