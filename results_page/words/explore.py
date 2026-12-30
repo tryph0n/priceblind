@@ -76,7 +76,7 @@ WORDS = {
     "see_question": "See this question",
     "see_questions": "See these {number} questions",
     # The table of the measures.
-    "every_measure": "Every measure, for the same questions. Choose one to draw it",
+    "every_measure": "Every measure, for the questions and rounds of this chart. Choose one to draw it",
     "round_to": "round {first} to {last}",
     "to": "to",
     "count_of": "{count}: {measure}, {name}, {place}",
