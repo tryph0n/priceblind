@@ -87,6 +87,18 @@ class Visitor:
         inputs = self.page.locator("main input").evaluate_all(READ_INPUTS)
         return self.read_address(), self.page.title(), texts, inputs
 
+    def expect_total(self, questions):
+        """Wait until the column says that the choices give this number: "37 questions"."""
+        expect(self.page.locator("#filters h2")).to_have_text(questions)
+
+    def find_answers(self):
+        """The rows of the list of Answers, without its heads."""
+        return self.page.get_by_role("table", name="The answers").locator("tbody").get_by_role("row")
+
+    def read_place(self, found):
+        """The top and the bottom of an element in the window."""
+        return found.evaluate("one => [one.getBoundingClientRect().top, one.getBoundingClientRect().bottom]")
+
     def go_back(self):
         """Use the Back button of the browser."""
         self.page.go_back()

@@ -50,11 +50,11 @@ function nameList(data, state) {
 }
 
 /**
- * "Shop: Garden shop and Bike shop".
+ * "Shop: Garden shop and Bike shop", for each filter.
  * @param {Data} data
- * @param {State} state
+ * @param {Pick<State, "filters" | "all_questions">} state
  */
-function nameFilters(data, { filters, all_questions }) {
+export function nameFilters(data, { filters, all_questions }) {
   const named = Object.entries(filters).map(([key, values]) => {
     const names = values.map((value) => findLabel(data, key, value));
     return `${findFilter(data, key).label}: ${joinWords(names)}`;

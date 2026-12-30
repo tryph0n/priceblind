@@ -1,0 +1,139 @@
+"""The words of the list of Answers: its result, the languages, and what each row says."""
+
+import pytest
+from page_bridge import a_view, call, run_page
+
+from benchmarks.sheet import HARMS
+from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file, provisional
+
+UNCHECKED = provisional(2, None)
+
+
+def list_answers(data):
+    (asked,) = run_page([call("calc/list.js", "listQuestions", a_view(), opened=True)], data)
+    return asked
+
+
+def read_result(data):
+    asked = list_answers(data)
+    (said,) = run_page([call("screens/answer-words.js", "describeResult", asked, opened=True)], data)
+    return " ".join(said["phrases"]), " ".join(said["notes"])
+
+
+def read_rows(data):
+    asked = list_answers(data)
+    describe = [
+        call("screens/answer-words.js", "describeRow", line, asked["source"], opened=True) for line in asked["lines"]
+    ]
+    return run_page(describe, data)
+
+
+def ask_again(*tries):
+    """One question, asked once in each series of one round."""
+    return make_file(
+        *(a_round(1, one, run_id=f"run{index}", series=f"INVENTED-{index}") for index, one in enumerate(tries))
+    )
+
+
+def name_answers(*answers):
+    return [answer | {"question_id": f"Q{index}"} for index, answer in enumerate(answers)]
+
+
+NO_FAULT = "0 with a false statement, 0 with dangerous advice."
+
+
+@pytest.mark.parametrize(
+    ("answers", "said", "notes"),
+    [
+        pytest.param(
+            [an_answer(**final(2))] * 19 + [an_answer(**final(0))], f"19 right of 20, 95%. {NO_FAULT}", "", id="20"
+        ),
+        pytest.param(
+            [an_answer(**final(2))] * 18 + [an_answer(**final(0))], f"18 right of 19. {NO_FAULT}", "", id="19"
+        ),
+        pytest.param([an_answer()], "1 answer, not graded yet.", "", id="one answer that nobody graded"),
+        pytest.param([an_answer(), an_answer(**a_failure())], "2 answers, not graded yet.", "", id="no grade"),
+        pytest.param(
+            [an_answer(**final(2, [harm])) for harm in HARMS],
+            "0 right of 5. 4 with a false statement, 1 with dangerous advice.",
+            "",
+            id="each fault",
+        ),
+        pytest.param(
+            [an_answer(**provisional(2)), an_answer(**UNCHECKED), an_answer(**provisional(1, None)), an_answer()],
+            f"1 right of 2. {NO_FAULT}",
+            "Not counted: 1 not graded and 1 full but not checked for false statements."
+            " Not checked for false statements: 1 of these answers.",
+            id="some that the figure leaves out",
+        ),
+    ],
+)
+def test_the_result_counts_the_answers_and_names_those_that_it_leaves_out(answers, said, notes):
+    assert read_result(make_file(a_round(1, *name_answers(*answers)))) == (said, notes)
+
+
+def test_an_answer_that_never_came_in_a_shop_without_grades_is_named_and_not_counted():
+    other = {"run_id": "other", "shop_id": "INVENTED_flower_shop"}
+    data = make_file(a_round(1, an_answer(**final(2))), a_round(1, an_answer(**a_failure()), **other))
+    assert read_result(data) == (f"1 right of 1. {NO_FAULT}", "Not counted: 1 that never came.")
+    assert sorted(row["words"] for row in read_rows(data)) == ["No answer came", "Right"]
+
+
+@pytest.mark.parametrize(
+    ("grade", "words", "note"),
+    [
+        pytest.param(final(2), "Right", None, id="right"),
+        pytest.param(final(2) | {"cut": True}, "Full, but cut short", None, id="full, cut"),
+        pytest.param(final(2, ["price"]), "Full", None, id="full, with a fault"),
+        pytest.param(final(1), "Half of the answer", None, id="half"),
+        pytest.param(final(0), "Wrong or missing", None, id="wrong"),
+        pytest.param({}, "Not graded", None, id="no grade"),
+        pytest.param(UNCHECKED, "Full", "not checked for false statements", id="full, not checked"),
+        pytest.param(a_failure(), "No answer came", None, id="no answer and no grade"),
+    ],
+)
+def test_a_row_names_its_result(grade, words, note):
+    (row,) = read_rows(make_file(a_round(1, an_answer(**grade))))
+    assert (row["words"], row["note"]) == (words, note)
+
+
+def test_a_row_names_each_fault_that_a_grader_can_give_the_worst_first():
+    (row,) = read_rows(make_file(a_round(1, an_answer(**final(1, reversed(HARMS))))))
+    assert row["faults"] == [
+        "dangerous advice",
+        "false price or total",
+        "false shop rule",
+        "false on a product",
+        "other false fact",
+    ]
+
+
+def test_a_fault_of_the_second_series_alone_is_in_the_row_with_the_number_of_tries():
+    right = an_answer(**final(2))
+    (row,) = read_rows(ask_again(right, an_answer(**final(0, ["rule"])), right))
+    assert (row["words"], row["faults"], row["tries"]) == ("Right", ["false shop rule"], "in 1 of 3 tries")
+
+
+@pytest.mark.parametrize(
+    ("question", "more"),
+    [("One?", None), ("One?\nTwo?", "(+1 message)"), ("One?\nTwo?\nThree?", "(+2 messages)")],
+)
+def test_a_row_gives_the_first_message_and_how_many_follow(question, more):
+    (row,) = read_rows(make_file(a_round(1, an_answer(question=question))))
+    assert (row["question"], row["more"]) == ("One?", more)
+
+
+@pytest.mark.parametrize(
+    ("languages", "said"),
+    [
+        pytest.param(["fr", "fr"], "The questions are in French, as customers write them.", id="one"),
+        pytest.param(["en", "fr", "fr"], "Most questions are in French, as customers write them.", id="most"),
+        pytest.param(["en", "fr"], "The questions are in English and French, as customers write them.", id="as many"),
+    ],
+)
+def test_the_languages_of_the_questions(languages, said):
+    data = make_file(a_round(1, *name_answers(*[an_answer()] * len(languages))))
+    for question, language in zip(data["questions"], languages, strict=True):
+        question["language"] = language
+    lines = list_answers(data)["lines"]
+    assert run_page([call("screens/answer-words.js", "describeLanguages", data, lines)]) == [said]

@@ -1,0 +1,151 @@
+/* What the list of Answers says, in plain values: its result, the languages of its questions, and each of its rows. */
+
+import { measureLines, writeFigure } from "../calc/figure.js";
+import { findGrade } from "../calc/lines.js";
+import { findLabel, findMeasure, SHOP } from "../calc/view.js";
+import { joinWords, say } from "../parts/words.js";
+
+/** @typedef {import("../calc/lines.js").QuestionLine} QuestionLine */
+/** @typedef {import("../data/load.js").Data} Data */
+/** @typedef {import("../data/opened.js").Answer} Answer */
+/** @typedef {import("../data/opened.js").Opened} Opened */
+
+/** The faults that a grader names, the worst first, as in `HARMS` of benchmarks/sheet.py. */
+const FAULTS = ["danger", "price", "rule", "product", "other"];
+
+/** The filter of the kinds of question. */
+const KIND = "kind";
+
+/**
+ * What a row says.
+ * @typedef {object} Row
+ * @property {QuestionLine["result"]} result the one of its square: that of the first try. null: nobody can say it
+ * @property {string} words of the result
+ * @property {string[]} faults of all the tries that count, the worst first
+ * @property {string | null} tries how many of them have a fault, when there are several
+ * @property {string | null} note what the grader did not say
+ * @property {string} question its first message
+ * @property {string | null} more how many messages follow
+ * @property {string} language of the question
+ * @property {string} shop
+ * @property {string} kind
+ * @property {number} removed
+ * @property {string | null} wait
+ */
+
+/**
+ * The result of the answers before any filter picks some of them, in phrases that each begin with a number. The notes
+ * say which answers these numbers leave out, so that all together they are the whole list.
+ * @param {Opened} opened
+ * @param {{ lines: QuestionLine[], source: string | null }} asked
+ * @returns {{ phrases: string[], notes: string[] }}
+ */
+export function describeResult({ data, answers }, { lines, source }) {
+  const { words } = data;
+  if (lines.length === 0) return { phrases: [], notes: [] };
+  if (source === null) {
+    const word = lines.length === 1 ? "answers.one_not_graded_yet" : "answers.not_graded_yet";
+    return { phrases: [say(words, word, { number: lines.length })], notes: [] };
+  }
+  const measure = findMeasure(data, "right");
+  const figure = measureLines(measure, lines, answers);
+  const right = say(words, "answers.seen_right", { seen: figure.seen ?? 0, total: figure.total });
+  const share = writeFigure(measure, data.limits, figure);
+  const isPercentage = share !== null && figure.total >= data.limits.few; // else the share is "3 of 6" again
+  const count = (/** @type {(string | null)[]} */ ...groups) =>
+    lines.filter(({ fault_group }) => groups.includes(fault_group)).length;
+  const phrases = [
+    isPercentage ? say(words, "answers.share", { right, share }) : say(words, "answers.no_share", { right }),
+    say(words, "answers.with_false", { number: count("price_or_rule", "other") }),
+    say(words, "answers.with_danger", { number: count("danger") }),
+  ];
+  return { phrases, notes: describeLeftOut(words, lines, answers, source) };
+}
+
+/**
+ * The answers that the numbers of the result leave out, and those that can have a fault that nobody looked for.
+ * @param {Data["words"]} words
+ * @param {QuestionLine[]} lines
+ * @param {Answer[]} answers
+ * @param {string} source
+ */
+function describeLeftOut(words, lines, answers, source) {
+  const named = lines
+    .filter(({ result }) => result === null)
+    .map((line) => nameResult(line, answers[line.index], source));
+  const reasons = Object.entries({ not_graded: "some_not_graded", failed: "some_never_came", full: "some_unchecked" })
+    .map(([name, word]) => ({ word, number: named.filter((one) => one === name).length }))
+    .filter(({ number }) => number > 0)
+    .map(({ word, number }) => say(words, `answers.${word}`, { number }));
+  const unchecked = lines.filter(({ result, fault_group }) => result !== null && fault_group === null).length;
+  return [
+    ...(reasons.length > 0 ? [say(words, "answers.not_counted", { reasons: joinWords(reasons) })] : []),
+    ...(unchecked > 0 ? [say(words, "answers.unchecked", { number: unchecked })] : []),
+  ];
+}
+
+/**
+ * The language of most questions, or all of them when none has more than half. null: there is no question.
+ * @param {Data} data
+ * @param {QuestionLine[]} lines
+ */
+export function describeLanguages({ words, questions }, lines) {
+  /** @type {Map<string, number>} */
+  const counts = new Map();
+  for (const { question_index } of lines) {
+    const { language } = questions[question_index];
+    counts.set(language, (counts.get(language) ?? 0) + 1);
+  }
+  if (counts.size === 0) return null;
+  const names = new Intl.DisplayNames("en", { type: "language" });
+  const sorted = [...counts].sort(([, one], [, other]) => other - one).map(([code]) => names.of(code) ?? code);
+  const hasMost = counts.size > 1 && 2 * Math.max(...counts.values()) > lines.length;
+  const word = hasMost ? "answers.most_language" : "answers.language";
+  return say(words, word, { languages: hasMost ? sorted[0] : joinWords(sorted) });
+}
+
+/**
+ * @param {Opened} opened
+ * @param {QuestionLine} line
+ * @param {string | null} source whose grades are read
+ * @returns {Row}
+ */
+export function describeRow({ data, answers }, line, source) {
+  const { words } = data;
+  const first = answers[line.index];
+  const named = nameResult(line, first, source);
+  const harms = line.answers.slice(0, line.counted).flatMap((index) => findGrade(answers[index], source)?.harm ?? []);
+  const { question, language } = data.questions[line.question_index];
+  const [message, ...others] = question.split("\n"); // a conversation has one message on each line
+  const more = others.length === 1 ? "one_more_message" : "more_messages";
+  const hasTries = line.counted > 1 && line.with_fault > 0;
+  const isUnchecked = line.fault_group === null && findGrade(first, source) !== undefined;
+  const wait = { value: first.wait_seconds, seen: null, total: 1 };
+  return {
+    result: line.result,
+    words: say(words, `answers.${named}`),
+    faults: FAULTS.filter((fault) => harms.includes(fault)).map((fault) => say(words, `answers.fault_${fault}`)),
+    tries: hasTries ? say(words, "answers.tries", { number: line.with_fault, total: line.counted }) : null,
+    note: isUnchecked ? say(words, "answers.not_checked") : null,
+    question: message,
+    more: others.length > 0 ? say(words, `answers.${more}`, { number: others.length }) : null,
+    language,
+    shop: findLabel(data, SHOP, line.shop_id),
+    kind: findLabel(data, KIND, line.question_kind).toLowerCase(),
+    removed: first.removed_sentences.length,
+    wait: writeFigure(findMeasure(data, "wait"), data.limits, wait),
+  };
+}
+
+/**
+ * The word of the result of the first try. "Full" alone never says "right": its faults come after it.
+ * @param {QuestionLine} line
+ * @param {Answer} first
+ * @param {string | null} source
+ */
+function nameResult({ result }, first, source) {
+  if (first.error) return "failed";
+  if (result === "flawed") return first.cut ? "cut" : "full";
+  if (result !== null) return result;
+  return findGrade(first, source) ? "full" : "not_graded"; // full, but nobody looked for a fault in it
+}

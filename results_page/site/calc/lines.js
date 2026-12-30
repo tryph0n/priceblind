@@ -144,16 +144,17 @@ function makeLine(data, { run, runs }, question, tries, source, series) {
 }
 
 /**
+ * What this source says of an answer. undefined: it did not grade it.
  * @param {Answer} answer
  * @param {string | null} source
  */
-function findGrade({ grades }, source) {
+export function findGrade({ grades }, source) {
   return grades.find((grade) => grade.source === source);
 }
 
 /**
- * What this source says of an answer. One that never came needs no grade: it is not right, and has no fault. Without a
- * source, nobody can say anything.
+ * The result and the faults of an answer for this source. One that never came needs no grade: it is not right, and has
+ * no fault. Without a source, nobody can say anything.
  * @param {Answer} answer
  * @param {string | null} source
  * @returns {{ result: Result, fault_group: FaultGroup }}
