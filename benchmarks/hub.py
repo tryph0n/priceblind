@@ -4,7 +4,7 @@ Nothing here creates one of them or changes who can see it, and no file of a dat
 the site. Only the content of a Space is replaced as a whole.
 """
 
-from huggingface_hub import CommitOperationAdd, CommitOperationDelete, HfApi
+from huggingface_hub import CommitOperationAdd, CommitOperationDelete, HfApi, SpaceCard
 from huggingface_hub.errors import RepositoryNotFoundError
 
 from benchmarks import models
@@ -167,6 +167,11 @@ class Space(Held):
         """Add or replace these files, {name: bytes}, and take away those named in `gone`, in one commit."""
         changes = [CommitOperationAdd(name, content) for name, content in files.items()]
         return self._change([*changes, *(CommitOperationDelete(name, is_folder=False) for name in gone)], message)
+
+
+def read_settings(card):
+    """The settings of a Space, {name: value}, from the text of its card."""
+    return SpaceCard(card).data.to_dict()
 
 
 def describe(error):
