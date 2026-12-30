@@ -21,15 +21,16 @@ EXPLORE, ANSWERS = "explore", "answers"
 NOTHING = "none"  # the value of an empty list
 
 # What the page can work out of a measure: a closed list, because each one is a function of the page. The tab Data shows
-# these sentences, with the words of the values of the measure in {values}.
+# these sentences, with the words of the values of the measure in {values}. The sentence on the faults names none, so
+# that the measures of all the faults share one entry there.
 SHARES = {
     "share_of_first": "The share of the questions whose first answer is marked {values}.",
-    "share_of_worst": "The share of the questions whose worst fault, over all the tries that count, is {values}. A"
-    " customer can see any try.",
+    "share_of_worst": "The share of the questions whose worst fault, over all the tries that count, is the one"
+    " named. A customer can see any try.",
 }
 AMOUNTS = {
-    "mean_of_1000": "The mean of the first tries, times 1,000. A try that failed is not in it, because its cost is not"
-    " whole.",
+    "mean_of_1000": "The mean of the first tries, times 1,000. A try that failed is not in it, because its full"
+    " cost is not known.",
     "middle": "The middle value of the first tries.",
     "slowest_tenth": "The value that the slowest tenth of the first tries exceed.",
 }
@@ -66,6 +67,7 @@ class Measure:
 
     better: HIGHER or LOWER. calculation: one of CALCULATIONS. column: a column of the answers.
     values: for a share, the values of this column that count, from the closed list of its filter. Else none.
+    how: how it is made, for a visitor, when the sentence of its calculation does not say it well.
     """
 
     key: str
@@ -75,6 +77,7 @@ class Measure:
     calculation: str
     column: str
     values: tuple[str, ...] = ()
+    how: str = ""
 
 
 @dataclass(frozen=True)
@@ -151,7 +154,7 @@ def name_sources(data, _):
 def name_source(source):
     """Who graded, and by which rule: two rules never share a figure, so each one has its own line."""
     if source["graded_by"] == PROVISIONAL:
-        return f"Provisional, by {source['grader']}"
+        return f"{source['grader']} (provisional)"
     who = {PERSONS: "Persons", BOTH: "Two AI graders and persons"}.get(source["graded_by"], "Two AI graders")
     return f"{who}, rule {write_hash(source['rule_sha256'])}"
 
@@ -225,6 +228,7 @@ MEASURES = (
         "share_of_first",
         "removed_reasons",
         CHOSEN,
+        how="The share of the questions where the program removed a sentence from the first answer.",
     ),
     Measure("cost", "Cost of 1,000 questions", DOLLARS, LOWER, "mean_of_1000", "cost_usd"),
     Measure("wait", "Wait that half of the answers exceed", SECONDS, LOWER, "middle", "wait_seconds"),
@@ -265,7 +269,7 @@ def check_filters():
 
 def check_measures():
     check_keys("measure", MEASURES)
-    closed = {one.column: one.values for one in FILTERS if not callable(one.values)}
+    closed = find_closed_lists()
     for one in MEASURES:
         who = f"The measure {one.key}"
         if one.calculation not in CALCULATIONS:
@@ -284,6 +288,11 @@ def check_measures():
         for value in one.values:
             if value not in closed.get(one.column, ()):
                 raise Stop(f"{who} counts the value {value}, which no filter on {one.column} has in a closed list")
+
+
+def find_closed_lists():
+    """{column: {value: its words}} of each filter whose list is closed."""
+    return {one.column: one.values for one in FILTERS if not callable(one.values)}
 
 
 def check_ways():
@@ -315,9 +324,17 @@ def describe_measure(one):
         "better": one.better,
         "needs_grade": one.column in FIELDS["answers.grades"],
         "calculation": one.calculation,
+        "how": one.how or explain(one),
         "column": one.column,
         "values": list(one.values),
     }
+
+
+def explain(one):
+    """The sentence of the calculation of a measure, with the words of its values: “Right”."""
+    words = find_closed_lists().get(one.column, {})
+    marks = [f"“{words[value]}”" for value in one.values]
+    return CALCULATIONS[one.calculation].format(values=" or ".join(marks))
 
 
 def describe_way(one):

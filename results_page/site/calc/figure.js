@@ -128,6 +128,7 @@ function findQuantile(sorted, part) {
 /**
  * The words of a figure: "86%", "3 of 6" when there are too few questions for a percentage, "$1.42" or "3.4 s". null:
  * there is nothing to write.
+ * The tab Data says this rule: "few" in results_page/words/dataset.py.
  * @param {Measure} measure
  * @param {Limits} limits
  * @param {Pick<Figure, "value" | "seen" | "total">} figure

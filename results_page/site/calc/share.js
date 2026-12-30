@@ -6,6 +6,7 @@ const Z = 1.959963984540054;
 /**
  * A part of the questions, from 0 to 1. `low` and `high` are its Wilson range at 95%, as the NIST handbook gives it:
  * https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm
+ * The tab Data says this rule: "range" in results_page/words/dataset.py.
  * @param {number} seen
  * @param {number} total
  * @returns {{ value: number | null, low: number | null, high: number | null }}

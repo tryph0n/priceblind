@@ -3,8 +3,7 @@
 import { makeShare } from "./share.js";
 
 /**
- * `points` is how far the range at 95% goes on each side of a share of one half, the widest one: each other share is
- * known at least as well.
+ * `points` is half of the range at 95% of a share of one half: the share whose range is the widest in total.
  * @param {Pick<import("../data/load.js").Data, "rounds" | "questions"> & { runs: { round: number }[], answers: { run: number[], question_index: number[] } }} data
  */
 export function describeLastRound({ rounds, runs, questions, answers }) {

@@ -120,6 +120,7 @@ export function findSource(opened, filters, round = null) {
 /**
  * The common questions of each line: those that each of its rounds asked, with the same words and the same expected
  * answer. A round without this line takes no question away.
+ * The tab Data says this rule: "same" in results_page/words/dataset.py.
  * @param {Opened} opened
  * @param {Cell[]} cells
  * @param {string} splitBy

@@ -67,8 +67,14 @@ def test_a_measure_added_to_the_declarations_is_in_the_method(open_data, monkeyp
     page, _ = open_data()
     method = page.get_by_role("definition")
     expect(page.get_by_role("term").last).to_have_text("INVENTED poor answers")
-    expect(method.nth(-2)).to_contain_text("first answer is marked “Wrong or missing” or “Half of the answer”.")
+    expect(method.nth(-2)).to_contain_text("first answer is marked “Half of the answer” or “Wrong or missing”.")
     expect(method.last).to_contain_text("final_result, provisional_result")
+
+
+def test_the_measures_that_are_made_in_the_same_way_share_one_entry(open_data):
+    page, _ = open_data()
+    expect(page.get_by_role("term").nth(3)).to_have_text("Other false statement")
+    expect(page.locator("dt:nth-of-type(2) + dt + dt + dd")).to_contain_text("whose worst fault")
 
 
 def test_each_run_that_is_left_out_is_there_with_its_reason(open_data):
@@ -92,7 +98,7 @@ def test_a_page_with_no_run_left_out_says_that_there_is_none(open_data):
     [
         pytest.param({}, "Nobody graded these answers.", False, id="nobody"),
         pytest.param(final(2), "Who graded: Two AI graders, rule rrrrrrr.", False, id="a grade that counts"),
-        pytest.param(provisional(2), "Who graded: Provisional, by INVENTED/reader.", True, id="a provisional grade"),
+        pytest.param(provisional(2), "Who graded: INVENTED/reader (provisional).", True, id="a provisional grade"),
     ],
 )
 def test_the_page_says_who_graded_from_the_data(open_data, grade, said, is_provisional):

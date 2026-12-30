@@ -20,6 +20,7 @@ import { describeSize } from "./frame.js";
  * }} Files
  */
 /** @typedef {Files["words"]} Words */
+/** @typedef {import("../data/load.js").Measure} Measure */
 
 const PROGRAM = "https://github.com/tryph0n/priceblind";
 /** The links of the left part: the name of its word, and its address. */
@@ -206,17 +207,20 @@ function drawExample({ words, example, dataset_commit: commit }) {
 }
 
 /**
- * How each measure is worked out, from its entry in results_page/measures.py, then the rules that hold for all.
+ * How each measure is worked out, from its entry in results_page/measures.py, then the rules that hold for all. The
+ * measures that say the same share one entry.
  * @param {Files} data
  */
-function drawMethod({ words, measures, filters, limits }) {
-  const entries = measures.flatMap(({ label, calculation, column, values, needs_grade }) => {
-    const labels = filters.find((filter) => values.length > 0 && filter.column === column)?.values ?? [];
-    const marks = labels.filter(({ key }) => values.includes(key)).map((value) => `“${value.label}”`);
+function drawMethod({ words, measures, limits }) {
+  const isSame = (/** @type {Measure} */ one, /** @type {Measure} */ other) =>
+    one.how === other.how && one.column === other.column;
+  const firsts = measures.filter((one, index) => measures.findIndex((other) => isSame(one, other)) === index);
+  const entries = firsts.flatMap((first) => {
+    const { how, column, needs_grade } = first;
     const columns = needs_grade ? [`final_${column}`, `provisional_${column}`] : [column];
     return [
-      el("dt", {}, label),
-      el("dd", {}, say(words, `dataset.how_${calculation}`, { values: join(marks, "disjunction") })),
+      ...measures.filter((one) => isSame(one, first)).map(({ label }) => el("dt", {}, label)),
+      el("dd", {}, how),
       el("dd", { class: "reads" }, say(words, "dataset.reads"), " ", ...drawColumns(columns)),
     ];
   });
@@ -237,10 +241,7 @@ function drawLimits(data) {
     say(words, "dataset.precision", { questions, points }),
     ...LIMITS.map((name) => say(words, `dataset.${name}`)),
     say(words, "dataset.languages", {
-      languages: join(
-        languages.map((code) => names.of(code) ?? code),
-        "conjunction",
-      ),
+      languages: new Intl.ListFormat("en-GB").format(languages.map((code) => names.of(code) ?? code)),
     }),
   ];
   const runs = left_out.map(({ model_id: model, shop_id: shop, started_at, reason }) =>
@@ -269,15 +270,6 @@ function describeGraders({ words, filters, sources }) {
     say(words, "dataset.graders", { graders: graders.join("; ") }),
     ...(isProvisional ? [say(words, "dataset.provisional")] : []),
   ];
-}
-
-/**
- * "a, b and c", or "a, b or c".
- * @param {string[]} texts
- * @param {"conjunction" | "disjunction"} type
- */
-function join(texts, type) {
-  return new Intl.ListFormat("en-GB", { type }).format(texts);
 }
 
 /**

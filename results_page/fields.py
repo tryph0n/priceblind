@@ -106,6 +106,7 @@ FIELDS = {
             " it is not right",
         ),
         "calculation": describe_field("VARCHAR", "What the page works out: a name of CALCULATIONS in measures.py"),
+        "how": describe_field("VARCHAR", "How it is made, in one sentence for the visitor"),
         "column": describe_field("VARCHAR", "The column of `answers` that it reads, or of the grade of the answer"),
         "values": describe_field("VARCHAR[]", "For a share, the values of the column that count. Else an empty list"),
     },

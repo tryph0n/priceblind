@@ -174,7 +174,7 @@ def test_the_form_of_data_json_changes_with_the_fields_that_describe_it():
         3: "213c45b5aab2b3b85b7fae707baf89aa79df99bafba4522c26fe8698c5af3fb2",
         4: "b842629b582fd96a38dd8e55603a79cc07c7b27f7cbfcb2371b18e15e793d075",
         5: "8bec1e75efc233c513d781066439682ffc6a23c3d33df3500f8eb0ea002f5888",
-        6: "9f7e2d8773fe60c5d0abf15668a26806d5e82ddc14771e7a61fcd2b350cc73fd",
+        6: "5cc84a01e4bbca0fe673f5e23a81dc7acefee4c2c6f5bc0e6d1031f612cdbc95",
     }
     shape = {where: {name: field["type"] for name, field in fields.items()} for where, fields in fields.FIELDS.items()}
     made = hashlib.sha256(json.dumps(shape, sort_keys=True).encode()).hexdigest()
