@@ -44,26 +44,26 @@ export function openData(data) {
     const grades = answer.grades.map((grade) => ({ ...grade, source: data.sources[grade.source].key }));
     return { ...answer, grades, place };
   });
-  const tests = new Map();
-  const findTest = (run) => tests.get(JSON.stringify([run.round, run.model_id, run.shop_id]));
+  const cells = new Map();
+  const findCell = (run) => cells.get(JSON.stringify([run.round, run.model_id, run.shop_id]));
   runs.forEach((run, place) => {
-    if (!findTest(run)) {
+    if (!findCell(run)) {
       const key = JSON.stringify([run.round, run.model_id, run.shop_id]);
-      tests.set(key, { run, runs: [], sources: new Set(), asked: new Map() });
+      cells.set(key, { run, runs: [], sources: new Set(), asked: new Map() });
     }
-    const test = findTest(run);
-    test.runs.push(place);
-    run.sources.forEach((source) => test.sources.add(source));
+    const cell = findCell(run);
+    cell.runs.push(place);
+    run.sources.forEach((source) => cell.sources.add(source));
   });
   for (const answer of [...answers].sort((one, other) => one.run - other.run || one.attempt - other.attempt)) {
-    addTo(findTest(runs[answer.run]).asked, answer.question, answer);
+    addTo(findCell(runs[answer.run]).asked, answer.question, answer);
   }
-  return { data, runs, answers, tests: [...tests.values()], rounds, sources };
+  return { data, runs, answers, cells: [...cells.values()], rounds, sources };
 }
 
-/** The key of the last round of these tests, or null. */
-export function findLastRound(book, tests) {
-  const places = tests.map((test) => book.rounds.get(test.run.round).place);
+/** The key of the last round of these cells, or null. */
+export function findLastRound(book, cells) {
+  const places = cells.map((cell) => book.rounds.get(cell.run.round).place);
   return places.length ? book.data.rounds[Math.max(...places)].key : null;
 }
 
@@ -72,13 +72,13 @@ function addTo(lists, key, value) {
   lists.get(key).push(value);
 }
 
-/** The tests with the questions that the filters keep, but for the filters on what the answer became. */
-export function keepTests(book, view) {
+/** The cells with the questions that the filters keep, but for the filters on what the answer became. */
+export function keepCells(book, view) {
   const kinds = view.filters.question_kind;
-  return book.tests
-    .filter((test) => RUN_FILTERS.every((name) => isKept(view.filters[name], test.run[name])))
-    .map((test) => ({ ...test, asked: new Map([...test.asked].filter(([, some]) => isKept(kinds, kindOf(some)))) }))
-    .filter((test) => test.asked.size > 0);
+  return book.cells
+    .filter((cell) => RUN_FILTERS.every((name) => isKept(view.filters[name], cell.run[name])))
+    .map((cell) => ({ ...cell, asked: new Map([...cell.asked].filter(([, some]) => isKept(kinds, kindOf(some)))) }))
+    .filter((cell) => cell.asked.size > 0);
 }
 
 export function isKept(values, value) {
@@ -93,10 +93,10 @@ function kindOf(answers) {
 export function findSource(book, view) {
   if (view.source !== null) return view.source;
   const runs = { ...view, filters: { ...view.filters, question_kind: [] } };
-  const tests = keepTests(book, runs).filter((test) => test.sources.size > 0);
-  const last = findLastRound(book, tests);
+  const cells = keepCells(book, runs).filter((cell) => cell.sources.size > 0);
+  const last = findLastRound(book, cells);
   const counts = new Map();
-  for (const answer of tests.filter((test) => test.run.round === last).flatMap(listAnswersOf)) {
+  for (const answer of cells.filter((cell) => cell.run.round === last).flatMap(listAnswersOf)) {
     for (const { source } of answer.grades) counts.set(source, (counts.get(source) ?? 0) + 1);
   }
   const order = ([key, count]) => {
@@ -106,8 +106,8 @@ export function findSource(book, view) {
   return [...counts].sort((one, other) => compareRanks(order(one), order(other)))[0]?.[0] ?? null;
 }
 
-function listAnswersOf(test) {
-  return [...test.asked.values()].flat();
+function listAnswersOf(cell) {
+  return [...cell.asked.values()].flat();
 }
 
 export function findGrade(answer, source) {
@@ -139,9 +139,9 @@ export function passes(answer, view, source) {
   );
 }
 
-/** Did this source grade an answer of this test? Else a failure there says nothing alone. */
-export function isGradedBy(test, source) {
-  return test.sources.has(source);
+/** Did this source grade an answer of this cell? Else a failure there says nothing alone. */
+export function isGradedBy(cell, source) {
+  return cell.sources.has(source);
 }
 
 /** The lines of one measure. See `make_chart` in results_page/figures.py for what it returns. */
@@ -150,27 +150,27 @@ export function makeChart(book, given) {
   const { along, by, measure } = view;
   const isGraded = !UNGRADED.includes(measure) || along === "harm";
   const source = findSource(book, view);
-  const counts = (test) => !isGraded || isGradedBy(test, source);
+  const counts = (cell) => !isGraded || isGradedBy(cell, source);
   const chart = { ask: null, source, series: null, round: null, lines: [] };
-  let tests = keepTests(book, view);
-  if (along !== "round" && tests.length) {
-    chart.round = findLastRound(book, tests.some(counts) ? tests.filter(counts) : tests);
-    tests = tests.filter((test) => test.run.round === chart.round);
+  let cells = keepCells(book, view);
+  if (along !== "round" && cells.length) {
+    chart.round = findLastRound(book, cells.some(counts) ? cells.filter(counts) : cells);
+    cells = cells.filter((cell) => cell.run.round === chart.round);
   }
-  const counted = tests.filter(counts);
-  if (counted.length) chart.series = Math.min(...counted.map((test) => test.runs.length));
+  const counted = cells.filter(counts);
+  if (counted.length) chart.series = Math.min(...counted.map((cell) => cell.runs.length));
   const shared = along === "round" && view.shared ? findShared(counted, by) : null;
   const lines = new Map();
-  for (const test of tests) {
-    for (const [question, answers] of test.asked) {
-      const name = readName(by, test, answers);
-      if (shared && counts(test) && !shared.get(nameGroup(name, by)).has(question)) continue;
+  for (const cell of cells) {
+    for (const [question, answers] of cell.asked) {
+      const name = readName(by, cell, answers);
+      if (shared && counts(cell) && !shared.get(nameGroup(name, by)).has(question)) continue;
       if (!lines.has(name)) lines.set(name, new Map());
-      addTo(lines.get(name), along === "harm" ? null : readName(along, test, answers), { question, test, answers });
+      addTo(lines.get(name), along === "harm" ? null : readName(along, cell, answers), { question, cell, answers });
     }
   }
   const places = [...lines.values()].flatMap((line) => [...line.values()]);
-  if (places.some((some) => new Set(some.map(({ test }) => test.run.model_id)).size > 1)) {
+  if (places.some((some) => new Set(some.map(({ cell }) => cell.run.model_id)).size > 1)) {
     return { ...chart, ask: "one model" };
   }
   if (lines.size > MOST_LINES) return { ...chart, ask: "fewer lines" };
@@ -182,7 +182,7 @@ export function makeChart(book, given) {
     for (const [place, some] of inOrder) {
       for (const [at, what] of along === "harm" ? HARMS.map((harm) => [harm, harm]) : [[place, measure]]) {
         const point = { at, questions: some.length, ...measurePoint(some, what, view, source, chart.series) };
-        const asked = new Set(some.filter(({ test }) => counts(test)).map(({ question }) => question));
+        const asked = new Set(some.filter(({ cell }) => counts(cell)).map(({ question }) => question));
         const isShown = point.value !== null;
         point.breaks = along === "round" && isShown && before !== null && !areSame(asked, before);
         if (isShown) before = asked;
@@ -198,8 +198,8 @@ function areSame(one, other) {
   return one.size === other.size && [...one].every((question) => other.has(question));
 }
 
-function readName(name, test, answers) {
-  return name === "question_kind" ? kindOf(answers) : test.run[name];
+function readName(name, cell, answers) {
+  return name === "question_kind" ? kindOf(answers) : cell.run[name];
 }
 
 function nameGroup(name, by) {
@@ -207,13 +207,13 @@ function nameGroup(name, by) {
 }
 
 /** Map of a line to the questions that it has in each of its rounds. */
-function findShared(tests, by) {
+function findShared(cells, by) {
   const groups = new Map();
-  for (const test of tests) {
-    for (const [question, answers] of test.asked) {
-      const group = nameGroup(readName(by, test, answers), by);
+  for (const cell of cells) {
+    for (const [question, answers] of cell.asked) {
+      const group = nameGroup(readName(by, cell, answers), by);
       if (!groups.has(group)) groups.set(group, new Map());
-      addTo(groups.get(group), test.run.round, question);
+      addTo(groups.get(group), cell.run.round, question);
     }
   }
   const keepShared = (rounds) => {
@@ -228,7 +228,7 @@ function measurePoint(some, measure, view, source, series) {
     const first = some.flatMap(({ answers }) => answers.filter((answer) => answer.attempt === 1));
     return { ...measureAmount(first, measure), drawn: some.length >= FEWEST };
   }
-  const marks = some.map(({ test, answers }) => judge(test, answers, measure, view, source, series));
+  const marks = some.map(({ cell, answers }) => judge(cell, answers, measure, view, source, series));
   const said = marks.filter((mark) => mark !== null);
   return {
     ...share(said.filter(({ isSo }) => isSo).length, said.length),
@@ -255,17 +255,17 @@ function findQuantile(sorted, part) {
 }
 
 /** Is it so for this question, and did a person grade it? null when no grade says it. */
-function judge(test, answers, measure, view, source, series) {
+function judge(cell, answers, measure, view, source, series) {
   const [first] = answers;
   if (measure === "removed") return { isSo: first.is_shortened && passes(first, view, source), byPerson: false };
-  if (!isGradedBy(test, source)) return null;
+  if (!isGradedBy(cell, source)) return null;
   if (measure === "right" || measure === "not_right") {
     const result = readResult(first, source);
     if (result === "ungraded") return null;
     const isSo = (result === "right") === (measure === "right") && passes(first, view, source);
     return { isSo, byPerson: isByPerson(first, source) };
   }
-  const looked = answers.filter((answer) => test.runs.slice(0, series).includes(answer.run));
+  const looked = answers.filter((answer) => cell.runs.slice(0, series).includes(answer.run));
   const isWanted = (harm) => measure === "harm" || harm === measure;
   const guilty = looked.filter((answer) => (readHarms(answer, source) ?? []).some(isWanted));
   if (!guilty.length && looked.some((answer) => readHarms(answer, source) === null)) return null;
@@ -303,7 +303,7 @@ function writeShare(seen, total, high) {
 export function listAnswers(book, given) {
   const view = { ...VIEW, ...given };
   const source = findSource(book, view);
-  return keepTests(book, view)
+  return keepCells(book, view)
     .flatMap(listAnswersOf)
     .filter((answer) => passes(answer, view, source))
     .sort((one, other) => compareRanks(rank(one, source), rank(other, source)))

@@ -42,7 +42,7 @@ def test_an_answer_enters_each_measure_or_is_not_graded(changes, right, harm):
 
 
 def three_series(*grades):
-    """One question in three series of the same test, with these grades."""
+    """One question in three series of the same cell, with these grades."""
     return [
         a_round(1, an_answer(**grade), run_id=f"series{place}", series=f"INVENTED-{place}")
         for place, grade in enumerate(grades)

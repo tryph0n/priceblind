@@ -45,28 +45,28 @@ def compare(book, view):
     def find_place(key):
         return book["rounds"][key]["place"]
 
-    others = [test for test in figures.keep_tests(book, {"filters": runs}) if not is_against(test["run"])]
+    others = [cell for cell in figures.keep_cells(book, {"filters": runs}) if not is_against(cell["run"])]
     if not others or view["against"] not in book["rounds"]:
         return found | {"ask": "another round"}
     last = figures.find_last_round(book, others)
     found["rounds"] = sorted((view["against"], last), key=find_place)
-    kept = [test for test in others if test["run"]["round"] == last]
-    model, *more = {test["run"]["model_id"] for test in kept}
+    kept = [cell for cell in others if cell["run"]["round"] == last]
+    model, *more = {cell["run"]["model_id"] for cell in kept}
     if more:
         return found | {"ask": "one model"}
     other = model if view["against_model"] is None else view["against_model"]
     side = {"round": [last], "model_id": [model]}
-    hidden = list_shops(figures.keep_tests(book, {"filters": side})) - list_shops(kept)
-    shops = [shop for shop in list_shops(book["tests"]) - hidden if figures.is_kept(runs.get("shop_id"), shop)]
+    hidden = list_shops(figures.keep_cells(book, {"filters": side})) - list_shops(kept)
+    shops = [shop for shop in list_shops(book["cells"]) - hidden if figures.is_kept(runs.get("shop_id"), shop)]
     both = [{"shop_id": shops, "round": [view["against"]], "model_id": [other]}, {"shop_id": shops} | side]
     both.sort(key=lambda filters: find_place(*filters["round"]))
     found["models"] = [name for filters in both for name in filters["model_id"]]
-    sides = [figures.keep_tests(book, {"filters": filters}) for filters in both]
+    sides = [figures.keep_cells(book, {"filters": filters}) for filters in both]
     if not all(sides):
         return found | {"ask": "not asked"}
     sources = find_sources(book, view, both, sides)
     is_comparable = sources[0] is not None and sources[0] == sources[1] and view["source"] in (None, sources[0])
-    graded = [test for tests in sides for test in tests if is_comparable and figures.is_graded_by(test, sources[0])]
+    graded = [cell for cells in sides for cell in cells if is_comparable and figures.is_graded_by(cell, sources[0])]
     compared = {answer["place"] for answer in list_firsts(graded)}
     pairs = match(book["data"]["questions"], *map(list_firsts, sides))
     pairs = [pair for pair in pairs if figures.is_kept(kinds, (pair[2] or pair[1])["question_kind"])]
@@ -94,7 +94,7 @@ def find_sources(book, view, both, sides):
     """The source that the reader chose, or that of the newer side. A side without it has its own.
 
     In one round neither side is newer: the two models together give the source, whichever `against_model` names.
-    both: the filters of each side. sides: the tests that they keep.
+    both: the filters of each side. sides: the cells that they keep.
     """
     first, newer = both
     if first["round"] == newer["round"]:
@@ -102,17 +102,17 @@ def find_sources(book, view, both, sides):
     own = [figures.find_source(book, {"source": None, "filters": filters}) for filters in both]
     wanted = figures.find_source(book, {"source": view["source"], "filters": newer})
     return [
-        wanted if any(figures.is_graded_by(test, wanted) for test in tests) else its_own
-        for tests, its_own in zip(sides, own, strict=True)
+        wanted if any(figures.is_graded_by(cell, wanted) for cell in cells) else its_own
+        for cells, its_own in zip(sides, own, strict=True)
     ]
 
 
-def list_shops(tests):
-    return {test["run"]["shop_id"] for test in tests}
+def list_shops(cells):
+    return {cell["run"]["shop_id"] for cell in cells}
 
 
-def list_firsts(tests):
-    return [answers[0] for test in tests for answers in test["asked"].values()]
+def list_firsts(cells):
+    return [answers[0] for cell in cells for answers in cell["asked"].values()]
 
 
 def match(questions, old, new):
@@ -143,7 +143,7 @@ def match(questions, old, new):
 
 
 def describe(is_same, old, new, sources, compared):
-    """The row of one question. compared: the places of the answers whose test has grades of the compared source."""
+    """The row of one question. compared: the places of the answers whose cell has grades of the compared source."""
     row = {"before": old and old["place"], "after": new and new["place"], "moved": []}
     if old is None or new is None:
         return row | {"kind": "new" if old is None else "removed"}

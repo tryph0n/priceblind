@@ -11,7 +11,7 @@ import {
   findSource,
   isGradedBy,
   isKept,
-  keepTests,
+  keepCells,
   passes,
   rank,
   readHarms,
@@ -28,7 +28,7 @@ export function compare(book, given) {
   Object.assign(found, { counts: null, sign_test: null, rows: [] });
   const runs = { ...view.filters, question_kind: [] };
   const isAgainst = (run) => run.round === view.against && [null, run.model_id].includes(view.against_model);
-  const others = keepTests(book, { filters: runs }).filter((test) => !isAgainst(test.run));
+  const others = keepCells(book, { filters: runs }).filter((cell) => !isAgainst(cell.run));
   if (!others.length || !book.rounds.has(view.against)) return { ...found, ask: "another round" };
   const last = findLastRound(book, others);
   const findPlace = (key) => book.rounds.get(key).place;
@@ -38,19 +38,19 @@ export function compare(book, given) {
   if (more.length) return { ...found, ask: "one model" };
   const side = { round: [last], model_id: [model] };
   const shown = listShops(kept);
-  const hidden = [...listShops(keepTests(book, { filters: side }))].filter((shop) => !shown.has(shop));
-  const shops = [...listShops(book.tests)].filter((shop) => !hidden.includes(shop) && isKept(runs.shop_id, shop));
+  const hidden = [...listShops(keepCells(book, { filters: side }))].filter((shop) => !shown.has(shop));
+  const shops = [...listShops(book.cells)].filter((shop) => !hidden.includes(shop) && isKept(runs.shop_id, shop));
   const both = [
     { shop_id: shops, round: [view.against], model_id: [view.against_model ?? model] },
     { shop_id: shops, ...side },
   ].sort((one, other) => findPlace(one.round[0]) - findPlace(other.round[0]));
   found.models = both.flatMap((filters) => filters.model_id);
-  const sides = both.map((filters) => keepTests(book, { filters }));
-  if (sides.some((tests) => !tests.length)) return { ...found, ask: "not asked" };
+  const sides = both.map((filters) => keepCells(book, { filters }));
+  if (sides.some((cells) => !cells.length)) return { ...found, ask: "not asked" };
   const sources = findSources(book, view, both, sides);
   const isChosen = view.source === null || view.source === sources[0];
   const isComparable = sources[0] !== null && sources[0] === sources[1] && isChosen;
-  const graded = sides.flat().filter((test) => isComparable && isGradedBy(test, sources[0]));
+  const graded = sides.flat().filter((cell) => isComparable && isGradedBy(cell, sources[0]));
   const compared = new Set(listFirsts(graded).map((answer) => answer.place));
   const rows = match(book.data.questions, ...sides.map(listFirsts))
     .filter(({ old, now }) => isKept(view.filters.question_kind, (now ?? old).question_kind))
@@ -81,15 +81,15 @@ function findSources(book, view, both, sides) {
   const isOneRound = first.round[0] === second.round[0];
   const newer = isOneRound ? { ...second, model_id: [...first.model_id, ...second.model_id] } : second;
   const wanted = findSource(book, { source: view.source, filters: newer });
-  return sides.map((tests, side) => (tests.some((test) => isGradedBy(test, wanted)) ? wanted : own[side]));
+  return sides.map((cells, side) => (cells.some((cell) => isGradedBy(cell, wanted)) ? wanted : own[side]));
 }
 
-function listShops(tests) {
-  return new Set(tests.map(({ run }) => run.shop_id));
+function listShops(cells) {
+  return new Set(cells.map(({ run }) => run.shop_id));
 }
 
-function listFirsts(tests) {
-  return tests.flatMap((test) => [...test.asked.values()].map(([first]) => first));
+function listFirsts(cells) {
+  return cells.flatMap((cell) => [...cell.asked.values()].map(([first]) => first));
 }
 
 /** Each question once, with its older and its newer answer, or null. */

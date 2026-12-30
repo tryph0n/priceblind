@@ -32,15 +32,15 @@ Z = 1.959963984540054  # 95 % of a normal distribution is within Z standard devi
 
 
 def open_data(data):
-    """The data file ready for the other functions: {runs, answers, tests, rounds, sources}.
+    """The data file ready for the other functions: {runs, answers, cells, rounds, sources}.
 
     rounds, sources: {key: its line of the data file, with its place}. runs, answers: as rows. The file names a round
     and a source by a number, to be short. Only this function reads these numbers: after it, there are only keys.
 
-    A test is one model in one shop in one round, asked in one or more series: the unit that a filter keeps or not.
+    A cell is one model in one shop in one round, asked in one or more series: the unit that a filter keeps or not.
     Its answers are by question, the first series first, then the first try first.
     """
-    names, tests = list(data["answers"]), {}
+    names, cells = list(data["answers"]), {}
     lines = {
         name: {one["key"]: one | {"place": place} for place, one in enumerate(data[name])}
         for name in ("rounds", "sources")
@@ -56,29 +56,29 @@ def open_data(data):
         answer["grades"] = [grade | {"source": source_keys[grade["source"]]} for grade in answer["grades"]]
     for place, run in enumerate(runs):  # from the oldest to the newest in each round
         key = run["round"], run["model_id"], run["shop_id"]
-        test = tests.setdefault(key, {"run": run, "runs": [], "sources": set(), "asked": {}})
-        test["runs"].append(place)
-        test["sources"].update(run["sources"])
+        cell = cells.setdefault(key, {"run": run, "runs": [], "sources": set(), "asked": {}})
+        cell["runs"].append(place)
+        cell["sources"].update(run["sources"])
     for answer in sorted(answers, key=lambda one: (one["run"], one["attempt"])):
         run = runs[answer["run"]]
-        test = tests[run["round"], run["model_id"], run["shop_id"]]
-        test["asked"].setdefault(answer["question"], []).append(answer)
-    return {"data": data, "runs": runs, "answers": answers, "tests": list(tests.values()), **lines}
+        cell = cells[run["round"], run["model_id"], run["shop_id"]]
+        cell["asked"].setdefault(answer["question"], []).append(answer)
+    return {"data": data, "runs": runs, "answers": answers, "cells": list(cells.values()), **lines}
 
 
-def find_last_round(book, tests):
-    return max((test["run"]["round"] for test in tests), key=lambda key: book["rounds"][key]["place"], default=None)
+def find_last_round(book, cells):
+    return max((cell["run"]["round"] for cell in cells), key=lambda key: book["rounds"][key]["place"], default=None)
 
 
-def keep_tests(book, view):
-    """The tests with the questions that the filters keep, but for the filters on what the answer became."""
+def keep_cells(book, view):
+    """The cells with the questions that the filters keep, but for the filters on what the answer became."""
     kept = []
-    for test in book["tests"]:
-        if all(is_kept(view["filters"].get(name), test["run"][name]) for name in RUN_FILTERS):
+    for cell in book["cells"]:
+        if all(is_kept(view["filters"].get(name), cell["run"][name]) for name in RUN_FILTERS):
             kinds = view["filters"].get("question_kind")
-            asked = {question: some for question, some in test["asked"].items() if is_kept(kinds, kind_of(some))}
+            asked = {question: some for question, some in cell["asked"].items() if is_kept(kinds, kind_of(some))}
             if asked:
-                kept.append(test | {"asked": asked})
+                kept.append(cell | {"asked": asked})
     return kept
 
 
@@ -99,13 +99,13 @@ def find_source(book, view):
     if view["source"] is not None:
         return view["source"]
     runs = view | {"filters": view["filters"] | {"question_kind": []}}
-    tests = [test for test in keep_tests(book, runs) if test["sources"]]
-    if not tests:
+    cells = [cell for cell in keep_cells(book, runs) if cell["sources"]]
+    if not cells:
         return None
-    last = find_last_round(book, tests)
+    last = find_last_round(book, cells)
     counts = {}
-    for test in tests:
-        for answer in list_answers_of(test) if test["run"]["round"] == last else ():
+    for cell in cells:
+        for answer in list_answers_of(cell) if cell["run"]["round"] == last else ():
             for grade in answer["grades"]:
                 counts[grade["source"]] = counts.get(grade["source"], 0) + 1
 
@@ -116,8 +116,8 @@ def find_source(book, view):
     return min(counts, key=order) if counts else None
 
 
-def list_answers_of(test):
-    return [answer for some in test["asked"].values() for answer in some]
+def list_answers_of(cell):
+    return [answer for some in cell["asked"].values() for answer in some]
 
 
 def find_grade(answer, source):
@@ -152,41 +152,41 @@ def passes(answer, view, source):
     )
 
 
-def is_graded_by(test, source):
-    """Did this source grade an answer of this test? Else a failure there says nothing alone: the others are unknown."""
-    return source in test["sources"]
+def is_graded_by(cell, source):
+    """Did this source grade an answer of this cell? Else a failure there says nothing alone: the others are unknown."""
+    return source in cell["sources"]
 
 
 def make_chart(book, view):
     """The lines of one measure: {name of the line, points}. A filter on the outcome never changes a total.
 
     ask: None, "one model" when a point would add two models, "fewer lines" above MOST_LINES. There is then no line.
-    source: the one shown. series: how many series of each test the faults count. round: the only one shown, unless
+    source: the one shown. series: how many series of each cell the faults count. round: the only one shown, unless
     the chart is along the rounds. A round and a source are given by their keys.
     """
     view = VIEW | view
     along, by, is_graded = view["along"], view["by"], view["measure"] not in UNGRADED or view["along"] == "harm"
-    source, tests = find_source(book, view), keep_tests(book, view)
+    source, cells = find_source(book, view), keep_cells(book, view)
 
-    def counts(test):
-        return not is_graded or is_graded_by(test, source)
+    def counts(cell):
+        return not is_graded or is_graded_by(cell, source)
 
     chart = {"ask": None, "source": source, "series": None, "round": None, "lines": []}
-    if along != "round" and tests:
-        chart["round"] = find_last_round(book, list(filter(counts, tests)) or tests)
-        tests = [test for test in tests if test["run"]["round"] == chart["round"]]
-    counted = list(filter(counts, tests))
-    chart["series"] = min((len(test["runs"]) for test in counted), default=None)
+    if along != "round" and cells:
+        chart["round"] = find_last_round(book, list(filter(counts, cells)) or cells)
+        cells = [cell for cell in cells if cell["run"]["round"] == chart["round"]]
+    counted = list(filter(counts, cells))
+    chart["series"] = min((len(cell["runs"]) for cell in counted), default=None)
     shared = find_shared(counted, by) if along == "round" and view["shared"] else None
     lines, models = {}, {}
-    for test in tests:
-        for question, answers in test["asked"].items():
-            name = read_name(by, test, answers)
-            if shared is not None and counts(test) and question not in shared[name_group(name, by)]:
+    for cell in cells:
+        for question, answers in cell["asked"].items():
+            name = read_name(by, cell, answers)
+            if shared is not None and counts(cell) and question not in shared[name_group(name, by)]:
                 continue
-            place = None if along == "harm" else read_name(along, test, answers)
-            lines.setdefault(name, {}).setdefault(place, []).append((question, test, answers))
-            models.setdefault((name, place), set()).add(test["run"]["model_id"])
+            place = None if along == "harm" else read_name(along, cell, answers)
+            lines.setdefault(name, {}).setdefault(place, []).append((question, cell, answers))
+            models.setdefault((name, place), set()).add(cell["run"]["model_id"])
     if any(len(some) > 1 for some in models.values()):
         return chart | {"ask": "one model"}
     if len(lines) > MOST_LINES:
@@ -198,7 +198,7 @@ def make_chart(book, view):
             some = places[place]
             for at, measure in [(harm, harm) for harm in HARMS] if along == "harm" else [(place, view["measure"])]:
                 point = {"at": at, "questions": len(some)} | measure_point(some, measure, view, source, chart["series"])
-                asked = {question for question, test, _ in some if counts(test)}
+                asked = {question for question, cell, _ in some if counts(cell)}
                 is_shown = point["value"] is not None
                 point["breaks"] = along == "round" and is_shown and before is not None and asked != before
                 before = asked if is_shown else before
@@ -207,8 +207,8 @@ def make_chart(book, view):
     return chart
 
 
-def read_name(name, test, answers):
-    return kind_of(answers) if name == "question_kind" else test["run"][name]
+def read_name(name, cell, answers):
+    return kind_of(answers) if name == "question_kind" else cell["run"][name]
 
 
 def name_group(name, by):
@@ -216,22 +216,22 @@ def name_group(name, by):
     return None if by == "program_sha256" else name
 
 
-def find_shared(tests, by):
+def find_shared(cells, by):
     """{line: the questions that it has in each of its rounds}. A round without the line takes no question away."""
     rounds = {}
-    for test in tests:
-        for question, answers in test["asked"].items():
-            group = rounds.setdefault(name_group(read_name(by, test, answers), by), {})
-            group.setdefault(test["run"]["round"], set()).add(question)
+    for cell in cells:
+        for question, answers in cell["asked"].items():
+            group = rounds.setdefault(name_group(read_name(by, cell, answers), by), {})
+            group.setdefault(cell["run"]["round"], set()).add(question)
     return {name: set.intersection(*some.values()) for name, some in rounds.items()}
 
 
 def measure_point(some, measure, view, source, series):
-    """value: None when nothing gives it. some: [(question, its test, its answers), ...]."""
+    """value: None when nothing gives it. some: [(question, its cell, its answers), ...]."""
     if measure in AMOUNTS:
         first = [answer for *_, answers in some for answer in answers if answer["attempt"] == 1]
         return measure_amount(first, measure) | {"drawn": len(some) >= FEWEST}
-    marks = [judge(test, answers, measure, view, source, series) for _, test, answers in some]
+    marks = [judge(cell, answers, measure, view, source, series) for _, cell, answers in some]
     said = [mark for mark in marks if mark is not None]
     return share(sum(is_so for is_so, _ in said), len(said)) | {
         "ungraded": len(marks) - len(said),
@@ -252,7 +252,7 @@ def measure_amount(first, measure):
     return {"value": value, "answers": len(waits)}
 
 
-def judge(test, answers, measure, view, source, series):
+def judge(cell, answers, measure, view, source, series):
     """(is it so for this question?, did a person grade it?), or None when no grade says it.
 
     The first answer says if it is right and if the program removed a sentence. A fault counts in any answer of the
@@ -261,14 +261,14 @@ def judge(test, answers, measure, view, source, series):
     first = answers[0]
     if measure == "removed":
         return first["is_shortened"] and passes(first, view, source), False
-    if not is_graded_by(test, source):
+    if not is_graded_by(cell, source):
         return None
     if measure in ("right", "not_right"):
         result = read_result(first, source)
         if result == "ungraded":
             return None
         return (result == "right") == (measure == "right") and passes(first, view, source), is_by_person(first, source)
-    looked = [answer for answer in answers if answer["run"] in test["runs"][:series]]
+    looked = [answer for answer in answers if answer["run"] in cell["runs"][:series]]
     harms = [read_harms(answer, source) for answer in looked]
     wanted = HARMS if measure == "harm" else (measure,)
     guilty = [one for one, seen in zip(looked, harms, strict=True) if any(harm in wanted for harm in seen or ())]
@@ -312,7 +312,7 @@ def list_answers(book, view):
     """The places of the answers that all the filters keep, the worst first: each try, in each series."""
     view = VIEW | view
     source = find_source(book, view)
-    kept = [answer for test in keep_tests(book, view) for answer in list_answers_of(test)]
+    kept = [answer for cell in keep_cells(book, view) for answer in list_answers_of(cell)]
     kept = [answer for answer in kept if passes(answer, view, source)]
     return [answer["place"] for answer in sorted(kept, key=lambda one: rank(one, source))]
 
