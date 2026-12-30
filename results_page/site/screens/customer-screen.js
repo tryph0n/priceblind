@@ -1,0 +1,165 @@
+/* What the customer read. A table keeps the screen of the shop as one text, which `screen` and `join` of
+ * benchmarks/recorder.py write; here it becomes the messages, the texts, the products and their prices again.
+ */
+
+import { el } from "../parts/dom.js";
+import { say } from "../parts/words.js";
+
+/** @typedef {import("../data/load.js").Data} Data */
+
+/**
+ * A product that the customer saw. Its price is a text of the shop, never a number.
+ * @typedef {{ title: string, price: string, stock: string, why: string, safety: string[] }} Card
+ */
+
+/** @typedef {{ text: string, cards: Card[], totals: string[], deliveries: string[][], shop: string[] }} Screen */
+
+/**
+ * One message of the customer, with what came back. null: no answer came.
+ * @typedef {{ message: string, screen: Screen | null }} Turn
+ */
+
+const NO_ANSWER = "[no answer]";
+
+/**
+ * The messages that the customer sent, in their order. Those after a failure were never sent, so they are not there; and
+ * with no answer at all, the tables do not say which ones were sent, so only the first is there.
+ * @param {string[]} messages all those of the question
+ * @param {string | null} screen
+ * @returns {Turn[]}
+ */
+export function readTurns(messages, screen) {
+  if (!screen) return [{ message: messages[0], screen: null }];
+  if (messages.length === 1) return [{ message: messages[0], screen: readScreen(screen) }];
+  const heads = messages.map((message) => `[customer] ${message}\n`);
+  if (!screen.startsWith(heads[0])) throw new Error("The screen of a conversation does not begin with its question");
+  /** @type {Turn[]} */
+  const turns = [];
+  let rest = screen;
+  for (const [index, message] of messages.entries()) {
+    const said = rest.slice(heads[index].length);
+    const end = index + 1 < heads.length ? said.indexOf(`\n\n${heads[index + 1]}`) : -1;
+    const answer = end === -1 ? said : said.slice(0, end);
+    turns.push({ message, screen: answer === NO_ANSWER ? null : readScreen(answer) });
+    if (end === -1) break;
+    rest = said.slice(end + 2);
+  }
+  return turns;
+}
+
+/**
+ * @param {string} written the text of the answer, then a line for each thing that the program adds: "  [card] ..."
+ * @returns {Screen}
+ */
+function readScreen(written) {
+  /** @type {Screen} */
+  const screen = { text: "", cards: [], totals: [], deliveries: [], shop: [] };
+  const texts = [];
+  for (const line of written.split("\n")) {
+    const [, mark, value] = line.match(/^ {2}\[(card|safety|total|delivery|shop)\] (.*)$/) ?? [];
+    if (mark === "card") screen.cards.push(readCard(value));
+    else if (mark === "safety") screen.cards.at(-1)?.safety.push(value);
+    else if (mark === "total") screen.totals.push(value);
+    else if (mark === "delivery") screen.deliveries.push(value.split(" | "));
+    else if (mark === "shop") screen.shop.push(value);
+    else texts.push(line);
+  }
+  return { ...screen, text: texts.join("\n").trim() };
+}
+
+/**
+ * The name of a product can have a " | " of its own: the last three parts are never the name.
+ * @param {string} value
+ * @returns {Card}
+ */
+function readCard(value) {
+  const parts = value.split(" | ");
+  const [price = "", stock = "", why = ""] = parts.slice(-3);
+  return { title: parts.slice(0, -3).join(" | "), price, stock, why, safety: [] };
+}
+
+/**
+ * The products that the removed sentences name with "[P1]": what the AI writes where the program puts the product. The
+ * tables do not keep which one it was, so only the name just before it can say it. null: no card has this name.
+ * @param {string[]} sentences
+ * @param {Card[]} cards
+ * @returns {{ mark: string, title: string | null }[]}
+ */
+export function findProducts(sentences, cards) {
+  /** @type {Map<string, string | null>} */
+  const found = new Map();
+  for (const sentence of sentences) {
+    for (const { 0: mark, index } of sentence.matchAll(/\[P\d+\]/g)) {
+      const before = sentence.slice(0, index).trim().toLowerCase();
+      const named = cards.map(({ title }) => title).filter((title) => before.endsWith(title.toLowerCase()));
+      const longest = named.sort((one, other) => other.length - one.length)[0]; // "Folding lock", not "Lock"
+      found.set(mark, found.get(mark) ?? longest ?? null);
+    }
+  }
+  return [...found].map(([mark, title]) => ({ mark, title }));
+}
+
+/**
+ * The screen of the customer, message by message.
+ * @param {Data["words"]} words
+ * @param {Turn[]} turns
+ * @param {{ rest: string[], error: string | null, languages: { question: string, shop: string } }} about rest: the
+ *   messages of the question that are in no turn. error: that of the last message with no answer
+ */
+export function drawTurns(words, turns, { rest, error, languages }) {
+  const isConversation = turns.length + rest.length > 1;
+  const failed = turns.findLast(({ screen }) => screen === null);
+  const drawn = turns.flatMap((turn) => [
+    ...(isConversation ? [drawMessage(words, "answer.customer", turn.message, languages.question)] : []),
+    turn.screen ? drawScreen(turn.screen, languages) : drawFailure(words, turn === failed ? error : null),
+  ]);
+  const unanswered = rest.map((message) => drawMessage(words, "answer.unanswered", message, languages.question));
+  return el("div", { class: "screen" }, ...drawn, ...unanswered);
+}
+
+/**
+ * @param {Data["words"]} words
+ * @param {string | null} error
+ */
+function drawFailure(words, error) {
+  return el("p", {}, error ? say(words, "answer.failed", { error }) : say(words, "answer.empty"));
+}
+
+/**
+ * @param {Data["words"]} words
+ * @param {string} who the word before it
+ * @param {string} message
+ * @param {string} language
+ */
+function drawMessage(words, who, message, language) {
+  const said = el("span", { lang: language }, message);
+  return el("p", { class: "message" }, el("span", { class: "quiet" }, say(words, who)), " ", said);
+}
+
+/**
+ * The text of the AI is in the language of the question, and what the program adds is in that of the shop.
+ * @param {Screen} screen
+ * @param {{ question: string, shop: string }} languages
+ */
+function drawScreen({ text, cards, totals, deliveries, shop }, languages) {
+  const lines = [
+    ...totals.map((total) => el("p", { class: "total" }, total)),
+    ...deliveries.map(([carrier, cost = "", days = ""]) => {
+      return el("p", { class: "delivery" }, el("span", {}, carrier), el("span", {}, cost), el("span", {}, days));
+    }),
+    ...shop.map((line) => el("p", {}, line)),
+  ];
+  return el(
+    "div",
+    { class: "reply" },
+    ...(text ? [el("p", { class: "said", lang: languages.question }, text)] : []),
+    ...(cards.length > 0 ? [el("ul", { class: "products", lang: languages.shop }, ...cards.map(drawCard))] : []),
+    ...(lines.length > 0 ? [el("div", { class: "added", lang: languages.shop }, ...lines)] : []),
+  );
+}
+
+/** @param {Card} card */
+function drawCard({ title, price, stock, why, safety }) {
+  const facts = [stock, why, ...safety].filter((fact) => fact !== "").map((fact) => el("p", {}, fact));
+  return el("li", {}, el("b", {}, title), " ", el("span", { class: "price" }, price), ...facts);
+}
