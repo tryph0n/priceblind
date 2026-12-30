@@ -13,11 +13,7 @@ CARD = "README.md"
 # the rights on databases, and it asks to name the source: a figure copied without it would lose the warning of the card
 # on the provisional grades.
 LICENCE = "cc-by-4.0"
-SUBSETS = "\n".join(f"- config_name: {name}\n  data_files: {path}" for name, path in TABLES.items())
-CARD_TEXT = f"""configs:
-{SUBSETS}
----
-# Answers of language models to the customers of a shop
+CARD_TEXT = """# Answers of language models to the customers of a shop
 
 - `runs`: one row for each test of a model in a shop.
 - `answers`: one row for each question of a run, and for each new try, with the screen that the customer would see.
@@ -61,8 +57,17 @@ the date 1 January 1980. The hours in their text are the real ones, in universal
 """
 
 
-def write_card(is_public):
-    return f"---\nlicense: {LICENCE}\n{CARD_TEXT}{PUBLIC_TEXT}" if is_public else f"---\n{CARD_TEXT}"
+def write_card(is_public, filled):
+    """The page of the dataset. Its metadata: https://huggingface.co/docs/hub/datasets-manual-configuration
+
+    filled: the names of the tables with a row. The `datasets` library, which the viewer of the site rests on, stops
+    with an error at a table without one. The split has a name because the usual one is `train`.
+    """
+    subsets = "".join(
+        f"- config_name: {name}\n  data_files:\n  - split: test\n    path: {TABLES[name]}\n" for name in filled
+    )
+    licence, more = (f"license: {LICENCE}\n", PUBLIC_TEXT) if is_public else ("", "")
+    return f"---\n{licence}configs:\n{subsets}---\n{CARD_TEXT}{more}"
 
 
 def compare(held, files, data):
@@ -138,7 +143,6 @@ def fill(folder, files, is_public):
     folder: its files. Give all that changes in it: {name: bytes}. It can be the tables only, after a person deleted a
     file there, or nothing.
     """
-    card = write_card(is_public)
     old = {name: read_held(folder, name) for name in (*files, *TABLES.values(), CARD)}
     new = {name: merge(name, old[name], content) for name, content in files.items()}
     for name, content in new.items():
@@ -152,6 +156,7 @@ def fill(folder, files, is_public):
     if not runs:
         raise Stop("The dataset holds no run of the program yet. Name a series that has one")
     others = [one for place, found in places.items() for one in withdrawals.leave_out(found, withdrawn[place])]
-    history.write_tables(folder, runs, withdrawn[folder / "runs"], others, is_whole=False)
+    tables = history.write_tables(folder, runs, withdrawn[folder / "runs"], others, is_whole=False)
+    card = write_card(is_public, [table.name for table in tables if table.rows])
     new |= {path: (folder / path).read_bytes() for path in TABLES.values()} | {CARD: card.encode()}
     return {name: content for name, content in new.items() if content != old[name]}
