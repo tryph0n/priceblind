@@ -303,6 +303,22 @@ def test_a_filter_on_the_program_is_said_to_hold_for_the_first_side_alone(open_c
     )
 
 
+def test_a_shop_that_is_not_compared_is_not_in_the_conditions(open_comparison):
+    """The other shop was asked one more question in the newer round, with another catalogue."""
+    asked = [an_answer("Q1", **RIGHT), an_answer("Q2", **RIGHT)]
+    data = make_file(
+        *[a_round(day, asked[0], run_id=f"tools-{day}", program_sha256="a" * 64) for day in (1, 2)],
+        a_round(1, asked[0], run_id="flowers-1", shop_id=FLOWERS, program_sha256="a" * 64),
+        a_round(2, *asked, run_id="flowers-2", shop_id=FLOWERS, program_sha256="a" * 64, shop_sha256="e" * 64),
+    )
+    visitor = open_comparison(data)
+    differ = visitor.page.locator(".basis").filter(has_text="The provider can change")
+    expect(differ).to_contain_text("Not the same: shops and their catalogues and questions.")
+    visitor.pick("INVENTED tool shop")
+    expect(differ).to_be_visible()
+    expect(differ).not_to_contain_text("Not the same")
+
+
 @pytest.mark.webkit
 @pytest.mark.parametrize("width", [320, 375])
 def test_on_a_phone_a_comparison_and_an_open_answer_do_not_scroll_to_the_side(open_comparison, width):

@@ -7,8 +7,8 @@ import { findLabel, MODEL, ROUND, SHOP } from "./view.js";
 /** @typedef {import("../data/opened.js").OpenedRun} Run */
 
 /**
- * A model in a round, and whose grades are read. null: nobody graded it.
- * @typedef {{ model: string, round: string, source: string | null }} ReadSide
+ * A model in a round, and whose grades are read. null: nobody graded it. shops: the only ones to read, else all.
+ * @typedef {{ model: string, round: string, source: string | null, shops?: string[] }} ReadSide
  */
 
 /** The conditions, in the order of the page: the model and its settings, the test, then the grades. */
@@ -52,8 +52,8 @@ const OF_RUN = {
  * @param {ReadSide} side
  * @returns {Record<Condition, string[]>}
  */
-export function readConditions(opened, { model, round, source }) {
-  const cells = keepCells(opened, { [MODEL]: [model], [ROUND]: [round] });
+export function readConditions(opened, { model, round, source, shops = [] }) {
+  const cells = keepCells(opened, { [MODEL]: [model], [ROUND]: [round], [SHOP]: shops });
   const runs = cells.flatMap((cell) => cell.runs.map((index) => opened.runs[index]));
   const { graded_by = "", rule_sha256 = null, grader = null } = opened.sources.get(source ?? "") ?? {};
   const read = (/** @type {Condition} */ name) => {

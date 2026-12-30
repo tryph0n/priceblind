@@ -15,6 +15,7 @@ import { describeDifference, drawConditions } from "./conditions.js";
 import { drawPhrase } from "./list-notes.js";
 
 /** @typedef {import("../calc/compare.js").Comparison} Comparison */
+/** @typedef {import("../calc/conditions.js").ReadSide} ReadSide */
 /** @typedef {import("../calc/lines.js").QuestionLine} QuestionLine */
 /** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("../state/state.js").State} State */
@@ -38,6 +39,11 @@ export function drawSummary(opened, state, found, sides) {
   const { first, against } = sides;
   const quiet = (/** @type {string[]} */ sentences) =>
     sentences.length > 0 ? [el("p", { class: "basis" }, sentences.join(" "))] : [];
+  /** @type {[ReadSide, ReadSide]} */
+  const compared = [
+    { ...against, shops: found.shops },
+    { ...first, shops: found.shops },
+  ];
   const isTwoModels = first.model !== against.model && found.both.length > 0;
   return [
     ...(isTwoModels ? [drawModels(opened, state, found, sides)] : []),
@@ -45,8 +51,8 @@ export function drawSummary(opened, state, found, sides) {
       ? [el("p", { class: "not-counted" }, explainNotCounted(opened, state, found, sides))]
       : [drawCounts(words, found, sides), ...drawTest(words, found, sides)]),
     ...quiet([...nameGraders(opened, sides), ...describeFirstOnly(opened, state, sides)]),
-    ...quiet([describeDifference(opened, [against, first])]),
-    drawConditions(opened, [against, first]),
+    ...quiet([describeDifference(opened, compared)]),
+    drawConditions(opened, compared),
   ];
 }
 

@@ -61,6 +61,7 @@ import { checkFilters, findChosenSource, listChosen, MODEL, ROUND } from "./view
  * @property {Side & { source: string | null }} after
  * @property {Place} first where the side that the visitor reads is
  * @property {boolean} is_one_round then no word of the page says that a side is newer
+ * @property {string[]} shops those that the filters keep: the others are on neither side
  * @property {number | null} series how many series of each cell count for the faults, on both sides
  * @property {NotCounted | null} not_counted null: the questions are counted and tested
  * @property {Record<Group, number> | null} counts
@@ -126,6 +127,7 @@ export function compare(opened, { first, against, filters }) {
     after: { ...order[1], source: sources[1] },
     first: place,
     is_one_round: isOneRound,
+    shops,
     series,
     not_counted: notCounted,
     counts: notCounted === null ? counts : null,
