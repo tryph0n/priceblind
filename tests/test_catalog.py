@@ -45,6 +45,14 @@ def test_google_xml_feed(tmp_path):
     assert product.price == Decimal("15.00")  # the sale ended in 2020
 
 
+def test_an_xml_description_with_tags_that_are_not_escaped_is_read_to_its_end(tmp_path):
+    text = """<rss><item><id>1</id><title>Hook</title>
+        <description>Steel. <ul><li>Max load <b>100 kg</b></li><li>Bare: 80 kg</li></ul> Dry it.</description>
+        </item></rss>"""
+    [hook] = products(write(tmp_path, "a.xml", text))
+    assert hook.description == "Steel. Max load 100 kg Bare: 80 kg Dry it."
+
+
 def test_atom_feed_keeps_its_links(tmp_path):
     [product] = products(
         write(

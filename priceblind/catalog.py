@@ -174,7 +174,10 @@ def local_name(element: ElementTree.Element) -> str:
 
 def text_of(element: ElementTree.Element) -> str | tuple[str, str]:
     """The text of an element. For a safety text with a type, both: written into one text, a type can lose its signs."""
-    if column_name(local_name(element)) != SAFETY_COLUMN:
+    name = column_name(local_name(element))
+    if name == "description":
+        return inner(element)
+    if name != SAFETY_COLUMN:
         return element.text or element.get("href") or ""
     type, text = "", element.text or ""
     for child in element:  # <g:notice_type> and <g:notice_message>, or the tags of a text that is alone
