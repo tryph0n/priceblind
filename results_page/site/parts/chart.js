@@ -12,8 +12,8 @@ import { el } from "./dom.js";
 /** @typedef {{ form: "shops", label: string } & import("./shops.js").Shops} ShopsFigures */
 /** @typedef {LinesFigures | ShopsFigures} Figures `label`: what the chart shows, for a person who does not see it */
 /** @typedef {any} View a view of Vega, whose types are not in the page */
-/** @typedef {import("./marks.js").Sizes} Sizes */
-/** @typedef {(figures: any, width: number, sizes: Sizes, measure: import("./names.js").Measure) => import("./marks.js").Layout} Lay */
+/** @typedef {import("./form.js").Sizes} Sizes */
+/** @typedef {(figures: any, width: number, sizes: Sizes, measure: import("./names.js").Measure) => import("./form.js").Layout} Lay */
 /** @typedef {{ view: View, lay: Lay, sizes: Sizes, measure: import("./names.js").Measure }} Opened */
 
 export const NOT_DRAWN = "The chart could not be drawn. Reload the page to try again.";

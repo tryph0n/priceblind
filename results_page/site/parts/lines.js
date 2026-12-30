@@ -1,10 +1,10 @@
 /* What the form `lines` of results_page/charts.py needs, worked out from the figures and from the width. */
 
-import { EDGE, findWidest, LEADING, showAxis, showPoint } from "./marks.js";
+import { EDGE, findWidest, LEADING, showAxis, showPoint } from "./form.js";
 import { spreadBlocks, wrapName } from "./names.js";
 
-/** @typedef {import("./marks.js").Sizes} Sizes */
-/** @typedef {import("./marks.js").Measure} Measure */
+/** @typedef {import("./form.js").Sizes} Sizes */
+/** @typedef {import("./form.js").Measure} Measure */
 /** @typedef {{ at: string, name: string, day?: string, changes?: string[] }} Round `changes`: since the one before */
 /**
  * What the words under the rounds are, in some lines of text beside them. When the rounds only have marks, the sentence
@@ -26,7 +26,7 @@ import { spreadBlocks, wrapName } from "./names.js";
  * @typedef {object} Lines
  * @property {Round[]} rounds in their order
  * @property {Line[]} lines
- * @property {import("./marks.js").Axis} axis
+ * @property {import("./form.js").Axis} axis
  * @property {{ line: number, at: string, byReader: boolean }} [chosen] the point that shows its range
  * @property {Meaning} [meaning] of the changes. It is written only when a round has some
  */
@@ -41,7 +41,7 @@ const MOST_NAMED = 12; // with more rounds, the words under them are too many to
  * @param {number} place the width of the place of the chart
  * @param {Sizes} sizes
  * @param {Measure} measure
- * @returns {import("./marks.js").Layout}
+ * @returns {import("./form.js").Layout}
  */
 export function layLines({ rounds, lines, axis, chosen, meaning }, place, sizes, measure) {
   const names = lines.map((line) => layName(line, Math.max(84, Math.min(210, place * 0.34)), sizes, measure));
