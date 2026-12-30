@@ -11,9 +11,8 @@ import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
 import { change } from "../state/change.js";
 import { findPoint, openPoint } from "../state/chart.js";
-import { namePlace } from "./chart-figures.js";
 import { nameReason } from "./chart-notes.js";
-import { findDay } from "./rounds.js";
+import { findDay, namePlace } from "./rounds.js";
 
 /** @typedef {import("../calc/changes.js").Change} Change */
 /** @typedef {import("../data/load.js").Data} Data */

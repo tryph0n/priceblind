@@ -1,4 +1,4 @@
-/* The tab Data: the files, the method and the limits, in one place. It has no filter. */
+/* What Data shows: the files, the method and the limits, in one place. It has no filter. */
 
 import { PROVISIONAL } from "../calc/cells.js";
 import { describeLastRound } from "../calc/last-round.js";
@@ -37,28 +37,24 @@ const JOINS = { runs: ["run_id"], answers: ["run_id"], grades: ["screen_sha256",
 const METHOD = ["right", "not_known", "tries", "same", "range", "few"];
 const LIMITS = ["two_ways", "danger", "chance", "same_name", "unchecked"];
 
-/** @type {import("./frame.js").Screen} */
-export const dataset = {
-  name: "data",
-  title: "dataset.title",
-  draw: (data) => {
-    const files = /** @type {Files} */ (data);
-    return [
+/** @param {import("../data/opened.js").Opened} opened */
+export function draw({ data }) {
+  const files = /** @type {Files} */ (data);
+  return [
+    el(
+      "div",
+      { class: "dataset" },
+      drawColumn(files),
       el(
         "div",
-        { class: "dataset" },
-        drawColumn(files),
-        el(
-          "div",
-          { class: "files" },
-          drawFiles(files),
-          drawExample(files),
-          el("div", { class: "pair of-texts" }, drawMethod(files), drawLimits(files)),
-        ),
+        { class: "files" },
+        drawFiles(files),
+        drawExample(files),
+        el("div", { class: "pair of-texts" }, drawMethod(files), drawLimits(files)),
       ),
-    ];
-  },
-};
+    ),
+  ];
+}
 
 /**
  * What the dataset is, with its links, its version and its licence.

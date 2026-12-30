@@ -1,4 +1,4 @@
-/* The Answers tab: what one model answered in one round. */
+/* What Answers shows: what one model answered in one round. */
 
 import { listQuestions } from "../calc/list.js";
 import { findLabel, MODEL, ROUND } from "../calc/view.js";
@@ -11,8 +11,6 @@ import { drawAnswer, leavePanel, openAnswer, prepareAnswer } from "./answer.js";
 import { drawTable } from "./answer-table.js";
 import { describeLanguages, describeResult } from "./answer-words.js";
 import { describeBasis, drawBasis } from "./basis.js";
-import { buildReading } from "./choices.js";
-import { makeScreen } from "./layout.js";
 import { findDay } from "./rounds.js";
 import { nameFilters } from "./view-name.js";
 
@@ -26,29 +24,10 @@ import { nameFilters } from "./view-name.js";
 /** The `id` of the list, and of the link in its place when it is empty: the list that comes back takes the focus. */
 const LIST = "answer-list";
 
+export { sayQuestions } from "./basis.js";
+
 /** The address of the list whose rows are all shown, so that Back and a new drawing keep them. */
 let whole = "";
-
-/** @type {import("./frame.js").Screen} */
-export const answers = makeScreen({
-  name: "answers",
-  title: "answers.title",
-  describeOpening,
-  buildChoice: buildReading,
-  drawResult,
-});
-
-/**
- * What is still to choose: a model, a round or both.
- * @param {Data} data
- * @param {State} state
- */
-function describeOpening(data, { model, round }) {
-  const { words } = data;
-  if (model !== null) return [say(words, "answers.lead_round", { model: findLabel(data, MODEL, model) })];
-  if (round !== null) return [say(words, "answers.lead_model", { round: findLabel(data, ROUND, round) })];
-  return [say(words, "answers.lead")];
-}
 
 /**
  * The result of the model in the round, what it stands on, then the list, the worst first. An open answer takes the
@@ -57,7 +36,7 @@ function describeOpening(data, { model, round }) {
  * @param {State} state
  * @param {Show} show
  */
-function drawResult(opened, state, show) {
+export function draw(opened, state, show) {
   const { data } = opened;
   const { words } = data;
   const round = String(state.round);

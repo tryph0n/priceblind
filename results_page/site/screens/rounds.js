@@ -1,7 +1,7 @@
-/* The strip of the rounds: Answers chooses one in it, and Explore filters with it. */
+/* The rounds: their strip, where Answers chooses one and Explore filters, and their words. */
 
 import { formatDay } from "../calc/summary.js";
-import { findFilter, ROUND } from "../calc/view.js";
+import { findFilter, findLabel, ROUND } from "../calc/view.js";
 import { el } from "../parts/dom.js";
 import { makeCell } from "../parts/options.js";
 import { say } from "../parts/words.js";
@@ -32,4 +32,15 @@ export function findDay(data, key, hasYear) {
   const round = data.rounds.find((one) => one.key === key);
   if (!round) throw new Error(`The data have no round ${key}`);
   return formatDay(round.started_at, hasYear);
+}
+
+/**
+ * The words of a place along the bottom: "round 8", or the name of a shop.
+ * @param {Data} data
+ * @param {string} along
+ * @param {string} at
+ */
+export function namePlace(data, along, at) {
+  const label = findLabel(data, along, at);
+  return along === ROUND ? say(data.words, "choices.round_number", { number: label }) : label;
 }

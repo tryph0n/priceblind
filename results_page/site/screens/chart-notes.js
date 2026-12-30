@@ -2,7 +2,7 @@
 
 import { findLabel, findWay } from "../calc/view.js";
 import { joinWords, say } from "../parts/words.js";
-import { namePlace } from "./chart-figures.js";
+import { namePlace } from "./rounds.js";
 
 /** @typedef {import("../calc/gaps.js").Reason} Reason */
 /** @typedef {import("../data/load.js").Data} Data */

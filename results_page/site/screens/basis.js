@@ -9,7 +9,7 @@ import { describeQuestions, describeRest, nameOtherSet } from "../parts/question
 import { describeGraders } from "../parts/who-graded.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
-import { change } from "../state/change.js";
+import { takeOtherSet } from "../state/change.js";
 import { dropAnswerFilters, makeView } from "../state/view.js";
 
 /** @typedef {import("../calc/basis.js").Basis} Basis */
@@ -42,15 +42,6 @@ export function drawBasis(data, state, { questions, other, rest, graders }) {
   const href = write(data, takeOtherSet(data, state));
   const link = other === null ? [". "] : [" (", el("a", { id: "other-questions", href }, other), "). "];
   return [questions, ...link, said];
-}
-
-/**
- * The state that the link to the other set gives.
- * @param {Opened["data"]} data
- * @param {State} state
- */
-export function takeOtherSet(data, state) {
-  return change(data, state, { all_questions: !state.all_questions });
 }
 
 /**

@@ -2,7 +2,7 @@
 
 import { findFilter, findLabel, findMeasure, findWay, MODEL, ROUND } from "../calc/view.js";
 import { joinWords, say } from "../parts/words.js";
-import { namePlace } from "./chart-figures.js";
+import { namePlace } from "./rounds.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../state/state.js").State} State */

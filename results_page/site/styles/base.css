@@ -167,6 +167,17 @@ main:has(> :is(.choosing, .dataset)) > [role="alert"] {
 [role="alert"] p {
   margin: 0;
 }
+[role="alert"] button {
+  margin-left: 0.5rem;
+  padding: 0.3rem 0.75rem;
+  color: inherit;
+  background: none;
+  border: 2px solid var(--text);
+  border-radius: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
 h1 {
   margin: 0 0 0.75rem;
   font: 700 2.5rem / 1.05 var(--signs);

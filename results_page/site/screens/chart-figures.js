@@ -4,7 +4,7 @@ import { makeAxis } from "../calc/axis.js";
 import { writeFigure } from "../calc/figure.js";
 import { findLabel, findMeasure, ROUND } from "../calc/view.js";
 import { say } from "../parts/words.js";
-import { findDay } from "./rounds.js";
+import { findDay, namePlace } from "./rounds.js";
 
 /** @typedef {import("../calc/changes.js").Change} Change */
 /** @typedef {import("../data/load.js").Data} Data */
@@ -55,17 +55,6 @@ export function makeFigures(data, state, chartView, changes, title) {
     ...(line < 0 ? {} : { chosen: { line, at: shown.at, byReader: state.point !== null } }),
   };
   return { figures, isCut };
-}
-
-/**
- * The words of a place along the bottom: "round 8", or the name of a shop.
- * @param {Data} data
- * @param {string} along
- * @param {string} at
- */
-export function namePlace(data, along, at) {
-  const label = findLabel(data, along, at);
-  return along === ROUND ? say(data.words, "choices.round_number", { number: label }) : label;
 }
 
 /**

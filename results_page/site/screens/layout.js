@@ -5,11 +5,11 @@
 import { el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
-import { change } from "../state/change.js";
+import { change, takeOtherSet } from "../state/change.js";
 import { isChosen } from "../state/view.js";
-import { sayQuestions, takeOtherSet } from "./basis.js";
 import { buildFilters } from "./filters.js";
 import { describeSize } from "./frame.js";
+import { drawTab, prepareTab, sayQuestions } from "./tab-content.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
@@ -19,15 +19,14 @@ import { describeSize } from "./frame.js";
 /** @typedef {import("./choices.js").Part} Part */
 
 /**
- * What makes a screen its own.
+ * What makes a screen its own, before a choice. What comes after it is in tab-content.js: it draws all again at each
+ * change, and an element with an `id` keeps the focus.
  * @typedef {object} Own
  * @property {State["tab"]} name
  * @property {string} title the word of its title
  * @property {(data: Data, state: State) => string[]} describeOpening what to choose, and what comes then. The lines after
  *   the first one follow the number of rounds
  * @property {(data: Data, column: Column) => Part} buildChoice the white part of the column
- * @property {(opened: Opened, state: State, show: Show) => Node[]} drawResult what comes at the right of the column. It is
- *   called only when the choice is made, and draws all again at each change. An element with an `id` keeps the focus
  */
 
 /**
@@ -38,12 +37,7 @@ import { describeSize } from "./frame.js";
 export function makeScreen(own) {
   /** @type {ReturnType<typeof build> | null} */
   let built = null;
-  const draw = (
-    /** @type {Data} */ _,
-    /** @type {State} */ state,
-    /** @type {Show} */ show,
-    /** @type {Opened} */ opened,
-  ) => {
+  const draw = (/** @type {Opened} */ opened, /** @type {State} */ state, /** @type {Show} */ show) => {
     built ??= build(own, opened, show);
     built.update(state);
     return [built.node];
@@ -74,21 +68,22 @@ function build(own, opened, show) {
   const intro = el("div", { class: "intro" });
   const result = el("div", { class: `result of-${own.name}` });
   const column = el("div", { class: "column" }, el("div", { class: "must" }, ...choice.nodes), ...filters.nodes);
+  const updateResult = (/** @type {State} */ state) => {
+    const isMade = isChosen(state);
+    replaceResult(result, isMade ? drawTab(own.name, opened, state, show) : []);
+    if (!isMade) prepareTab(own.name);
+  };
   const update = (/** @type {State} */ state) => {
     const before = present;
-    const isMade = isChosen(state);
     present = state;
-    if (before && isSameView(data, before, state)) {
-      replaceResult(result, isMade ? own.drawResult(opened, state, show) : []);
-      return;
-    }
+    if (before && isSameView(data, before, state)) return updateResult(state);
     const isOtherSet = before && isSameView(data, takeOtherSet(data, before), state);
     status.replaceChildren();
     choice.update(state);
     filters.update(state);
-    intro.replaceChildren(...(isMade ? [] : drawIntro(own, data, state)));
-    replaceResult(result, isMade ? own.drawResult(opened, state, show) : []);
-    if (isMade && isOtherSet) announce(sayQuestions(opened, state));
+    intro.replaceChildren(...(isChosen(state) ? [] : drawIntro(own, data, state)));
+    updateResult(state);
+    if (isOtherSet && isChosen(state)) announce(sayQuestions(own.name, opened, state));
   };
   return { node: el("div", { class: "choosing" }, intro, column, result, status), update };
 }

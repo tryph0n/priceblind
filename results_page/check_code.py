@@ -108,9 +108,9 @@ def check(webkit):
     ]
     failed = [name for name, command, folder in steps if not run(name, command, folder)]
     print("== weights", flush=True)
-    too_heavy = weights.weigh(PAGE / "site", ROOT / "docs" / "fonts")
-    if too_heavy:
-        print("\n".join(too_heavy))
+    parts = weights.weigh(PAGE / "site", ROOT / "docs" / "fonts")
+    print("\n".join(part.describe() for part in parts))
+    if any(part.is_over() for part in parts):
         failed.append("weights")
     if failed:
         print(f"Failed: {', '.join(failed)}", file=sys.stderr)

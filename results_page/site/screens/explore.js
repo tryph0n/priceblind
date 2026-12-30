@@ -1,12 +1,12 @@
-/* The Explore tab: the ticked models in one chart, and one point of it in words. It is the only screen that asks for the
+/* What Explore shows: the ticked models in one chart, and one point of it in words. It is the only tab that asks for the
  * chart library. A visitor who has a choice to make gets it once the first drawing is on the screen, because it is long to
  * load. With a link that already has a model, the chart asks for it at once.
  */
 
 import { listChanges } from "../calc/changes.js";
 import { findMeasure, findWay, ROUND } from "../calc/view.js";
-import { drawChart, prepareLibrary } from "../parts/chart.js";
-import { afterDrawing, el } from "../parts/dom.js";
+import { drawChart } from "../parts/chart.js";
+import { el } from "../parts/dom.js";
 import { drawPickList } from "../parts/pick-list.js";
 import { say } from "../parts/words.js";
 import { change } from "../state/change.js";
@@ -14,9 +14,7 @@ import { openChart } from "../state/chart.js";
 import { describeBasis, drawBasis } from "./basis.js";
 import { makeFigures } from "./chart-figures.js";
 import { explainNoChart, listNotes } from "./chart-notes.js";
-import { buildTicks } from "./choices.js";
 import { drawPoint } from "./chosen-point.js";
-import { makeScreen } from "./layout.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
@@ -24,25 +22,8 @@ import { makeScreen } from "./layout.js";
 /** @typedef {import("../state/state.js").State} State */
 /** @typedef {import("../state/store.js").Show} Show */
 
-const screen = makeScreen({
-  name: "explore",
-  title: "explore.title",
-  describeOpening: ({ words, rounds }) => [
-    say(words, "explore.lead"),
-    ...(rounds.length === 1 ? [say(words, "explore.one_round")] : []),
-  ],
-  buildChoice: buildTicks,
-  drawResult,
-});
-
-/** @type {import("./frame.js").Screen} */
-export const explore = {
-  ...screen,
-  draw: (...all) => {
-    afterDrawing(prepareLibrary);
-    return screen.draw(...all);
-  },
-};
+export { prepareLibrary as prepare } from "../parts/chart.js";
+export { sayQuestions } from "./basis.js";
 
 /** The place of the chart. It stays from one drawing to the next, so that the lines never leave the screen. */
 const place = el("div", { class: "lines" });
@@ -56,7 +37,7 @@ let redraw;
  * @param {State} state
  * @param {Show} show
  */
-function drawResult(opened, state, show) {
+export function draw(opened, state, show) {
   const { data } = opened;
   const { words } = data;
   const measure = findMeasure(data, state.measure);

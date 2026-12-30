@@ -42,6 +42,15 @@ export function change(data, state, choice) {
 }
 
 /**
+ * The state that the link to the other set of questions gives.
+ * @param {Data} data
+ * @param {State} state
+ */
+export function takeOtherSet(data, state) {
+  return change(data, state, { all_questions: !state.all_questions });
+}
+
+/**
  * Do two choices of one filter have the same values, in any order?
  * @param {string[]} [one]
  * @param {string[]} [other]
