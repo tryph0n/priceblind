@@ -3,8 +3,12 @@
 The rules are those of benchmarks.backup, so a refusal names the file and the kind of what is wrong, never the words.
 """
 
+import io
 import json
+import tempfile
 from pathlib import Path
+
+from inspect_ai.log import read_eval_log, write_eval_log
 
 from benchmarks import backup, logs, private
 
@@ -13,6 +17,8 @@ SEARCHED = (".html", ".css", ".js", ".json", ".md", ".txt")
 FONT = ".woff2"
 # The code of Inspect AI, the same for everybody. Its numbers and the addresses of its authors would be findings.
 OF_INSPECT = Path("viewer/assets")
+OF_LOGS = Path("viewer/logs")
+LISTING = OF_LOGS / "listing.json"  # made by Inspect: the names of the logs and their dates
 
 
 def check_site(folder, data):
@@ -25,12 +31,17 @@ def check_site(folder, data):
     places = [place for place in places if not place.is_relative_to(OF_INSPECT)]
     public = list_public_forms()
     for place in places:
-        if place.suffix == ".eval":
+        if is_log(place):
             public |= checked.attempt(place.as_posix(), check_log, folder / place, checked.values) or set()
     for place in places:
-        if place.suffix != ".eval":
+        if not is_log(place):
             checked.attempt(place.as_posix(), check_file, folder / place, place, checked.values, public)
     checked.end()
+
+
+def is_log(place):
+    """Inspect keeps a log in an archive, or as text in JSON."""
+    return place.suffix == ".eval" or (place.suffix == ".json" and place.is_relative_to(OF_LOGS) and place != LISTING)
 
 
 def list_public_forms():
@@ -42,8 +53,11 @@ def list_public_forms():
 def check_log(path, values):
     """Refuse a log that is not a public copy, or that holds a private text. Give what is public in its shop."""
     content = path.read_bytes()
+    if path.suffix == ".json":  # the text that leaves is searched, and not what Inspect understands of it
+        texts, content = {"its text": content.decode()}, pack(content)
+    else:
+        texts = backup.read_archive(content)
     run, answers = logs.read_run(path, content)
-    texts = backup.read_archive(content)
     # The first looks where Inspect reads these facts today, the second everywhere.
     if not logs.is_public_copy(content, content) or any(map(names_machine, map(json.loads, texts.values()))):
         raise backup.Refusal("it describes the machine that asked. Take the log of the public dataset")
@@ -51,6 +65,14 @@ def check_log(path, values):
     public = backup.read_shop(run, answers, ["HEAD"])
     backup.search({"its name": path.name} | texts, values, public)
     return public
+
+
+def pack(content):
+    """The archive of a log in text: the rules of benchmarks.logs read no other form."""
+    with tempfile.TemporaryDirectory(prefix="journal-") as folder:
+        path = Path(folder, "log.eval")
+        write_eval_log(read_eval_log(io.BytesIO(content), format="json"), str(path), format="eval")
+        return path.read_bytes()
 
 
 def names_machine(value):
