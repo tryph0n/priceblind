@@ -24,8 +24,8 @@ import { dropAnswerFilters, makeView } from "./view.js";
  * @property {string[]} lines
  * @property {string[]} places
  * @property {import("../calc/gaps.js").Gap[]} gaps
- * @property {Place} shown the point that the visitor chose, else the last round of the last line, or the weakest line of
- *   the first kind or shop
+ * @property {Place} shown the point that the visitor chose, else the last round of the last line, the weakest line of the
+ *   first kind, or the weakest point of the first shop that has one
  */
 
 /**
