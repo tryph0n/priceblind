@@ -25,7 +25,7 @@ const LUCK = 0.05;
 export function compare(book, given) {
   const view = { ...VIEW, ...given };
   const found = { ask: null, rounds: null, models: null, sources: [null, null], is_comparable: false };
-  Object.assign(found, { counts: null, test: null, rows: [] });
+  Object.assign(found, { counts: null, sign_test: null, rows: [] });
   const runs = { ...view.filters, question_kind: [] };
   const isAgainst = (run) => run.round === view.against && [null, run.model_id].includes(view.against_model);
   const others = keepTests(book, { filters: runs }).filter((test) => !isAgainst(test.run));
@@ -67,7 +67,7 @@ export function compare(book, given) {
     sources,
     is_comparable: isComparable,
     counts: isComparable ? counts : null,
-    test: isComparable ? weigh(counts.better, counts.worse) : null,
+    sign_test: isComparable ? weigh(counts.better, counts.worse) : null,
     rows: rows
       .filter((row) => !isFiltered || isShown(row))
       .sort((one, other) => compareRanks(order(one), order(other))),

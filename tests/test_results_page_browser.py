@@ -103,10 +103,10 @@ def test_the_invented_rounds_hold_each_case(data):
     flowers = [row for row in compared[2]["rows"] if runs[answers[row["after"]]["run"]]["shop_id"] == FLOWERS]
     failed = [row for row in flowers if any(answers[row[side]]["error"] for side in ("before", "after"))]
     assert {row["kind"] for row in failed} == {"not_compared"}  # this shop has other grades in one of the two rounds
-    assert [one["test"]["result"] for one in compared[1:]] == ["cannot tell", "cannot tell", "worse", "better"]
+    assert [one["sign_test"]["result"] for one in compared[1:]] == ["cannot tell", "cannot tell", "worse", "better"]
     of_large = {"filters": {"model_id": [LARGE], "round": [ROUND[11]]}, "against_model": SMALL}
     models = [compare.compare(book, of_large | {"against": ROUND[place]}) for place in (11, 10)]
-    assert [one["test"]["result"] for one in models] == ["cannot tell", "better"]  # in one round, then in two
+    assert [one["sign_test"]["result"] for one in models] == ["cannot tell", "better"]  # in one round, then in two
     of_one_round = [{"model_id": [model], "round": [ROUND[2]]} for model in (SMALL, LARGE)]
     small, large = (figures.find_source(book, {"source": None, "filters": filters}) for filters in of_one_round)
     assert small != large  # the default source of each model in one round

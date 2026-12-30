@@ -71,7 +71,7 @@ def test_a_question_that_is_new_changed_or_removed_is_listed_apart_and_never_tes
         **{"worse": 1, "better": 0, "same": 0, "not_compared": 0},
         **{"changed": 3, "new": 1, "removed": 1},
     }
-    assert found["test"]["p"] == 1
+    assert found["sign_test"]["p"] == 1
 
 
 @pytest.mark.parametrize(
@@ -85,7 +85,7 @@ def test_a_question_that_is_new_changed_or_removed_is_listed_apart_and_never_tes
 )
 def test_two_sources_of_grades_give_the_rows_without_a_count_or_a_test(older, newer, chosen):
     found, rows = set_against([an_answer(**older)], [an_answer(**newer)], source=chosen)
-    assert (found["is_comparable"], found["counts"], found["test"]) == (False, None, None)
+    assert (found["is_comparable"], found["counts"], found["sign_test"]) == (False, None, None)
     assert None not in found["sources"]
     assert rows == [("not_compared", "Q1", "Q1", [])]
 
@@ -102,7 +102,7 @@ def test_a_filter_on_the_outcome_keeps_rows_by_the_newer_answer_and_changes_no_c
     whole, _ = set_against(older, newer)
     found, rows = set_against(older, newer, outcome={"result": ["none"]})
     assert rows == [("worse", "Q2", "Q2", ["answer"])]
-    assert (found["counts"], found["test"]) == (whole["counts"], whole["test"])
+    assert (found["counts"], found["sign_test"]) == (whole["counts"], whole["sign_test"])
 
 
 def test_a_filter_on_the_questions_changes_the_count():
@@ -122,7 +122,7 @@ def test_failures_in_a_shop_that_the_compared_source_did_not_grade_are_no_result
     ]
     found, _ = set_against([an_answer(**FULL)], [an_answer(**FULL)], others=flowers)
     assert {kind: count for kind, count in found["counts"].items() if count} == {"same": 1, "not_compared": 6}
-    assert found["test"]["result"] == "cannot tell"
+    assert found["sign_test"]["result"] == "cannot tell"
 
 
 FOUR = [a_round(day, an_answer(**FULL)) for day in (1, 2, 3, 4)]
@@ -244,7 +244,7 @@ def test_two_models_of_one_round_have_the_same_source_whichever_is_named_first(a
     found = compare.compare(open_data(make_file(*rounds)), view)
     by_model = dict(zip(found["models"], found["sources"], strict=True))
     assert by_model == {SMALL: "graders:" + "r" * 64, LARGE: "provisional:INVENTED/reader"}
-    assert (found["is_comparable"], found["test"]) == (False, None)
+    assert (found["is_comparable"], found["sign_test"]) == (False, None)
 
 
 def test_a_side_is_not_compared_with_itself():

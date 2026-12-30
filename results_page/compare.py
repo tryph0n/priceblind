@@ -26,7 +26,7 @@ def compare(book, view):
     There is then nothing else, but the rounds for "one model", and the rounds and the models for "not asked".
     sources: that of each side. When they differ, or when neither side has the one that the reader chose, nothing is
     counted or tested, and is_comparable is False.
-    counts: {kind: how many questions}. test: see `weigh`. Both are on all the questions: a filter on the outcome
+    counts: {kind: how many questions}. sign_test: see `weigh`. Both are on all the questions: a filter on the outcome
     only chooses the rows, by the answer of the second side.
     rows: {kind, before, after, moved}. before, after: the places of the first answers, or None. moved: what is not the
     same in an answer that is compared, "answer", "harm" or both. It can move in a question that stays "same".
@@ -34,7 +34,7 @@ def compare(book, view):
     view = figures.VIEW | view
     found = {
         **{"ask": None, "rounds": None, "models": None, "sources": [None, None], "is_comparable": False},
-        **{"counts": None, "test": None, "rows": []},
+        **{"counts": None, "sign_test": None, "rows": []},
     }
     # A question can get another kind between two rounds and stay the same: the second side says if the filter keeps it.
     kinds, runs = view["filters"].get("question_kind"), view["filters"] | {"question_kind": []}
@@ -85,7 +85,7 @@ def compare(book, view):
         "sources": sources,
         "is_comparable": is_comparable,
         "counts": counts if is_comparable else None,
-        "test": weigh(counts["better"], counts["worse"]) if is_comparable else None,
+        "sign_test": weigh(counts["better"], counts["worse"]) if is_comparable else None,
         "rows": sorted(rows, key=order),
     }
 
