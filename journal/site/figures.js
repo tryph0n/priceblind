@@ -293,7 +293,9 @@ export function share(seen, total) {
 function writeShare(seen, total, high) {
   if (total < FEW) return `${seen} of ${total}`;
   if (seen === 0) return `0 of ${total}, up to ${Math.floor(100 * high + 0.5)} %`;
-  return `${Math.floor((100 * seen) / total + 0.5)} %`;
+  const rounded = Math.floor((100 * seen) / total + 0.5);
+  if (rounded === 0) return "<1 %";
+  return rounded === 100 && seen < total ? ">99 %" : `${rounded} %`;
 }
 
 /** The places of the answers that all the filters keep, the worst first: each try, in each series. */

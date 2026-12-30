@@ -1,13 +1,13 @@
 /* Runs the code of the page without a page, for test_journal_browser.py.
  *
- * It reads {data, charts, lists, comparisons} on its input, where each question is a view, and writes the answers in
- * the same form.
+ * It reads {data, charts, lists, comparisons, shares} on its input, where each question is a view, or [seen, total] for
+ * a share, and writes the answers in the same form.
  */
 
 import { readFileSync } from "node:fs";
 
 import { compare } from "../journal/site/compare.js";
-import { listAnswers, makeChart, openData } from "../journal/site/figures.js";
+import { listAnswers, makeChart, openData, share } from "../journal/site/figures.js";
 
 const asked = JSON.parse(readFileSync(0, "utf8"));
 const book = openData(asked.data);
@@ -15,5 +15,6 @@ const answers = {
   charts: asked.charts.map((view) => makeChart(book, view)),
   lists: asked.lists.map((view) => listAnswers(book, view)),
   comparisons: asked.comparisons.map((view) => compare(book, view)),
+  shares: asked.shares.map(([seen, total]) => share(seen, total)),
 };
 process.stdout.write(JSON.stringify(answers));

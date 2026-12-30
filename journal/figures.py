@@ -301,7 +301,10 @@ def write_share(seen, total, high):
         return f"{seen} of {total}"
     if seen == 0:
         return f"0 of {total}, up to {math.floor(100 * high + 0.5)} %"
-    return f"{math.floor(100 * seen / total + 0.5)} %"
+    rounded = math.floor(100 * seen / total + 0.5)
+    if rounded == 0:
+        return "<1 %"
+    return ">99 %" if rounded == 100 and seen < total else f"{rounded} %"
 
 
 def list_answers(book, view):

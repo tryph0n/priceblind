@@ -48,8 +48,8 @@ def data():
 
 
 def run_page(data, **asked):
-    """What the code of the page answers to {charts, lists, comparisons}."""
-    asked = {"data": data, "charts": [], "lists": [], "comparisons": []} | asked
+    """What the code of the page answers to {charts, lists, comparisons, shares}."""
+    asked = {"data": data, "charts": [], "lists": [], "comparisons": [], "shares": []} | asked
     command = [NODE or "node", str(Path(__file__).with_name("journal_browser.mjs"))]
     done = subprocess.run(command, input=json.dumps(asked), capture_output=True, text=True, encoding="utf-8")
     assert done.returncode == 0, done.stderr
@@ -134,3 +134,8 @@ def test_the_page_compares_each_pair_of_rounds_as_the_reference_does(data):
     book = figures.open_data(data)
     page = run_page(data, comparisons=asked)["comparisons"]
     assert_same([compare.compare(book, view) for view in asked], page, asked)
+
+
+def test_the_page_writes_a_share_as_the_reference_does_with_more_questions_than_the_rounds_have(data):
+    asked = [(seen, total) for total in (0, 1, 19, 20, 250) for seen in range(total + 1)]
+    assert_same([figures.share(*one) for one in asked], run_page(data, shares=asked)["shares"], asked)
