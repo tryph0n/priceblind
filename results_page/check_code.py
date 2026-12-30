@@ -18,6 +18,8 @@ PAGE = ROOT / "results_page"
 NODE_OLDEST = (18, 0)  # the first with the global `Response`, which the bridge of the tests gives to `loadData`
 INSTALL_NODE = "Install Node.js from https://nodejs.org/en/download"
 INSTALL_TOOLS = "npm ci --prefix results_page"
+INSTALL_GROUP = "uv run --group page"
+INSTALL_BROWSER = f"{INSTALL_GROUP} playwright install --with-deps"
 TOOLS = ("@biomejs/biome", "typescript")  # the packages of results_page/package.json, with their bin
 TEST_FILES = ("test_results_page_*.py", "test_page_*.py")
 BIN = PAGE / "node_modules" / ".bin"
@@ -55,6 +57,22 @@ def tools_problem(page=PAGE):
     return None
 
 
+def browsers_problem(names):
+    """The sentence for a browser of Playwright that does not start, or None. Each one is started and stopped."""
+    try:
+        from playwright.sync_api import Error, sync_playwright
+    except ModuleNotFoundError:
+        return f"Playwright is not installed. Type: {INSTALL_GROUP} python -m results_page check"
+
+    with sync_playwright() as playwright:
+        for name in names:
+            try:
+                getattr(playwright, name).launch().close()
+            except Error as problem:
+                return f"{name} does not start: {problem.message.splitlines()[0]}\nType: {INSTALL_BROWSER} {name}"
+    return None
+
+
 def run(name, command, cwd):
     """Run one check in front of the person and say if it passed."""
     print(f"== {name}", flush=True)
@@ -63,9 +81,10 @@ def run(name, command, cwd):
     return done.returncode == 0
 
 
-def check():
-    """Run each check, then name those that failed. Returns the exit code."""
-    problem = node_problem() or tools_problem()
+def check(webkit):
+    """Run each check, then name those that failed. Returns the exit code. webkit: also test in WebKit."""
+    browsers = ["chromium", "webkit"] if webkit else ["chromium"]
+    problem = node_problem() or tools_problem() or browsers_problem(browsers)
     if problem:
         print(problem, file=sys.stderr)
         return 1
@@ -74,12 +93,16 @@ def check():
     bridge_tests = sorted(
         str(file.relative_to(ROOT)) for pattern in TEST_FILES for file in (ROOT / "tests").glob(pattern)
     )
+    # On a failure, a trace and a picture are kept in test-results/, which the CI uploads.
+    in_browser = ["--tracing=retain-on-failure", "--screenshot=only-on-failure"]
+    in_browser += [f"--browser={name}" for name in browsers]
     steps = [
         ("biome", [str(BIN / "biome"), "check", "--error-on-warnings"], PAGE),
         ("types", [str(BIN / "tsc"), "-p", "jsconfig.json"], PAGE),
-        ("ruff", [*python, "ruff", "check", "results_page"], ROOT),
-        ("ruff format", [*python, "ruff", "format", "--check", "results_page"], ROOT),
+        ("ruff", [*python, "ruff", "check", "results_page", "page_tests"], ROOT),
+        ("ruff format", [*python, "ruff", "format", "--check", "results_page", "page_tests"], ROOT),
         ("tests of the code", [*python, "pytest", "-q", *bridge_tests], ROOT),
+        ("tests in a browser", [*python, "pytest", "-q", "page_tests", *in_browser], ROOT),
     ]
     failed = [name for name, command, folder in steps if not run(name, command, folder)]
     print("== weights", flush=True)

@@ -1,6 +1,7 @@
 """`check` fails, and says what to install, when a tool that it needs is missing or too old."""
 
 import json
+import sys
 
 import pytest
 
@@ -69,3 +70,10 @@ def test_a_checking_tool_that_is_missing_or_of_another_version_names_the_install
 def test_the_tools_at_the_version_of_package_json_give_no_problem(tmp_path):
     install_tools(tmp_path, "7.1.2")
     assert check_code.tools_problem(tmp_path) is None
+
+
+def test_no_playwright_gives_the_sentence_that_says_what_to_type(monkeypatch):
+    monkeypatch.setitem(sys.modules, "playwright.sync_api", None)
+    problem = check_code.browsers_problem(["chromium"])
+    assert "Playwright is not installed" in problem
+    assert "uv run --group page" in problem
