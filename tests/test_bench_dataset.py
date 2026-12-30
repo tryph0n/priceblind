@@ -246,13 +246,19 @@ def test_a_copy_is_one_commit_of_the_bytes_that_were_read_and_of_tables_made_fro
     assert set(service.tokens) == {os.environ[hub.TOKEN]}
 
 
-def test_each_table_is_a_subset_in_the_card_of_the_dataset(run, send, service):
+def list_subsets(service):
+    card = DatasetCard(service.files["README.md"].decode())
+    return {one["config_name"]: one["data_files"] for one in card.data.to_dict()["configs"]}
+
+
+def test_a_table_is_a_subset_in_the_card_of_the_dataset_once_it_has_a_row(run, read_as, send, service):
     run()
     send("morning")
-    card = DatasetCard(service.files["README.md"].decode())
-    subsets = {one["config_name"]: one["data_files"] for one in card.data.to_dict()["configs"]}
-    assert subsets == {name: f"tables/{name}.parquet" for name in ("runs", "answers", "grades")}
-    assert set(subsets.values()) <= service.files.keys()
+    filled = {name: [{"split": "test", "path": f"tables/{name}.parquet"}] for name in ("runs", "answers")}
+    assert list_subsets(service) == filled and "tables/grades.parquet" in service.files
+    read_as("1", {"": FULL}, "morning")
+    send()
+    assert list_subsets(service) == filled | {"grades": [{"split": "test", "path": "tables/grades.parquet"}]}
 
 
 def read_all(files):
@@ -624,11 +630,14 @@ def test_a_public_copy_names_the_runs_that_stay_here(graded, run, send, service,
     assert stays == [f"runs/evening/{evening.name}: it is not in this copy, and nobody checked it"]
 
 
-def test_the_card_of_a_public_dataset_gives_its_licence_and_the_source_to_name(graded, send, service, public):
+def test_the_card_of_a_public_dataset_leads_to_its_licence_which_is_not_cc_by_for_all(graded, send, service, public):
     graded()
     send("morning", to=PUBLICLY)
     card = DatasetCard(service.files["README.md"].decode())
-    assert card.data.license == "cc-by-4.0" and "Name the source as `tryph0n`" in card.text
+    assert card.data.license == "other"
+    licence = service.files[card.data["license_link"]].decode()
+    assert "It does not cover what an AI model wrote" in licence and "Name the source as `tryph0n`" in licence
+    assert licence.partition("\n")[2] in card.text
 
 
 def test_a_public_copy_whose_answer_is_lost_is_not_said_to_be_absent(graded, send, service, public):
@@ -697,7 +706,9 @@ def test_with_no_series_only_what_was_written_since_is_sent_and_once(run, read_a
     name, before = withdraw("morning"), service.files
     assert send()[0] is None
     changed = {one for one, content in service.files.items() if content != before.get(one)}
-    assert changed == {name, f"grades/{session.name}", *(f"tables/{one}.parquet" for one in history.TABLES)}
+    tables = {f"tables/{one}.parquet" for one in history.TABLES}
+    # The card too: the table of the grades gets its first rows, and becomes a subset.
+    assert changed == {name, f"grades/{session.name}", "README.md", *tables}
     assert ask(service.files, "SELECT series, withdrawn_reason FROM {runs}") == [("morning", "An old catalogue")]
     assert ask(service.files, "SELECT count(*) FROM {grades}") == [(2,)]
     status, _ = send()
