@@ -8,6 +8,7 @@ import { answers } from "./screens/answers.js";
 import { dataset } from "./screens/dataset.js";
 import { explore } from "./screens/explore.js";
 import { drawBand, drawLinkProblems, drawLoading, drawProblem, drawTabs } from "./screens/frame.js";
+import { describeView } from "./screens/view-name.js";
 import { start } from "./state/store.js";
 
 const SCREENS = [explore, answers, dataset];
@@ -27,7 +28,7 @@ async function run() {
   start(data, (state, problems, show) => {
     const screen = SCREENS.find(({ name }) => name === state.tab) ?? SCREENS[0];
     updateTabs(state);
-    document.title = say(data.words, "frame.page_title", { screen: say(data.words, screen.title) });
+    document.title = say(data.words, "frame.page_title", { view: describeView(data, state, screen.title) });
     setChildren(main, [...drawLinkProblems(data, problems), ...screen.draw(data, state, show, opened)]);
   });
 }
