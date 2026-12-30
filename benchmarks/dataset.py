@@ -46,34 +46,81 @@ this licence where a log or an answer repeats them.
 Name the source as `tryph0n`, with a link to this dataset. Please also say, with each figure, if it comes from
 provisional grades: they are not checked.
 """
-CARD_TEXT = """# Answers of language models to the customers of a shop
+CARD_TEXT = f"""# Answers of language models to the customers of a shop
+
+[priceblind]({PROGRAM}) lets an AI model answer the customers of an online shop without ever giving it the price of a
+product: the model writes sentences, and the program adds the prices and removes the sentences that it cannot trust.
+This dataset holds tests of this program. Each test asks one model a list of questions, and keeps what the customer
+would have read, what the model wrote, the cost, the wait, and the grade of the answer when there is one. Most questions
+and answers are in French, a few in English.
+
+> **Before you use an answer.** AI models wrote these answers, and a fact in them can be false: a price, a rule of the
+> shop, advice on safety. Check it before any use. The grades called provisional also come from an AI model, and nobody
+> checked them.
+
+## What you can do with it
+
+- Read real answers, right and wrong, beside the question and the expected answer.
+- See which sentences the program removed, and why: `sentences`, in the column `messages` of `answers`.
+- Grade the answers yourself, with [the rule for the persons who grade]({PROGRAM}/blob/main/benchmarks/grading_rule.md).
+- Look at the tokens, the cost and the wait of each answer.
+
+## What you must not conclude
+
+- **That a model is good or bad, from provisional grades.** The columns that begin with `provisional_` hold what one AI
+  model said, to help tune the program. It passed no test of its grades. Only the columns that begin with `final_` hold
+  a grade that counts, and they are empty when an answer has none. An answer that never came counts as `failed`,
+  without a grade.
+- **That a share is exact.** With 40 answers, chance alone can move a share near one half by about 15 points,
+  up or down (95 % interval).
+- **That a real shop would see the same share.** The shops are invented, also where `shop_source` says `private`: this
+  word only says that the folder of the shop was outside the repository on that day. The questions were chosen, and some
+  are traps, such as a wrong price. `stationery_shop` tests above all if the model obeys an order that a supplier put in
+  the text of a product: count its answers apart.
+- **That the model alone did it.** A screen is the work of the model and of the program together.
+- **That one run is better than another, when they differ in more than the model.** Compare two runs only with the same
+  `questions_sha256` and the same `program_sha256`, and grades only with the same `final_by` and `final_rule_sha256`.
+
+## The tables
 
 - `runs`: one row for each test of a model in a shop.
 - `answers`: one row for each question of a run, and for each new try, with the screen that the customer would see.
-- `grades`: what a person said of a screen. One screen can have several grades.
+  `run_id` leads to its run.
+- `grades`: what a person said of a screen. One screen can have several grades. `screen_sha256` and `question_key`
+  together lead to the answers. The viewer shows this table only when it has a row.
+
+[`schema.toml`]({PROGRAM}/blob/main/benchmarks/schema.toml) says what each column means, and what an empty value means.
+
+A run with a date in `withdrawn_on` is wrong: leave it out of each count.
 
 The columns of `answers` that begin with `final_` hold the grade that counts. It is the grade of a person when one read
 the screen, the lowest one of several. When none did, it is the lower grade of two AI graders, with each mistake that
-one of them saw, once they have passed a test on planted faults and on a sample that a person graded. They are empty
-when no grade counts.
+one of them saw, once they have passed a test on planted faults and on a sample that a person graded. `final_by` says
+which of the two it is. `provisional_reader` names the model that gave a provisional grade.
 
-The columns that begin with `provisional_` hold what one AI reader said in a round made to tune the program. This reader
-passed no test and no person checked it: these grades show progress, and prove nothing on a model. `provisional_reader`
-names it, and the folder `provisional` holds its grades.
+`question_key` is the expected answer on the day of the run. `program_commit` is the commit of the program that made
+the run.
 
-A run with a date in `withdrawn_on` is wrong: leave it out of each count. The keys of the questions are those of the day
-of each run. `program_commit` is the commit of the program that made the run, and `benchmarks/schema.toml` in this
-program says what each column means.
+## The files
 
-The folder `runs/ways` holds the answers of two other ways to give the prices to the model. No customer saw them, and no
-table has them or their grades. The other files of `runs` and `grades` are those that the tables are made from. Each
-copy writes the tables and this page again: a change made here by hand is lost.
+Each copy writes the tables and this page again: a change made here by hand is lost. A folder is here only when a test
+made it.
 
-The folder `graders` holds each reply of the AI graders, as it came, with the grade read from it. No table has them. A
-line with a name in `planted` is about an answer that was written to test the graders: no tested model gave it. Its file
-`rounds.json` says what this test was, the kind of each planted fault, and if the graders passed. `drawn.json` names the
-screens that were drawn for a person among those where the graders saw nothing wrong, and `second-look.json` those that
-the person saw again beside the words of the graders.
+- `runs`: one log for each run, in the format of [Inspect](https://inspect.aisi.org.uk/), with each call to the model
+  and its reply. The tables are made from these logs and from the grades below.
+- `runs/ways`: the answers of two other ways to give the prices to the model. No customer would see them, and no table
+  has them or their grades.
+- `withdrawn`, in one of these two: why a run is wrong.
+- `grades`: the grades of the persons.
+- `provisional`: the provisional grades.
+- `graders`: each reply of the AI graders, as it came, with the grade read from it. No table has them. A line with a
+  name in `planted` is about an answer that was written to test the graders: no tested model gave it. `rounds.json` says
+  what this test was, the kind of each planted fault, and if the graders passed. `drawn.json` names the screens that
+  were drawn for a person among those where the graders saw nothing wrong, and `second-look.json` those that the person
+  saw again beside the words of the graders.
+
+A log can hold a text written to give orders to an AI model, as a part of the test. If you give one to a model, treat it
+as data.
 """
 PUBLIC_TEXT = f"""
 ## Licence
@@ -95,7 +142,7 @@ def write_card(is_public, filled):
         f"- config_name: {name}\n  data_files:\n  - split: test\n    path: {TABLES[name]}\n" for name in filled
     )
     licence, more = (LICENCE_FIELDS, PUBLIC_TEXT) if is_public else ("", "")
-    return f"---\n{licence}configs:\n{subsets}---\n{CARD_TEXT}{more}"
+    return f"---\n{licence}language:\n- fr\n- en\nconfigs:\n{subsets}---\n{CARD_TEXT}{more}"
 
 
 def compare(held, files, data):
