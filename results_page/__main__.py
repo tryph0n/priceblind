@@ -2,13 +2,14 @@
 
 uv run --group page python -m results_page see
 uv run --group page python -m results_page build --tables T --logs L --commit HASH --out OUT
+uv run --group page python -m results_page check
 """
 
 import argparse
 import re
 
 from benchmarks.stop import Stop, whole_path
-from results_page import make_site
+from results_page import check_code, make_site
 
 LOCAL = "local"
 
@@ -22,6 +23,8 @@ def read_commit(text):
 
 def main():
     given = read_command()
+    if given.command == "check":
+        raise SystemExit(check_code.check())
     try:
         if given.command == "see":
             make_site.see(given.tables, given.port)
@@ -44,6 +47,7 @@ def read_command():
         "--commit", type=read_commit, required=True, help=f"the commit of the dataset, 40 signs, or {LOCAL}"
     )
     build.add_argument("--out", type=whole_path, required=True, help="the folder to write: it must not be there")
+    commands.add_parser("check", help="run everything that the CI checks for the page: its code, types, weights, tests")
     return parser.parse_args()
 
 

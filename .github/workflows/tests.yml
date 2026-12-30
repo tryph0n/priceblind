@@ -39,3 +39,17 @@ jobs:
           node-version: "26"
       # This ignores uv.lock: the indirect packages are the newest of the day, so one of them can fail this job.
       - run: uv run --group bench --resolution lowest-direct pytest
+  page:
+    # The code of the page and its tests: what `python -m results_page check` runs. One version of Python is enough,
+    # because the page does not depend on it.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1    # v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951    # v10.4.2
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce    # v7.2.0
+        with:
+          node-version: "26"
+      - run: npm ci --prefix results_page
+      - run: uv run --locked --group page python -m results_page check
