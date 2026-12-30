@@ -24,8 +24,8 @@ import { dropAnswerFilters, makeView } from "./view.js";
  * @property {string[]} lines
  * @property {string[]} places
  * @property {import("../calc/gaps.js").Gap[]} gaps
- * @property {Place} shown the point that the visitor chose, else the last round of the last line, or the weakest line of
- *   the first kind or shop
+ * @property {Place} shown the point that the visitor chose, else the last round of the last line, the weakest line of the
+ *   first kind, or the weakest point of the first shop that has one
  */
 
 /**
@@ -53,8 +53,8 @@ export function openChart(opened, state) {
 
 /**
  * The last point drawn of the last line. Without one, the last place, where the page says why. The kinds and the shops
- * have no last one: it is the weakest line of the first kind, or of the first shop that has a point, and the last of
- * equal ones.
+ * have no last one: it is the weakest line of the first kind, or the weakest point of the first shop that has one, and
+ * the last of equal ones.
  * @param {import("../data/load.js").Data} data
  * @param {import("../calc/view.js").View} view
  * @param {import("../calc/points.js").Chart} chart
@@ -63,16 +63,17 @@ export function openChart(opened, state) {
  * @returns {Place}
  */
 function findUsual(data, { along, measure: key }, chart, lines, places) {
-  const line = lines[lines.length - 1];
   if (along !== ROUND) {
-    const hasPoint = (/** @type {string} */ place) =>
-      chart.lines.some(({ key: one }) => findPoint(chart, { line: one, at: place })?.drawn);
-    const at = (along === SHOP && places.find(hasPoint)) || places[0];
+    const listDrawn = (/** @type {string} */ at) => lines.filter((line) => findPoint(chart, { line, at })?.drawn);
+    const shop = along === SHOP ? places.find((place) => listDrawn(place).length > 0) : undefined;
+    const at = shop ?? places[0];
+    const weighed = shop === undefined ? lines : listDrawn(shop);
     const measure = findMeasure(data, key);
     const weigh = (/** @type {string} */ one) =>
       weighPoint(measure, findPoint(chart, { line: one, at }) ?? { value: null });
-    return { line: lines.reduce((one, other) => (weigh(other) <= weigh(one) ? other : one), line), at };
+    return { line: weighed.reduce((one, other) => (weigh(other) <= weigh(one) ? other : one)), at };
   }
+  const line = lines[lines.length - 1];
   const points = chart.lines.find(({ key }) => key === line)?.points ?? [];
   const last = points.filter((point) => point.drawn).pop() ?? points[points.length - 1];
   return { line, at: last?.at ?? places[places.length - 1] };

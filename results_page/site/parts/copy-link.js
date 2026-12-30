@@ -4,7 +4,8 @@ import { el } from "./dom.js";
 
 /**
  * The button, and the place of what it says. Also in the frame of huggingface.co, the link is the one of the page
- * itself: it opens the page alone, without the bar of that site. When the browser refuses the copy, the address is there, selected.
+ * itself: it opens the page alone, without the bar of that site. When the browser refuses the copy, the address is
+ * there, selected.
  * @param {{ copy: string, copied: string, refused: string }} words on the button, after the copy, and before the
  *   address to copy by hand
  */

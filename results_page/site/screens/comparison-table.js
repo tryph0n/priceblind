@@ -1,7 +1,6 @@
 /* The questions of a comparison, group by group: those that moved first, and those that nobody can compare last. */
 
 import { GROUPS } from "../calc/compare.js";
-import { findGrade, listUnread } from "../calc/lines.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
@@ -45,7 +44,11 @@ export function drawGroups(opened, found, sides, { state, open }) {
   const address = write(data, openAnswer(state, null));
   if (whole.address !== address) Object.assign(whole, { address, groups: new Set() });
   const columns = [sides.against, sides.first];
-  const rows = new Map(found.rows.map((row) => [row, columns.map((side) => describe(opened, row, side))]));
+  const describe = (/** @type {Row} */ row, /** @type {NamedSide} */ { place, source }) => {
+    const line = row[place];
+    return line && describeRow(opened, line, source);
+  };
+  const rows = new Map(found.rows.map((row) => [row, columns.map((side) => describe(row, side))]));
   const draw = (/** @type {Row} */ row) => {
     const line = row[sides.first.place] ?? row[sides.against.place];
     if (line === null) throw new Error("A row of a comparison has no side");
@@ -143,7 +146,7 @@ function drawHeads(words, columns) {
  * One row. The name of the side is in its cell too, for a phone, which shows no head.
  * @param {Opened["data"]["words"]} words
  * @param {NamedSide[]} columns
- * @param {(Described | null)[]} described what each side says
+ * @param {(Described | null)[]} described what each side says. null: nobody asked it there
  * @param {import("./answer-table.js").Way} way
  */
 function drawRow(words, columns, described, way) {
@@ -166,30 +169,4 @@ function drawRow(words, columns, described, way) {
     ...signs,
   );
   return followRow(node, link);
-}
-
-/**
- * What a side says of a question. null: nobody asked it there.
- *
- * A try that nobody read can hide a fault. The row says it beside "in 1 of 2 tries", which would else tell that the
- * other try has none, on a question right on both sides, which counts as the same, and after a first try that says
- * nothing of the others, such as an answer that never came.
- * @param {Opened} opened
- * @param {Row} row
- * @param {NamedSide} side
- * @returns {Described | null}
- */
-function describe(opened, row, { place, source }) {
-  const line = row[place];
-  if (line === null) return null;
-  const said = describeRow(opened, line, source);
-  const unread = listUnread(opened, line, source);
-  const isRight = row.group === "same" && line.result === "right";
-  const isHidden = said.note === null && unread.some(({ index }) => index !== line.index);
-  if (unread.length === 0 || (!isRight && said.tries === null && !isHidden)) return said;
-  const hasNoGrade = unread.some((answer) => findGrade(answer, source) === undefined);
-  return {
-    ...said,
-    note: say(opened.data.words, hasNoGrade ? "comparison.tries_not_read" : "answers.tries_not_checked"),
-  };
 }
