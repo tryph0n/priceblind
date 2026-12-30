@@ -1,8 +1,8 @@
 /* A chart: a form of site/charts/, which results_page/charts.py writes, drawn with the figures of the page.
  *
- * The library is loaded by the first chart, and not before. Vega makes functions from the texts of a form, which the
- * policy of the page refuses, so it reads these texts with the interpreter. The colours are names of styles/tokens.css:
- * the browser changes them with the theme, and nothing is drawn again.
+ * The library is loaded by the first chart, or earlier by a screen that will draw one. Vega makes functions from the
+ * texts of a form, which the policy of the page refuses, so it reads these texts with the interpreter. The colours are
+ * names of styles/tokens.css: the browser changes them with the theme, and nothing is drawn again.
  */
 
 import { el } from "./dom.js";
@@ -22,6 +22,14 @@ const findFile = (/** @type {string} */ path) => new URL(`../${path}`, import.me
 
 /** @type {Promise<any> | undefined} */
 let library;
+
+/**
+ * Ask for the library, for a chart that comes later. A failure says nothing here: the first chart asks again, and gives
+ * the sentence.
+ */
+export function prepareLibrary() {
+  findLibrary().catch(() => {});
+}
 
 /**
  * Draw these figures in a place, and again each time that its width changes. A chart that cannot be drawn gives a
@@ -89,8 +97,7 @@ async function showFigures({ view, sizes, measure }, box, figures, width) {
  * @returns {Promise<Opened>}
  */
 async function openForm(name, box) {
-  library ??= loadLibrary();
-  const [{ vega, vegaLite, expressionInterpreter }, form] = await Promise.all([library, loadForm(name)]);
+  const [{ vega, vegaLite, expressionInterpreter }, form] = await Promise.all([findLibrary(), loadForm(name)]);
   /** @type {any} */
   const sizes = Object.fromEntries(form.params.map((/** @type {any} */ param) => [param.name, param.value]));
   const font = getComputedStyle(box).fontFamily;
@@ -123,6 +130,15 @@ async function loadForm(name) {
   const served = await fetch(findFile(`charts/${name}.json`));
   if (!served.ok) throw new Error(`charts/${name}.json: ${served.status}`);
   return served.json();
+}
+
+/** The library, loaded once. After a failure, the next call loads it again. */
+function findLibrary() {
+  library ??= loadLibrary().catch((problem) => {
+    library = undefined;
+    throw problem;
+  });
+  return library;
 }
 
 /** Each file needs the one before. The first two are not modules: they leave `vega` and `vegaLite` on the window. */
