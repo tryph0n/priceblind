@@ -132,9 +132,15 @@
     text-decoration: underline;
   }
 
-  @media (max-width: 47.99rem) {
+  /* Beside the column of the choices, a tablet has no room for the sentences between the figure and the link. */
+  @media (max-width: 63.99rem) {
     .point {
       grid-template: "of" "figure" "said" "actions" / minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 47.99rem) {
+    .point {
       margin-inline: calc(-1 * var(--edge));
       padding: 1rem var(--edge) 1.25rem;
     }
