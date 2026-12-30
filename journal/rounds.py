@@ -1,4 +1,4 @@
-"""Puts the runs of the tables together in rounds, and says who graded each run.
+"""Puts the runs of the tables together in rounds, and says who graded each round.
 
 Neither depends on what a reader filters, so the build does it once and the page only reads the result.
 """
@@ -12,8 +12,9 @@ from benchmarks.stop import Stop
 # Two runs of one model in one shop are the same test when these are the same, and the model that answered.
 SAME_TEST = (*SAME_MODEL, "shop_sha256", "questions_sha256")
 IN_JSON = {"model_options", "serving"}
-# Who gave the grades of a run. BOTH is the whole test of benchmarks/final.py: the AI graders read each answer, and
-# persons those that are flagged or drawn. It is one total, because the answers that persons read are not like the rest.
+# Who gave the grades of a round under one rule. BOTH is the whole test of benchmarks/final.py: the AI graders read each
+# answer, and persons those that are flagged or drawn. It is one total, because the answers that persons read are not
+# like the rest.
 BOTH, PROVISIONAL = "both", "provisional"
 
 
@@ -79,20 +80,21 @@ def write_date(day):
     return f"{day.day} {day:%B %Y}"
 
 
-def find_final_source(run, answers):
-    """Who gave the grades that count in this run, and under which rule: (who, hash of the rule), or None.
+def find_final_sources(answers):
+    """Who gave the grades that count in one round, under each rule: {hash of the rule: who}. answers: of all its runs.
 
-    The whole run decides, before any filter. Only final.py gives a grade of the AI graders that counts, so a run with
-    grades of both was graded in its way. The tables do not say which answers were flagged and which were drawn.
+    The whole round decides, before any filter. Persons read only some of the answers of the whole test, so a model, a
+    shop or a series can have none of their grades: it still has the same source as the others. Only final.py gives a
+    grade of the AI graders that counts, so grades of both under one rule are always its work.
     """
-    graded = [answer for answer in answers if answer["final_answered"] is not None]
-    if not graded:
-        return None
-    by = {answer["final_by"] for answer in graded}
-    rules = {answer["final_rule_sha256"] for answer in graded}
-    if len(rules) > 1 or not by <= {PERSONS, GRADERS}:
-        raise Stop(
-            f"The run {run['run_id']} has grades under {len(rules)} rules, by {', '.join(sorted(map(str, by)))}. Nobody"
-            " can add them: make the tables again with python -m benchmarks.history"
-        )
-    return BOTH if len(by) > 1 else by.pop(), rules.pop()
+    graders = {}
+    for answer in answers:
+        if answer["final_answered"] is None:
+            continue
+        if answer["final_by"] not in (PERSONS, GRADERS):
+            raise Stop(
+                f"The run {answer['run_id']} has a grade that counts, by {answer['final_by']}. Nobody can say who gave"
+                " it: make the tables again with python -m benchmarks.history"
+            )
+        graders.setdefault(answer["final_rule_sha256"], set()).add(answer["final_by"])
+    return {rule: BOTH if len(by) > 1 else min(by) for rule, by in graders.items()}

@@ -2,7 +2,7 @@ import pytest
 from journal_rows import a_run, final, provisional
 
 from benchmarks.stop import Stop
-from journal.rounds import find_final_source, make_rounds
+from journal.rounds import find_final_sources, make_rounds
 
 
 def run(run_id, day, **changes):
@@ -47,18 +47,23 @@ NO_GRADE = {"final_answered": None}
 
 
 @pytest.mark.parametrize(
-    ("grades", "source"),
+    ("grades", "sources"),
     [
-        pytest.param([NO_GRADE, provisional(2) | NO_GRADE], None, id="provisional"),
-        pytest.param([final(2, by="persons"), NO_GRADE], ("persons", "r" * 64), id="persons"),
-        pytest.param([final(2, by="graders")], ("graders", "r" * 64), id="graders"),
-        pytest.param([final(2, by="graders"), final(0, by="persons")], ("both", "r" * 64), id="the whole test"),
+        pytest.param([NO_GRADE, provisional(2) | NO_GRADE], {}, id="provisional"),
+        pytest.param([final(2, by="persons"), NO_GRADE], {"r" * 64: "persons"}, id="persons"),
+        pytest.param([final(2, by="graders")], {"r" * 64: "graders"}, id="graders"),
+        pytest.param([final(2, by="graders"), final(0, by="persons")], {"r" * 64: "both"}, id="the whole test"),
+        pytest.param(
+            [final(2, by="graders"), final(0, by="persons"), final(2, by="graders", rule="s")],
+            {"r" * 64: "both", "s" * 64: "graders"},
+            id="two rules",
+        ),
     ],
 )
-def test_the_whole_run_says_who_gave_the_grades_that_count(grades, source):
-    assert find_final_source(OLD, grades) == source
+def test_the_whole_round_says_who_gave_the_grades_that_count_under_each_rule(grades, sources):
+    assert find_final_sources(grades) == sources
 
 
-def test_a_run_with_grades_under_two_rules_stops():
-    with pytest.raises(Stop, match="The run old has grades under 2 rules"):
-        find_final_source(OLD, [final(2, rule="r"), final(2, rule="s")])
+def test_a_grade_that_counts_from_nobody_known_stops():
+    with pytest.raises(Stop, match="The run old has a grade that counts, by None"):
+        find_final_sources([final(2, by=None) | {"run_id": "old"}])

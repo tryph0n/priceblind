@@ -125,6 +125,28 @@ def test_the_whole_test_is_one_total_whatever_the_filter_and_says_how_many_grade
     assert draw(*book)["source"] != draw(*book, filters=first)["source"]
 
 
+@pytest.mark.parametrize(
+    ("not_read", "read_by_persons", "points"),
+    [
+        pytest.param(
+            *({"model_id": "INVENTED/large"}, {}),
+            {"INVENTED/large": [(2, 2, 0, 0)], "INVENTED/small": [(2, 2, 0, 1)]},
+            id="another model",
+        ),
+        pytest.param({"shop_id": "INVENTED_flower_shop"}, {}, {"INVENTED/small": [(4, 4, 0, 1)]}, id="another shop"),
+        pytest.param({}, {"series": "INVENTED-later"}, {"INVENTED/small": [(2, 2, 0, 0)]}, id="the first series"),
+    ],
+)
+def test_a_part_that_persons_did_not_read_shares_the_source_of_its_round(not_read, read_by_persons, points):
+    grades = an_answer("Q1", **FULL), an_answer("Q2", **final(2, by="persons"))
+    chart = draw(
+        a_round(1, *ask([1, 2], **FULL), run_id="first", **not_read),
+        a_round(1, *grades, run_id="second", **read_by_persons),
+    )
+    assert chart["source"] == "both:" + "r" * 64
+    assert read(chart, *SEEN, "persons") == points
+
+
 def changed_questions():
     """Ten questions that stay and are half right, with one that is removed, one that changes and one that is new."""
     stay = [*ask(range(5), **FULL), *ask(range(5, 10), **final(0))]

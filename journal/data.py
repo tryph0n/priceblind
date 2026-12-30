@@ -101,9 +101,9 @@ def make_data(runs, answers, commit):
                 "program_commits": list(dict.fromkeys(run["program_commit"] for run in place)),
             }
         )
+        final = rounds.find_final_sources(answer for run in place for answer in of_run.get(run["run_id"], ()))
         for run in place:
             mine = of_run.get(run["run_id"], [])
-            final = rounds.find_final_source(run, mine)
             asked = number_questions(run["shop_id"], mine)
             some = [describe(answer, final, sources) for answer in mine]
             for answer, row in zip(mine, some, strict=True):
@@ -165,12 +165,14 @@ def number_questions(shop, answers):
 def describe(answer, final, sources):
     """An answer as the page needs it. removed: each sentence that the program took away, with the reason.
 
+    final: from `find_final_sources` of rounds.py, for the round of this answer.
     grades: at most one that counts and one that is provisional. `right` is None when a full answer has a reader who
     did not say which faults it holds: nobody can call it right, or wrong.
     """
     grades = []
     if answer["final_answered"] is not None:
-        source = sources.find((*final, None))
+        rule = answer["final_rule_sha256"]
+        source = sources.find((final[rule], rule, None))
         grades.append(read_grade(answer, "final", source) | {"by": answer["final_by"]})
     if answer["provisional_answered"] is not None:
         source = sources.find((rounds.PROVISIONAL, None, answer["provisional_reader"]))
