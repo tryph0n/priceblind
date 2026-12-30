@@ -583,9 +583,6 @@ The command cannot know all that a person still has to read. Before you send, wa
 and give no provisional grade to a series that a person will read. This holds for the whole test too when you did not
 start with step 1.
 
-The files inside a public log have the hour of your machine, which can show its time zone. Type `TZ=UTC` before
-`uv run` to write the universal time.
-
 Once, on its site:
 
 1. [Create the dataset](https://huggingface.co/new-dataset), private or public. Never make a private one public later: its

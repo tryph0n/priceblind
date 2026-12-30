@@ -9,7 +9,9 @@ import hashlib
 import io
 import json
 import os
+import struct
 import tempfile
+import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -26,6 +28,8 @@ from priceblind import advice
 # Outside the repository: `git worktree remove` deletes the files that git ignores without a question.
 DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "priceblind"
 RUNS = DATA / "runs"
+# The hour, then the day, as a ZIP archive writes them (APPNOTE.TXT of PKWARE, 4.4.6): 1 January 1980 at midnight.
+FIXED_DATE = struct.pack("<HH", 0, 33)
 
 
 @modelapi(name="priceblind")
@@ -150,8 +154,8 @@ def forget_this_machine(path):
 
 
 def without_machine(content):
-    """The same log for a copy that everybody can read: it does not say on which machine of the person it was made, nor
-    when this machine was switched on.
+    """The same log for a copy that everybody can read: it does not say on which machine of the person it was made, when
+    this machine was switched on, nor its time zone.
 
     Written by Inspect and not by hand, because it keeps these facts in more than one place of a log.
     """
@@ -165,12 +169,26 @@ def without_machine(content):
     with tempfile.TemporaryDirectory(prefix="log-") as folder:
         path = Path(folder) / "public.eval"
         write_eval_log(log, str(path), format="eval")
-        return path.read_bytes()
+        return without_dates(path.read_bytes())
+
+
+def without_dates(archive):
+    """The same ZIP archive, with one fixed date for all its members. Python writes the local hour there, and the log
+    says the hour in universal time: the two together give the time zone of the person.
+    """
+    content = bytearray(archive)
+    with zipfile.ZipFile(io.BytesIO(archive)) as opened:
+        entry, members = opened.start_dir, opened.infolist()
+    for member in members:  # in the order of the central directory. The places: APPNOTE.TXT, 4.3.7 and 4.3.12
+        for place in (member.header_offset + 10, entry + 12):
+            content[place : place + len(FIXED_DATE)] = FIXED_DATE
+        entry += 46 + sum(struct.unpack_from("<HHH", archive, entry + 28))  # its name, its extra field, its comment
+    return bytes(content)
 
 
 def is_public_copy(held, content):
-    """Do these bytes say the same as this log without the machine? An archive also holds the time when it was written,
-    so two copies of one log have other bytes.
+    """Do these bytes say the same as this log without the machine? The bytes themselves are not compared: a new version
+    of Inspect can write the same log in others.
     """
     try:
         one, two = (

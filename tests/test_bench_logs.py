@@ -1,4 +1,7 @@
+import io
 import os
+import re
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -87,6 +90,17 @@ def test_the_warnings_that_a_log_keeps_are_no_numbers_of_a_person(ask_all, tmp_p
     text = "\n".join(backup.read_archive(path.read_bytes()).values())
     assert text.count('"event":"logger"') == 3  # an error 500, a tool that failed, a cut answer
     assert private.search(text, {}) == set()
+
+
+def test_a_public_log_has_one_fixed_date_in_place_of_the_local_hour_of_each_member(ask_all, tmp_path):
+    ask_all(reply("Yes."), reply("No."))
+    (path,) = (tmp_path / "2027-06").glob("*.eval")
+    content = logs.without_machine(path.read_bytes())
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        members = len(archive.namelist())
+    # An archive has each date twice, and zipfile reads the one of the central directory only.
+    dates = re.findall(rb"PK\x03\x04.{6}(.{4})|PK\x01\x02.{8}(.{4})", content, re.DOTALL)
+    assert members > 2 and sorted(dates) == [(b"", b"\0\0\x21\0")] * members + [(b"\0\0\x21\0", b"")] * members
 
 
 def test_a_conversation_of_three_messages_is_one_row_with_what_was_said_at_each_message(ask_all):
