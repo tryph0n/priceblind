@@ -192,6 +192,17 @@ h1 {
 .chart svg {
   display: block;
 }
+/* The words that wait for a chart come only when it is slow: on a quick line they would flash. */
+.loading {
+  margin: 0;
+  color: var(--quiet);
+  animation: come 0s 0.5s backwards;
+}
+@keyframes come {
+  from {
+    visibility: hidden;
+  }
+}
 
 @media (max-width: 63.99rem) {
   .top {

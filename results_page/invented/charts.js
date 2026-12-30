@@ -70,7 +70,8 @@ function makeLines(models, count, chosen) {
     first: { line: 0, at: rounds[0].at, byReader: true },
   }[chosen];
   const label = `Invented shares of ${models} models over ${count} rounds, chosen: ${chosen}`;
-  return { form: "lines", label, rounds, lines, axis: SHARES, chosen: picked };
+  const meaning = { words: ["changed since", "the round before"], mark: "A mark: a change before this round" };
+  return { form: "lines", label, rounds, lines, axis: SHARES, chosen: picked, meaning };
 }
 
 /**
