@@ -87,6 +87,7 @@ def make_data(runs, answers, commit, is_invented=False):
             for index, key in enumerate(questions.keys)
         ],
         "answers": {name: [row[name] for row in rows] for name in FIELDS["answers"]},
+        "changes": rounds.find_changes(shown_runs, shown_sources),
     }
 
 

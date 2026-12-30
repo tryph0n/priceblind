@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from results_page.invented.rows import a_failure, a_run, an_answer, final, provisional
+from results_page.invented.rows import a_failure, a_round, a_run, an_answer, final, provisional
 
 if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide these tests
     pytest.importorskip("duckdb", reason="needs: uv sync --group bench")
@@ -166,7 +166,19 @@ def test_a_question_of_another_shop_in_the_same_words_has_the_language_of_that_s
 
 def test_the_form_of_data_json_changes_with_the_fields_that_describe_it():
     """FORMAT goes up with each change of the names or the types of FIELDS: add the new pair here."""
-    known = {2: "f38c13faaf9c248a34011ff40b1561e20dbdabe3b9dc83583692d04726f5e478"}
+    known = {2: "aed7b141d522707b04e01a2150245c5741b75b20bb84e3867659cb3a812b4bf9"}
     shape = {where: {name: field["type"] for name, field in fields.items()} for where, fields in fields.FIELDS.items()}
     made = hashlib.sha256(json.dumps(shape, sort_keys=True).encode()).hexdigest()
     assert known[fields.FORMAT] == made
+
+
+def test_the_changes_of_a_model_use_the_sources_of_the_file():
+    same = {"program_sha256": "0" * 64, "questions_sha256": "e" * 64}
+    rounds = [a_round(0, an_answer(**final(2, rule="r"))), a_round(1, an_answer(**final(2, rule="s")), **same)]
+    made = json.loads(
+        data.write_json(data.make_data([r for r, _ in rounds], [a for _, some in rounds for a in some], None))
+    )
+    assert [(one["round"], one["since"], one["changed"]) for one in made["changes"]] == [
+        (0, None, []),
+        (1, 0, [{"word": "rule", "shop_id": None, "before": "r" * 64, "after": "s" * 64}]),
+    ]

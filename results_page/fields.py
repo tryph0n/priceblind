@@ -5,6 +5,7 @@ change of a name or of a type.
 """
 
 from benchmarks import schema
+from results_page import rounds
 
 # The number of the form of data.json. A test fails when the names or the types of FIELDS change and this number does
 # not. Change it with them: a page that reads another form says so.
@@ -61,6 +62,31 @@ FIELDS = {
         "answers": describe_field(
             "STRUCT", "One list for each column, all in the same order: the entry at an index is one answer"
         ),
+        "changes": describe_field("STRUCT[]", "For each model in each round it was asked: what changed for it"),
+    },
+    "changes": {
+        "round": describe_field("BIGINT", "The index of the round in `rounds`"),
+        "model_id": describe_field("VARCHAR", "The model, as in `runs`"),
+        "since": describe_field(
+            "BIGINT",
+            "The index of the last earlier round that asked this model. A value that it did not give there is compared"
+            " with the last one that it gave before",
+            "its first round",
+        ),
+        "changed": describe_field(
+            "STRUCT[]",
+            "What changed, for each word: its value now, against the last earlier value that this model had in the same"
+            " shop. A model with no earlier value in a shop has no change there. Everything that begins a new round,"
+            " but the questions that the page counts. An empty list: nothing, or no earlier round",
+        ),
+    },
+    "changes.changed": {
+        "word": describe_field("VARCHAR", f"The short word for the chart, one of: {', '.join(rounds.WORDS)}"),
+        "shop_id": describe_field(
+            "VARCHAR", "The shop of the change", "the same change in each shop of the round that has an earlier value"
+        ),
+        "before": describe_field("VARCHAR", "Its earlier value, as text. Two values: one text, separated by `; `"),
+        "after": describe_field("VARCHAR", "Its value in this round, as text"),
     },
     "rounds": {
         "key": describe_field(
