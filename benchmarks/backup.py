@@ -444,11 +444,15 @@ def list_values(run):
 
 def list_keys(name, block):
     """The values that connect to the model of this block, with their kind."""
-    variables = [*re.findall(models.VARIABLE, block["url"]), *filter(None, [block.get("key_env")])]
     try:
-        return {models.read_variable(name, variable): f"the value of {variable}" for variable in variables}
+        return {models.read_variable(name, variable): f"the value of {variable}" for variable in list_variables(block)}
     except Stop as problem:
         raise Refusal(f"what is not known cannot be searched. {problem}") from None
+
+
+def list_variables(block):
+    """The names of what connects to the model of this block: its key, and the parts of its address."""
+    return [*re.findall(models.VARIABLE, block["url"]), *filter(None, [block.get("key_env")])]
 
 
 def read_withdrawal(path, data):
