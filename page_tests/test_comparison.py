@@ -245,32 +245,30 @@ def test_the_numbers_beside_the_filters_are_those_of_the_rows(open_comparison):
     assert sum(number for _, number in read_groups(visitor)) == 4
 
 
-@pytest.mark.parametrize(
-    ("question", "side", "other"),
-    [
-        pytest.param("better", 2, "Wrong or missing, dangerous advice", id="asked on both sides"),
-        pytest.param("gone", 1, None, id="no longer asked"),
-    ],
-)
-def test_a_row_opens_the_answer_of_the_first_side_with_a_link_to_the_other(open_comparison, question, side, other):
+def test_a_row_opens_the_answer_of_the_first_side_and_its_link_that_of_the_other(open_comparison):
     visitor = open_comparison(TWO_ROUNDS)
     visitor.expect_number("Right", 4)
     listed = visitor.read_view()
-    find_table(visitor).get_by_role("link", name=f"INVENTED question {question}", exact=True).click()
+    find_table(visitor).get_by_role("link", name="INVENTED question better", exact=True).click()
     panel = visitor.page.locator(".open-answer")
-    expect(panel.locator(".whose")).to_have_text(f"Answer of {SMALL}, round {side}")
-    link = panel.get_by_role("link", name="See the answer of")
-    if other is None:
-        expect(link).to_have_count(0)
-    else:
-        expect(panel.locator(".other-side")).to_contain_text(other)
-        link.click()
-        expect(panel.locator(".whose")).to_have_text(f"Answer of {SMALL}, round 1")
-        expect(panel.locator(".whose")).to_be_visible()
+    expect(panel.locator(".whose")).to_have_text(f"Answer of {SMALL}, round 2")
+    expect(panel.locator(".other-side")).to_contain_text("Wrong or missing, dangerous advice")
+
+    panel.get_by_role("link", name="See the answer of").click()
+    expect(panel.locator(".whose")).to_have_text(f"Answer of {SMALL}, round 1")
     panel.get_by_role("button", name="Close").click()
     expect(panel).to_have_count(0)
     visitor.expect_number("Right", 4)
     assert visitor.read_view() == listed
+
+
+def test_a_question_that_is_no_longer_asked_opens_the_answer_of_the_other_side(open_comparison):
+    visitor = open_comparison(TWO_ROUNDS)
+    find_table(visitor).get_by_role("link", name="INVENTED question gone", exact=True).click()
+    panel = visitor.page.locator(".open-answer")
+    expect(panel.locator(".whose")).to_have_text(f"Answer of {SMALL}, round 1")
+    expect(panel).to_contain_text(f"{SMALL}, round 2, was not asked this question.")
+    expect(panel.get_by_role("link", name="See the answer of")).to_have_count(0)
 
 
 def test_the_same_settings_are_said_to_be_the_same_and_never_that_nothing_changed(open_comparison):
