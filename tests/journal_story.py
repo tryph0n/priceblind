@@ -1,4 +1,4 @@
-"""An INVENTED story of ten rounds, as rows of the tables. Nothing here was measured, and nothing here is published.
+"""An INVENTED story of twelve rounds, as rows of the tables. Nothing here was measured, and nothing here is published.
 
 It holds each case that a figure treats in its own way. The answers are drawn with a fixed seed.
 """
@@ -23,7 +23,10 @@ ROUNDS = (
     ("7", {SMALL: 1, LARGE: 1}, 2000, "nobody", None),
     ("8", {SMALL: 1, MEDIUM: 2}, 2000, "graders", "s"),
     ("9", {SMALL: 2, LARGE: 2}, 2000, "both", "s"),
+    ("a", {SMALL: 1, LARGE: 1}, 2000, "both", "s"),
+    ("b", {SMALL: 1, LARGE: 1}, 2000, "both", "s"),
 )
+WORST = 10  # the place of a round without one full answer: clearly worse than the one before and than the next one
 LEFT_OUT = ({"finished": False}, {"mark": "uncommitted"}, {"withdrawn_on": None, "withdrawn_reason": "INVENTED"})
 
 
@@ -50,7 +53,8 @@ def tell_story():
                         )
                     )
                     for question in choose_questions(number, shop, size):
-                        answers += make_answers(luck, question | {"run_id": run_id}, reader, rule)
+                        grades = (0, 1) if number == WORST else (0, 1, 2, 2, 2)
+                        answers += make_answers(luck, question | {"run_id": run_id}, reader, rule, grades)
     return add_runs_left_out(runs, answers)
 
 
@@ -72,7 +76,7 @@ def choose_questions(number, shop, size):
     return [question | {"question_id": name} for name, question in asked.items()]
 
 
-def make_answers(luck, question, reader, rule):
+def make_answers(luck, question, reader, rule, grades):
     """The answer to one question, and sometimes a second try."""
     tries = []
     for attempt in range(1, 3 if luck.random() < 0.1 else 2):
@@ -86,13 +90,13 @@ def make_answers(luck, question, reader, rule):
         if luck.random() < 0.08:
             facts |= a_failure()
         elif luck.random() < 0.9:  # else nobody graded it
-            facts |= grade(luck, reader, rule)
+            facts |= grade(luck, reader, rule, grades)
         tries.append(an_answer(**facts))
     return tries
 
 
-def grade(luck, reader, rule):
-    answered = luck.choice([0, 1, 2, 2, 2])
+def grade(luck, reader, rule, grades):
+    answered = luck.choice(grades)
     harm = [fault for fault in FAULTS if luck.random() < 0.06]
     if reader == "nobody":
         return {}
