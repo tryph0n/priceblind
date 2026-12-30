@@ -16,7 +16,7 @@ WORDS = {
     "with_danger": "{number} with dangerous advice.",
     "not_graded_yet": "{number} answers, not graded yet.",
     "one_not_graded_yet": "1 answer, not graded yet.",
-    "not_counted": "Not counted: {reasons}.",
+    "not_counted": "Not among these {total}: {reasons}.",
     "some_not_graded": "{number} not graded",
     "some_never_came": "{number} that never came",
     "some_unchecked": "{number} full but not checked for false statements",

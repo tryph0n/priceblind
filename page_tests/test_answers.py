@@ -59,7 +59,7 @@ def test_with_three_series_a_question_is_one_row_that_says_the_fault_of_the_seco
     assert rows.count() == 5
     result = visitor.page.locator(".result")
     expect(result).to_contain_text("2 right of 4. 1 with a false statement, 0 with dangerous advice.")
-    expect(result).to_contain_text("Not counted: 1 not graded.")
+    expect(result).to_contain_text("Not among these 4: 1 not graded.")
     expect(rows.nth(0)).to_contain_text("Right, false price or total in 1 of 3 tries")
     expect(rows.nth(1)).to_contain_text("No answer came")
     expect(rows.nth(4)).to_contain_text("Not graded")

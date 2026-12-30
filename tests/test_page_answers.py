@@ -62,7 +62,7 @@ NO_FAULT = "0 with a false statement, 0 with dangerous advice."
         pytest.param(
             [an_answer(**provisional(2)), an_answer(**UNCHECKED), an_answer(**provisional(1, None)), an_answer()],
             f"1 right of 2. {NO_FAULT}",
-            "Not counted: 1 not graded and 1 full but not checked for false statements."
+            "Not among these 2: 1 not graded and 1 full but not checked for false statements."
             " Not checked for false statements: 1 of these answers.",
             id="some that the figure leaves out",
         ),
@@ -75,7 +75,7 @@ def test_the_result_counts_the_answers_and_names_those_that_it_leaves_out(answer
 def test_an_answer_that_never_came_in_a_shop_without_grades_is_named_and_not_counted():
     other = {"run_id": "other", "shop_id": "INVENTED_flower_shop"}
     data = make_file(a_round(1, an_answer(**final(2))), a_round(1, an_answer(**a_failure()), **other))
-    assert read_result(data) == (f"1 right of 1. {NO_FAULT}", "Not counted: 1 that never came.")
+    assert read_result(data) == (f"1 right of 1. {NO_FAULT}", "Not among these 1: 1 that never came.")
     assert sorted(row["words"] for row in read_rows(data)) == ["No answer came", "Right"]
 
 

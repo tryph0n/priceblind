@@ -62,17 +62,16 @@ export function describeResult({ data, answers }, { lines, source }) {
     say(words, "answers.with_false", { number: count("price_or_rule", "other") }),
     say(words, "answers.with_danger", { number: count("danger") }),
   ];
-  return { phrases, notes: describeLeftOut(words, lines, answers, source) };
+  return { phrases, notes: describeLeftOut(words, { lines, source, total: figure.total }, answers) };
 }
 
 /**
  * The answers that the numbers of the result leave out, and those that can have a fault that nobody looked for.
  * @param {Data["words"]} words
- * @param {QuestionLine[]} lines
+ * @param {{ lines: QuestionLine[], source: string | null, total: number }} asked total: how many the share counts
  * @param {Answer[]} answers
- * @param {string | null} source
  */
-function describeLeftOut(words, lines, answers, source) {
+function describeLeftOut(words, { lines, source, total }, answers) {
   const named = lines
     .filter(({ result }) => result === null)
     .map((line) => nameResult(line, answers[line.index], source));
@@ -83,7 +82,7 @@ function describeLeftOut(words, lines, answers, source) {
   const unchecked = lines.filter(({ result, fault_group }) => result !== null && fault_group === null);
   const word = unchecked.some(({ counted }) => counted > 1) ? "answers.tries_unchecked" : "answers.unchecked";
   return [
-    ...(reasons.length > 0 ? [say(words, "answers.not_counted", { reasons: joinWords(reasons) })] : []),
+    ...(reasons.length > 0 ? [say(words, "answers.not_counted", { total, reasons: joinWords(reasons) })] : []),
     ...(unchecked.length > 0 ? [say(words, word, { number: unchecked.length })] : []),
   ];
 }
