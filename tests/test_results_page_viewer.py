@@ -21,7 +21,7 @@ def link(*given):
     """The address that the code of the page gives."""
     from page_bridge import call, run_page  # here, so that its skip (no Node) hits the tests that use it only
 
-    return run_page([call("viewer-link.js", "linkToRecord", *given)])[0]
+    return run_page([call("screens/viewer-link.js", "linkToRecord", *given)])[0]
 
 
 def test_the_page_links_to_each_try_of_a_log_of_the_viewer(folder, answered):
