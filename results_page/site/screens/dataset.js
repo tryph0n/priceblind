@@ -72,8 +72,8 @@ function drawColumn(data) {
     el("p", { class: "lead" }, say(words, "dataset.lead")),
     el("p", { class: "count" }, describeSize(data)),
     el("p", {}, say(words, "dataset.name")),
-    el("ul", { class: "links" }, ...Object.entries(LINKS).map(([name, to]) => el("li", {}, link(words, name, to)))),
     el("p", { class: "count" }, say(words, "dataset.new_tab")),
+    el("ul", { class: "links" }, ...Object.entries(LINKS).map(([name, to]) => el("li", {}, link(words, name, to)))),
     el("h2", {}, say(words, "dataset.version")),
     el(
       "p",
