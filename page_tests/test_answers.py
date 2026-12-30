@@ -69,7 +69,7 @@ def test_with_three_series_a_question_is_one_row_that_says_the_fault_of_the_seco
 
 
 @pytest.mark.webkit
-@pytest.mark.parametrize("width", [320, 375, 1280])
+@pytest.mark.parametrize("width", [320, 375, 768, 1280])
 def test_the_legend_stays_at_the_top_and_never_covers_the_row_with_the_focus(open_answers, width):
     visitor = open_answers(MANY, width)
     rows, focused = visitor.find_answers(), visitor.page.locator("tr:focus")

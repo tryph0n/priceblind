@@ -52,6 +52,11 @@
   top: 0.15em;
 }
 
+/* What the list looks like follows its own width: the column of choices, or an open answer, takes a part of the window. */
+.answer-list {
+  container-type: inline-size;
+}
+
 /* The borders are those of each cell: a border shared by two cells would not follow the heads that stay at the top. */
 .answer-list table {
   width: 100%;
@@ -119,8 +124,8 @@
   cursor: pointer;
 }
 
-/* A phone shows each row as a block: the result, the question, then shop, kind and wait in one quiet line. */
-@media (max-width: 47.99rem) {
+/* A narrow list shows each row as a block: the result, the question, then shop, kind and wait in one quiet line. */
+@container (max-width: 41.99rem) {
   .answer-list :is(table, tbody) {
     display: block;
   }
