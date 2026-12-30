@@ -3,13 +3,11 @@
 The same questions are asked twice, so only those that moved say something: the exact test of McNemar counts them.
 """
 
-import math
-
+from benchmarks import advice
 from journal import figures
 
 # What became of a question, in the order of the page. The first three are compared, and the first two decide.
 KINDS = ("worse", "better", "same", "not_compared", "changed", "new", "removed")
-CHANCE = 0.05
 
 
 def compare(book, view):
@@ -137,6 +135,5 @@ def weigh(better, worse):
     When chance alone decides, each question that moved goes one way or the other, as a coin does. Few moves can never
     be clear, so an unclear result does not say that nothing changed.
     """
-    moved = better + worse
-    p = min(1.0, 2 * sum(math.comb(moved, some) for some in range(min(better, worse) + 1)) / 2**moved)
-    return {"p": p, "result": "cannot tell" if p >= CHANCE else "better" if better > worse else "worse"}
+    p = advice.sign_test(better, worse)
+    return {"p": p, "result": "cannot tell" if p > advice.LUCK else "better" if better > worse else "worse"}

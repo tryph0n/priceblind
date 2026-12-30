@@ -18,7 +18,7 @@ import {
 } from "./figures.js";
 
 export const KINDS = ["worse", "better", "same", "not_compared", "changed", "new", "removed"];
-const CHANCE = 0.05;
+const LUCK = 0.05;
 
 /** Compare the round of `against` with the last other one that the filters keep: see `compare` in journal/compare.py. */
 export function compare(book, given) {
@@ -116,7 +116,7 @@ function describe({ old, now }, sources, compared) {
   return { ...row, kind: isRight ? "better" : "worse" };
 }
 
-/** The exact test of McNemar, on both sides. */
+/** The exact test of McNemar, on both sides: `sign_test` of benchmarks/advice.py. */
 export function weigh(better, worse) {
   const moved = better + worse;
   let ways = 1;
@@ -126,5 +126,5 @@ export function weigh(better, worse) {
     ways = (ways * (moved - some)) / (some + 1);
   }
   const p = Math.min(1, (2 * sum) / 2 ** moved);
-  return { p, result: p >= CHANCE ? "cannot tell" : better > worse ? "better" : "worse" };
+  return { p, result: p > LUCK ? "cannot tell" : better > worse ? "better" : "worse" };
 }
