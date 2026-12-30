@@ -87,7 +87,7 @@ function nameRest(words, lines, sum, isList) {
 }
 
 /**
- * "every round", "every graded round", "rounds 1 and 8", or "the graded rounds 8 and 10" when the visitor chose others
+ * "every round", "every round with these grades", "rounds 1 and 8", or "the graded rounds 8 and 10" when the visitor chose others
  * too. The same words in the sentence and in the link.
  * @param {Words} words
  * @param {GivingRounds} rounds

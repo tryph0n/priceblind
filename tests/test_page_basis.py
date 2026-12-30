@@ -247,14 +247,14 @@ P1, P2, P3 = [one["key"] for one in PARTLY["rounds"]]
     [
         pytest.param(
             {"models": [SMALL]},
-            "On the 2 questions that every graded round asked in the same words",
+            "On the 2 questions that every round with these grades asked in the same words",
             "use all 3",
             id="a round without a grade",
         ),
         pytest.param(
             {"models": [SMALL], "all_questions": True},
             "On all 3 questions",
-            "use the 2 asked in every graded round",
+            "use the 2 asked in every round with these grades",
             id="the link to them",
         ),
         pytest.param(
@@ -296,7 +296,7 @@ P1, P2, P3 = [one["key"] for one in PARTLY["rounds"]]
         ),
         pytest.param(
             {"tab": "answers", "model": SMALL, "round": P2},
-            "On the 2 questions that every graded round asked in the same words",
+            "On the 2 questions that every round with these grades asked in the same words",
             "use all 3",
             id="a list",
         ),

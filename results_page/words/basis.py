@@ -8,7 +8,7 @@ WORDS = {
     "one_round_of": "On {total} of the {questions} of {rounds}",
     "one_round_each": "On the questions of {rounds}, {each}",
     "every_round": "every round",
-    "every_round_with_grades": "every graded round",
+    "every_round_with_grades": "every round with these grades",
     "every_chosen_round": "every chosen round",
     "every_chosen_round_with_grades": "every chosen round with these grades",
     "every_chosen_round_with_answers": "every chosen round with answers",
