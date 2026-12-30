@@ -4,6 +4,7 @@ One function makes the folder: `make_site`. `see`, `build` and the tests use it.
 this check needs the logs, a commit and the files that the server holds.
 """
 
+import contextlib
 import errno
 import functools
 import http.server
@@ -95,8 +96,8 @@ def build(tables_folder, logs, commit, out):
         raise Stop(f"{out} is there already. Remove it, or give another folder")
     data = make_data(*tables.load(tables_folder), commit)
     made = [folder for folder in out.parents if not folder.exists()]  # the nearest first
-    out.parent.mkdir(parents=True, exist_ok=True)
     try:
+        out.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".site-", dir=out.parent) as draft:
             site = Path(draft, "site")
             make_site(site, data, logs)
@@ -104,6 +105,7 @@ def build(tables_folder, logs, commit, out):
             os.replace(site, out)
     except BaseException:
         for folder in made:
-            folder.rmdir()
+            with contextlib.suppress(OSError):  # a mkdir that failed halfway made only some of them
+                folder.rmdir()
         raise
     print(f"{len(data['rounds'])} rounds, {len(data['runs'])} runs: {out}")

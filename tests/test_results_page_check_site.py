@@ -1,3 +1,4 @@
+import errno
 import json
 import os
 import shutil
@@ -259,3 +260,11 @@ def test_build_that_the_check_refuses_names_the_file_and_leaves_no_folder_that_i
     with pytest.raises(Stop, match=r"other\.js"):
         build_from(site, monkeypatch, out)
     assert not out.parent.exists()
+
+
+def test_build_that_fails_halfway_through_mkdir_leaves_the_first_folder_and_gives_the_real_error(site, monkeypatch):
+    out = site.folder.parent / "first" / ("x" * 300) / "site"
+    with pytest.raises(OSError, match="name too long") as refused:
+        build_from(site, monkeypatch, out)
+    assert refused.value.errno == errno.ENAMETOOLONG
+    assert not out.parent.parent.exists()
