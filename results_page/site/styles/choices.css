@@ -1,0 +1,101 @@
+/* A screen with choices: at the left, what to choose on the ground of the page, and the result beside it. */
+
+.choosing {
+  display: grid;
+  grid-template: "column intro" auto "column result" 1fr / var(--side) minmax(0, 1fr);
+}
+.intro {
+  grid-area: intro;
+  padding: 2.5rem var(--edge) 0;
+}
+.result {
+  grid-area: result;
+  padding: 2rem var(--edge) 4rem;
+}
+:is(.intro, .result):empty {
+  display: none;
+}
+.result h1 {
+  overflow-wrap: anywhere;
+}
+.basis {
+  max-width: 80ch;
+  margin: 0 0 0.75rem;
+}
+
+.column {
+  --end: 1.25rem;
+  grid-area: column;
+  display: flex;
+  flex-direction: column;
+}
+.must {
+  --row: 0.4rem;
+  padding: 1.75rem 0 1.5rem;
+  border-right: 1px solid var(--rule);
+}
+.column h2 {
+  margin: 0;
+  font: 700 1.375rem / 1.15 var(--signs);
+}
+.column button {
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+/* What a desk does not need: the title that folds the models. */
+.column .fold {
+  display: none;
+}
+
+@media (max-width: 47.99rem) {
+  .choosing {
+    grid-template: "intro" auto "column" auto "result" 1fr / minmax(0, 1fr);
+  }
+  .intro {
+    padding-top: 1.75rem;
+  }
+  .intro .count {
+    margin-bottom: 0;
+  }
+  .result {
+    padding-top: 1.5rem;
+  }
+  .column {
+    --end: var(--edge);
+  }
+  .must {
+    --row: 0.5rem;
+    padding: 1.5rem 0 1rem;
+    border: 0;
+  }
+  .still {
+    display: none;
+  }
+  .column .fold {
+    display: block;
+    padding-block: 0.25rem;
+  }
+  .is-folded :is(.why, .row:not(:has(:checked))) {
+    display: none;
+  }
+  .fold::after {
+    content: "";
+    display: inline-block;
+    align-self: center;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin: 0 0.25rem 0.2rem 0.6rem;
+    border: solid currentcolor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  .fold[aria-expanded="true"]::after {
+    margin-bottom: 0;
+    transform: rotate(225deg);
+  }
+}

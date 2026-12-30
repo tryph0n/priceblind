@@ -4,7 +4,7 @@ import { PROVISIONAL } from "../calc/cells.js";
 import { describeLastRound } from "../calc/last-round.js";
 import { formatDay } from "../calc/summary.js";
 import { DATASET } from "../data/load.js";
-import { el } from "../parts/dom.js";
+import { breakAfterSlashes, el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
 import { describeSize } from "./frame.js";
 
@@ -100,14 +100,6 @@ function drawColumn(data) {
         )
       : el("p", {}, say(words, "dataset.no_reference")),
   );
-}
-
-/**
- * A text whose addresses go to the next line after a "/". A copy of it has the same characters.
- * @param {string} text
- */
-function breakAfterSlashes(text) {
-  return text.split(/(?<=\/)/).flatMap((part) => [part, el("wbr")]);
 }
 
 /**

@@ -11,9 +11,9 @@ import { goToTab } from "../state/change.js";
 /** @typedef {import("../state/state.js").State} State */
 
 /**
- * A tab. `title` is the word of its link and of its title. `draw` gets the choices of the visitor, and the function that
- * shows the page with other ones.
- * @typedef {{ name: State["tab"], title: string, draw: (data: Data, state: State, show: import("../state/store.js").Show) => Node[] }} Screen
+ * A tab. `title` is the word of its link and of its title. `draw` gets the choices of the visitor, the function that
+ * shows the page with other ones, and the data as the calculations read them. A node that it gives again stays in place.
+ * @typedef {{ name: State["tab"], title: string, draw: (data: Data, state: State, show: import("../state/store.js").Show, opened: import("../data/opened.js").Opened) => Node[] }} Screen
  */
 
 /**
@@ -67,7 +67,7 @@ export function describeSize(data) {
   return say(data.words, "frame.rounds", { rounds, first, last, models });
 }
 
-/** The line that shows while the rounds load: a status, which the tests wait to see go. */
+/** The line that shows while the rounds load. The tests wait to see it go. */
 export function drawLoading() {
   return [el("p", { role: "status" }, "Loading the rounds")];
 }

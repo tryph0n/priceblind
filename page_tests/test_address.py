@@ -4,7 +4,7 @@ import pytest
 from playwright.sync_api import expect
 
 VIEW = "?measure=cost&models=INVENTED%2Fsmall&mark.0=INVENTED%2Fsmall"
-# The page has no choice to click but its tabs, so this shows states as a screen does.
+# No choice of the page opens an answer yet, so this shows states as a screen does.
 FOLLOW = """async () => {
   const { start } = await import("/state/store.js");
   const data = await (await fetch("data.json")).json();
