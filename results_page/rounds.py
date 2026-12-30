@@ -16,7 +16,7 @@ BOTH, PROVISIONAL = "both", "provisional"
 
 
 def make_rounds(runs):
-    """Give each run its place: [[run, ...], ...], the oldest round first.
+    """Give each run its round: [[run, ...], ...], the oldest round first.
 
     runs: each with `served`, see `list_served`, and its JSON as the tables write it, with sorted names.
 
@@ -29,24 +29,26 @@ def make_rounds(runs):
     for run in runs:
         series.setdefault((run["program_sha256"], run["series"]), []).append(run)
     for (program, _), some in series.items():
-        place = last.get(program)
-        if place is None or any(is_another_test(run, place) for run in some):
-            rounds.append(place := [])
+        round_runs = last.get(program)
+        if round_runs is None or any(is_another_test(run, round_runs) for run in some):
+            rounds.append(round_runs := [])
         for run in some:
-            if is_another_test(run, place):
-                rounds.append(place := [])
-            place.append(run)
-        last[program] = place
-    return sorted((sorted(place, key=by_start) for place in rounds), key=lambda place: by_start(place[0]))
+            if is_another_test(run, round_runs):
+                rounds.append(round_runs := [])
+            round_runs.append(run)
+        last[program] = round_runs
+    return sorted(
+        (sorted(round_runs, key=by_start) for round_runs in rounds), key=lambda round_runs: by_start(round_runs[0])
+    )
 
 
 def by_start(run):
     return run["started_at"], run["run_id"]
 
 
-def is_another_test(run, place):
+def is_another_test(run, round_runs):
     """Does this round hold the same model in the same shop, asked in another way?"""
-    same = [one for one in place if (one["model_id"], one["shop_id"]) == (run["model_id"], run["shop_id"])]
+    same = [one for one in round_runs if (one["model_id"], one["shop_id"]) == (run["model_id"], run["shop_id"])]
     return any(describe_test(one) != describe_test(run) or is_served_by_another(one, run) for one in same)
 
 

@@ -47,12 +47,12 @@ def folder(tmp_path):
 
 
 def test_the_command_writes_the_rows_with_the_commit_of_their_dataset(folder, monkeypatch, capsys):
-    place = folder(
+    tables_folder = folder(
         [a_run(), a_run("run2", 1, finished=False)],
         [an_answer(removed=["It costs 3 €."], **final(2)), an_answer(run_id="run2")],
     )
-    out = place / "data.json"
-    monkeypatch.setattr("sys.argv", ["data", "--tables", str(place), "--commit", COMMIT, "--out", str(out)])
+    out = tables_folder / "data.json"
+    monkeypatch.setattr("sys.argv", ["data", "--tables", str(tables_folder), "--commit", COMMIT, "--out", str(out)])
     data.main()
     made = json.loads(out.read_text(encoding="utf-8"))
     assert made["dataset_commit"] == COMMIT
@@ -69,10 +69,10 @@ def test_the_command_writes_the_rows_with_the_commit_of_their_dataset(folder, mo
 
 
 def test_tables_without_a_run_to_show_leave_the_older_file(folder, monkeypatch):
-    place = folder([a_run(mark="uncommitted")], [an_answer()])
-    out = place / "data.json"
+    tables_folder = folder([a_run(mark="uncommitted")], [an_answer()])
+    out = tables_folder / "data.json"
     out.write_text("the older file", encoding="utf-8")
-    monkeypatch.setattr("sys.argv", ["data", "--tables", str(place), "--commit", "local", "--out", str(out)])
+    monkeypatch.setattr("sys.argv", ["data", "--tables", str(tables_folder), "--commit", "local", "--out", str(out)])
     with pytest.raises(SystemExit, match="No run can be shown"):
         data.main()
     assert out.read_text(encoding="utf-8") == "the older file"

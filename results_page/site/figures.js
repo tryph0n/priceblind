@@ -31,7 +31,7 @@ const Z = 1.959963984540054;
 /** The data file ready for the other functions: see `open_data` in results_page/figures.py. rounds, sources: by key. */
 export function openData(data) {
   const [rounds, sources] = [data.rounds, data.sources].map((lines) => {
-    return new Map(lines.map((line, place) => [line.key, { ...line, place }]));
+    return new Map(lines.map((line, index) => [line.key, { ...line, index }]));
   });
   const runs = data.runs.map((run) => ({
     ...run,
@@ -39,20 +39,20 @@ export function openData(data) {
     sources: run.sources.map((source) => data.sources[source].key),
   }));
   const names = Object.keys(data.answers);
-  const answers = data.answers.run.map((_, place) => {
-    const answer = Object.fromEntries(names.map((name) => [name, data.answers[name][place]]));
+  const answers = data.answers.run.map((_, index) => {
+    const answer = Object.fromEntries(names.map((name) => [name, data.answers[name][index]]));
     const grades = answer.grades.map((grade) => ({ ...grade, source: data.sources[grade.source].key }));
-    return { ...answer, grades, place };
+    return { ...answer, grades, index };
   });
   const cells = new Map();
   const findCell = (run) => cells.get(JSON.stringify([run.round, run.model_id, run.shop_id]));
-  runs.forEach((run, place) => {
+  runs.forEach((run, index) => {
     if (!findCell(run)) {
       const key = JSON.stringify([run.round, run.model_id, run.shop_id]);
       cells.set(key, { run, runs: [], sources: new Set(), asked: new Map() });
     }
     const cell = findCell(run);
-    cell.runs.push(place);
+    cell.runs.push(index);
     run.sources.forEach((source) => cell.sources.add(source));
   });
   for (const answer of [...answers].sort((one, other) => one.run - other.run || one.attempt - other.attempt)) {
@@ -63,8 +63,8 @@ export function openData(data) {
 
 /** The key of the last round of these cells, or null. */
 export function findLastRound(book, cells) {
-  const places = cells.map((cell) => book.rounds.get(cell.run.round).place);
-  return places.length ? book.data.rounds[Math.max(...places)].key : null;
+  const indexes = cells.map((cell) => book.rounds.get(cell.run.round).index);
+  return indexes.length ? book.data.rounds[Math.max(...indexes)].key : null;
 }
 
 function addTo(lists, key, value) {
@@ -100,8 +100,8 @@ export function findSource(book, view) {
     for (const { source } of answer.grades) counts.set(source, (counts.get(source) ?? 0) + 1);
   }
   const order = ([key, count]) => {
-    const { by, place } = book.sources.get(key);
-    return [Number(by === PROVISIONAL), -count, place];
+    const { by, index } = book.sources.get(key);
+    return [Number(by === PROVISIONAL), -count, index];
   };
   return [...counts].sort((one, other) => compareRanks(order(one), order(other)))[0]?.[0] ?? null;
 }
@@ -169,19 +169,20 @@ export function makeChart(book, given) {
       addTo(lines.get(name), along === "harm" ? null : readName(along, cell, answers), { question, cell, answers });
     }
   }
-  const places = [...lines.values()].flatMap((line) => [...line.values()]);
-  if (places.some((some) => new Set(some.map(({ cell }) => cell.run.model_id)).size > 1)) {
+  const groups = [...lines.values()].flatMap((line) => [...line.values()]);
+  if (groups.some((some) => new Set(some.map(({ cell }) => cell.run.model_id)).size > 1)) {
     return { ...chart, ask: "one model" };
   }
   if (lines.size > MOST_LINES) return { ...chart, ask: "fewer lines" };
   for (const [name, line] of lines) {
     const points = [];
     let before = null;
-    const findPlace = ([key]) => book.rounds.get(key).place;
-    const inOrder = along === "round" ? [...line].sort((one, other) => findPlace(one) - findPlace(other)) : line;
-    for (const [place, some] of inOrder) {
-      for (const [at, what] of along === "harm" ? HARMS.map((harm) => [harm, harm]) : [[place, measure]]) {
-        const point = { at, questions: some.length, ...measurePoint(some, what, view, source, chart.series) };
+    const findRoundIndex = ([key]) => book.rounds.get(key).index;
+    const byRound = (one, other) => findRoundIndex(one) - findRoundIndex(other);
+    const inOrder = along === "round" ? [...line].sort(byRound) : line;
+    for (const [at, some] of inOrder) {
+      for (const [pointAt, what] of along === "harm" ? HARMS.map((harm) => [harm, harm]) : [[at, measure]]) {
+        const point = { at: pointAt, questions: some.length, ...measurePoint(some, what, view, source, chart.series) };
         const asked = new Set(some.filter(({ cell }) => counts(cell)).map(({ question }) => question));
         const isShown = point.value !== null;
         point.breaks = along === "round" && isShown && before !== null && !areSame(asked, before);
@@ -249,9 +250,9 @@ function measureAmount(first, measure) {
 
 /** The value under which this part of the numbers is, on a straight line between the two nearest ones. */
 function findQuantile(sorted, part) {
-  const place = (sorted.length - 1) * part;
-  const [low, high] = [sorted[Math.floor(place)], sorted[Math.ceil(place)]];
-  return low + (high - low) * (place - Math.floor(place));
+  const position = (sorted.length - 1) * part;
+  const [low, high] = [sorted[Math.floor(position)], sorted[Math.ceil(position)]];
+  return low + (high - low) * (position - Math.floor(position));
 }
 
 /** Is it so for this question, and did a person grade it? null when no grade says it. */
@@ -299,7 +300,7 @@ function writeShare(seen, total, high) {
   return rounded === 100 && seen < total ? ">99 %" : `${rounded} %`;
 }
 
-/** The places of the answers that all the filters keep, the worst first: each try, in each series. */
+/** The indexes of the answers that all the filters keep, the worst first: each try, in each series. */
 export function listAnswers(book, given) {
   const view = { ...VIEW, ...given };
   const source = findSource(book, view);
@@ -307,17 +308,17 @@ export function listAnswers(book, given) {
     .flatMap(listAnswersOf)
     .filter((answer) => passes(answer, view, source))
     .sort((one, other) => compareRanks(rank(one, source), rank(other, source)))
-    .map((answer) => answer.place);
+    .map((answer) => answer.index);
 }
 
 /** To sort from the worst to the best: the worst fault, then the result, then the order of the tables. */
 export function rank(answer, source) {
   const [worst] = readHarms(answer, source) ?? [];
   const fault = worst === undefined ? HARMS.length : HARMS.indexOf(worst);
-  return [fault, RESULTS.indexOf(readResult(answer, source)), answer.place];
+  return [fault, RESULTS.indexOf(readResult(answer, source)), answer.index];
 }
 
 export function compareRanks(one, other) {
-  const place = one.findIndex((value, at) => value !== other[at]);
-  return place < 0 ? 0 : one[place] - other[place];
+  const differs = one.findIndex((value, at) => value !== other[at]);
+  return differs < 0 ? 0 : one[differs] - other[differs];
 }

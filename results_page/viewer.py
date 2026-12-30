@@ -30,7 +30,7 @@ def make_viewer(folder, names, out):
     The viewer holds them as text. Hugging Face answers a request for a larger archive with a redirect to another host,
     which the viewer refuses to follow, and serves a text itself.
     """
-    with tempfile.TemporaryDirectory(prefix="results-page-") as place:
+    with tempfile.TemporaryDirectory(prefix="results-page-") as copies:
         for name in names:
             path = (folder / name).resolve()
             if not path.is_relative_to(folder.resolve()) or not path.is_file():
@@ -41,10 +41,10 @@ def make_viewer(folder, names, out):
                     f"{name} has more than {LARGEST // 1_000_000} MB as text. Hugging Face would keep it on another"
                     " host, where the viewer cannot read it"
                 )
-            copy = Path(place, name).with_suffix(".json")
+            copy = Path(copies, name).with_suffix(".json")
             copy.parent.mkdir(parents=True, exist_ok=True)
             copy.write_bytes(content)
-        bundle(Path(place), out)
+        bundle(Path(copies), out)
 
 
 def convert(content, old, new):

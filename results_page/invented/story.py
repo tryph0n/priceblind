@@ -26,7 +26,7 @@ ROUNDS = (
     ("a", {SMALL: 1, LARGE: 1}, {TOOLS: 4000, FLOWERS: 2000}, "both", "s"),
     ("b", {SMALL: 1, LARGE: 1}, {TOOLS: 4000, FLOWERS: 2000}, "both", "s"),
 )
-WORST = 10  # the place of a round without one full answer: clearly worse than the one before and than the next one
+WORST = 10  # the index of a round without one full answer: clearly worse than the one before and than the next one
 LEFT_OUT = ({"finished": False}, {"mark": "uncommitted"}, {"withdrawn_on": None, "withdrawn_reason": "INVENTED"})
 
 
@@ -63,8 +63,8 @@ def tell_story():
 def choose_questions(number, shop, size):
     """The questions of one shop in one round. Some are changed, new or removed on the way, in two steps."""
     asked = {
-        f"Q{place}": {"question": f"INVENTED question {place} of {shop}", "question_kind": KINDS[place % 4]}
-        for place in range(size)
+        f"Q{index}": {"question": f"INVENTED question {index} of {shop}", "question_kind": KINDS[index % 4]}
+        for index in range(size)
     }
     if number >= 4:
         asked["Q1"]["question"] += ", in other words"
@@ -112,9 +112,9 @@ def grade(luck, reader, rule, grades):
 def add_runs_left_out(runs, answers):
     """Runs that no figure counts. Their answers are all wrong, so a figure that counts them moves."""
     first = runs[0]
-    for place, reason in enumerate(LEFT_OUT):
+    for index, reason in enumerate(LEFT_OUT):
         why = reason | ({"withdrawn_on": first["started_at"].date()} if "withdrawn_on" in reason else {})
-        run_id = f"left-out-{place}"
-        runs.append(first | {"run_id": run_id, "series": f"INVENTED-left-out-{place}"} | why)
+        run_id = f"left-out-{index}"
+        runs.append(first | {"run_id": run_id, "series": f"INVENTED-left-out-{index}"} | why)
         answers.append(an_answer("Q0", run_id, **final(0, ["danger"])))
     return runs, answers

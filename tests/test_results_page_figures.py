@@ -44,8 +44,8 @@ def test_an_answer_enters_each_measure_or_is_not_graded(changes, right, harm):
 def three_series(*grades):
     """One question in three series of the same cell, with these grades."""
     return [
-        a_round(1, an_answer(**grade), run_id=f"series{place}", series=f"INVENTED-{place}")
-        for place, grade in enumerate(grades)
+        a_round(1, an_answer(**grade), run_id=f"series{index}", series=f"INVENTED-{index}")
+        for index, grade in enumerate(grades)
     ]
 
 
@@ -249,7 +249,7 @@ def test_an_answer_whose_safety_check_failed_is_not_one_that_the_program_shorten
 
 def test_cost_and_wait_take_the_first_tries_of_all_the_series():
     waits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 30]
-    first = [an_answer(f"Q{place}", wait_seconds=wait, cost_usd=0.002) for place, wait in enumerate(waits[:-1])]
+    first = [an_answer(f"Q{index}", wait_seconds=wait, cost_usd=0.002) for index, wait in enumerate(waits[:-1])]
     first += [an_answer("Q10", wait_seconds=waits[-1], **a_failure(cost_usd=9.0))]  # it waits, and has no whole cost
     rounds = (
         a_round(1, *first, an_answer("Q10", attempt=2, wait_seconds=99, cost_usd=9.0)),

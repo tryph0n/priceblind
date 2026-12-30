@@ -32,7 +32,7 @@ MEASURES = ("right", "not_right", "harm", *figures.HARMS, "removed", *figures.AM
 ALONG = ("round", "question_kind", "shop_id", "model_id", "program_sha256", "harm")
 BY = ("model_id", "shop_id", "question_kind", "program_sha256")
 # The key of each round: its first run. The first round asks nothing in the shop of flowers.
-ROUND = [f"{place}-{min(line[1])}-0-{FLOWERS if place else TOOLS}" for place, line in enumerate(ROUNDS)]
+ROUND = [f"{index}-{min(line[1])}-0-{FLOWERS if index else TOOLS}" for index, line in enumerate(ROUNDS)]
 FILTERS = (
     {},
     {"model_id": [SMALL]},
@@ -67,16 +67,16 @@ def run_page(data, **asked):
     return json.loads(done.stdout)
 
 
-def find_difference(python, page, at=""):
-    """The first place where the two are not the same, or None. Two sums of decimals can differ in the last sign."""
+def find_difference(python, page, where=""):
+    """The first location where the two are not the same, or None. Two sums of decimals can differ in the last sign."""
     if isinstance(python, dict) and isinstance(page, dict) and python.keys() == page.keys():
-        pairs = [(python[key], page[key], f"{at}.{key}") for key in python]
+        pairs = [(python[key], page[key], f"{where}.{key}") for key in python]
     elif isinstance(python, list) and isinstance(page, list) and len(python) == len(page):
-        pairs = [(one, other, f"{at}[{place}]") for place, (one, other) in enumerate(zip(python, page, strict=True))]
+        pairs = [(one, other, f"{where}[{index}]") for index, (one, other) in enumerate(zip(python, page, strict=True))]
     elif isinstance(python, float) and isinstance(page, int | float):
-        return None if math.isclose(python, page, rel_tol=1e-9, abs_tol=1e-12) else (at, python, page)
+        return None if math.isclose(python, page, rel_tol=1e-9, abs_tol=1e-12) else (where, python, page)
     else:
-        return None if type(python) is type(page) and python == page else (at, python, page)
+        return None if type(python) is type(page) and python == page else (where, python, page)
     return next((found for pair in pairs if (found := find_difference(*pair))), None)
 
 
@@ -105,7 +105,7 @@ def test_the_invented_rounds_hold_each_case(data):
     assert {row["kind"] for row in failed} == {"not_compared"}  # this shop has other grades in one of the two rounds
     assert [one["sign_test"]["result"] for one in compared[1:]] == ["cannot tell", "cannot tell", "worse", "better"]
     of_large = {"filters": {"model_id": [LARGE], "round": [ROUND[11]]}, "against_model": SMALL}
-    models = [compare.compare(book, of_large | {"against": ROUND[place]}) for place in (11, 10)]
+    models = [compare.compare(book, of_large | {"against": ROUND[index]}) for index in (11, 10)]
     assert [one["sign_test"]["result"] for one in models] == ["cannot tell", "better"]  # in one round, then in two
     of_one_round = [{"model_id": [model], "round": [ROUND[2]]} for model in (SMALL, LARGE)]
     small, large = (figures.find_source(book, {"source": None, "filters": filters}) for filters in of_one_round)

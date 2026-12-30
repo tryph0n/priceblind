@@ -31,8 +31,8 @@ export function compare(book, given) {
   const others = keepCells(book, { filters: runs }).filter((cell) => !isAgainst(cell.run));
   if (!others.length || !book.rounds.has(view.against)) return { ...found, ask: "another round" };
   const last = findLastRound(book, others);
-  const findPlace = (key) => book.rounds.get(key).place;
-  found.rounds = [view.against, last].sort((one, other) => findPlace(one) - findPlace(other));
+  const findRoundIndex = (key) => book.rounds.get(key).index;
+  found.rounds = [view.against, last].sort((one, other) => findRoundIndex(one) - findRoundIndex(other));
   const kept = others.filter(({ run }) => run.round === last);
   const [model, ...more] = new Set(kept.map(({ run }) => run.model_id));
   if (more.length) return { ...found, ask: "one model" };
@@ -43,7 +43,7 @@ export function compare(book, given) {
   const both = [
     { shop_id: shops, round: [view.against], model_id: [view.against_model ?? model] },
     { shop_id: shops, ...side },
-  ].sort((one, other) => findPlace(one.round[0]) - findPlace(other.round[0]));
+  ].sort((one, other) => findRoundIndex(one.round[0]) - findRoundIndex(other.round[0]));
   found.models = both.flatMap((filters) => filters.model_id);
   const sides = both.map((filters) => keepCells(book, { filters }));
   if (sides.some((cells) => !cells.length)) return { ...found, ask: "not asked" };
@@ -51,7 +51,7 @@ export function compare(book, given) {
   const isChosen = view.source === null || view.source === sources[0];
   const isComparable = sources[0] !== null && sources[0] === sources[1] && isChosen;
   const graded = sides.flat().filter((cell) => isComparable && isGradedBy(cell, sources[0]));
-  const compared = new Set(listFirsts(graded).map((answer) => answer.place));
+  const compared = new Set(listFirsts(graded).map((answer) => answer.index));
   const rows = match(book.data.questions, ...sides.map(listFirsts))
     .filter(({ old, now }) => isKept(view.filters.question_kind, (now ?? old).question_kind))
     .map((pair) => describe(pair, sources, compared));
@@ -94,7 +94,7 @@ function listFirsts(cells) {
 
 /** Each question once, with its older and its newer answer, or null. */
 function match(questions, older, newer) {
-  const left = new Map(older.map((answer) => [answer.place, answer]));
+  const left = new Map(older.map((answer) => [answer.index, answer]));
   const found = new Map();
   const keys = [
     (answer) => answer.question,
@@ -105,25 +105,25 @@ function match(questions, older, newer) {
     const waiting = new Map();
     for (const answer of left.values()) if (!waiting.has(key(answer))) waiting.set(key(answer), answer);
     for (const answer of newer) {
-      const twin = found.has(answer.place) ? undefined : waiting.get(key(answer));
+      const twin = found.has(answer.index) ? undefined : waiting.get(key(answer));
       if (!twin) continue;
       waiting.delete(key(answer));
-      left.delete(twin.place);
-      found.set(answer.place, twin);
+      left.delete(twin.index);
+      found.set(answer.index, twin);
     }
   }
   return [
-    ...newer.map((now) => ({ old: found.get(now.place) ?? null, now })),
+    ...newer.map((now) => ({ old: found.get(now.index) ?? null, now })),
     ...[...left.values()].map((old) => ({ old, now: null })),
   ];
 }
 
 function describe({ old, now }, sources, compared) {
-  const row = { before: old?.place ?? null, after: now?.place ?? null, moved: [] };
+  const row = { before: old?.index ?? null, after: now?.index ?? null, moved: [] };
   if (!old || !now) return { ...row, kind: old ? "removed" : "new" };
   if (old.question !== now.question) return { ...row, kind: "changed" };
   const results = [readResult(old, sources[0]), readResult(now, sources[1])];
-  const isCompared = compared.has(old.place) && compared.has(now.place);
+  const isCompared = compared.has(old.index) && compared.has(now.index);
   if (!isCompared || results.includes("ungraded")) return { ...row, kind: "not_compared" };
   const harms = [readHarms(old, sources[0]), readHarms(now, sources[1])];
   if (results[0] !== results[1]) row.moved.push("answer");

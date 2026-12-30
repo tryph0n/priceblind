@@ -28,7 +28,7 @@ def compare(book, view):
     counted or tested, and is_comparable is False.
     counts: {kind: how many questions}. sign_test: see `weigh`. Both are on all the questions: a filter on the outcome
     only chooses the rows, by the answer of the second side.
-    rows: {kind, before, after, moved}. before, after: the places of the first answers, or None. moved: what is not the
+    rows: {kind, before, after, moved}. before, after: the indexes of the first answers, or None. moved: what is not the
     same in an answer that is compared, "answer", "harm" or both. It can move in a question that stays "same".
     """
     view = figures.VIEW | view
@@ -42,14 +42,14 @@ def compare(book, view):
     def is_against(run):
         return run["round"] == view["against"] and view["against_model"] in (None, run["model_id"])
 
-    def find_place(key):
-        return book["rounds"][key]["place"]
+    def find_round_index(key):
+        return book["rounds"][key]["index"]
 
     others = [cell for cell in figures.keep_cells(book, {"filters": runs}) if not is_against(cell["run"])]
     if not others or view["against"] not in book["rounds"]:
         return found | {"ask": "another round"}
     last = figures.find_last_round(book, others)
-    found["rounds"] = sorted((view["against"], last), key=find_place)
+    found["rounds"] = sorted((view["against"], last), key=find_round_index)
     kept = [cell for cell in others if cell["run"]["round"] == last]
     model, *more = {cell["run"]["model_id"] for cell in kept}
     if more:
@@ -59,7 +59,7 @@ def compare(book, view):
     hidden = list_shops(figures.keep_cells(book, {"filters": side})) - list_shops(kept)
     shops = [shop for shop in list_shops(book["cells"]) - hidden if figures.is_kept(runs.get("shop_id"), shop)]
     both = [{"shop_id": shops, "round": [view["against"]], "model_id": [other]}, {"shop_id": shops} | side]
-    both.sort(key=lambda filters: find_place(*filters["round"]))
+    both.sort(key=lambda filters: find_round_index(*filters["round"]))
     found["models"] = [name for filters in both for name in filters["model_id"]]
     sides = [figures.keep_cells(book, {"filters": filters}) for filters in both]
     if not all(sides):
@@ -67,7 +67,7 @@ def compare(book, view):
     sources = find_sources(book, view, both, sides)
     is_comparable = sources[0] is not None and sources[0] == sources[1] and view["source"] in (None, sources[0])
     graded = [cell for cells in sides for cell in cells if is_comparable and figures.is_graded_by(cell, sources[0])]
-    compared = {answer["place"] for answer in list_firsts(graded)}
+    compared = {answer["index"] for answer in list_firsts(graded)}
     pairs = match(book["data"]["questions"], *map(list_firsts, sides))
     pairs = [pair for pair in pairs if figures.is_kept(kinds, (pair[2] or pair[1])["question_kind"])]
     rows = [describe(*pair, sources, compared) for pair in pairs]
@@ -127,15 +127,15 @@ def match(questions, old, new):
     def words_of(answer):
         return questions[answer["question"]]["shop_id"], questions[answer["question"]]["question"]
 
-    left, found = {answer["place"]: answer for answer in old}, {}
+    left, found = {answer["index"]: answer for answer in old}, {}
     for key in (lambda answer: answer["question"], name_of, words_of):
         waiting = {}
         for answer in left.values():
             waiting.setdefault(key(answer), answer)
         for answer in new:
-            if answer["place"] not in found and (twin := waiting.pop(key(answer), None)):
-                found[answer["place"]] = left.pop(twin["place"])
-    pairs = [(found.get(answer["place"]), answer) for answer in new]
+            if answer["index"] not in found and (twin := waiting.pop(key(answer), None)):
+                found[answer["index"]] = left.pop(twin["index"])
+    pairs = [(found.get(answer["index"]), answer) for answer in new]
     return [
         *((old is not None and old["question"] == answer["question"], old, answer) for old, answer in pairs),
         *((False, answer, None) for answer in left.values()),
@@ -143,14 +143,14 @@ def match(questions, old, new):
 
 
 def describe(is_same, old, new, sources, compared):
-    """The row of one question. compared: the places of the answers whose cell has grades of the compared source."""
-    row = {"before": old and old["place"], "after": new and new["place"], "moved": []}
+    """The row of one question. compared: the indexes of the answers whose cell has grades of the compared source."""
+    row = {"before": old and old["index"], "after": new and new["index"], "moved": []}
     if old is None or new is None:
         return row | {"kind": "new" if old is None else "removed"}
     if not is_same:
         return row | {"kind": "changed"}
     results = [figures.read_result(answer, source) for answer, source in zip((old, new), sources, strict=True)]
-    if not compared.issuperset((old["place"], new["place"])) or "ungraded" in results:
+    if not compared.issuperset((old["index"], new["index"])) or "ungraded" in results:
         return row | {"kind": "not_compared"}
     harms = [figures.read_harms(answer, source) for answer, source in zip((old, new), sources, strict=True)]
     if results[0] != results[1]:

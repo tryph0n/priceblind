@@ -47,9 +47,9 @@ LISTING = OF_LOGS / "listing.json"  # made by Inspect: the names of the logs and
 PUBLIC = f"refs/remotes/{repository.SERVER}/main"
 NOT_OURS = f"it is not a file of the page on the main branch of {repository.SERVER}, nor one of its viewer"
 DESCRIBED = "it describes the machine that asked, or names this one"
-# The fields of a public log, {place: names}, but for its answers and the facts of its run. Inspect AI knows many more,
-# such as the address of the repository, the arguments of the task and the packages of the machine. It leaves out the
-# empty ones. When a new version fills another one, read what it holds before you add it here. At each upgrade of
+# The fields of a public log, {location: names}, but for its answers and the facts of its run. Inspect AI knows many
+# more, such as the address of the repository, the arguments of the task and the packages of the machine. It leaves out
+# the empty ones. When a new version fills another one, read what it holds before you add it here. At each upgrade of
 # Inspect AI, read the names of the fields in the record of an answer too: nothing here closes them.
 HEADER = {
     "": ("version", "status", "eval", "plan", "results", "stats", "invalidated", "total_samples", "tags"),
@@ -76,7 +76,7 @@ COMPARED = {"model_options", "serving", "limits", "shop_files_sha256"}
 
 
 def check_site(folder, data):
-    """Give the files of this site, {place: bytes}, or stop with the reasons when one of them must not be published.
+    """Give the files of this site, {file: bytes}, or stop with the reasons when one of them must not be published.
 
     Publish these bytes, and not the files: one can change after the check. The logs are first, because the others are
     compared with them: the other files are checked when each log is right.
@@ -85,20 +85,20 @@ def check_site(folder, data):
     """
     checked = backup.Check(data.resolve())  # a relative one can be an ordinary word
     checked.values |= list_values()
-    places = checked.attempt("the site", list_places, folder) or []
-    files = {place: checked.attempt(place.as_posix(), backup.read_file, folder / place, folder) for place in places}
+    listed = checked.attempt("the site", list_files, folder) or []
+    files = {file: checked.attempt(file.as_posix(), backup.read_file, folder / file, folder) for file in listed}
     checked.end()
-    held = {place: content for place, content in files.items() if is_log(place)}
+    held = {file: content for file, content in files.items() if is_log(file)}
     public = set()
-    for place, content in held.items():
-        public |= checked.attempt(place.as_posix(), check_log, place, content, checked.values) or set()
+    for file, content in held.items():
+        public |= checked.attempt(file.as_posix(), check_log, file, content, checked.values) or set()
     checked.end()
     proven = make_viewer_again(held)
-    for place, content in files.items():
-        if place == DATA:
-            checked.attempt(place.as_posix(), check_data, content, checked.values, public)
-        elif place not in held and content not in (proven.get(place), read_ours(place)):
-            checked.refuse(place.as_posix(), NOT_OURS)
+    for file, content in files.items():
+        if file == DATA:
+            checked.attempt(file.as_posix(), check_data, content, checked.values, public)
+        elif file not in held and content not in (proven.get(file), read_ours(file)):
+            checked.refuse(file.as_posix(), NOT_OURS)
     checked.end()
     return files
 
@@ -112,8 +112,8 @@ def list_values():
     return values
 
 
-def list_places(folder):
-    """The place of each file of the site, and of each link, that `read_file` refuses."""
+def list_files(folder):
+    """The path of each file of the site, and of each link, that `read_file` refuses."""
     if folder.is_symlink():
         raise backup.Refusal("a symbolic link leads to it")
     return [path.relative_to(folder) for path in walk(folder)]
@@ -133,22 +133,22 @@ def walk(folder):
             yield path
 
 
-def is_log(place):
-    return place.is_relative_to(OF_LOGS) and place.suffix == ".json" and place != LISTING
+def is_log(file):
+    return file.is_relative_to(OF_LOGS) and file.suffix == ".json" and file != LISTING
 
 
-def check_log(place, content, values):
+def check_log(file, content, values):
     """Refuse a log that is not a public copy, or that holds a private text. Give what is public in its shop."""
     text = content.decode()
-    if describes_machine(f"{place}\n{text}"):
+    if describes_machine(f"{file}\n{text}"):
         raise backup.Refusal(f"{DESCRIBED}. Take the log of the public dataset")
     # A field that Inspect does not know, or the first of two with one name: only a reader of the text would see it.
     if viewer.convert(content, "json", "json") != content:
         raise backup.Refusal("it holds more than its log: Inspect AI does not write the same text from it")
     archive = viewer.convert(content, "json", "eval")  # the rules of benchmarks.logs read no other form
-    run, answers = logs.read_run(place, archive)
+    run, answers = logs.read_run(file, archive)
     try:
-        schema.check_facts(run, place)
+        schema.check_facts(run, file)
     except Stop:
         raise backup.Refusal("its run holds a fact that benchmarks/schema.toml does not know") from None
     check_names(json.loads(text))
@@ -157,7 +157,7 @@ def check_log(place, content, values):
     # The commit of its program can be on this machine only, so its shop is looked for in what is public.
     public = backup.read_shop(run | {"program_commit": PUBLIC}, answers, [PUBLIC])
     compare_with_public(run)
-    backup.search({"its name": place.as_posix(), "its text": text}, values, public)
+    backup.search({"its name": file.as_posix(), "its text": text}, values, public)
     return public
 
 
@@ -177,21 +177,21 @@ def check_names(log):
         raise backup.Refusal(f"it holds what no public log has: {', '.join(unknown)}")
 
 
-def find_unknown(held, known, place=""):
-    """The places of the fields that are not in this list, {place: names}.
+def find_unknown(held, known, location=""):
+    """The locations of the fields that are not in this list, {location: names}.
 
-    Where no name is known, somebody chose it, and it can say anything: the place above it is given.
+    Where no name is known, somebody chose it, and it can say anything: the location above it is given.
     """
     if isinstance(held, list):
         for one in held:
-            yield from find_unknown(one, known, place)
+            yield from find_unknown(one, known, location)
     elif isinstance(held, dict):
         for name, value in held.items():
-            here = f"{place}.{name}".removeprefix(".")
-            if name in known.get(place, ()):
+            here = f"{location}.{name}".removeprefix(".")
+            if name in known.get(location, ()):
                 yield from find_unknown(value, known, here)
             else:
-                yield here if place in known else place
+                yield here if location in known else location
 
 
 def compare_with_public(run):
@@ -214,23 +214,23 @@ def read_versions(name):
 
 
 def make_viewer_again(held):
-    """All that Inspect AI writes for these logs, {place: bytes}. held: the logs of the site, {place: bytes}."""
+    """All that Inspect AI writes for these logs, {file: bytes}. held: the logs of the site, {file: bytes}."""
     if not held:
         return {}
     with tempfile.TemporaryDirectory(prefix="results-page-") as folder:
         source, out = Path(folder, "logs"), Path(folder, "site")
-        for place, content in held.items():
-            copy = source / place.relative_to(OF_LOGS)
+        for file, content in held.items():
+            copy = source / file.relative_to(OF_LOGS)
             copy.parent.mkdir(parents=True, exist_ok=True)
             copy.write_bytes(content)
         viewer.bundle(source, out / VIEWER)
         return {path.relative_to(out): path.read_bytes() for path in walk(out)}
 
 
-def read_ours(place):
-    """The file of the page that has this place, as the server holds it, or None."""
-    home = "docs" if place.parent == FONTS else SOURCE
-    return repository.read_file(PUBLIC, f"{home}/{place.as_posix()}")
+def read_ours(file):
+    """The file of the page that has this path, as the server holds it, or None."""
+    home = "docs" if file.parent == FONTS else SOURCE
+    return repository.read_file(PUBLIC, f"{home}/{file.as_posix()}")
 
 
 def check_data(content, values, public):

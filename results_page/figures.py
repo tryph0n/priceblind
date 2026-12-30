@@ -34,7 +34,7 @@ Z = 1.959963984540054  # 95 % of a normal distribution is within Z standard devi
 def open_data(data):
     """The data file ready for the other functions: {runs, answers, cells, rounds, sources}.
 
-    rounds, sources: {key: its line of the data file, with its place}. runs, answers: as rows. The file names a round
+    rounds, sources: {key: its line of the data file, with its index}. runs, answers: as rows. The file names a round
     and a source by a number, to be short. Only this function reads these numbers: after it, there are only keys.
 
     A cell is one model in one shop in one round, asked in one or more series: the unit that a filter keeps or not.
@@ -42,7 +42,7 @@ def open_data(data):
     """
     names, cells = list(data["answers"]), {}
     lines = {
-        name: {one["key"]: one | {"place": place} for place, one in enumerate(data[name])}
+        name: {one["key"]: one | {"index": index} for index, one in enumerate(data[name])}
         for name in ("rounds", "sources")
     }
     round_keys, source_keys = list(lines["rounds"]), list(lines["sources"])
@@ -51,13 +51,13 @@ def open_data(data):
         for run in data["runs"]
     ]
     rows = zip(*data["answers"].values(), strict=True)
-    answers = [dict(zip(names, row, strict=True)) | {"place": place} for place, row in enumerate(rows)]
+    answers = [dict(zip(names, row, strict=True)) | {"index": index} for index, row in enumerate(rows)]
     for answer in answers:
         answer["grades"] = [grade | {"source": source_keys[grade["source"]]} for grade in answer["grades"]]
-    for place, run in enumerate(runs):  # from the oldest to the newest in each round
+    for index, run in enumerate(runs):  # from the oldest to the newest in each round
         key = run["round"], run["model_id"], run["shop_id"]
         cell = cells.setdefault(key, {"run": run, "runs": [], "sources": set(), "asked": {}})
-        cell["runs"].append(place)
+        cell["runs"].append(index)
         cell["sources"].update(run["sources"])
     for answer in sorted(answers, key=lambda one: (one["run"], one["attempt"])):
         run = runs[answer["run"]]
@@ -67,7 +67,7 @@ def open_data(data):
 
 
 def find_last_round(book, cells):
-    return max((cell["run"]["round"] for cell in cells), key=lambda key: book["rounds"][key]["place"], default=None)
+    return max((cell["run"]["round"] for cell in cells), key=lambda key: book["rounds"][key]["index"], default=None)
 
 
 def keep_cells(book, view):
@@ -111,7 +111,7 @@ def find_source(book, view):
 
     def order(key):
         source = book["sources"][key]
-        return source["by"] == PROVISIONAL, -counts[key], source["place"]
+        return source["by"] == PROVISIONAL, -counts[key], source["index"]
 
     return min(counts, key=order) if counts else None
 
@@ -184,20 +184,22 @@ def make_chart(book, view):
             name = read_name(by, cell, answers)
             if shared is not None and counts(cell) and question not in shared[name_group(name, by)]:
                 continue
-            place = None if along == "harm" else read_name(along, cell, answers)
-            lines.setdefault(name, {}).setdefault(place, []).append((question, cell, answers))
-            models.setdefault((name, place), set()).add(cell["run"]["model_id"])
+            at = None if along == "harm" else read_name(along, cell, answers)
+            lines.setdefault(name, {}).setdefault(at, []).append((question, cell, answers))
+            models.setdefault((name, at), set()).add(cell["run"]["model_id"])
     if any(len(some) > 1 for some in models.values()):
         return chart | {"ask": "one model"}
     if len(lines) > MOST_LINES:
         return chart | {"ask": "fewer lines"}
-    for name, places in lines.items():
+    for name, line in lines.items():
         points, before = [], None
-        in_order = sorted(places, key=lambda key: book["rounds"][key]["place"]) if along == "round" else places
-        for place in in_order:
-            some = places[place]
-            for at, measure in [(harm, harm) for harm in HARMS] if along == "harm" else [(place, view["measure"])]:
-                point = {"at": at, "questions": len(some)} | measure_point(some, measure, view, source, chart["series"])
+        in_order = sorted(line, key=lambda key: book["rounds"][key]["index"]) if along == "round" else line
+        for at in in_order:
+            some = line[at]
+            for point_at, measure in [(harm, harm) for harm in HARMS] if along == "harm" else [(at, view["measure"])]:
+                point = {"at": point_at, "questions": len(some)} | measure_point(
+                    some, measure, view, source, chart["series"]
+                )
                 asked = {question for question, cell, _ in some if counts(cell)}
                 is_shown = point["value"] is not None
                 point["breaks"] = along == "round" and is_shown and before is not None and asked != before
@@ -309,16 +311,16 @@ def write_share(seen, total, high):
 
 
 def list_answers(book, view):
-    """The places of the answers that all the filters keep, the worst first: each try, in each series."""
+    """The indexes of the answers that all the filters keep, the worst first: each try, in each series."""
     view = VIEW | view
     source = find_source(book, view)
     kept = [answer for cell in keep_cells(book, view) for answer in list_answers_of(cell)]
     kept = [answer for answer in kept if passes(answer, view, source)]
-    return [answer["place"] for answer in sorted(kept, key=lambda one: rank(one, source))]
+    return [answer["index"] for answer in sorted(kept, key=lambda one: rank(one, source))]
 
 
 def rank(answer, source):
     """To sort from the worst to the best: the worst fault, then the result, then the order of the tables."""
     harms = read_harms(answer, source)
     worst = HARMS.index(harms[0]) if harms else len(HARMS)
-    return worst, RESULTS.index(read_result(answer, source)), answer["place"]
+    return worst, RESULTS.index(read_result(answer, source)), answer["index"]

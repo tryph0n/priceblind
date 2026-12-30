@@ -27,7 +27,7 @@ OLD = run("old", 1)
     ],
 )
 def test_a_round_is_one_program_until_a_model_is_asked_in_another_way_in_the_same_shop(newer, rounds):
-    assert [[one["run_id"] for one in place] for place in make_rounds([newer, OLD])] == rounds
+    assert [[one["run_id"] for one in a_round] for a_round in make_rounds([newer, OLD])] == rounds
 
 
 def test_a_series_with_one_change_begins_a_round_with_all_its_runs_and_the_next_series_joins_it():
@@ -36,7 +36,7 @@ def test_a_series_with_one_change_begins_a_round_with_all_its_runs_and_the_next_
         return [flowers, run(f"tools{day}", day, shop_sha256=catalogue * 64)]
 
     rounds = make_rounds([*series(1, "b"), *series(2, "e"), *series(3, "e")])
-    assert [[one["run_id"] for one in place] for place in rounds] == [
+    assert [[one["run_id"] for one in a_round] for a_round in rounds] == [
         ["flowers1", "tools1"],
         ["flowers2", "tools2", "flowers3", "tools3"],
     ]

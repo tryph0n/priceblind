@@ -24,7 +24,7 @@ OF_A_RUN = (
     *("shop_id", "shop_sha256", "shop_type", "shop_language", "shop_products", "questions", "questions_sha256"),
 )
 OF_AN_ANSWER = ("question_id", "attempt", "question_kind", "screen", "error", "cut", "cost_usd", "wait_seconds")
-# All the fields of the file, {place: names}. The check of the site refuses any other one.
+# All the fields of the file, {location: names}. The check of the site refuses any other one.
 FIELDS = {
     "": ("dataset_commit", "rounds", "runs", "left_out", "sources", "questions", "answers"),
     "rounds": ("key", "started_at", "program_sha256", "program_commits"),
@@ -81,9 +81,9 @@ def make_data(runs, answers, commit):
     """The whole data file. runs, answers: rows of the tables, from `load` of tables.py.
 
     dataset_commit: None when the tables are in no commit.
-    rounds: the oldest first. A run gives the place of its round in this list, an answer that of its run and question.
-    sources: who gave the grades, one line for each pair that never shares a figure. A grade gives its place.
-    key: the name of a round or of a source in an address, where a place would move with each run that is added or left
+    rounds: the oldest first. A run gives the index of its round in this list, an answer that of its run and question.
+    sources: who gave the grades, one line for each pair that never shares a figure. A grade gives its index.
+    key: the name of a round or of a source in an address, where an index would move with each run that is added or left
     out. The key of a round is its first run: it changes when this run is left out, or when an older run of the same
     round is added. The key of a source says who gave the grades of a round: it changes when persons read a round that
     only the AI graders had read, or a later series of it, and when AI graders read a round that only persons had read.
@@ -104,19 +104,19 @@ def make_data(runs, answers, commit):
             kept.append(run)
     if not kept:
         raise Stop("No run can be shown: each one is unfinished, marked or withdrawn")
-    sources, questions = Places(), Places()
+    sources, questions = Indexes(), Indexes()
     shown_runs, shown_rounds, rows = [], [], []
-    for number, place in enumerate(rounds.make_rounds(kept)):
+    for number, round_runs in enumerate(rounds.make_rounds(kept)):
         shown_rounds.append(
             {
-                "key": place[0]["run_id"],
-                "started_at": place[0]["started_at"],
-                "program_sha256": place[0]["program_sha256"],
-                "program_commits": list(dict.fromkeys(run["program_commit"] for run in place)),
+                "key": round_runs[0]["run_id"],
+                "started_at": round_runs[0]["started_at"],
+                "program_sha256": round_runs[0]["program_sha256"],
+                "program_commits": list(dict.fromkeys(run["program_commit"] for run in round_runs)),
             }
         )
-        final = rounds.find_final_sources(answer for run in place for answer in of_run.get(run["run_id"], ()))
-        for run in place:
+        final = rounds.find_final_sources(answer for run in round_runs for answer in of_run.get(run["run_id"], ()))
+        for run in round_runs:
             mine = of_run.get(run["run_id"], [])
             asked = number_questions(run["shop_id"], mine)
             some = [describe(answer, final, sources) for answer in mine]
@@ -144,8 +144,8 @@ def describe_source(by, rule, reader):
     }
 
 
-class Places:
-    """Gives each new key the next place in a list, and an old one its own."""
+class Indexes:
+    """Gives each new key the next index of a list, and an old one its own."""
 
     def __init__(self):
         self.keys = {}
