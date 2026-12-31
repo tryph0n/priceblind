@@ -201,7 +201,7 @@ class Turn:
 
     end: float  # when it is too late to answer, see `llm.deadline`
     products: list[Product] = field(default_factory=list)
-    is_named: bool = False  # the customer named a product
+    named: list[Product] = field(default_factory=list)  # by the customer, as `named_in` guesses, or with a barcode
     page: Product | None = None  # the one of the page. `finish` says when it is shown
     searches: list[dict[str, Any]] = field(default_factory=list)
     delivery: bool = False  # the AI used its delivery tool
@@ -337,7 +337,7 @@ class Conversation:
         if not named:
             return
         turn.products += named
-        turn.is_named = True
+        turn.named = named
         by_name = [NAMED] if any(product.id not in by_barcode for product in named) else []
         with_barcode = self.have_the_barcode([product for product in named if product.id in by_barcode])
         facts = " ".join([*with_barcode, *by_name, *self.nothing_was_excluded()])
@@ -706,7 +706,7 @@ class Conversation:
         totalled = [product.id for product in turn.totalled]
         # The products are shown even if the sentence about them is removed: the card says the price.
         ids = [*turn.order, *totalled, *cited] or [product.id for product in turn.products][:3]
-        # The product of the page has its own answer to "See below.", with its safety text: see `page_to_read`.
+        # The product of the page has its own answer to "See below.", with its safety text: see `page_is_read`.
         nothing_is_shown = not (info or delivery or ids or turn.contact or (turn.page and turn.page.safety_texts))
         below = self.lines_below(checked) if no_subject and nothing_is_shown else []
         info += below
@@ -727,21 +727,33 @@ class Conversation:
             if not why and not (rule_is_shown and only_points_below(said))
         ]
         text = " ".join(on_screen).replace("\n ", "\n").strip()
+        page = turn.page
         has_answer = kept or self.asked or self.own_answers(checked, named, True)  # "Can I have it cheaper?"
-        page = None if has_answer else self.page_to_read(turn, bool(ids), bool(advice_is_possible))
+        looked_for = [*ids]  # what an amount of the question is on: "a toaster under 10 €", on the page of a kettle
+        if advice_is_possible:
+            # The customer needs the product that they ask about, with its safety text and its link: also under a rule
+            # of the shop, and when the AI spoke of another product. The one of the page comes in each case: on "this
+            # car seat", the program takes the "Red car seat" for a product that the customer named.
+            ids += [product.id for product in turn.named]
+        elif has_answer or not self.page_is_read(turn, bool(ids)):
+            page = None
         if page:
+            if not (advice_is_possible and (ids or turn.searches)):
+                looked_for.append(page.id)
             ids.append(page.id)
         # The catalogue may have been replaced since the search: read the products again, so that all prices agree.
         products = self.shop.catalog.products
         shown = [products[i] for i in dict.fromkeys(ids) if i in products]
         cards = [self.card(product, turn) for product in shown]
         total = self.shop.total_label([products[i] for i in totalled]) if all(i in products for i in totalled) else ""
-        price = "" if total or len(cards) != 1 else self.price_answer(shown[0], cards[0])
+        priced = [(product, card) for product, card in zip(shown, cards, strict=True) if product.id in looked_for]
+        price = "" if total or len(priced) != 1 else self.price_answer(*priced[0])
         only_page = page and [page.id] == [product.id for product in shown if product.safety_texts]
         something_shown = bool(info or delivery or other_is_shown)
         on_safety = ""
         if advice_is_possible:
-            is_known = turn.is_named or page is not None or any(product.id in cited for product in shown)
+            one_named = len({product.group for product in turn.named}) == 1
+            is_known = bool(one_named or page) or any(product.id in cited for product in shown)
             on_safety = self.no_advice(shown, bool(only_page), is_known)
         elif only_page:  # the question can be on anything: "Is it blue?"
             is_found = something_shown or not turn.searches
@@ -791,19 +803,18 @@ class Conversation:
         is_clear = advice.finds_none(reply) and not message.get("is_cut")
         return None if is_clear else advice.POSSIBLE
 
-    def page_to_read(self, turn: Turn, others: bool, is_unsafe: bool) -> Product | None:
-        """The product of the page, if the customer must read its safety text when no word of the AI is left.
+    def page_is_read(self, turn: Turn, others: bool) -> bool:
+        """If the safety text of the page comes when another check than the safety check removed all the words.
 
-        "Is this one dangerous?": the shop has an answer, whichever check removed the words, and even if the AI did not
-        name the product. Never when the customer or the AI named one: its card is shown.
+        "Is this one dangerous?": the shop has an answer, even if the AI did not name the product. Never when the
+        customer or the AI named one: its card is shown.
 
-        others: the program shows products that a search found.
-        is_unsafe: the safety check removed the words, so the question is on a danger or close to one. Else it can be on
-            the products found, or a thank-you, and this text would be out of place.
+        others: the program shows products that a search found. The question can be on them, and this text would be out
+            of place, as under a thank-you.
         """
-        if not (turn.page and turn.page.safety_texts) or turn.is_named or turn.totalled or turn.cited:
-            return None
-        return turn.page if is_unsafe or not (others or THANKS.fullmatch(self.questions[-1])) else None
+        if not (turn.page and turn.page.safety_texts) or turn.named or turn.cited:
+            return False
+        return not (others or THANKS.fullmatch(self.questions[-1]))
 
     def no_advice(self, shown: list[Product], only_page: bool, is_known: bool) -> str:
         """What the customer reads in place of the words of the AI, on a danger or on whom a product suits.
@@ -814,7 +825,7 @@ class Conversation:
 
         only_page: the only safety text shown is the one of the product of the page.
         is_known: the customer, the AI or the page says which product the question is on. Else those shown are the
-            first ones of a search, and the customer can speak of another.
+            first ones of a search, or several that share words with the question: the customer can speak of another.
         """
         has_page = [product.has_web_link for product in shown]
         is_said = {

@@ -96,11 +96,14 @@ question, as `get_product` does: the description, the stock and the other versio
   with the safety text of the shop, and a sentence says that it is the text of the product of this page. The program
   does not know what the question is about, so the text also comes when all the words on a colour or a price were
   removed.
-- **This text does not come** when the customer or the AI names a product (its own card is shown). Under a thank-you, or
-  when a search found other products, it comes only if the [safety check](#the-ai-gives-no-safety-advice) removed the
-  words. It never comes on delivery, returns, warranty or discounts. After a question on delivery, the customer then
-  reads only the carriers.
+- **This text does not come** when the AI names a product (the card of that product is shown), when a search found other
+  products, under a thank-you, nor on delivery, returns, warranty or discounts. After a question on delivery, the
+  customer then reads only the carriers.
 - **A product that the customer names comes first**: its card is shown, and not the one of the page.
+- **After the [safety check](#the-ai-gives-no-safety-advice), this product always comes.** When this check removed the
+  words, the card of the product comes in each of these cases, also without a safety text: the customer needs its link.
+  It comes after a product that the customer names, because the program can be wrong on the name: "this car seat" shares
+  two words with "Red car seat".
 - **The customer can change page.** The AI learns with each question which page it was asked on. The description and
   the other versions come once in a conversation, then only the name and the stock. They come again when your catalogue
   gives a new description, or a new stock of one of them.
@@ -198,6 +201,9 @@ even with the next question. The program writes nothing when it is not sure of t
 - a question on delivery, returns, warranty or a discount ("10 € off");
 - a total, or a price that is "from", on request, or hidden because the file is too old.
 
+A product shown only because of the [safety check](#the-ai-gives-no-safety-advice) does not count here. The one of the
+page gets this sentence when nothing else was looked for.
+
 ### "See below" without a known subject
 
 The AI answers "See below." to a question on your rules, and the program shows the line. But it does not recognise
@@ -243,17 +249,18 @@ reply with one word: `OTHER` (no advice) or `SAFETY`.
 
 **The customer reads the sentences of the AI only after `OTHER`.** With `SAFETY`, any other reply, a reply that was cut,
 an error or no time left, the program removes them all: a doubt counts as advice. The product cards, the prices, the
-safety texts and your own lines stay, and the customer reads: "This assistant gives no safety advice and does not say if
-a product suits a person." The program then adds the sentences that fit what the answer shows, in this order:
+safety texts and your own lines stay. The product that the customer named and the one of the page come too, even if the
+AI spoke of another. The customer reads: "This assistant gives no safety advice and does not say if a product suits a
+person." The program then adds the sentences that fit what the answer shows, in this order:
 
 | The answer shows | The program adds |
 | --- | --- |
-| only the safety text of the [product of the page](#the-page-of-a-product), that nobody named | The safety text of the shop for the product of this page is below. |
+| only the safety text of the [product of the page](#the-page-of-a-product) | The safety text of the shop for the product of this page is below. |
 | another safety text | The safety text of the shop is below, under its product. |
 | a product with a web address in `link` | Please read the product page. |
 | a product without one, and your line `contact` | You can ask the shop: its contact details are below. |
 | no product | Name a product to see it here. |
-| the first products of a search, and nobody named one of them | If your product is not below, name it. |
+| without a product page, the first products of a search, or several that share words with the question, and the AI named none | If your product is not below, name it. |
 
 When a product has no safety text, no sentence says so: it would read as "no danger", and your page can hold a warning
 that your file does not give. The line `contact` of your settings follows in each case. The AI does not read its removed

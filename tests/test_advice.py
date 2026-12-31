@@ -166,13 +166,28 @@ REMOVED = "It is 100% safe."  # by the check of the numbers, so the safety check
         ("Any tart?", "1", [TART, REMOVED], "OTHER", f"I found no answer in the catalogue. {OF_PAGE}", ["1"]),
         ("Any descaler?", "1", [DESCALER, REMOVED], "OTHER", "Here is what I found.", ["2"]),
         ("Thanks!", "1", [REMOVED], "OTHER", "I found no answer in the catalogue.", []),
-        ("Is this one dangerous?", "2", [ASK], "SAFETY", NO_PRODUCT, []),
+        ("Is this one dangerous?", "2", [ASK], "SAFETY", NO_ADVICE, ["2"]),
         ("Is this one light?", "1", [ASK], "OTHER", ASK, []),
         ("Is this one light?", "1", ["See below."], "OTHER", f"Here is what I found. {OF_PAGE}", ["1"]),
         ("Can I have it by Friday?", "1", ["We deliver in 3 days. See below."], "OTHER", "Here is what I found.", []),
-        ("Do you deliver?", "1", [ASK], "SAFETY", NO_PRODUCT, []),
-        ("Can the kettle descaler burn?", "1", [ASK], "SAFETY", NO_ADVICE, ["2"]),
-        ("Is this one dangerous?", "1", [DESCALER, "The Kettle descaler [P2] is safe."], "SAFETY", NO_ADVICE, ["2"]),
+        ("Do you deliver?", "1", [ASK], "SAFETY", f"{NO_ADVICE} {OF_PAGE}", ["1"]),
+        ("Can the kettle descaler burn?", "1", [ASK], "SAFETY", f"{NO_ADVICE} {OF_PAGE}", ["2", "1"]),
+        (
+            "Is this one dangerous?",
+            "1",
+            [DESCALER, "The Kettle descaler [P2] is safe."],
+            "SAFETY",
+            f"{NO_ADVICE} {OF_PAGE}",
+            ["2", "1"],
+        ),
+        (
+            "Can the kettle descaler burn?",
+            None,
+            [SEARCH, "The Steel kettle [P2] is safe."],
+            "SAFETY",
+            BELOW,
+            ["1", "2"],
+        ),
         (
             "Can I have it cheaper?",
             "1",
@@ -196,16 +211,58 @@ REMOVED = "It is 100% safe."  # by the check of the numbers, so the safety check
         "words that point to the carriers",
         "a question on a rule",
         "a product that the customer names",
-        "a product that the ai names",
+        "another product that the ai names",
+        "a product that the customer names and another that the ai names",
         "a refused discount",
     ],
 )
-def test_the_safety_text_of_the_page_is_read_when_no_word_of_the_ai_is_left(
+def test_the_product_asked_about_is_shown_when_no_word_of_the_ai_is_left(
     kettles, question, page, steps, check, text, cards
 ):
-    """The AI names no product. The sentence says whose text it is: the customer can speak of another product."""
+    """On a page, the sentence says whose safety text it is: the customer can speak of another product."""
     answer = Conversation(kettles, ScriptedModel(*steps, check=check)).ask(question, page)
     assert (answer["text"], [card["id"] for card in answer["products"]]) == (text, cards)
+
+
+@pytest.mark.parametrize(
+    "page, text, cards",
+    [("3", f"{NO_ADVICE} {OF_PAGE}", ["1", "2", "3"]), (None, ANOTHER, ["1", "2"])],
+    ids=["on its page", "without a page"],
+)
+def test_products_that_only_share_words_with_the_question_do_not_hide_the_one_asked_about(open_shop, page, text, cards):
+    """The title of the seat of the page does not say that it is a car seat: the two others have these words."""
+    shop = open_shop("""id,title,description,price,availability,consumer_notice
+1,Red car seat,,90.00,in_stock,
+2,Blue car seat,,95.00,in_stock,
+3,Comfort Fix 360,"Car seat, 9 to 18 kg",99.00,in_stock,safety_warning:Never on a front seat with an airbag
+""")
+    model = ScriptedModel("Yes, he can use it.", check="SAFETY")
+    answer = Conversation(shop, model).ask("Is this car seat safe for my son? He weighs 25 kg.", page)
+    assert (answer["text"], [card["id"] for card in answer["products"]]) == (text, cards)
+
+
+@pytest.mark.parametrize(
+    "question, page, steps, price",
+    [
+        ("A toaster under 10 €, safe for a child?", "2", [("search_products", {"words": "toaster"}), ASK], ""),
+        (
+            "Is the kettle descaler 5 €, and is it safe?",
+            "1",
+            [ASK],
+            "The price of “Kettle descaler” is 6,00\u00a0€, more than the 5,00\u00a0€ of your question.",
+        ),
+        (
+            "Is this one 20 €, and is it safe?",
+            "1",
+            [ASK],
+            "The price of “Steel kettle” is 25,00\u00a0€, more than the 20,00\u00a0€ of your question.",
+        ),
+    ],
+    ids=["another product was looked for", "a product beside the one of the page", "the product of the page"],
+)
+def test_under_a_danger_the_price_sentence_is_on_the_product_looked_for(kettles, question, page, steps, price):
+    text = Conversation(kettles, ScriptedModel(*steps, check="SAFETY")).ask(question, page)["text"]
+    assert text.partition("\n")[2] == price
 
 
 @pytest.mark.parametrize(
