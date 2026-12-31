@@ -429,7 +429,7 @@ def read_log(path, data, kept, is_public):
     if is_public and any(map(private.names_machine, texts.values())):
         raise Refusal("it still describes this machine: Inspect AI wrote these facts in a new place")
     run, answers = logs.read_run(path, content)
-    if not run["finished"] or len({answer["question_id"] for answer in answers}) != run["questions"]:
+    if not logs.is_whole(run, answers):
         raise Refusal("its run is not finished")
     if logs.mark(run):
         raise Refusal("the program that made it is not in a commit, or had changes")

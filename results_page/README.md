@@ -60,6 +60,7 @@ for you to look at. The CI keeps those of each run.
 | [tables.py](tables.py), [rounds.py](rounds.py), [data.py](data.py) | Read the tables, group the runs in rounds, write the data file |
 | [fields.py](fields.py) | Each field of the data file: its type, its sense, and what empty means |
 | [to_grade.py](to_grade.py) | The file of the answers that a person grades on the page: each field, an example, and how it is made |
+| [series_to_grade.py](series_to_grade.py) | Reads the series that this person grades, or refuses it |
 | [efforts.py](efforts.py) | The effort of each run, its words, and what a provider uses when a run sets none |
 | [example.py](example.py) | The code to copy that the tab Data shows |
 | [weights.py](weights.py) | The limits of weight of the page |
@@ -127,6 +128,12 @@ uv run --env-file FILE --group page python -m results_page send --site OUT --log
 `FILE` has one line, `PRICEBLIND_HF_TOKEN=...`: a [token](https://huggingface.co/settings/tokens) that can write the
 Space of the page. The last command says what changes and sends nothing: type it again with `--public` to publish.
 Everybody can then read it, and copies can stay.
+
+To grade a finished series on the page before its runs are in the dataset, add `--to-grade RUNS SERIES` to `build`: the
+folder of the runs, then the name of the series. The site then holds its answers too, in `to-grade.json.gz.txt`, with no
+word on who gave them. `build` refuses a series whose runs are in the tables, and a shop, a question or an expected
+answer that is not on the branch `main` of the server. Publish without this option once the grades are given: the file
+leaves the site.
 
 To undo, take your change back on `main` (`git revert`, pull request, merge), then publish again in the same way. An
 older checkout is refused, because its files are no longer those of `main`.

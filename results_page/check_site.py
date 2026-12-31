@@ -7,8 +7,9 @@ The names of the fields are closed too, in data.json and in a log, but for the r
 shop of a run, the options of its model, what serves it and its limits must be in what the server holds. The rules on
 private texts are those of benchmarks.backup. A refusal names the file and the kind of what is wrong, never the words.
 
-The site holds data.json compressed. This check reads the text that it gives, and refuses a file that holds anything
-beside this text.
+The site holds data.json compressed, and the answers to grade when there are some. This check reads the text that each
+one gives, and refuses a file that holds anything beside this text. Who grades must not know the model, so the answers
+to grade must not name one either.
 
 What this check does not see, so a person must know it:
 
@@ -20,11 +21,14 @@ What this check does not see, so a person must know it:
 - a key or an account whose variable is not set now, or is not named in the present models.toml and graders.toml
 - the folder of the logs under another path than its real one, such as a link
 - the name of this machine with other capitals, or inside a longer word
+- in the answers to grade, a model that names itself in other words than those of models.toml, and a run that is in the
+  tables: only `build` reads the runs
 
 It also refuses what is public, in two cases. The name of the machine is an ordinary word, such as "server", and a text
 has this word. Or only a tag of the server holds the files of the shop, of the models or of the limits, and not `main`.
 """
 
+import hashlib
 import json
 import os
 import re
@@ -33,15 +37,16 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-from benchmarks import backup, basis, graders, hub, logs, models, private, repository, schema
+from benchmarks import backup, basis, graders, grading_set, hub, logs, models, private, repository, schema, shops
 from benchmarks.stop import Stop
-from results_page import viewer
+from results_page import to_grade, viewer
 from results_page.data import pack, unpack, write_json
 from results_page.fields import FIELDS
 
 SOURCE = "results_page/site"
 FONTS = Path("fonts")  # of the page, the same files as those of docs/
 DATA = Path("data.json.gz.txt")  # data.json, as `pack` of data.py writes it
+TO_GRADE = Path("to-grade.json.gz.txt")  # what to_grade.py describes, written in the same way
 VIEWER = Path("viewer")
 OF_LOGS = VIEWER / "logs"
 LISTING = VIEWER / viewer.LISTING
@@ -101,6 +106,8 @@ def check_site(folder, data):
     for file, content in files.items():
         if file == DATA:
             checked.attempt(file.as_posix(), check_data, content, checked.values, public)
+        elif file == TO_GRADE:
+            checked.attempt(file.as_posix(), check_to_grade, content, checked.values)
         elif file not in held and content not in (proven.get(file), read_ours(file)):
             checked.refuse(file.as_posix(), NOT_OURS)
     checked.end()
@@ -158,11 +165,15 @@ def check_log(file, content, values):
     check_names(json.loads(text))
     if not logs.is_public_copy(archive, archive):
         raise backup.Refusal(f"{DESCRIBED}. Take the log of the public dataset")
-    # The commit of its program can be on this machine only, so its shop is looked for in what is public.
-    public = backup.read_shop(run | {"program_commit": PUBLIC}, answers, [PUBLIC])
+    public = read_public_shop(run, answers)
     compare_with_public(run)
     backup.search({"its name": file.as_posix(), "its text": text}, values, public)
     return public
+
+
+def read_public_shop(run, answers):
+    """As `read_shop` of benchmarks.backup, in what is public: the commit of the program can be on this machine only."""
+    return backup.read_shop(run | {"program_commit": PUBLIC}, answers, [PUBLIC])
 
 
 def describes_machine(text):
@@ -238,7 +249,8 @@ def read_ours(file):
     return repository.read_file(PUBLIC, f"{home}/{file.as_posix()}")
 
 
-def check_data(content, values, public):
+def read_packed(content):
+    """The text and the data of a file that `pack` wrote, or a refusal when it holds more than what a reader sees."""
     text = unpack(content)
     # gzip has a place for a name and a comment, and base64 for other signs: `unpack` passes over them without a word.
     if pack(text) != content:
@@ -248,6 +260,11 @@ def check_data(content, values, public):
     data = json.loads(text)
     if write_json(data) != text:  # of two fields with one name, a parser keeps the last only
         raise backup.Refusal("results_page.data does not write the same text from it")
+    return text, data
+
+
+def check_data(content, values, public):
+    text, data = read_packed(content)
     if not isinstance(data, dict) or set(data) != set(FIELDS[""]) or list(find_unknown(data, FIELDS)):
         raise backup.Refusal("it does not have the fields that results_page.data writes")
     if data["is_invented"] is not False:
@@ -256,3 +273,63 @@ def check_data(content, values, public):
     # number has all of its own before it.
     whole = json.loads(text, parse_float=lambda digits: int(float(digits)))
     backup.search({"its text": json.dumps(whole, ensure_ascii=False)}, values, public)
+
+
+def check_to_grade(content, values):
+    """Refuse answers to grade that name a model, or whose question, key or rule is not on the server as it is now."""
+    text, data = read_packed(content)
+    if not to_grade.has_form(data):
+        raise backup.Refusal("it does not have the fields and the values that results_page.to_grade writes")
+    if data["is_invented"]:
+        raise backup.Refusal("it holds answers that no AI gave")
+    answers = data["answers"]
+    code = grading_set.name_set(data["rule"], [answer["code"] for answer in answers])
+    if data["set"] != code or [(answer["number"], answer) for answer in answers] != grading_set.number_all(answers):
+        raise backup.Refusal("its numbers or its code are not those of its answers")
+    rule = repository.read_file(PUBLIC, "benchmarks/grading_rule.md")
+    if rule is None or grading_set.shorten(hashlib.sha256(rule).hexdigest()) != data["rule"]:
+        raise backup.Refusal(f"its grading rule is not the one on the main branch of {repository.SERVER}")
+    public = set().union(*(check_questions(shop, answers) for shop in {answer["shop"] for answer in answers}))
+    if names_model(text):
+        raise backup.Refusal("it names a model of benchmarks/models.toml, and who grades must not know it")
+    backup.search({"its text": text}, values, public)
+
+
+def check_questions(shop, answers):
+    """Refuse a question or a key that this shop does not have on the server now. Give what is public in its files."""
+    place = f"benchmarks/{shop}"
+    settings, questions = (repository.read_file(PUBLIC, f"{place}/{name}") for name in ("shop.toml", "questions.json"))
+    if settings is None or questions is None:
+        raise backup.Refusal(f"one of its shops is not on the main branch of {repository.SERVER}")
+    known = {(line["id"], shops.words_of(line), line["key"]) for line in json.loads(questions)}
+    asked = {
+        (grading_set.read_question_id(one["code"]), shops.join_messages(one["messages"]), one["key"])
+        for one in answers
+        if one["shop"] == shop
+    }
+    if asked - known:
+        raise backup.Refusal(
+            "one of its questions or of its expected answers is not in the questions.json of its shop on the main"
+            f" branch of {repository.SERVER}"
+        )
+    catalog = repository.read_file(PUBLIC, f"{place}/{tomllib.loads(settings.decode())['catalog']}")
+    return set().union(*(private.find_forms(content.decode()) for content in (settings, questions, catalog)))
+
+
+def names_model(text):
+    """Does it hold a name of a model of models.toml, of now or of any version on the server?
+
+    The capitals and the signs between the words do not count: "Name 5.5" is also "name-5-5". But a name is whole:
+    "Name 5" is not in "Name 50". A label also counts without its effort and its provider, "Name 5" for "Name 5, high
+    effort (Provider)", when a digit shows that it is no ordinary word.
+    """
+    names = set()
+    for rules in [models.load(), *read_versions("models.toml")]:
+        for key, block in rules["models"].items():
+            label = block.get("label", "")
+            names |= {key, label, block.get("name", ""), block.get("model_id", "")}
+            names |= {short for short in [re.split(r"[,(]", label)[0].strip()] if re.search(r"\d", short)}
+    words = filter(None, (re.findall(r"[^\W_]+", name) for name in names))
+    forms = "|".join(sorted({r"[\W_]*".join(one) for one in words}))
+    pattern = re.compile(rf"(?<![^\W_])(?:{forms})(?![^\W_])", re.IGNORECASE)
+    return any(pattern.search(level) for level in private.decode(text))

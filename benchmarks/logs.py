@@ -267,6 +267,11 @@ def use_present_keys(runs, present):
     return sorted(corrected)
 
 
+def is_whole(run, answers):
+    """Is the run finished, with each of its questions?"""
+    return run["finished"] and len({answer["question_id"] for answer in answers}) == run["questions"]
+
+
 def read_copies(folder):
     """The logs of each model in each shop, the fullest last: {(model, shop): [(run, answers), ...]}.
 

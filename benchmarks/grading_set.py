@@ -9,6 +9,7 @@ No message here names a series, a model or a file: the person who reads it may b
 
 import hashlib
 import json
+import re
 from typing import NamedTuple
 
 from benchmarks import logs, sheet, shops, ways
@@ -64,6 +65,11 @@ def make_set(runs):
 def number_all(answers):
     """[(number, answer), ...]: the first one has the number 1. answers: in the order of `sheet.list_screens`."""
     return list(enumerate(answers, 1))
+
+
+def read_question_id(code):
+    """The id of the question of an answer, from its code: `code` of sheet.py puts 8 signs of a hash after it."""
+    return re.sub("-[0-9a-f]{8}$", "", code)
 
 
 def name_set(rule, codes):
