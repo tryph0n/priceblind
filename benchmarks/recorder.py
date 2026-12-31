@@ -15,6 +15,7 @@ from benchmarks import models
 from benchmarks.stop import Stop
 from priceblind import advice, llm
 from priceblind.assistant import Conversation
+from priceblind.catalog import is_web_link
 from priceblind.safety import to_lines
 
 # Not the fault of the model, and the next question would meet it too.
@@ -263,7 +264,8 @@ def screen(answer):
     lines = [answer["text"]]
     for p in answer["products"]:
         stock = ". ".join(filter(None, (p["availability"], p["versions_in_stock"], p["compared_with"])))
-        lines += [f"  [card] {p['title']} | {p['price']} | {stock} | {p['note']}"]
+        link = [p["link"]] if is_web_link(p["link"]) else []  # the title is this link in the box
+        lines += [f"  [card] {' | '.join([p['title'], p['price'], stock, p['note'], *link])}"]
         lines += [f"  [safety] {line}" for line in to_lines(p["safety_texts"])]
     lines += [f"  [total] {answer['total']}"] if answer["total"] else []
     lines += [f"  [delivery] {answer['headings']['delivery']}"] if answer["delivery"] else []

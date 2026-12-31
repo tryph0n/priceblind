@@ -12,9 +12,10 @@ DRILL = {
     "versions_in_stock": "",
     "compared_with": "Compared with: Saw",
     "note": "The cheapest",
+    "link": "https://shop.example/drill",
     "safety_texts": [{"kind": "Warning", "text": "Wear glasses."}],
 }
-SAW = DRILL | {"title": "Saw", "price": "", "compared_with": "", "note": "", "safety_texts": []}
+SAW = DRILL | {"title": "Saw", "price": "", "compared_with": "", "note": "", "link": "", "safety_texts": []}
 EMPTY = {"products": [], "total": "", "delivery": [], "info": [], "contact": ""}
 FULL = {
     "text": "Two tools.\n\nBoth are here.",

@@ -270,6 +270,21 @@ def test_the_screen_gives_the_other_products_that_a_card_names(shop, steps, card
     assert screen(answer).splitlines()[1:] == [f"  [card] {card}"]
 
 
+def test_the_screen_ends_the_card_with_the_address_that_the_box_makes_a_link_of(open_shop):
+    shop = open_shop("""id,title,price,availability,link
+1,Glue,5.00,in_stock,https://shop.example/glue
+2,Glue brush,3.00,in_stock,shop.example/brush
+3,Glue stick,2.00,in_stock,
+""")
+    model = ScriptedModel(("search_products", {"words": "glue"}), "The Glue [P1], [P2] or [P3].")
+    answer = Conversation(shop, model).ask("Glue?")
+    assert screen(answer).splitlines()[1:] == [
+        "  [card] Glue | 5,00 € | In stock |  | https://shop.example/glue",
+        "  [card] Glue brush | 3,00 € | In stock | ",
+        "  [card] Glue stick | 2,00 € | In stock | ",
+    ]
+
+
 def test_the_screen_gives_each_safety_text_under_its_card(open_shop):
     shop = open_shop("""id,title,price,availability,consumer_notice,consumer_notice
 1,Glue,5.00,in_stock,safety_warning:Flammable<br>Toxic,Wear gloves

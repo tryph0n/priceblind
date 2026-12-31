@@ -87,6 +87,11 @@ CONTRACTION = re.compile(r"\b(?:(?:l|d|j|qu|n|s|c|m)['’]|['’](?:s|m|d|t|ll|r
 log = logging.getLogger(__name__)
 
 
+def is_web_link(link: str) -> bool:
+    """Does the chat box make a link of this address? Not of "shop.example/p1"."""
+    return link.startswith(("https://", "http://", "//"))
+
+
 @dataclass
 class Product:
     id: str
@@ -123,7 +128,7 @@ class Product:
     @property
     def has_web_link(self) -> bool:
         """The chat box makes a link of it, as `isWeb` of chat.js says: not of "shop.example/p1"."""
-        return self.link.startswith(("https://", "http://", "//"))
+        return is_web_link(self.link)
 
     @property
     def sellable(self) -> bool:
