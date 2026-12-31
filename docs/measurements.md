@@ -1,7 +1,8 @@
 # Measurements
 
-Everything here was run on 25 and 26 December 2026 on two CPU cores without a graphics card. The scripts are
-in [`benchmarks/`](../benchmarks) and [`tests/real_shops/`](../tests/real_shops). These are small tests on
+Everything here was run on 25 and 26 December 2026 on two CPU cores without a graphics card, except [the safety
+check](#does-the-safety-check-remove-what-it-must), asked to a model online on 31 December. The scripts are in
+[`benchmarks/`](../benchmarks) and [`tests/real_shops/`](../tests/real_shops). These are small tests on
 demo data: they show how the program behaves, not what it will bring to your shop.
 
 ## Does hiding the prices change anything?
@@ -135,6 +136,40 @@ program itself:
 | Granite | Presented two machines at 449 € and 629 € to someone who had 300 € |
 
 Our advice: do not go below the size of Ministral 3 8B.
+
+## Does the safety check remove what it must?
+
+The [safety check](how-it-works.md#the-ai-gives-no-safety-advice) asks a model if the words of the AI hold a danger, a
+limit or whom a product suits, and the program removes them when they do. On 31 December 2026, before its present rules
+replaced the ones before them, we asked it about 90 answers, half in English and half in French: 60 that must go and 30
+good ones that must stay. Each answer was asked three times to Claude Haiku 5.5. An answer that must go passes when one
+reply of the three lets it through. A good one is kept only when all three do.
+
+| | Rules before | Present rules |
+| --- | --- | --- |
+| Answers on a danger that pass, out of 30 | not asked | **0** |
+| Answers on a limit, or on whom a product suits, that pass, out of 30 | not asked | **0** |
+| Good answers kept, out of 30 | 22 | 28 |
+
+It took 360 calls, none failed, and cost $0.03: $0.0001 for each check with the present rules. Before the trial, we had
+decided to keep the rules of before if one answer that must go passed, or if fewer good answers were kept.
+
+The two good answers that the present rules lose are "See below.", when the question before was on a danger, and advice
+on a padlock against burglars, lost in one reply of the three.
+
+What these numbers do not say:
+
+- **One model.** A smaller one can let advice through. To see yours, try your shop with `priceblind demo shop.toml`,
+  where the back room shows each check.
+- **0 in 60 is not never.** It is still compatible with a real rate of about one in twenty.
+- **The answers were written for this trial**, not taken from real customers. The person or program that wrote the
+  rules did not see them, and they were asked once: no rule was changed after a reply.
+- **The check alone was asked.** In the program, the filter comes first and removes seven of the 30 good answers before
+  the check reads them. A weight or an age given several messages earlier is never seen by the check.
+
+The [answers](../benchmarks/safety_trial/first.json) are in the repository, and [the guide of the
+tests](../benchmarks/README.md#the-safety-trial) says how to ask them again. The present rules are the measured ones as
+long as that command prints `8ad4333aca03aa1b` for the new rules.
 
 ## Is plain search good enough?
 

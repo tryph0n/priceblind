@@ -290,23 +290,24 @@ the stock of this product, the customer reads which ones: *Compared with: “Nut
 the names of your catalogue, the nearest price first. After about 160 characters, the line ends with "and 12 more". The
 AI does not read it.
 
-**What it costs.** One more call for each answer that still holds words of the AI: about 740 tokens read and one word
+**What it costs.** One more call for each answer that still holds words of the AI: about 1,000 tokens read and one word
 written, or more by a model that thinks first. The customer waits for it. It uses the same model, and the time that the
 rest of the answer left.
 
-**What can still pass.** The check is a model too, often a small one, and it can be wrong. No result of a real model has
-been measured yet.
+**What can still pass.** The check is a model too, often a small one, and it can be wrong. With Claude Haiku 5.5, [none
+of 60 answers that must go passed](measurements.md#does-the-safety-check-remove-what-it-must). Another model can do
+worse.
 
 - It can reply `OTHER` to real advice or to a limit. The customer then reads it.
 - It reads only the last two messages that got an answer. A weight or an age given earlier, or in a message that failed,
   is not seen.
 - The AI still chooses the products shown: one that does not fit the person can appear.
 
-It also removes good answers. One remark on a child removes the whole answer, with its advice on the use: a shop for
-children will lose many. "I am 1.75 m tall, which size?" should get the products, but no choice of the AI, because a
-wrong size of helmet or harness hurts and the program cannot tell it from a T-shirt. A model that never replies with the
-one word loses all its words: to see it, try your shop with `priceblind demo shop.toml`, where the back room shows each
-check.
+It also removes good answers: 2 of 30 in the same trial. One remark on a child removes the whole answer, with its advice
+on the use: a shop for children will lose many. "I am 1.75 m tall, which size?" should get the products, but no choice
+of the AI, because a wrong size of helmet or harness hurts and the program cannot tell it from a T-shirt. A model that
+never replies with the one word loses all its words: to see it, try your shop with `priceblind demo shop.toml`, where
+the back room shows each check.
 
 ### When the assistant has no answer
 
