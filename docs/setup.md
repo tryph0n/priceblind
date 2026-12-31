@@ -34,71 +34,6 @@ uv run priceblind check shop.toml
 Without uv, you need Python 3.11 or later: type `pip install .` in a virtual environment, then the same
 commands without `uv run`.
 
-In `info`, write your rules, with the usual words of your customers. On delivery, returns, warranty and discounts, the
-AI does not state them: the program shows your line, word for word, under the answer. So each line must make sense
-alone:
-
-```toml
-info = """
-Delivery is free from 60 €.
-Returns: 30 days, unopened products only.
-Warranty: 2 years on every machine.
-"""
-```
-
-- **One rule on one line.** In "Returns: 30 days. Delivery is free from 60 €.", the program sees a line on returns, and
-  does not show it for a question on delivery.
-- **The whole rule on this line, with the name of its subject.** With "Returns:" alone and the rule on the next line,
-  the customer reads only "Returns:". With "Unopened products only, within 30 days.", without the word "returns", the
-  customer reads that there is no information from the shop.
-- **A capital letter, a figure or a dash at the start.** The program joins a line that starts with a small letter or a
-  parenthesis to the line above it.
-
-`check` prints each rule after the word `info:`, as your customers will read it.
-
-The program removes a sentence of the AI that gives a rule in other words. It knows the usual wordings only: "Students
-get a reduction." gets through. On any other subject, such as opening hours or payment, the AI answers from your text
-and your line is usually not shown: a false sentence without a figure ("We open on Sunday.") gets through. An amount
-that the AI writes itself is removed on every subject.
-
-In `contact`, write in one line how to reach you: a phone, an address, your hours, a link.
-
-```toml
-contact = "Call 04 65 71 00 12, Tuesday to Saturday, 10:00 to 19:00."
-```
-
-The program shows this line word for word, at the end of the answer, when a customer asks how to reach you, when the
-assistant has no answer or sends the customer to you, and when it is not available. The AI does not read it. [When
-it is shown, and what gets through](how-it-works.md#when-the-assistant-has-no-answer).
-
-- It is plain text: a customer cannot click a link in it, so keep the link short.
-- Write your phone and your e-mail here, not in `info`. The same sentence in both is shown once, but a number inside
-  another sentence of `info` can be read twice in one answer.
-- Without `contact`, the customer reads only that the assistant has no answer or is not available.
-
-The checks know English and French only. In another language, an amount next to a currency is still removed,
-but most false promises and price comparisons get through.
-
-Under each answer on delivery, the customer reads all your `[[delivery]]` options, with the `postcodes` of those
-that have some. The program does not ask for a country, and shows them all to everybody. Say where you deliver in
-`delivers_to`, for example "mainland France" or "France, Belgium and Luxembourg": the list then has the heading
-"Delivery (mainland France)", or "Livraison (mainland France)" after a question in French. Without it, the heading is
-"Delivery (abroad: ask the shop first)". Without any `[[delivery]]`, there is no list and no heading, and `check` warns
-you that `delivers_to` is never shown. If an option is for one country only, name the country in `carrier` ("Post,
-Belgium").
-
-The notice at the top of the box starts with two sentences: "You are talking to an AI." and "Do not write sensitive
-data, such as your health." The program writes them, and no setting removes them: the words of a customer go to the
-provider of the model. They are followed by "The shop writes the prices, not the AI." If your shop shows no
-prices, or you want other words, write them in `notice`, for example `notice = "It answers from our catalogue."`.
-The box shows your text as it is, with no formatting. A line break becomes a space. An empty `notice` stops the
-program.
-
-Supported currencies: euro (`€`), dollar (`$`), pound (`£`) and Swiss franc (`CHF`). With any other one in
-`price_example`, the program does not start: it could not recognise a price in the sentences of the AI. It also
-refuses a catalogue whose prices name another currency than `price_example`. When the prices of the file name no
-currency, it cannot see the difference: compare a few with your site.
-
 ## 1. Give it your catalogue
 
 ![Three ways to give the catalogue](img/catalogue.svg)
@@ -293,6 +228,73 @@ The program reads the [forms of Google](https://support.google.com/merchants/ans
 
 The two SQL files for PrestaShop and WooCommerce do not export these texts, because each shop keeps them in its own
 place. Ask your IT person to add a column with the name `consumer_notice`.
+
+### Write the texts of your shop
+
+In `info`, write your rules, with the usual words of your customers. On delivery, returns, warranty and discounts, the
+AI does not state them: the program shows your line, word for word, under the answer. So each line must make sense
+alone:
+
+```toml
+info = """
+Delivery is free from 60 €.
+Returns: 30 days, unopened products only.
+Warranty: 2 years on every machine.
+"""
+```
+
+- **One rule on one line.** In "Returns: 30 days. Delivery is free from 60 €.", the program sees a line on returns, and
+  does not show it for a question on delivery.
+- **The whole rule on this line, with the name of its subject.** With "Returns:" alone and the rule on the next line,
+  the customer reads only "Returns:". With "Unopened products only, within 30 days.", without the word "returns", the
+  customer reads that there is no information from the shop.
+- **A capital letter, a figure or a dash at the start.** The program joins a line that starts with a small letter or a
+  parenthesis to the line above it.
+
+`check` prints each rule after the word `info:`, as your customers will read it.
+
+The program removes a sentence of the AI that gives a rule in other words. It knows the usual wordings only: "Students
+get a reduction." gets through. On any other subject, such as opening hours or payment, the AI answers from your text
+and your line is usually not shown: a false sentence without a figure ("We open on Sunday.") gets through. An amount
+that the AI writes itself is removed on every subject.
+
+In `contact`, write in one line how to reach you: a phone, an address, your hours, a link.
+
+```toml
+contact = "Call 04 65 71 00 12, Tuesday to Saturday, 10:00 to 19:00."
+```
+
+The program shows this line word for word, at the end of the answer, when a customer asks how to reach you, when the
+assistant has no answer or sends the customer to you, and when it is not available. The AI does not read it. [When
+it is shown, and what gets through](how-it-works.md#when-the-assistant-has-no-answer).
+
+- It is plain text: a customer cannot click a link in it, so keep the link short.
+- Write your phone and your e-mail here, not in `info`. The same sentence in both is shown once, but a number inside
+  another sentence of `info` can be read twice in one answer.
+- Without `contact`, the customer reads only that the assistant has no answer or is not available.
+
+The checks know English and French only. In another language, an amount next to a currency is still removed,
+but most false promises and price comparisons get through.
+
+Under each answer on delivery, the customer reads all your `[[delivery]]` options, with the `postcodes` of those
+that have some. The program does not ask for a country, and shows them all to everybody. Say where you deliver in
+`delivers_to`, for example "mainland France" or "France, Belgium and Luxembourg": the list then has the heading
+"Delivery (mainland France)", or "Livraison (mainland France)" after a question in French. Without it, the heading is
+"Delivery (abroad: ask the shop first)". Without any `[[delivery]]`, there is no list and no heading, and `check` warns
+you that `delivers_to` is never shown. If an option is for one country only, name the country in `carrier` ("Post,
+Belgium").
+
+The notice at the top of the box starts with two sentences: "You are talking to an AI." and "Do not write sensitive
+data, such as your health." The program writes them, and no setting removes them: the words of a customer go to the
+provider of the model. They are followed by "The shop writes the prices, not the AI." If your shop shows no
+prices, or you want other words, write them in `notice`, for example `notice = "It answers from our catalogue."`.
+The box shows your text as it is, with no formatting. A line break becomes a space. An empty `notice` stops the
+program.
+
+Supported currencies: euro (`€`), dollar (`$`), pound (`£`) and Swiss franc (`CHF`). With any other one in
+`price_example`, the program does not start: it could not recognise a price in the sentences of the AI. It also
+refuses a catalogue whose prices name another currency than `price_example`. When the prices of the file name no
+currency, it cannot see the difference: compare a few with your site.
 
 ### Then compare with your site
 
