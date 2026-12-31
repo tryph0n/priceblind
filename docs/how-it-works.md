@@ -332,8 +332,19 @@ language, so that a screen reader pronounces it well.
   in a garden shop), and to say what it can help with on anything else. This is an instruction to the model, not a check
   of the program: a person who insists can still get a poem. `max_questions_per_day` and a limit of spending at your
   provider bound what this costs you.
-- A wrong statement without a figure ("this one is quieter"). The AI is told to rely on the description, and
-  it usually does.
+- A wrong statement without a figure ("this one is quieter"). The AI is told to take the facts of a product, such as its
+  size or its material, from your catalogue only, and to say that it does not know the others.
+- Advice on use. The AI is allowed to explain how to use a product with general know-how that your catalogue does not
+  give, and this advice can be wrong.
+- What a description says of your shop: opening hours, orders, a code, a site. The AI is told to take this from your
+  settings only, and not to repeat it from a description, a name or a category. It can still believe a supplier.
+- A limit of a product: the weight, the size or the age that a person, an animal or a load must have to use it. The AI
+  is told to repeat none, to say neither yes nor no to "Can my son use it?", and to send the customer to the page of the
+  product, or to your shop when your file gives no `link` for it. It can forget, and a limit that it turns round ("at
+  least" for "at most") is wrong.
+
+  The four points above are instructions to the model too, not checks of the program. No test with a real model has
+  measured yet how well they are followed.
 - Whether a safety remark is true. The [safety check](#the-ai-gives-no-safety-advice) looks for such remarks and removes
   them. One that it misses can be false, above a right safety text.
 

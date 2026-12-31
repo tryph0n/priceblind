@@ -292,6 +292,15 @@ def test_the_ai_can_give_the_name_that_it_got_for_a_title_with_a_price(open_shop
     assert answer["total"] == "1 × Kettle 17.20 + 1 × Travel dripper, steel 45.10 = 62,30\u00a0€"
 
 
+def test_the_ai_learns_which_product_has_no_page(open_shop):
+    """It sends a question on a limit to the page of the product, or to the shop."""
+    header, linked, *others = CATALOG.splitlines()
+    links = [f"{header},link", f"{linked},https://shop.example/a1", *(f"{line}," for line in others)]
+    shop = open_shop("\n".join([*links, ""]))
+    seen = Conversation(shop).for_ai([shop.catalog.products[i] for i in ("A1", "A2")], 300)
+    assert [product.get("page") for product in seen] == [None, "none"]
+
+
 def test_the_ai_knows_that_other_versions_exist(talk):
     _, sent = talk("Gloves?", ("search_products", {"words": "gloves"}), "See below.")
     assert sent.count("other_versions") == 1
