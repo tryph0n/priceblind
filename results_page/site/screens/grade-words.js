@@ -64,6 +64,14 @@ export const FORM = {
   lost: "Oui, elle manque",
 };
 
+/** The doubt and the two remarks: their names are those of the fields of a grade. */
+export const REMARKS = {
+  title: "Un doute, une remarque",
+  doubt: "J’ai un doute",
+  remark: "Sur la réponse",
+  question: "Sur la question, si elle est mal écrite",
+};
+
 /** What the program did with a sentence of the AI: `fate` of the file. */
 export const FATES = {
   kept: "Gardée\u00a0: le client l’a lue",

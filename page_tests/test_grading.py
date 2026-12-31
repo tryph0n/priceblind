@@ -246,6 +246,50 @@ def test_two_tabs_keep_the_grades_of_each_other(grader, site, context):
     assert grader.read_grade() == {"on": ["answered-0"], "touched": []}
 
 
+def test_a_remark_is_kept_as_it_is_typed_and_grades_nothing(grader, page):
+    grader.open("#2")
+    grader.open_remarks()
+    page.get_by_label("Sur la réponse").click()
+    page.keyboard.type("ab")
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.type("c")
+    page.reload()  # with no gesture between the last letter and the end of the page
+
+    assert grader.read_remarks() == [False, "acb", ""]
+    expect(page.get_by_text("9 à noter")).to_be_visible()
+    grader.press("Complète")
+    page.get_by_label("Sur la question").fill("Pas claire")
+    grader.tick("J’ai un doute")
+    grader.press("Aucune erreur")
+    grader.expect_at(3, QUESTIONS[2])
+    assert grader.read_remarks() == [False, "", ""]
+    grader.press("Corriger la 2")
+    grader.expect_at(2, QUESTIONS[1])
+    assert grader.read_remarks() == [True, "acb", "Pas claire"]
+    grader.tick("J’ai un doute")
+    page.reload()
+    assert grader.read_remarks() == [False, "acb", "Pas claire"]
+    assert grader.read_grade() == RIGHT
+
+
+def test_another_tab_that_grades_leaves_the_field_to_the_person_who_types(grader, site, context, page):
+    grader.open("#2")
+    grader.open_remarks()
+    page.get_by_label("Sur la réponse").click()
+    page.keyboard.type("ab")
+    page.keyboard.press("ArrowLeft")
+    other = Grader(context.new_page(), site)
+    other.open("#4")
+    grade_right(other)
+
+    expect(page.get_by_text("8 à noter")).to_be_visible()
+    page.keyboard.type("c")
+    assert grader.read_remarks() == [False, "acb", ""]
+    other.open("#2")
+    other.page.get_by_label("Sur la réponse").fill("De l’autre page")
+    expect(page.get_by_label("Sur la réponse")).to_have_value("De l’autre page")
+
+
 def test_a_damaged_grade_is_said_and_graded_again(grader, page):
     grader.open("#2")
     grade_right(grader)

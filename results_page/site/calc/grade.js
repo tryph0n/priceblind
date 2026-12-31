@@ -64,6 +64,14 @@ export const NOTHING = {
 };
 
 /**
+ * Did the person leave a doubt or a remark? It says nothing of the grade, which can be whole or not begun.
+ * @param {Grade} grade
+ */
+export function isMarked({ hasDoubt, remark, question }) {
+  return hasDoubt || (remark + question).trim() !== "";
+}
+
+/**
  * Add a kind of mistake, or take it away.
  * @param {Grade} grade
  * @param {Kind} kind

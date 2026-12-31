@@ -16,12 +16,13 @@ import { FORM, GRADES, MISSING, READ } from "./grade-words.js";
  * What a gesture does. `change`: the person said something, `isLast` when it can be the last gesture of a grade: the
  * next answer then opens if nothing is missing, unless the page opened this answer already graded: a correction stays
  * on its own. `pass`: go on to the next answer to grade. `open`: go to this one.
- * `help`: go to the place of what is missing.
+ * `help`: go to the place of what is missing. `note`: the person left a doubt or a remark, which is no part of the grade.
  * @typedef {object} Gestures
  * @property {(grade: Grade, isLast?: boolean) => void} change
  * @property {() => void} pass
  * @property {(answer: Answer) => void} open
  * @property {(missing: Missing) => void} help
+ * @property {(said: Partial<Pick<Grade, "hasDoubt" | "remark" | "question">>) => void} note
  */
 
 /**

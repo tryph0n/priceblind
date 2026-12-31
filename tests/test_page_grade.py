@@ -331,6 +331,19 @@ def test_a_saved_grade_belongs_to_the_same_answer_with_the_same_marked_sentences
     assert run_page([call(SAVED, "isGradeOf", answer, saved)]) == [is_own]
 
 
+@pytest.mark.parametrize(
+    ("said", "is_marked"),
+    [
+        pytest.param({"hasDoubt": True}, True, id="a doubt"),
+        pytest.param({"remark": "Peut-être"}, True, id="a remark on the answer"),
+        pytest.param({"question": "Pas claire"}, True, id="a remark on the question"),
+        pytest.param({"remark": " \n", "answered": 2}, False, id="a grade, and only spaces"),
+    ],
+)
+def test_a_doubt_or_a_remark_marks_an_answer_and_its_grade_does_not(said, is_marked):
+    assert run_page([call(GRADE, "isMarked", grade(**said))]) == [is_marked]
+
+
 def test_the_way_goes_to_the_next_answer_to_grade_then_begins_again():
     answers = [PLAIN | {"number": number} for number in (1, 2, 3, 4)]
     done, begun = grade(answered=2, hasMistake=False), grade(answered=2)

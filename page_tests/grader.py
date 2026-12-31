@@ -32,6 +32,15 @@ class Grader(Visitor):
         """Say what a sentence of the AI is: "Règle vraie" or "Règle fausse"."""
         self.page.get_by_role("group", name=sentence).get_by_role("button", name=name).click()
 
+    def open_remarks(self):
+        """Open the place of the doubt and the remarks."""
+        self.page.get_by_text("Un doute, une remarque", exact=True).click()
+
+    def read_remarks(self):
+        """The doubt, the remark on the answer and the one on the question, as the page shows them."""
+        fields = [self.page.get_by_label(name) for name in ("Sur la réponse", "Sur la question")]
+        return [self.page.get_by_label("J’ai un doute").is_checked(), *(field.input_value() for field in fields)]
+
     def read_grade(self):
         """What the page shows of the grade: each choice that is on, and the words that were touched."""
         return self.page.locator("main").evaluate(READ_GRADE)

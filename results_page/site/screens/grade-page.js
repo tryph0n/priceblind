@@ -11,6 +11,7 @@ import { drawNotices, tellDone } from "./grade-notices.js";
 import { closePeek, drawPeek } from "./grade-peek.js";
 import { drawPlace } from "./grade-place.js";
 import { drawAsked, drawEnd, drawExpected, drawScreen } from "./grade-read.js";
+import { drawRemarks, followRemarks } from "./grade-remarks.js";
 import { FORM, MISSING, NOTICES, writeEnd, writeOpened, writeTitle } from "./grade-words.js";
 import { drawWritten } from "./grade-written.js";
 
@@ -37,7 +38,7 @@ const PLACES = {
 
 /**
  * The parts of the page, from the top. A gesture draws again those that can change with it, and never the expected
- * answer, which can be open or scrolled.
+ * answer, which can be open or scrolled, nor the remarks, where the person can be typing.
  */
 const PARTS = /** @type {const} */ ([
   "where",
@@ -48,6 +49,7 @@ const PARTS = /** @type {const} */ ([
   "screen",
   "written",
   "kinds",
+  "remarks",
   "pass",
   "form",
 ]);
@@ -136,9 +138,11 @@ function nameIt({ answer }) {
  * @param {Page} page
  */
 function arrange({ main, parts }) {
-  const { where, peek, notices, asked, key, screen, written, kinds, pass, form } = parts;
-  const read = WIDE.matches ? [notices, asked, screen, written] : [notices, asked, key, screen, written, kinds];
-  const judge = WIDE.matches ? [key, form, kinds, pass] : [pass, form];
+  const { where, peek, notices, asked, key, screen, written, kinds, remarks, pass, form } = parts;
+  const read = WIDE.matches
+    ? [notices, asked, screen, written]
+    : [notices, asked, key, screen, written, kinds, remarks];
+  const judge = WIDE.matches ? [key, form, kinds, remarks, pass] : [pass, form];
   main.replaceChildren(
     el("div", { class: "place" }, where, peek),
     el("div", { class: "open-answer" }, el("div", { class: "read" }, ...read), el("div", { class: "judge" }, ...judge)),
@@ -184,6 +188,7 @@ function open(page) {
   parts.key.replaceChildren(...key);
   parts.peek.replaceChildren(...(answer ? [drawPeek(answer.key, parts.key)] : []));
   parts.asked.replaceChildren(answer ? drawAsked(answer) : drawEnd(answers.length));
+  parts.remarks.replaceChildren(...(answer ? [drawRemarks(readGrade(page), makeGestures(page))] : []));
   update(page);
 }
 
@@ -200,6 +205,7 @@ function update(page) {
   parts.screen.replaceChildren(...(answer ? [drawScreen(answer, grade, gestures)] : []));
   parts.written.replaceChildren(...(answer ? drawWritten(answer, grade, gestures) : []));
   parts.kinds.replaceChildren(...(answer ? drawKinds(answer, grade, gestures) : []));
+  if (answer) followRemarks(grade);
   drawForm(page);
   if (held) document.getElementById(held)?.focus({ preventScroll: true });
 }
@@ -253,23 +259,26 @@ function makeGestures(page) {
     move(page, findNextToGrade(page.answers, page.notebook.grades, page.answer?.number ?? 0), page.answer);
     ignoreDoubleTap(page.main);
   };
+  const change = (/** @type {Grade} */ grade, isLast = false) => {
+    const { answer, notebook, heard } = page;
+    if (!answer) return;
+    const wasRefused = notebook.isRefused();
+    notebook.keepGrade(answer, grade);
+    const missing = findMissing(answer, grade);
+    if (isLast && missing === null && !page.isCorrection) {
+      pass();
+      return;
+    }
+    update(page);
+    const isSaid = missing !== null && document.getElementById("pass") !== null;
+    const said = !wasRefused && notebook.isRefused() ? NOTICES.refused : isSaid ? MISSING[missing] : "";
+    if (heard.textContent !== said) heard.textContent = said; // not again at each letter of a remark
+  };
   return {
     pass,
     open: (answer) => move(page, answer),
-    change(grade, isLast = false) {
-      const { answer, notebook, heard } = page;
-      if (!answer) return;
-      const wasRefused = notebook.isRefused();
-      notebook.keepGrade(answer, grade);
-      const missing = findMissing(answer, grade);
-      if (isLast && missing === null && !page.isCorrection) {
-        pass();
-        return;
-      }
-      update(page);
-      const isSaid = missing !== null && document.getElementById("pass") !== null;
-      heard.textContent = !wasRefused && notebook.isRefused() ? NOTICES.refused : isSaid ? MISSING[missing] : "";
-    },
+    change,
+    note: (said) => change({ ...readGrade(page), ...said }),
     help(missing) {
       closePeek(page.parts.peek);
       const place = byId(PLACES[missing]);
