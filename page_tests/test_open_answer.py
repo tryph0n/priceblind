@@ -327,3 +327,27 @@ def test_in_the_frame_of_hugging_face_a_refused_copy_gives_the_address_of_the_pa
     link = framed.get_by_role("textbox", name="The browser refused the copy. The link is")
     expect(link).to_have_value(f"{FRAMED}{address}")
     assert link.evaluate("one => one.value.slice(one.selectionStart, one.selectionEnd)") == link.input_value()
+
+
+@pytest.mark.parametrize(
+    ("languages", "read_in_french"),
+    [
+        (("fr",), ["Prix sur devis", "En stock", "Moins cher des 2", "Livraison", re.compile("Relais.*3 jours")]),
+        ((), []),
+    ],
+    ids=["the program wrote in French in an English shop", "a run before 1.8.2 keeps the language of the shop"],
+)
+def test_the_lines_of_the_program_have_the_language_it_wrote_them_in_and_the_rest_that_of_the_shop(
+    open_list, languages, read_in_french
+):
+    screen = (
+        "Yes.\n  [card] Drill | Prix sur devis | En stock | Moins cher des 2\n  [safety] Wear gloves\n"
+        "  [total] 1 × Drill = 64,83 €\n"
+        "  [delivery] Livraison\n  [delivery] Relais | 4,50 € | 3 jours\n  [shop] The shop is open"
+    )
+    data = make_file(a_round(0, an_answer(screen=screen, languages=languages), shop_language="en"))
+    panel = find_panel(open_list(data, choices=write_choice("Q1")))
+
+    expect(panel.locator("[lang=fr]")).to_have_text(read_in_french)
+    expect(panel.locator(".products")).to_have_attribute("lang", "en")
+    expect(panel.locator(".added")).to_have_attribute("lang", "en")

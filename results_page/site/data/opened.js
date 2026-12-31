@@ -25,6 +25,7 @@
  * @property {boolean} cut
  * @property {number | null} cost_usd
  * @property {number | null} wait_seconds
+ * @property {(string | null)[]} message_languages
  * @property {string[][]} removed_sentences
  * @property {string[]} removed_reasons
  * @property {OpenedGrade[]} grades

@@ -9,7 +9,7 @@ from results_page import rounds
 
 # The number of the form of data.json. A test fails when the names or the types of FIELDS change and this number does
 # not. Change it with them: a page that reads another form says so.
-FORMAT = 7
+FORMAT = 8
 # Of a run, what the page shows as the tables give it. A value in JSON stays a text: a query can then look for it.
 OF_A_RUN = (
     *("run_id", "series", "started_at", "log_file", "model_id", "model_asked", "model_options", "timeout"),
@@ -229,6 +229,13 @@ FIELDS = {
         "run": describe_field("BIGINT", "The index of its run in `runs`"),
         "question_index": describe_field("BIGINT", "The index of its question in `questions`"),
         **of_table("answers", OF_AN_ANSWER),
+        "message_languages": describe_field(
+            "VARCHAR[]",
+            "The language of the lines that the program wrote for each message, en or fr, in the order of the messages."
+            " A message with no answer has null",
+            "no message says it: a run before schema 1.8.2, or tables made before 1.9.0."
+            " The lines are then taken as the shop's",
+        ),
         "removed_sentences": describe_field(
             "VARCHAR[][]",
             "Each sentence that the program took away, with its reason: [sentence, reason]. An empty list: none",
