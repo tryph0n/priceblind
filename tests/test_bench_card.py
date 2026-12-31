@@ -1,6 +1,8 @@
 import json
+import re
 from types import SimpleNamespace
 
+import duckdb
 import pytest
 
 from benchmarks import card, graders
@@ -253,3 +255,27 @@ def test_the_page_of_a_private_dataset_promises_nothing_that_is_true_of_a_public
     for words in ("license_name:", "The machine that ran the program is not described", "## Licence", "@misc"):
         assert words in public and words not in private
     assert "public only" not in public + private and "## Versions" in private
+
+
+def test_the_example_query_gives_one_line_for_each_number_of_repeat(write):
+    query = write().partition("```sql\n")[2].partition("```")[0]
+    query = re.sub(r"'hf://datasets/[^']*/(answers|runs)\.parquet'", r"\1", query)
+    base = duckdb.connect()
+    base.sql(
+        "CREATE TABLE runs AS SELECT * FROM (VALUES"
+        " ('one', 'bike_shop', 'maker/small', NULL::DATE, 0, 'q', 'p', '{}'),"
+        " ('again', 'bike_shop', 'maker/small', NULL::DATE, 1, 'q', 'p', '{}'))"
+        " AS t(run_id, shop_id, model_id, withdrawn_on, repeat, questions_sha256, program_sha256, model_options)"
+    )
+    base.sql(
+        "CREATE TABLE answers AS SELECT * FROM (VALUES"
+        " ('one', 1, 2, 'persons', 'right', 1, 'right'),"
+        " ('again', 1, 2, 'persons', 'right', 1, 'right'),"
+        " ('again', 1, 2, 'persons', 'wrong', 1, 'wrong'))"
+        " AS t(run_id, attempt, final_answered, final_by, final_result, provisional_answered, provisional_result)"
+    )
+    found = base.sql(query).fetchall()
+    assert [(line[0], line[1], line[5], line[8]) for line in found] == [
+        ("maker/small", 0, 1, 1),
+        ("maker/small", 1, 2, 1),
+    ]

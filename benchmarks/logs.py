@@ -313,6 +313,7 @@ def read_run(path, content=None):
     run = {
         "way": ways.BLIND,  # an old log does not say it: there was no other one
         "way_sha256": None,
+        "repeat": 0,  # nor does it say this: no run was a declared repeat before this option
         "questions_sha256": hash_questions(held) if is_whole else None,  # nor does an old log say this
         **facts,
         "run_id": log.eval.task_id,

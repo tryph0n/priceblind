@@ -12,11 +12,12 @@
 # always has a value. `left_out` holds the names of a run or an answer that no table keeps: they stay in the logs, so a
 # name that becomes a column is filled for the old runs too. Any other name stops the command.
 
-version = "1.8.1"
+version = "1.9.0"
 
 [runs]
 run_id = { type = "VARCHAR", means = "The number of the run. It stays the same when a run that stopped goes on" }
 series = { type = "VARCHAR", means = "The name that the person gave to the series" }
+repeat = { type = "BIGINT", means = "0 for a round, 1 or more for a round that a person asked again on purpose, with nothing changed on the side of the project, to see how much a model drifts: the first repeat is 1. The series of one repeat give the same number. A repeat gives no verdict, and does not replace a run of its round. A run made before this column is 0" }
 schema_version = { type = "VARCHAR", means = "The version of this file when the run was made" }
 protocol = { type = "VARCHAR", means = "The plan of the test. single-questions 1: each question alone. conversations 1: some have several messages, asked one after the other" }
 started_at = { type = "TIMESTAMPTZ", means = "When its first question was asked, or when its log was made if none was" }

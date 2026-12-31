@@ -207,6 +207,13 @@ def test_a_column_that_is_newer_than_a_run_is_empty_for_it(answered, make, ask, 
     ]
 
 
+def test_a_run_made_before_the_option_is_repeat_0_and_a_repeat_keeps_its_number(answered, make, ask):
+    answered("morning", "small", BITS, NO_IDEA)  # its facts have no repeat, as a log made before this option
+    answered("noon", "small", BITS, NO_IDEA, repeat=2)
+    make()
+    assert ask("SELECT series, repeat FROM {runs} ORDER BY series") == [("morning", 0), ("noon", 2)]
+
+
 def test_a_run_that_stopped_and_a_run_that_is_marked_do_not_look_like_a_whole_one(answered, make, ask):
     answered("morning", "small", BITS)
     answered("noon", "small", BITS, NO_IDEA, changed_files=["priceblind/shop.py"])
