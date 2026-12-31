@@ -6,6 +6,7 @@ Neither depends on what a visitor filters, so the build does it once and the pag
 from benchmarks.basis import SAME_MODEL
 from benchmarks.final import GRADERS, PERSONS
 from benchmarks.stop import Stop
+from results_page.efforts import read_effort
 
 # Two runs of one model in one shop are the same test when these are the same, and the model that answered.
 SAME_TEST = (*SAME_MODEL, "shop_sha256", "questions_sha256")
@@ -23,22 +24,27 @@ def make_rounds(runs):
     A round is the runs of one program and one number of repeat (`repeat`, 0 for the round itself), for all their shops
     and models. The program is the hash of its code and not its commit: a change of the documents makes a commit and no
     other program. A repeat is a round of its own, also on the day of its round and while the series overlap: it must
-    not count as more series of its round. A series that asks a model in a shop in another way than the round did
+    not count as more series of its round. Each effort of a model has a round of its own too, also when they are asked
+    in turn, or in one series: a figure of a round has one line for each model, so it would else mix them. The runs of
+    another model stay with the first effort. A series that asks a model in a shop in another way than the round did
     begins a new round, with all its runs: the round that it leaves is over.
     """
     runs, rounds, last = sorted(runs, key=by_start), [], {}
-    series = {}
+    series, efforts = {}, {}
     for run in runs:
-        series.setdefault((find_round_kind(run), run["series"]), []).append(run)
-    for (program, _), some in series.items():
-        round_runs = last.get(program)
+        kind = find_round_kind(run)
+        known = efforts.setdefault((kind, run["model_id"]), {})
+        place = known.setdefault(read_effort(run), len(known))
+        series.setdefault(((kind, place), run["series"]), []).append(run)
+    for (kind, _), some in series.items():
+        round_runs = last.get(kind)
         if round_runs is None or any(is_another_test(run, round_runs) for run in some):
             rounds.append(round_runs := [])
         for run in some:
             if is_another_test(run, round_runs):
                 rounds.append(round_runs := [])
             round_runs.append(run)
-        last[program] = round_runs
+        last[kind] = round_runs
     return sorted(
         (sorted(round_runs, key=by_start) for round_runs in rounds), key=lambda round_runs: by_start(round_runs[0])
     )

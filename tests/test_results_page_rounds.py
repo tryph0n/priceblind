@@ -61,6 +61,32 @@ def test_a_repeat_does_not_join_the_round_of_another_program_between_it_and_its_
     assert [[one["run_id"] for one in a_round] for a_round in found] == [["old"], ["between"], ["again"]]
 
 
+def ask_with(effort, day, name, **changes):
+    options = {} if effort is None else {"model_options": f'{{"output_config":{{"effort":"{effort}"}}}}'}
+    return run(f"{effort}-{name}{day}", day, **options | changes)
+
+
+def test_each_effort_of_a_model_has_one_round_with_its_shops_and_series_also_when_they_are_asked_in_turn():
+    def series(effort, day):
+        flowers = ask_with(effort, day, "flowers", shop_id="INVENTED_flower_shop", series="all in one")
+        return [ask_with(effort, day, "tools", series="all in one"), flowers]
+
+    asked = [one for day in (1, 2) for effort in (None, "medium", "high") for one in series(effort, day)]
+    assert [{one["run_id"] for one in a_round} for a_round in make_rounds(asked)] == [
+        {f"{effort}-{shop}{day}" for shop in ("tools", "flowers") for day in (1, 2)}
+        for effort in ("None", "high", "medium")
+    ]
+
+
+def test_another_model_stays_in_one_round_when_the_effort_of_the_first_one_changes():
+    asked = [ask_with(effort, day, "small") for day, effort in ((1, "medium"), (2, "high"))]
+    large = [ask_with("medium", day, "large", model_id="INVENTED/large") for day in (1, 2)]
+    assert [[one["run_id"] for one in a_round] for a_round in make_rounds([*asked, *large])] == [
+        ["medium-large1", "medium-small1", "medium-large2"],
+        ["high-small2"],
+    ]
+
+
 NO_GRADE = {"final_answered": None}
 
 

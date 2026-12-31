@@ -84,6 +84,9 @@ The first lines of each script and style of `site/` say what it does. The tests 
 ## The words of the code
 
 - **Run**: one model asked in one shop. **Round**: the runs of one version of the program, asked in the same way.
+- **Effort**: how much a run asked its model to work on each answer. Each effort of a model has a round of its own, so
+  that no figure adds two of them up. Each provider writes it in another form: only `split_effort` of
+  [benchmarks/card.py](../benchmarks/card.py) knows them, and the page reads it through [efforts.py](efforts.py).
 - **Repeat**: an older round asked again on purpose, with the same program and settings, to see if the answers change.
   It is a round of its own on the page, with the next number and a sentence that names the round that it asks again. The
   page never puts a repeat in the place of a round by itself. Its runs have `repeat` above 0, and no field names the
