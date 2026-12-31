@@ -1,6 +1,6 @@
 /* One filter of the column: its list, the numbers beside its values, and what a click on one gives. */
 
-import { ROUND } from "../calc/view.js";
+import { EFFORT, ROUND } from "../calc/view.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
 import { drawMark, drawResultMark } from "../parts/marks.js";
 import { makeGroup, makeRow } from "../parts/options.js";
@@ -11,7 +11,7 @@ import { findDay, makeStrip } from "./rounds.js";
 /** @typedef {import("../data/load.js").Filter} Filter */
 /**
  * @typedef {import("../parts/options.js").Option & {
- *   key: string, label: string, number?: number, sign?: HTMLElement,
+ *   key: string, label: string, number?: number, sign?: HTMLElement, isOnly?: boolean,
  * }} Value
  */
 
@@ -65,7 +65,7 @@ export function buildFilter(data, filter, pick) {
   const update = (/** @type {string[]} */ chosen) => {
     present = chosen;
     if (usual) usual.input.checked = chosen.length === 0;
-    else if (list.length > 0) note.textContent = countChosen(data, chosen.length, values.length);
+    else if (list.some(({ isOnly }) => !isOnly)) note.textContent = countChosen(data, chosen.length, values.length);
     for (const value of list) {
       value.input.checked = chosen.includes(value.key);
       showNumber(value);
@@ -87,8 +87,9 @@ export function buildFilter(data, filter, pick) {
 }
 
 /**
- * The values of a filter. The rounds are a strip of numbers, and one round alone is a sentence. The grades of a list come
- * from one source, so that filter has radio buttons, and `usual` is the one of the source that the page chooses.
+ * The values of a filter. The rounds are a strip of numbers, and one round alone is a sentence. One effort alone is one
+ * too, which the filter has as its meaning: `isOnly` is its row. The grades of a list come from one source, so that filter
+ * has radio buttons, and `usual` is the one of the source that the page chooses.
  * @param {Data} data
  * @param {Filter} filter
  * @returns {{ nodes: Node[], list: Value[], usual?: Value, nameRepeats?: Group["nameRepeats"] }}
@@ -107,7 +108,7 @@ function buildValues(data, { key, reads, values }) {
   const list = values.map((value) => {
     const row = makeRow(isOne ? "radio" : "checkbox", key, ...breakAfterSlashes(value.label));
     row.sign.append(...drawResultMarks(key, value.key));
-    return { ...value, ...row };
+    return { ...value, ...row, isOnly: key === EFFORT && values.length === 1 };
   });
   if (!isOne) return { nodes: list.map(({ node }) => node), list };
   const label = say(words, "choices.usual_source");
@@ -131,11 +132,14 @@ function drawResultMarks(key, value) {
 
 /**
  * The number of a value. A value with no question has no box, because it gives an empty list. It keeps the box as long
- * as it is ticked, to untick it, or has the focus, which has nowhere to go.
+ * as it is ticked, to untick it, or has the focus, which has nowhere to go. A value that is the only one has a row in
+ * these two cases alone: an address can tick it.
  * @param {Value} value
  */
-function showNumber({ node, input, note, number }) {
-  const isNone = number === 0 && !input.checked && input !== document.activeElement;
+function showNumber({ node, input, note, number, isOnly = false }) {
+  const isInUse = input.checked || input === document.activeElement;
+  const isNone = number === 0 && !isInUse;
+  node.hidden = isOnly && !isInUse;
   note.textContent = number === undefined ? "" : String(number);
   node.classList.toggle("is-none", isNone);
   input.disabled = isNone;

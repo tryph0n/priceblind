@@ -34,11 +34,11 @@
   margin: 0;
   padding: 0 var(--end) 0 var(--edge);
 }
-.only:has(+ label) {
-  padding-bottom: 0.35rem;
-}
 .strip + .only {
   padding-top: 0.35rem;
+}
+.only:has(+ label:not([hidden])) {
+  padding-bottom: 0.35rem;
 }
 .why {
   padding-top: 0.5rem;
@@ -101,6 +101,9 @@
   padding: var(--row) var(--end) var(--row) var(--edge);
   line-height: 1.25rem;
   cursor: pointer;
+}
+.row[hidden] {
+  display: none;
 }
 .name {
   flex: 1;

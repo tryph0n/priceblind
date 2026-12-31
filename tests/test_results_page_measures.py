@@ -158,23 +158,33 @@ def test_the_efforts_go_from_the_least_work_to_the_most_and_one_with_no_words_ke
     ]
 
 
+MEDIUM = '{"output_config":{"effort":"medium"}}'
+
+
 @pytest.mark.parametrize(
     ("model", "options", "said"),
     [
         pytest.param(
             HAIKU,
-            "{}",
-            " When a run did not set it, the provider uses medium for Claude Haiku 5.5 (Anthropic).",
+            ["{}"],
+            "Not set by the run: the provider then uses medium for Claude Haiku 5.5 (Anthropic).",
             id="not set, with a known default",
         ),
-        pytest.param("INVENTED/small", "{}", "", id="not set, with no known default"),
-        pytest.param(HAIKU, '{"output_config":{"effort":"medium"}}', "", id="set"),
+        pytest.param("INVENTED/small", ["{}"], "Not set by the run.", id="not set, with no known default"),
+        pytest.param(HAIKU, [MEDIUM], "Medium in every round.", id="set"),
+        pytest.param(
+            HAIKU,
+            ["{}", MEDIUM],
+            "How much work the model puts into each answer. More work usually costs more and takes longer. "
+            "When a run did not set it, the provider uses medium for Claude Haiku 5.5 (Anthropic).",
+            id="two efforts",
+        ),
     ],
 )
-def test_the_filter_of_the_effort_says_what_the_provider_used_for_a_run_that_did_not_set_it(model, options, said):
-    made = make_file(a_round(0, an_answer(), model_id=model, model_options=options))
-    [effort] = [one for one in made["filters"] if one["key"] == "effort"]
-    assert effort["meaning"].partition("takes longer.")[2] == said
+def test_the_filter_of_the_effort_says_the_only_one_or_what_it_is_and_what_the_provider_used(model, options, said):
+    rounds = [a_round(day, an_answer(), model_id=model, model_options=text) for day, text in enumerate(options)]
+    [effort] = [one for one in make_file(*rounds)["filters"] if one["key"] == "effort"]
+    assert effort["meaning"] == said
 
 
 def test_the_options_do_not_repeat_the_effort_and_keep_the_text_that_an_older_address_has():

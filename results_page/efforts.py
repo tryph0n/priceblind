@@ -54,11 +54,21 @@ def list_efforts(data, column):
 
 
 def explain_effort(data, names):
-    """What effort is, and what the provider did for the runs that did not set it. names: {model_id: its name}."""
+    """What effort is, and what the provider did for the runs that did not set it. names: {model_id: its name}.
+
+    When all the runs have the same effort, there is nothing to choose, and one sentence says it.
+    """
     models = {}
     for run in data["runs"]:
         if run["effort_by_default"]:
             models.setdefault(run["effort_by_default"], {})[names[run["model_id"]]] = None
+    efforts = list(list_efforts(data, "effort").items())
+    if len(efforts) == 1:
+        [(effort, name)] = efforts
+        uses = [f"{NAMES[one].lower()} for {' and '.join(some)}" for one, some in models.items()]
+        if effort == NOT_SET:
+            return f"{name}: the provider then uses {' and '.join(uses)}." if uses else f"{name}."
+        return f"{name} in every round."
     return " ".join(
         [
             "How much work the model puts into each answer. More work usually costs more and takes longer.",

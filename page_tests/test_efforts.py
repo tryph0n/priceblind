@@ -6,6 +6,7 @@ import pytest
 from playwright.sync_api import expect
 
 from results_page import make_site
+from results_page.invented.rows import a_round, an_answer, make_file
 
 
 @pytest.fixture
@@ -59,3 +60,21 @@ def test_the_costs_follow_the_efforts_that_are_ticked_and_come_back(visitor):
         visitor.pick(effort)
     expect(table.get_by_role("rowheader")).to_have_count(4)
     assert table.inner_text() == before
+
+
+def test_the_only_effort_of_the_rounds_is_a_sentence_and_an_address_that_chose_it_can_be_undone(serve, visit):
+    visitor = visit(serve(make_file(a_round(1, an_answer()), a_round(2, an_answer()))))
+    visitor.open("#explore")
+    visitor.pick("INVENTED/small")
+    effort = visitor.page.get_by_role("group", name="Effort of the model")
+    expect(effort).to_contain_text("Not set by the run.")
+    expect(effort.get_by_role("checkbox")).to_have_count(0)
+    before = visitor.read_view()
+
+    visitor.open(f"{before[0]}&filter.effort=not_set")
+    box = effort.get_by_role("checkbox", name="Not set by the run")
+    expect(box).to_be_checked()
+    box.uncheck()
+    box.blur()
+    expect(effort.get_by_role("checkbox")).to_have_count(0)
+    assert visitor.read_view() == before
