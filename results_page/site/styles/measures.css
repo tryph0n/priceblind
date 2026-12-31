@@ -3,11 +3,6 @@
 .measures {
   margin-top: 2.25rem;
 
-  h2 {
-    margin: 0 0 0.75rem;
-    font: 600 1.375rem / 1.2 var(--signs);
-  }
-
   /* Four columns for the lines, also when there are fewer: a model that comes does not move the others. */
   table {
     grid-template-columns: minmax(9rem, 14.5rem) repeat(4, minmax(0, 11.5rem));

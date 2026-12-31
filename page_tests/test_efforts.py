@@ -1,5 +1,7 @@
 """The page on data that hold three efforts of one model, and an old round whose run set none."""
 
+import re
+
 import pytest
 from playwright.sync_api import expect
 
@@ -41,3 +43,19 @@ def test_the_effort_filter_keeps_its_rounds_and_its_address_and_gives_back_the_v
 def test_a_round_read_alone_in_answers_says_its_effort(visitor):
     visitor.page.get_by_role("link", name="See these").click()
     expect(visitor.page.locator(".basis").first).to_contain_text("Effort of the model: extra high.")
+
+
+def test_the_costs_follow_the_efforts_that_are_ticked_and_come_back(visitor):
+    table = visitor.page.get_by_role("table", name="What each effort costs, side by side")
+    expect(table.get_by_role("rowheader")).to_have_count(4)
+    before = table.inner_text()
+
+    for effort in ("Medium", "High", "Extra high"):
+        visitor.pick(effort)
+    expect(table.get_by_role("rowheader")).to_have_text([re.compile(name) for name in ("Medium", "High", "Extra high")])
+    assert visitor.page.get_by_role("region", name="What each effort costs").get_by_text("33 questions").is_visible()
+
+    for effort in ("Medium", "High", "Extra high"):
+        visitor.pick(effort)
+    expect(table.get_by_role("rowheader")).to_have_count(4)
+    assert table.inner_text() == before

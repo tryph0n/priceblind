@@ -1,0 +1,98 @@
+/* What each effort costs, side by side: a row for each, ruled as the other tables of figures are. The words come first,
+ * so that the answer is beside the effort. Then come the figures that it stands on.
+ */
+
+.costs {
+  max-width: 68rem;
+  margin-top: 2.25rem;
+
+  .aside {
+    margin-bottom: 0.9rem;
+  }
+  table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+  :is(th, td) {
+    width: 17%;
+    padding: 0.6rem 0 0.6rem 1rem;
+    text-align: right;
+    vertical-align: top;
+  }
+  thead th {
+    vertical-align: bottom;
+  }
+  :is(th, td):nth-child(-n + 2) {
+    width: 20%;
+    text-align: left;
+  }
+  :is(th, td):nth-child(4) {
+    width: 14.5%;
+  }
+  :is(th, td):last-child {
+    width: 11.5%;
+  }
+  :is(th, td):first-child {
+    padding-left: 0;
+  }
+  td {
+    font-variant-numeric: tabular-nums;
+  }
+  .of-model,
+  .note {
+    display: block;
+  }
+  .note,
+  .is-none,
+  .of-head {
+    color: var(--quiet);
+  }
+  .note {
+    font-size: 0.9375rem;
+    text-wrap: pretty;
+  }
+  td:nth-child(2) .note {
+    color: inherit;
+  }
+  .of-head {
+    display: none;
+  }
+
+  /* A narrow page: each row is a block, with its figures under it, each with its own head. */
+  @container (max-width: 47.99rem) {
+    thead {
+      display: none;
+    }
+    table,
+    tbody {
+      display: block;
+    }
+    table {
+      border-top: 2px solid var(--text);
+    }
+    tr {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+      gap: 0.6rem 1.25rem;
+      padding: 0.8rem 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    :is(th, td):is(*, :first-child) {
+      width: auto;
+      padding: 0;
+      border: 0;
+      text-align: left;
+    }
+    :is(th, td):is(:nth-child(-n + 2), :nth-child(4), :last-child) {
+      width: auto;
+    }
+    :is(th, td):nth-child(-n + 2) {
+      grid-column: 1 / -1;
+    }
+    .of-head {
+      display: block;
+      font-size: 0.9375rem;
+    }
+  }
+}

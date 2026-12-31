@@ -1,6 +1,6 @@
 /* What the figures of Explore share: the rules of the tables, the names of the lines, and the look of the shown point. */
 
-:is(.kinds, .measures, .numbers, .shops) {
+:is(.kinds, .measures, .costs, .numbers, .shops) {
   container-type: inline-size;
 
   table {
@@ -25,6 +25,11 @@
   .quiet {
     color: var(--quiet);
   }
+}
+
+:is(.measures, .costs) h2 {
+  margin: 0 0 0.75rem;
+  font: 600 1.375rem / 1.2 var(--signs);
 }
 
 /* A column for each line. On a narrow page, the names come first, then each row is a block. */

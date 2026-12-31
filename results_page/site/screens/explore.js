@@ -15,6 +15,7 @@ import { describeBasis, drawBasis } from "./basis.js";
 import { makeFigures } from "./chart-figures.js";
 import { explainNoChart, listNotes } from "./chart-notes.js";
 import { drawPoint } from "./chosen-point.js";
+import { drawCosts } from "./cost-table.js";
 import { drawKinds } from "./kinds.js";
 import { drawMeasureTable } from "./measure-table.js";
 import { drawTab } from "./tab-content.js";
@@ -33,9 +34,10 @@ const drawLines = keepChart("lines");
 let drawShops;
 
 /**
- * The ticked models: what is measured and what it stands on, the chart or its numbers, the box of one point, then every
- * measure. When no question can be compared, no line has a point, and the head says it. When the lines cannot be drawn,
- * no figure stands on anything, so a sentence says what to choose and takes the place of all the rest.
+ * The ticked models: what is measured and what it stands on, the chart or its numbers, the box of one point, what each
+ * round cost, then every measure. When no question can be compared, no line has a point, and the head says it. When the
+ * lines cannot be drawn, no figure stands on anything, so a sentence says what to choose and takes the place of all the
+ * rest.
  * @param {Opened} opened
  * @param {State} state
  * @param {Show} show
@@ -71,6 +73,7 @@ export function draw(opened, state, show) {
     el("div", { class: "under-title" }, under, drawSwitch(data, state)),
     ...drawView(),
     drawPoint(opened, state, chartView, changes, show),
+    ...drawCosts(opened, state, chartView, changes),
     drawMeasureTable(opened, state, chartView),
     ...drawTab("take_away", opened, state, show),
   ];

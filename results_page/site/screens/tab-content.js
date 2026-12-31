@@ -36,6 +36,7 @@ const LATER = {
       "../styles/pick-list.css",
       "../styles/figure-table.css",
       "../styles/measures.css",
+      "../styles/costs.css",
       "../styles/kinds.css",
     ],
   },
