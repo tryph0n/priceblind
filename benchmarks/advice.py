@@ -1,7 +1,7 @@
 """From figures to an advice: which models pass, which differences are not luck, which model to take for which bill.
 
 These functions know nothing of files or tables. The values come from advice.toml, where each test is a plan: its size,
-and its stops, the limits that reject a model.
+and its stops, the limits that stop a test.
 """
 
 import bisect
@@ -17,7 +17,7 @@ def judge(figures, plan, finished, waiting=()):
     """What the test says of a model: {"stops": {name: {"seen": 1, "holds": True}}, "missing": [...], "passed": True}.
 
     True: the limit holds. False: it does not. None: too early to say. A fault that is seen stays seen, so a short test
-    can reject a model. Only the whole test can let it go on, and `missing` says what it still needs.
+    can be stopped by a limit. Only the whole test can let it go on, and `missing` says what it still needs.
     waiting: why the grades can still change, see `why_wait` of confirm.py. The count of right answers says nothing
     before, but a fault that is already seen does.
     """
@@ -29,8 +29,8 @@ def judge(figures, plan, finished, waiting=()):
         allowed = stop["at_most"] if "at_most" in stop else size - stop["at_least"]
         # More questions or more runs give more chances to a fault: such a test can only break a limit of zero.
         fits = asked <= size and figures["runs"] <= plan["runs"]
-        rejected = faults > allowed and (fits or allowed == 0) and not (waiting and "at_least" in stop)
-        stops[name] = {"seen": seen, "holds": False if rejected else None if missing else True}
+        broken = faults > allowed and (fits or allowed == 0) and not (waiting and "at_least" in stop)
+        stops[name] = {"seen": seen, "holds": False if broken else None if missing else True}
     holds = {stop["holds"] for stop in stops.values()}
     return {"stops": stops, "missing": missing, "passed": False if False in holds else None if missing else True}
 

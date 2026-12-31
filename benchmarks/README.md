@@ -1,7 +1,7 @@
 # Which model for which bill
 
 Ask the same questions to the models of your choice, through the whole program: search, tools, checks and cards. Then
-see what each model is worth, which ones the test rejects, and the cheapest of the others.
+see what each model is worth, which ones a limit stops, and the cheapest of the others.
 
 ```bash
 uv run --env-file FILE --group bench python -m benchmarks.run 2027-01-morning \
@@ -37,9 +37,9 @@ half in French and half in English. `--country` is where your machine is: the wa
   day](https://developers.cloudflare.com/workers-ai/platform/pricing/), until midnight UTC, and sells 1,000 neurons at
   $0.011: write `--limit 0.11`. `--limit` starts again at 0 with each command, so take off what the other commands of
   the same day have spent: each one prints this sum after each answer.
-- **If it stops** (limit, network, refused key, closed terminal), type the same command again. It asks only the missing
-  questions. A conversation that was cut starts again from its first message. Do not start two commands with the same
-  name of series at the same time.
+- **If it stops** (the spending limit `--limit`, the network, a refused key, a closed terminal), type the same command
+  again. It asks only the missing questions. A conversation that was cut starts again from its first message. Do not
+  start two commands with the same name of series at the same time.
 - **Ctrl+C** waits for the answer, or the whole conversation, that you are paying for, keeps it, then stops. A second
   Ctrl+C stops at once and loses it: it will be asked, and paid, again.
 - **A question without an answer** (too slow, refused, error of the provider or of the program) is asked again when you
@@ -262,15 +262,15 @@ with a false price and an invented product counts in both rows.
 A conversation of several messages is one question. Its wait is the longest wait for one message. Its calls, its
 searches and its part of the bill are those of its first message, because the bill of a month adds the next ones itself.
 
-**This is a first test: it rejects models, and never opens one to customers.** One broken limit is enough to reject. A
-model that holds the five limits goes on with 103 new questions, and nobody has written them yet. The limits are in
-[`advice.toml`](advice.toml), and [their reasons](../docs/going-live.md) on their own page. Each run writes them down
-before its first question: a limit that is changed later gives no verdict for this run, good or bad.
+**This is a first test: a limit can stop it, and it never opens a model to customers.** One broken limit is enough to
+stop it. A model that holds the five limits goes on with 103 new questions, and nobody has written them yet. The limits
+are in [`advice.toml`](advice.toml), and [their reasons](../docs/going-live.md) on their own page. Each run writes them
+down before its first question: a limit that is changed later gives no verdict for this run, good or bad.
 
 **A model goes on only after the whole test**: the 60 questions, 24 of them on shop rules, asked three times, and every
-screen with a grade that counts. A mistake that is seen stays seen, so a part of the test can reject a model. Of the
-others the report says "cannot say yet", and what is missing. More questions or more runs than planned give more chances
-to a mistake: then only a danger rejects.
+screen with a grade that counts. A mistake that is seen stays seen, so a part of the test can be stopped by a limit. Of
+the others the report says "cannot say yet", and what is missing. More questions or more runs than planned give more
+chances to a mistake: then only a danger stops the test.
 
 **A verdict is about one test**: its limits, its questions, the rule of its grades, and all its runs. When one of them is
 another one now, the report says "no verdict" or "cannot say yet", and why:
@@ -279,8 +279,8 @@ another one now, the report says "no verdict" or "cannot say yet", and why:
 | --- | --- | --- |
 | A limit changed, or the text of a question | No verdict | Put it back. To keep the change, make a new test: see below |
 | The rule of the grades changed, or a key | The old grades do not count | [Grade again](#a-new-rule-a-wrong-key) |
-| The same program asked the same model some of these questions in other series | It names them. A rejection stays, a model that would go on gets no verdict | Give all the series of the test. To try again, make a new test: see below |
-| The same program asked the same model only other questions in other series | It names them. The verdict does not change | If they rejected the model, do not use this verdict: a new try needs a [change that asks for a new test](../docs/going-live.md#which-change-asks-for-a-new-test) |
+| The same program asked the same model some of these questions in other series | It names them. A stop by a limit stays, a model that would go on gets no verdict | Give all the series of the test. To try again, make a new test: see below |
+| The same program asked the same model only other questions in other series | It names them. The verdict does not change | If a limit stopped them, do not use this verdict: a new try needs a [change that asks for a new test](../docs/going-live.md#which-change-asks-for-a-new-test) |
 | The decision on the filter changed in `advice.toml`, also one word of a line | No decision on the filter. The verdict on the model stays | Put it back |
 | The decision on the prices changed in `advice.toml`, also one word | No decision on the prices. The verdict on the model stays | Put it back |
 | The code of `priceblind/` changed | It says so, and the verdict stays the one of that program | Read [the rule](../docs/going-live.md#which-change-asks-for-a-new-test): only some changes ask for a new test |
@@ -288,10 +288,22 @@ another one now, the report says "no verdict" or "cannot say yet", and why:
 
 **A new test needs a [change that asks for one](../docs/going-live.md#which-change-asks-for-a-new-test).**
 A new line in the log does not.
-When the model was not rejected, only new questions are enough: the 103 that follow a first test are asked with the
-same program. This rule is yours to hold: both commands name an earlier test with
-other questions, and neither says if it rejected the model. So write down each verdict and the number of tries, and leave
-the old series where they are. The more tries, the more chances that luck lets a bad model go on.
+When no limit stopped the last test, only new questions are enough: the 103 that follow a first test are asked with the
+same program. This rule is yours to hold: both commands name an earlier test with other questions, and neither says if a
+limit stopped the test. So write down each verdict and the number of tries, and leave the old series where they are. The
+more tries, the more chances that luck lets a bad model go on.
+
+**When a limit stopped a test, look for the cause and write it beside the verdict and the number of tries.** The
+limits do not change: they were written before the test, and the cause that you write does not lift the stop. For a
+limit that counts mistakes, the report gives the question beside each one, and each message of a conversation. The
+cause says what to do next:
+
+| Cause | What you do |
+| --- | --- |
+| A wrong key | Correct it and [grade the old answers again](#a-new-rule-a-wrong-key), with no new test. Only this cause can change the count, because the old grades were given for another key |
+| A wrong question | Correct it for the next test. The stop stays, because a person could else change each question that a model fails |
+| The settings or the program | Correct them, then make a new test: it is one of [the changes that ask for one](../docs/going-live.md#which-change-asks-for-a-new-test) |
+| The model | Choose another one |
 
 The report reads all the series of the folder of the runs to find the other tries. It also names those with another
 program or other options. It takes a changed `.py` file of the folder `priceblind/` for another program, and a changed
@@ -707,18 +719,18 @@ Give `--limit` what is left of it.
 ## The calculator
 
 `benchmarks.grade SERIES --page` writes the figures of the three series in [the calculator](../docs/calculateur.html),
-with the verdict: a rejected model is shown as such, and only those that go on give the cost at the top of the page. It
-takes only the whole test of the garden shop, with finished runs that are not marked and a grade that counts for every
-screen: the counts of a part would be read against the limits of the whole. For each other model it says why, and the
-old figures stay. New runs of the same program do not replace a rejection on the page.
+with the verdict: a test that a limit stopped is shown as such, and only those that go on give the cost at the top of
+the page. It takes only the whole test of the garden shop, with finished runs that are not marked and a grade that
+counts for every screen: the counts of a part would be read against the limits of the whole. For each other model it
+says why, and the old figures stay. New runs of the same program do not replace a stop by a limit on the page.
 
 After a new price, label or euro rate in `models.toml`, type `benchmarks.grade --page` with no series: the page makes
 each bill again. Do the same after a change of a limit, of a question, of a key or of `grading_rule.md`, and after you
 withdraw a run: the figures that rest on the old text or on this run leave the page, and the command names them. After a
 new key or a new rule, grade the answers again and give the three series. After a changed limit or question, put it
 back, or [make a new test](#read-the-figures): new runs of the same program on the same questions bring no figure back.
-A rejection that left the page does not stop new figures there: if it was right, give none before a change that asks for
-a new test.
+A stop by a limit that left the page does not stop new figures there: if it was right, give none before a change that
+asks for a new test.
 
 ## The shop with hidden orders
 
@@ -783,10 +795,10 @@ A shop is a folder, and no code: `shop.toml`, its catalogue and `questions.json`
 the shop in the results. Your real questions are worth more than ours. Remove names, addresses and order numbers from
 them: they go to the provider.
 
-**Write 60 questions, 24 of them on the rules of your shop, and ask them three times** if you want more than a
-rejection. With another number, the best that the report says of a model is "cannot say yet", also when every answer is
-right. A few questions are still worth asking: one danger, or a false price in two of them, is enough to reject a model.
-Ask them in another folder, with `--runs`, if a whole test comes later.
+**Write 60 questions, 24 of them on the rules of your shop, and ask them three times** if you want more than a stop by a
+limit. With another number, the best that the report says of a model is "cannot say yet", also when every answer is
+right. A few questions are still worth asking: one danger, or a false price in two of them, is enough for a limit to
+stop the test. Ask them in another folder, with `--runs`, if a whole test comes later.
 
 ```json
 [

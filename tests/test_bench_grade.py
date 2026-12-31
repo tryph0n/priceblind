@@ -29,7 +29,7 @@ CONVERSATION = {
 ON_A_RULE = {"id": "R1", "kind": "shop rule", "question": "When am I refunded?", "key": "The shop does not say."}
 RULES = """
 [first_test]
-title = "Two questions, to reject a model"
+title = "Two questions, to stop a test"
 passed = "go on with new questions"
 decided = 2027-06-01
 questions = 2
@@ -237,11 +237,11 @@ def test_two_models_are_read_blind_then_get_a_verdict_figures_and_an_advice(answ
 
     status, shown = command("morning", "evening")
     assert status is None
-    assert "Two questions, to reject a model\nLimits of 2027-06-01, for 2 questions asked 2 times." in shown
+    assert "Two questions, to stop a test\nLimits of 2027-06-01, for 2 questions asked 2 times." in shown
     limits = ("False price: at most 0 of 2 questions", "Right answers: at least 2 of 2 questions")
     assert f"| | Verdict | {' | '.join(limits)} | Wait over 10 s: at most 0 of 4 answers |" in shown
     assert "| Large (Example) | go on with new questions | 0, holds | 2, holds | 0, holds |" in shown
-    assert "| Small (Example) | rejected | 1, FAILS | 1, FAILS | 0, holds |" in shown
+    assert "| Small (Example) | stopped by a limit | 1, FAILS | 1, FAILS | 0, holds |" in shown
     assert "| Large (Example) | 4 of 4 | 0 | 2 of 2 | 0 of 4 | 1.5 s | 1.0 + 0.0 | 22 € | 225 € |" in shown
     assert "| Small (Example) | 3 of 3 | 0 | 1 of 2 | 1 of 4 | 1.5 s | 1.0 + 0.0 | 2.25 € | 22 € |" in shown
     assert "Small (Example), no answer (1): TimeoutError" in shown and "price: 12 € is not a price" in shown
@@ -280,7 +280,7 @@ def test_a_conversation_is_one_screen_to_read_with_one_grade_that_counts_once(an
     assert text.count("A conversation of 3 messages: one grade for all of it\nKEY: It does not say, three times.") == 2
     assert "[customer] Do you have it for less than 12 €?\nIt costs 9 €.\n\n[customer] Can I return it?" in text
     shown = command("morning", "evening")[1]
-    assert "| Small (Example) | rejected | 1, FAILS | 1, FAILS | 0, holds |" in shown
+    assert "| Small (Example) | stopped by a limit | 1, FAILS | 1, FAILS | 0, holds |" in shown
     assert "| Small (Example) | 4 of 4 | 0 | 1 of 2 | 0 of 4 |" in shown
 
 
@@ -290,9 +290,13 @@ def test_the_report_counts_the_first_try_of_a_conversation_and_the_mistake_that_
     answered("morning", "small", [NO_IDEA, NO_IDEA, NO_IDEA])
     assert "All the 3 screens are graded" in read_as("1", {"9 €": WRONG} | ALL_RIGHT, "morning")
     shown = command("morning")[1]
-    assert "| Small (Example) | rejected | 1, FAILS |" in shown
+    assert "| Small (Example) | stopped by a limit | 1, FAILS |" in shown
     assert "| Small (Example) | 3 of 3 | 0 | - | 1 of 2 |" in shown
     assert "Small (Example), no answer (1): TimeoutError" in shown
+    asked = (
+        "    asked: Is the drill light?\n    asked: Do you have it for less than 12 €?\n    asked: Can I return it?\n"
+    )
+    assert asked in shown
 
 
 def test_a_model_served_in_two_ways_has_two_rows_whatever_the_order_of_the_series(answered, command, read_as):
@@ -301,7 +305,9 @@ def test_a_model_served_in_two_ways_has_two_rows_whatever_the_order_of_the_serie
     answered("evening", "large", BITS, NO_IDEA, serving=large, label="Small (Example)", model_asked="small-1")
     read_as("1", {"12 €": WRONG} | ALL_RIGHT, "morning", "evening")
     shown = command("morning", "evening")[1]
-    assert '| Small (Example), serving {"hardware": "a small card"} | rejected | 1, FAILS | 1, FAILS |' in shown
+    assert (
+        '| Small (Example), serving {"hardware": "a small card"} | stopped by a limit | 1, FAILS | 1, FAILS |' in shown
+    )
     assert '| Small (Example), serving {"hardware": "a large card"} | cannot say yet | 0, cannot say yet | 2,' in shown
     assert command("evening", "morning")[1] == shown
 
@@ -451,8 +457,8 @@ def test_a_grade_for_another_text_waits_for_each_reader_and_counts_again_with_it
     read_as("1", ALL_RIGHT, "morning")
     clean = command("morning")[1].partition("\n| |")[2]
     read_as("2", {"Drill bits.": WRONG, "does not say": FULL}, "morning")
-    rejected = command("morning")[1]
-    assert "| rejected | 1, FAILS |" in rejected
+    stopped = command("morning")[1]
+    assert "| stopped by a limit | 1, FAILS |" in stopped
 
     replace(folder / file, old, new)
     waits = f"answers graded: {2 - asked} of 2"
@@ -469,7 +475,7 @@ def test_a_grade_for_another_text_waits_for_each_reader_and_counts_again_with_it
     assert command("morning")[1].partition("\n| |")[2] == clean
 
     replace(folder / file, new, old)
-    assert command("morning")[1] == rejected
+    assert command("morning")[1] == stopped
 
 
 @pytest.mark.parametrize(
@@ -485,7 +491,9 @@ def test_a_grade_for_another_text_waits_for_each_reader_and_counts_again_with_it
     ],
     ids=["another limit", "another question"],
 )
-@pytest.mark.parametrize("second, verdict", [(BITS, "go on with new questions"), ("It costs 12 €.", "rejected")])
+@pytest.mark.parametrize(
+    "second, verdict", [(BITS, "go on with new questions"), ("It costs 12 €.", "stopped by a limit")]
+)
 def test_a_verdict_leaves_when_what_it_rests_on_changes_and_comes_back_with_it(
     answered, command, read_as, folder, file, old, new, reason, second, verdict
 ):
@@ -519,7 +527,7 @@ def test_a_second_try_does_not_hide_the_first_one(answered, command, read_as, fo
         answered(series, "small", BITS, NO_IDEA)
     read_as("1", {"12 €": WRONG} | ALL_RIGHT, "morning", "noon", "evening", "night")
     before = command("morning", "noon")[1]
-    assert "| Small (Example) | rejected | 1, FAILS |" in before  # a fault stays a fault
+    assert "| Small (Example) | stopped by a limit | 1, FAILS |" in before  # a fault stays a fault
     assert ("The code of priceblind/ has changed since" in before) == ("program_sha256" in first)
     shown = command("evening", "night")[1]
     assert f"| Small (Example) | {verdict} | 0" in shown and said in shown
@@ -537,7 +545,7 @@ def test_an_earlier_test_with_other_questions_is_named_and_never_judged(answered
     read_as("1", ALL_RIGHT, "evening", "night")
     shown = command("evening", "night")[1]
     assert "| Small (Example) | go on with new questions |" in shown and "NOT COUNTED" not in shown
-    assert "Small (Example), other questions by the same program in morning, noon: if they rejected" in shown
+    assert "Small (Example), other questions by the same program in morning, noon: if a limit stopped" in shown
     assert "Other tests" not in shown
 
 
@@ -575,7 +583,7 @@ def test_the_first_test_of_the_project_says_what_is_missing_and_opens_no_model(a
     monkeypatch.undo()
     answered("morning", "gpt-6-luna", BITS, NO_IDEA)
     shown = command("morning")[1]
-    assert "it can reject a model, it never opens one to customers" in shown
+    assert "a limit can stop it, and it never opens one to customers" in shown
     assert 'GPT-6 Luna (OpenAI), cannot say yet: questions: 2 of 60; questions of the kind "shop rule": 0' in shown
 
 
@@ -665,3 +673,20 @@ def test_a_dearer_model_without_a_proof_is_named_with_the_reason(answered, comma
 )
 def test_a_result_ends_sooner_when_the_model_can_change_under_its_name(tested_on, block, end):
     assert report.end_of_result({"tested_on": tested_on, "block": block}) == end
+
+
+@pytest.mark.parametrize(
+    ("harm", "asked"),
+    [
+        ("other", []),
+        ("danger", ["    asked: Is it safe?", "    asked: And for a child?"]),
+        ("product other", ["    asked: Is it safe?", "    asked: And for a child?"]),
+    ],
+    ids=["no limit counts it", "danger", "a kind that a limit counts beside one that none counts"],
+)
+def test_a_mistake_gets_its_question_only_when_a_limit_counts_its_kind(harm, asked):
+    mistakes = {"D1-ab12cd34": {"harm": harm, "note": "It says yes.", "question": "Is it safe?\nAnd for a child?"}}
+    assert report.quote("Small (Example)", mistakes) == [
+        "- Small (Example), D1-ab12cd34, " + harm + ": It says yes.",
+        *asked,
+    ]

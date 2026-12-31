@@ -60,7 +60,7 @@ def test_a_second_try_shares_the_program_the_model_the_shop_and_a_question(chang
 @pytest.mark.parametrize(
     "passed, now, refused, missing",
     [(True, None, 1, 0), (False, False, 0, 0), (None, None, 0, 1)],
-    ids=["would go on", "rejected by its own runs", "not whole yet"],
+    ids=["would go on", "stopped by a limit in its own runs", "not whole yet"],
 )
 def test_the_runs_left_out_stop_a_model_that_would_go_on(passed, now, refused, missing):
     verdict = {"stops": {"promise": {"seen": 0, "holds": passed}}, "missing": [], "passed": passed}

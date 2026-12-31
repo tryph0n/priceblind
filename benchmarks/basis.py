@@ -33,8 +33,8 @@ SAME_MODEL = {
     "serving": "serving",
 }
 NEW_TEST = (
-    "A new test needs a change that asks for one (docs/going-live.md, 'Which change asks for a new test') or, when the"
-    " model was not rejected, only new questions"
+    "A new test needs a change that asks for one (docs/going-live.md, 'Which change asks for a new test') or, when"
+    " no limit stopped the last one, only new questions"
 )
 
 
@@ -60,7 +60,7 @@ def describe_start(plan):
 
 
 def find_doubts(run, answers, plan, present):
-    """Why these answers give no verdict today, not even a rejection. Empty: they give one.
+    """Why these answers give no verdict today, not even a stop by a limit. Empty: they give one.
 
     present: {shop_id: {question: its line in questions.json}}, for the shops that were given to the command.
     """
@@ -115,7 +115,7 @@ def name_series(runs):
 def recall(who, apart):
     """The rule on earlier tests with other questions. A person applies it: their keys can have left questions.json."""
     return (
-        f"{who}, other questions by the same program in {', '.join(apart)}: if they rejected this model, its verdict"
+        f"{who}, other questions by the same program in {', '.join(apart)}: if a limit stopped them, this verdict"
         " counts only after a change that asks for a new test"
     )
 
@@ -123,9 +123,9 @@ def recall(who, apart):
 def settle(verdict, doubts, again):
     """The verdict of advice.py with why it is `refused`: a list, empty when it stands.
 
-    again: the series left out where this program asked this model one of these questions. A rejection stands without
-    them, because a fault that was seen stays seen. A model cannot go on without them: a second try would replace the
-    first one. A test that is not whole says it too, before somebody pays for the rest.
+    again: the series left out where this program asked this model one of these questions. A stop by a limit stands
+    without them, because a fault that was seen stays seen. A model cannot go on without them: a second try would
+    replace the first one. A test that is not whole says it too, before somebody pays for the rest.
     """
     refused = list(doubts)
     if again:
