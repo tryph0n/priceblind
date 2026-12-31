@@ -875,7 +875,7 @@ class Conversation:
         return [
             message["content"]
             for message in self.messages
-            if message["role"] == "tool" and not message["content"].startswith('"error')
+            if message["role"] == "tool" and not message["content"].startswith(f'"{llm.FAILED}')
         ]
 
     def subjects_of_question(self, turn: Turn) -> set[str]:
