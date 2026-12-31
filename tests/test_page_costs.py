@@ -213,6 +213,12 @@ def test_a_tiny_cost_gives_no_decimals_to_a_large_one_in_its_column(costs, writt
     assert read_column(told, "Compared with the cheapest")[1][0] == times
 
 
+LEFT_OUT = (
+    "The cost of 1,000 questions here counts only those whose cost is known in every row that has one."
+    " The chart leaves a question out only of the round where its cost is missing."
+)
+
+
 @pytest.mark.parametrize(
     ("not_known", "right"),
     [
@@ -232,6 +238,7 @@ def test_a_dear_question_without_a_known_cost_in_one_round_does_not_make_it_the_
         ["1.2 times the cost", "on the 19 questions with a known cost in each round", right],
     ]
     assert read_column(told, "Cost of 1,000 questions") == [["$2.00", "on 19 of the 20"], ["$2.40", "on 19 of the 20"]]
+    assert LEFT_OUT in told["notes"]
 
 
 def test_a_round_with_no_known_cost_leaves_the_others_compared_on_all_their_questions():
@@ -246,6 +253,7 @@ def test_a_round_with_no_known_cost_leaves_the_others_compared_on_all_their_ques
         ["not known"],
     ]
     assert read_column(told, "Cost of 1,000 questions") == [["$2.00"], ["$3.00"], ["not known"]]
+    assert LEFT_OUT not in told["notes"]
 
 
 def test_rounds_whose_known_costs_are_on_other_questions_are_not_compared():

@@ -18,15 +18,17 @@ import { namePlaces } from "./rounds.js";
  * @param {string[]} models the ticked ones
  * @param {number} left_out
  */
-export function introduce(data, { questions, series, hasMoreSeries, rows }, models, left_out) {
+export function introduce(data, { questions, compared, series, hasMoreSeries, rows }, models, left_out) {
   const { words, limits } = data;
   const isOne = questions === 1;
+  const isCostMissing = compared < questions && rows.some(({ hasCost }) => hasCost);
   return [
     say(words, isOne ? "costs.same_question" : "costs.same_questions", { questions: nameQuestions(words, questions) }),
     ...(questions < limits.few ? [say(words, "costs.few")] : []),
     ...(series > 1 ? [say(words, "costs.all_series", { series })] : []),
     ...(hasMoreSeries ? [say(words, series === 1 ? "costs.first_time" : "costs.first_times", { series })] : []),
     ...(rows.some(({ bill }) => bill.again) ? [say(words, "costs.second_tries")] : []),
+    ...(isCostMissing ? [say(words, "costs.on_same_costs")] : []),
     ...nameGraders(data, rows),
     ...nameMissing(data, rows, models),
     ...(left_out === 1 ? [say(words, "costs.left_out_one")] : []),
