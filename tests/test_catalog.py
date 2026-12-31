@@ -688,6 +688,16 @@ def test_a_new_file_is_loaded_and_a_broken_one_ignored(tmp_path):
     assert titles(catalog.search("cup")) == ["Cup"]
 
 
+def test_a_new_file_with_too_many_tags_inside_each_other_is_ignored_with_its_reason(tmp_path, caplog):
+    feed = "<rss><item><id>1</id><title>Cup</title><description>{}</description></item></rss>"
+    path = write(tmp_path, "a.xml", feed.format("Steel"))
+    catalog = Catalog(path)
+    write(tmp_path, "a.xml", feed.format("<b>" * 2000 + "Glass" + "</b>" * 2000))
+    os.utime(path, (1, 1))
+    assert [cup.description for cup in catalog.search("cup")[0]] == ["Steel"]
+    assert "New catalogue ignored, the previous one stays" in caplog.text and "too many tags" in caplog.text
+
+
 def test_a_new_file_does_not_block_the_searches(tmp_path, monkeypatch):
     path = write(tmp_path, "a.csv", "id,title,price\n1,Cup,10\n")
     shop_catalog = Catalog(path)

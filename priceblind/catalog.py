@@ -170,6 +170,8 @@ def read_xml(path: str) -> list[dict[str, Any]]:
                 element.clear()
     except ElementTree.ParseError as error:
         raise ValueError(f"{path}: broken XML, {error}. The export may be cut, or hold & instead of &amp;") from None
+    except RecursionError:  # `inner` calls itself for each level
+        raise ValueError(f"{path}: a text has too many tags inside each other") from None
     return rows
 
 
