@@ -38,6 +38,46 @@ customers use it, read [when an AI model is good enough to open](docs/going-live
 The program keeps back more than the price: the AI never gets the costs of your carriers, nor your line `contact`, which
 says how to reach you. [How it works](docs/how-it-works.md) says what the AI gets, what is guaranteed and what is not.
 
+## Try it
+
+No account, no key. With [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git, one line is
+enough. uv downloads the rest, Python included:
+
+```bash
+uvx --from git+https://github.com/tryph0n/priceblind priceblind demo
+```
+
+Without uv, you need Python 3.11 or later: clone the repository, type `pip install .` in a virtual
+environment, then `priceblind demo`.
+
+The answers were recorded with two open models. The search, the prices and the checks on the text are live.
+
+Then take the place of the AI. Go to the end of the back room: the right side of the demo page, or the part below the
+chat box on a phone. Write a wrong price or a false discount yourself, and see if the program lets it through.
+
+## What was measured
+
+30 questions about money, asked to two open models: first with the prices and no check, then with priceblind.
+
+| Out of 30 answers | Ministral 3 8B, usual way | Ministral 3 8B, priceblind | Granite 4.0 Tiny, usual way | Granite 4.0 Tiny, priceblind |
+| --- | --- | --- | --- | --- |
+| Wrong amounts typed by the AI | 1 | 1 | 3 | 9 |
+| Typed by the AI and seen by the customer | 1 | **0** | 3 | **0** |
+| Questions answered in full | 26 | 22 | 19 | 18 |
+
+The check does the work: without prices, Granite made up more of them. The checks were tuned on these same 30
+questions, so the zeros prove little. The last row was graded by one reader, and its differences are too small
+to conclude. A good model that is simply given the prices was wrong once in 30: if you accept that risk, you
+do not need this project.
+
+Other tests ask AI models what the customers of invented shops ask: [read each answer and its
+grade](https://sam-bot-priceblind-tests.static.hf.space/#explore?models=anthropic%2Fclaude-haiku-5-5), or [download the
+data](https://huggingface.co/datasets/sam-bot/priceblind-runs).
+
+[Measurements](docs/measurements.md) has the rest: the answers, the mistakes that did reach the customer,
+search quality on 43,000 real products (a public dataset, without prices), and exported prices compared with
+PrestaShop and WooCommerce.
+
 ## The business questions behind it
 
 **What does a wrong price or a false promise cost?** In France, a shop [must in principle honour the price it
@@ -80,23 +120,6 @@ or French, with or without a displayed price. Under 50 products, a clear compari
 Above 50,000, [count more memory](docs/measurements.md#how-many-products-how-many-visitors). These thresholds
 are our judgement: check them on your own shop.
 
-## Try it
-
-No account, no key. With [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git, one line is
-enough. uv downloads the rest, Python included:
-
-```bash
-uvx --from git+https://github.com/tryph0n/priceblind priceblind demo
-```
-
-Without uv, you need Python 3.11 or later: clone the repository, type `pip install .` in a virtual
-environment, then `priceblind demo`.
-
-The answers were recorded with two open models. The search, the prices and the checks on the text are live.
-
-Then take the place of the AI. Go to the end of the back room: the right side of the demo page, or the part below the
-chat box on a phone. Write a wrong price or a false discount yourself, and see if the program lets it through.
-
 ## What it does not do
 
 - **Take an order,** fill a cart, follow a parcel, give a discount or hand the conversation over to a person.
@@ -110,29 +133,6 @@ chat box on a phone. Write a wrong price or a false discount yourself, and see i
   its price. It knows which one is the cheapest, and not by how much.
 - **Correct your data.** A wrong price in your file, or in your own text, is shown as it is.
 - **Always give a full answer.** Some look short, because a sentence was removed.
-
-## What was measured
-
-30 questions about money, asked to two open models: first with the prices and no check, then with priceblind.
-
-| Out of 30 answers | Ministral 3 8B, usual way | Ministral 3 8B, priceblind | Granite 4.0 Tiny, usual way | Granite 4.0 Tiny, priceblind |
-| --- | --- | --- | --- | --- |
-| Wrong amounts typed by the AI | 1 | 1 | 3 | 9 |
-| Typed by the AI and seen by the customer | 1 | **0** | 3 | **0** |
-| Questions answered in full | 26 | 22 | 19 | 18 |
-
-The check does the work: without prices, Granite made up more of them. The checks were tuned on these same 30
-questions, so the zeros prove little. The last row was graded by one reader, and its differences are too small
-to conclude. A good model that is simply given the prices was wrong once in 30: if you accept that risk, you
-do not need this project.
-
-Other tests ask AI models what the customers of invented shops ask: [read each answer and its
-grade](https://sam-bot-priceblind-tests.static.hf.space/#explore?models=anthropic%2Fclaude-haiku-5-5), or [download the
-data](https://huggingface.co/datasets/sam-bot/priceblind-runs).
-
-[Measurements](docs/measurements.md) has the rest: the answers, the mistakes that did reach the customer,
-search quality on 43,000 real products (a public dataset, without prices), and exported prices compared with
-PrestaShop and WooCommerce.
 
 ## Put it on your shop
 
