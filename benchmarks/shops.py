@@ -63,6 +63,11 @@ def load_questions(folders):
     return {shop.id: {line["question"]: line for line in shop.questions} for shop in load(folders)}
 
 
+def load_present(names):
+    """The same for the shops of this repository that have these names. A shop that is not here gives nothing."""
+    return load_questions(folder for name in sorted(set(names)) if (folder := HERE / name).exists())
+
+
 def parse_questions(path):
     """The lines of questions.json. The one of a conversation has `messages`, and here also its words in `question`."""
     questions = json.loads(path.read_bytes())

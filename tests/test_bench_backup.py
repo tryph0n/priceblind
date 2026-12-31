@@ -313,7 +313,7 @@ def test_a_withdrawn_run_waits_for_no_grade(run, folder, refused_in_public):
 def test_a_provisional_grade_given_before_or_after_the_correction_of_a_key_is_enough(
     run, folder, refused_in_public, monkeypatch, key
 ):
-    monkeypatch.setattr(shops, "GARDEN", folder / "tools")
+    monkeypatch.setattr(shops, "HERE", folder)
     run("morning", BITS, None)
     grade_provisionally(folder, "morning", **PROVISIONAL, question_key=key)
     grading.replace(folder / "tools/questions.json", "Drill bits, 9,61", "Drill bits, 9,99")

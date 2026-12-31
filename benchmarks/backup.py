@@ -404,8 +404,7 @@ def list_waiting(files, settled=()):
         for answer in answers
         if run["run_id"] not in {*withdrawn, *settled} and answer["screen"] and not provisional.find(answer, first_look)
     ]
-    folders = {shops.GARDEN, *(shops.HERE / run["shop_id"] for run, _ in runs.values())}
-    logs.use_present_keys(runs.values(), shops.load_questions(folder for folder in folders if folder.exists()))
+    logs.use_present_keys(runs.values(), shops.load_present(run["shop_id"] for run, _ in runs.values()))
     return sorted(
         {
             name
