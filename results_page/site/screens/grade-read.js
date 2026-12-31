@@ -3,6 +3,7 @@
 import { cutAtGradeWords } from "../calc/expected.js";
 import { describeMistake, quotePiece, toggleProof } from "../calc/grade.js";
 import { el, makeScrollable } from "../parts/dom.js";
+import { SEND } from "./grade-send-words.js";
 import { NOTICES, nameShop, READ, writeConversation, writeEnd, writeNumber } from "./grade-words.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
@@ -36,11 +37,12 @@ export function drawAsked(answer) {
 
 /**
  * @param {number} total
+ * @param {HTMLElement} send the way out of the grades
  * @param {HTMLElement[]} marked the buttons of the answers with a doubt or a remark
  */
-export function drawEnd(total, marked) {
+export function drawEnd(total, send, marked) {
   const again = marked.length > 0 ? [el("h2", {}, NOTICES.marked), el("ul", { class: "hundred" }, ...marked)] : [];
-  return el("div", { class: "asked" }, el("h1", {}, writeEnd(total)), el("p", {}, NOTICES.end), ...again);
+  return el("div", { class: "asked" }, el("h1", {}, writeEnd(total)), el("p", {}, SEND.end), send, ...again);
 }
 
 /** @param {Answer} answer */

@@ -95,15 +95,18 @@
   border-color: var(--rule);
 }
 
-.pass {
+.pass,
+.main-button {
   width: 100%;
   min-height: 2.9rem;
-  margin-bottom: 0.6rem;
   padding: 0.4rem 0.8rem;
   color: var(--page);
   background: var(--text);
   border: 1.5px solid var(--text);
   font: 700 1.25rem / 1.1 var(--signs);
+}
+.pass {
+  margin-bottom: 0.6rem;
 }
 .pass.is-waiting {
   color: var(--text);

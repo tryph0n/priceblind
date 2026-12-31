@@ -1,0 +1,78 @@
+/* The way out of the page to grade: under the list of the numbers, always in sight there, and in the page at the end. */
+
+.send p {
+  margin: 0.45rem 0 0;
+}
+.send p:empty {
+  display: none;
+}
+.send [role="status"] {
+  font-weight: 600;
+}
+.send .main-button:disabled {
+  color: var(--quiet);
+  background: none;
+  border: 1.5px dashed var(--quiet);
+  cursor: auto;
+}
+.send .link {
+  min-height: 2.75rem;
+  padding: 0;
+  color: var(--link);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.send .link:disabled {
+  display: none; /* the sentence above says that there is nothing yet */
+}
+.send textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  color: inherit;
+  background: var(--page);
+  border: 1.5px solid var(--quiet);
+  border-radius: 0;
+  font: 0.875rem / 1.4 monospace;
+}
+.asked .send {
+  max-width: 26rem;
+  margin-block: 1.25rem 2.5rem;
+}
+
+.of-send {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  margin-top: 0.5rem;
+  padding: 0.75rem var(--end) 0.5rem var(--edge);
+  background: var(--page);
+  border-top: 1px solid var(--rule);
+}
+.of-send:empty {
+  display: none;
+}
+.sheet .of-send {
+  border-top: 2px solid var(--text);
+}
+/* What the keyboard reaches stops above it, and under the title of the sheet. */
+.sheet {
+  scroll-padding: 4.5rem 0 9rem;
+}
+.side .index {
+  scroll-padding-bottom: 9rem;
+}
+
+/* A low window, or a text made bigger: nothing stays in front of the numbers. */
+@media (max-height: 34rem), (max-width: 17rem) {
+  .of-send {
+    position: static;
+  }
+  .sheet,
+  .side .index {
+    scroll-padding-bottom: 0;
+  }
+}

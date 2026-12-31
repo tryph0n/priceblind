@@ -186,7 +186,8 @@ def test_the_button_that_goes_on_folds_the_expected_answer_which_can_hide_the_ch
     expect(line).to_have_attribute("aria-expanded", "false")
 
 
-def test_the_last_grade_leads_to_the_end_and_the_arrow_goes_back(grader, page):
+def test_the_last_grade_leads_to_the_end_with_the_copy_and_the_arrow_goes_back(grader, context, page):
+    context.grant_permissions(["clipboard-write"])
     grader.open("#9")
     grade_right(grader)
     grader.press("Aucune règle dans ces phrases")
@@ -198,6 +199,8 @@ def test_the_last_grade_leads_to_the_end_and_the_arrow_goes_back(grader, page):
 
     end = page.get_by_role("heading", level=1, name="Les 9 réponses sont notées")
     expect(end).to_be_focused()
+    grader.press("Copier mes notes")
+    expect(page.locator("main .read").get_by_text("Copié\u00a0: 9 notes.")).to_be_visible()
     grader.press("Réponse précédente")
     grader.expect_at(9, QUESTIONS[8])
     page.go_back()

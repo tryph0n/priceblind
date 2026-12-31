@@ -78,6 +78,17 @@ def open_rules(visitor):
     grader.judge("Un pot ouvert", "Règle vraie")
 
 
+def open_copy(visitor):
+    """The page to grade, with the text to copy by hand after the browser refused to."""
+    visitor.page.add_init_script("navigator.clipboard.writeText = () => Promise.reject(new Error('no'))")
+    grader = Grader(visitor.page, visitor.base)
+    grader.open("#1")
+    grader.press("Complète")
+    grader.press("Aucune erreur")
+    grader.show_numbers()
+    grader.press("Copier mes notes")
+
+
 def open_data(visitor):
     """Data."""
     visitor.open("#data")

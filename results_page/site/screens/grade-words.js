@@ -1,5 +1,6 @@
-/* The French words of the page to grade, but for those of a grade itself, in grade-form-words.js. The words of the rest of the site are in results_page/words/ and come with the
- * data of the results, which this page must not ask for. A space before ":", "?", "!", ";" and a unit, and those inside
+/* The French words of the page to grade, but for those of a grade itself, in grade-form-words.js, and of the way out, in
+ * grade-send-words.js. The words of the rest of the site are in results_page/words/ and come with the data of the
+ * results, which this page must not ask for. A space before ":", "?", "!", ";" and a unit, and those inside
  * « », do not break: they are written \u00a0 here, so that a person who changes a text sees them.
  */
 
@@ -27,7 +28,6 @@ export const NOTICES = {
   out: "Ce numéro n’est pas dans la liste. Voici la réponse à noter.",
   refused: "Ce navigateur ne garde pas vos notes. Elles disparaissent quand la page se ferme.",
   alone: "Ouvrir la page seule (nouvel onglet)",
-  end: "La flèche de gauche les montre à nouveau.",
   marked: "Avec un doute ou une remarque",
   unkept: "notes non gardées",
 };

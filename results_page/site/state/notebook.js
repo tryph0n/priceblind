@@ -1,10 +1,13 @@
 /* The grades of a set in this browser: one entry of `localStorage` for each answer, under the code of the set, and one
  * for the place of the person. An entry for each answer lets two tabs grade side by side: neither writes over what the
  * other one graded. The browser can refuse to save (a private window, a frame of another site, a full disk): the grades
- * then stay in the page, each gesture tries again to save them, and the browser asks before it closes the page.
+ * then stay in the page, each gesture tries again to save them, and the browser asks before it closes the page, until the
+ * person takes a copy.
  */
 
+import { writeNotes } from "../calc/copied-text.js";
 import { isGradeOf, readGrade, writeGrade } from "../calc/saved-grade.js";
+import { makeCopies } from "./copies.js";
 import { readText, writeText } from "./storage.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
@@ -24,6 +27,9 @@ export function openNotebook({ set, rule, answers }) {
   /** @type {Set<Answer>} */
   const damaged = new Set(); // what was saved for them is no grade, and nobody graded them again
   let [place, isPlaceKept] = [readPlace(own), true];
+  const head = { set, rule, total: answers.length };
+  const warn = () => warnBeforeClosing(unkept.size > 0 && !copies.isDone());
+  const copies = makeCopies(own, () => writeNotes(head, answers, grades), warn);
 
   const savePlace = () => {
     isPlaceKept = writeText(own, JSON.stringify({ rule, total: answers.length, place }));
@@ -32,25 +38,17 @@ export function openNotebook({ set, rule, answers }) {
     for (const answer of unkept) {
       if (writeText(keyOf(answer), writeGrade(answer, grades[answer.number]))) unkept.delete(answer);
     }
-    warnBeforeClosing(unkept.size > 0);
+    warn();
   };
   const read = () => {
-    for (const answer of answers) {
-      const text = readText(keyOf(answer));
-      const saved = text === null ? null : readGradeOf(answer, text);
-      if (unkept.has(answer)) continue; // the one of the page is newer
-      if (saved) grades[answer.number] = saved;
-      else if (grades[answer.number])
-        unkept.add(answer); // erased or damaged since: the page still has it
-      else if (text !== null) damaged.add(answer);
-      if (saved) damaged.delete(answer);
-    }
+    for (const answer of answers) readAgain(answer, readText(keyOf(answer)), { grades, unkept, damaged });
     saveGrades(); // and not the place: two tabs that answer each other's place would never stop
   };
   read();
 
   return {
     grades,
+    copies,
     /** The place of the last visit: what its address named. */
     readPlace: () => place,
     /** Is there something that the browser did not save? */
@@ -73,6 +71,23 @@ export function openNotebook({ set, rule, answers }) {
     /** Read again what is saved: another tab may have graded, or somebody erased it. */
     read,
   };
+}
+
+/**
+ * Take what is saved for an answer, unless the page has a newer grade.
+ * @param {Answer} answer
+ * @param {string | null} text
+ * @param {{ grades: Record<number, Grade>, unkept: Set<Answer>, damaged: Set<Answer> }} known
+ */
+function readAgain(answer, text, { grades, unkept, damaged }) {
+  if (unkept.has(answer)) return;
+  const saved = text === null ? null : readGradeOf(answer, text);
+  if (saved) {
+    grades[answer.number] = saved;
+    damaged.delete(answer);
+  } else if (grades[answer.number]) {
+    unkept.add(answer); // erased or damaged since: the page still has it
+  } else if (text !== null) damaged.add(answer);
 }
 
 /**

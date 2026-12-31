@@ -13,6 +13,8 @@ import { arrange, DESK, makeParts, WIDE } from "./grade-layout.js";
 import { tellDone } from "./grade-notices.js";
 import { makeNumbers } from "./grade-numbers.js";
 import { closePeek } from "./grade-peek.js";
+import { makeSend } from "./grade-send.js";
+import { MINE, SEND } from "./grade-send-words.js";
 import { NOTICES, NUMBERS, writeAll, writeEnd, writeOpened, writeTitle } from "./grade-words.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
@@ -63,6 +65,8 @@ export function openPage(data, main, heard) {
     isCorrection: false,
     parts: makeParts(),
     numbers,
+    send: makeSend(notebook.copies, { set: data.set, total: answers.length }, MINE),
+    sendPlace: el("section", { class: "of-send", "aria-label": SEND.title }),
     sheet,
     way: "all",
     main,
@@ -75,7 +79,7 @@ export function openPage(data, main, heard) {
     // The browser gives the focus back to the button that opened the sheet, which may have been drawn again since.
     if (document.activeElement === document.body) document.getElementById("where")?.focus();
   });
-  const index = el("div", { class: "index" }, numbers.node, followKeys(main, heard));
+  const index = el("div", { class: "index" }, numbers.node, page.sendPlace, followKeys(main, heard));
   const place = () => arrange(main, page.parts, index, sheet);
   place();
   open(page);
@@ -197,6 +201,10 @@ function makeGestures(page) {
     pass,
     open: (answer) => move(page, answer),
     change,
+    copy() {
+      if (!DESK.matches) page.sheet.showModal();
+      page.send.copy();
+    },
     note: (said) => change({ ...readGrade(page), ...said }),
     help(missing) {
       closePeek(page.parts.peek);

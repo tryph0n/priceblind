@@ -31,6 +31,8 @@ import { drawWritten } from "./grade-written.js";
  * @property {boolean} isCorrection its grade was whole when it opened
  * @property {import("./grade-layout.js").Parts} parts
  * @property {ReturnType<typeof import("./grade-numbers.js").makeNumbers>} numbers the list of them
+ * @property {import("./grade-send.js").Send} send the way out of the grades
+ * @property {HTMLElement} sendPlace where it is while an answer is open: at the end it is in the page itself
  * @property {HTMLDialogElement} sheet where the list is while the window has no room for it
  * @property {import("../calc/way.js").Way} way what the person chose for the arrows. It ends with the visit: in a week, they
  *   would not know why some answers are passed over.
@@ -48,7 +50,11 @@ export function drawAnswer(page, gestures) {
   const key = answer ? [drawExpected(answer)] : [];
   parts.key.replaceChildren(...key);
   parts.peek.replaceChildren(...(answer ? [drawPeek(answer.key, parts.key)] : []));
-  parts.asked.replaceChildren(answer ? drawAsked(answer) : drawEnd(answers.length, drawMarked(page, gestures)));
+  const { send, sendPlace } = page;
+  if (answer) sendPlace.append(send.node);
+  parts.asked.replaceChildren(
+    answer ? drawAsked(answer) : drawEnd(answers.length, send.node, drawMarked(page, gestures)),
+  );
   parts.remarks.replaceChildren(...(answer ? [drawRemarks(readGrade(page), gestures)] : []));
   drawChange(page, gestures);
 }
@@ -65,7 +71,8 @@ export function drawChange(page, gestures) {
   const way = settleWay(answers, notebook.grades, page.way);
   parts.where.replaceChildren(...drawPlace(answers, number, notebook, way, () => page.sheet.showModal()));
   page.numbers.follow(number, notebook, way);
-  parts.notices.replaceChildren(...drawNotices(notebook, page, gestures.open));
+  page.send.follow();
+  parts.notices.replaceChildren(...drawNotices(notebook, page, gestures));
   const grade = readGrade(page);
   parts.screen.replaceChildren(...(answer ? [drawScreen(answer, grade, gestures)] : []));
   parts.written.replaceChildren(...(answer ? drawWritten(answer, grade, gestures) : []));

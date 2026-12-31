@@ -47,6 +47,7 @@ READ_WITH_AXE = r"""async levels => {
         pytest.param(views.open_to_grade, "Réponse attendue", id="the page to grade"),
         pytest.param(views.open_numbers, "Aller au numéro", id="the numbers of the answers to grade"),
         pytest.param(views.open_mistake, "Plusieurs choix possibles.", id="a mistake to grade"),
+        pytest.param(views.open_copy, "Enregistrer un fichier", id="the copy of the grades"),
         pytest.param(views.open_rules, "Dire si une phrase retirée manque", id="the rules of an answer to grade"),
     ],
 )
