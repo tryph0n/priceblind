@@ -36,3 +36,8 @@ def test_the_effort_filter_keeps_its_rounds_and_its_address_and_gives_back_the_v
     visitor.find_option("Medium").blur()
     expect(said).to_contain_text("Since round 3, effort: high, then extra high.")
     assert visitor.read_view() == before
+
+
+def test_a_round_read_alone_in_answers_says_its_effort(visitor):
+    visitor.page.get_by_role("link", name="See these").click()
+    expect(visitor.page.locator(".basis").first).to_contain_text("Effort of the model: extra high.")

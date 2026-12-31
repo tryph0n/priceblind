@@ -100,8 +100,20 @@ def test_a_share_is_said_with_its_count_its_range_and_what_changed():
         "The true share is likely between 58% and 92%.",
         "3 more without a grade.",
         "Asked on 7 Jan 2027.",
-        "Changed since round 1: program, 1 new.",
+        "Changed since round 1: program, 1 new question.",
     ]
+
+
+@pytest.mark.parametrize(
+    ("before", "now", "said"),
+    [
+        pytest.param(range(6), range(1, 8), "2 new questions, 1 question removed", id="several new, one removed"),
+        pytest.param(range(8), range(2, 9), "1 new question, 2 questions removed", id="one new, several removed"),
+    ],
+)
+def test_the_questions_that_came_and_went_are_counted_apart(before, now, said):
+    _, _, more, _ = describe(a_round(1, *ask(before, **FULL)), a_round(2, *ask(now, **FULL)), all_questions=True)
+    assert more[-1] == f"Changed since round 1: program, {said}."
 
 
 def test_the_box_of_a_shop_tells_the_changes_of_this_shop():

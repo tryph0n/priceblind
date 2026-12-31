@@ -381,7 +381,7 @@ def test_a_shop_that_is_not_compared_is_not_in_the_conditions(open_comparison):
     )
     visitor = open_comparison(data)
     differ = visitor.page.locator(".basis").filter(has_text="The provider can change")
-    expect(differ).to_contain_text("Not the same: shops and their catalogues and questions.")
+    expect(differ).to_contain_text("Not the same: shop catalogues and questions.")
     visitor.pick("INVENTED tool shop")
     expect(differ).to_be_visible()
     expect(differ).not_to_contain_text("Not the same")

@@ -190,12 +190,13 @@ function describeChange(data, { along }, shown, changes) {
   const found = findChange(shown, changes);
   if (!found) return [];
   const { changed, added, removed } = found.questions;
+  const count = (/** @type {string} */ name, /** @type {number} */ number) =>
+    number === 0 ? [] : [say(words, `explore.${name}_${number === 1 ? "1" : "n"}`, { number })];
   const parts = [
     ...found.words.map((word) => say(words, `explore.change_${word}`)),
-    ...(changed.length === 1 ? [say(words, "explore.changed_1")] : []),
-    ...(changed.length > 1 ? [say(words, "explore.changed_n", { number: changed.length })] : []),
-    ...(added.length > 0 ? [say(words, "explore.added_n", { number: added.length })] : []),
-    ...(removed.length > 0 ? [say(words, "explore.removed_n", { number: removed.length })] : []),
+    ...count("changed", changed.length),
+    ...count("added", added.length),
+    ...count("removed", removed.length),
   ];
   const place = namePlace(data, along, found.since);
   if (found.effort) {

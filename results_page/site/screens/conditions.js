@@ -24,6 +24,9 @@ await loadInHead(el("link", { rel: "stylesheet", href: STYLES }));
 /** How much of a hash is written, as in the labels of data.json. */
 const SHOWN = 7;
 
+/** The conditions whose name has an "and", so that a list of several reads well. */
+const IN_LIST = new Set(["catalogue"]);
+
 /** The conditions that have the words of a filter: its values are the same ones. */
 const FILTERS = { options: "options", program: "program" };
 
@@ -46,7 +49,9 @@ export function describeDifference(opened, sides) {
   const isSame = sides[0].model === sides[1].model && !SETTINGS.some((name) => differ.includes(name));
   const hasOtherEffort = differ.includes("effort");
   const others = differ.filter((name) => name !== "effort");
-  const names = others.map((name) => say(words, `conditions.${name}`).toLowerCase());
+  const names = others.map((name) =>
+    say(words, `conditions.${name}${IN_LIST.has(name) ? "_in_list" : ""}`).toLowerCase(),
+  );
   const repeats = new Set(sides.flatMap(({ model, round }) => sayRepeat(opened.data, round, [model])));
   const settings = sides.every((side) => isPinned(opened, side)) ? "same_settings_pinned" : "same_settings";
   return [

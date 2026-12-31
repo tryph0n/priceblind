@@ -6,5 +6,6 @@ WORDS = {f"name_{effort}": name.lower() for effort, name in NAMES.items()} | {
     "with_default": "{effort} ({by_default} by default)",
     "change": "{before}, then {now}",
     "of_model": "Effort of the model: {effort}.",
+    "not_set": "The run did not set the effort of the model.",
     "provider_uses": "The run did not set the effort of the model: the provider then uses {by_default}.",
 }

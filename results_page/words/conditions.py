@@ -17,6 +17,7 @@ WORDS = {
     "serving": "Serving",
     "program": "Program",
     "catalogue": "Shops and their catalogues",
+    "catalogue_in_list": "shop catalogues",
     "questions": "Questions",
     "graders": "Who graded",
     "rule": "Grading rule",

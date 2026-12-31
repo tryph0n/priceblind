@@ -95,3 +95,33 @@ def test_the_effort_is_compared_with_the_round_before_that_the_filter_keeps():
         [call("calc/changes.js", "listChanges", {"effort": ["not_set", "high"]}, opened=True)], IN_TURN
     )[0]
     assert [change["effort"][side]["effort"] for side in ("before", "now")] == ["not_set", "high"]
+
+
+@pytest.mark.parametrize(
+    ("first", "model", "said"),
+    [
+        pytest.param("high", HAIKU, ["Effort of the model: high."], id="set"),
+        pytest.param(
+            None,
+            HAIKU,
+            ["The run did not set the effort of the model: the provider then uses medium."],
+            id="not set, with a known default",
+        ),
+        pytest.param(
+            None, SMALL, ["The run did not set the effort of the model."], id="not set, with no known default"
+        ),
+    ],
+)
+def test_answers_says_the_effort_of_its_round_when_a_run_of_the_model_set_one(first, model, said):
+    data = make_file(an_effort(1, first, model), an_effort(2, "xhigh", model))
+    round_ = data["rounds"][0]["key"]
+    assert run_page([call("screens/effort.js", "describeRoundEffort", data, model, round_)]) == [said]
+
+
+def test_answers_says_no_effort_for_a_model_whose_runs_never_set_one_nor_for_a_round_that_did_not_ask_it():
+    data = make_file(an_effort(1, None), an_effort(2, "high", SMALL, program_sha256="f" * 64))
+    rounds = [one["key"] for one in data["rounds"]]
+    asked = [
+        call("screens/effort.js", "describeRoundEffort", data, *one) for one in ((HAIKU, rounds[0]), (SMALL, rounds[0]))
+    ]
+    assert run_page(asked) == [[], []]

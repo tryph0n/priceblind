@@ -2,6 +2,7 @@
 
 import { NOT_SET } from "../calc/efforts.js";
 import { EFFORT, findLabel } from "../calc/view.js";
+import { openRuns } from "../data/opened.js";
 import { say } from "../parts/words.js";
 
 /**
@@ -40,4 +41,19 @@ export function describeEffort(data, held) {
   }
   if (effort === NOT_SET) return [];
   return [say(data.words, "effort.of_model", { effort: nameEffort(data, held).toLowerCase() })];
+}
+
+/**
+ * What Answers says of the effort in the round that it shows. Nothing for a model whose runs never set one: there, no
+ * other effort can be mistaken for it.
+ * @param {import("../data/load.js").Data} data
+ * @param {string} model
+ * @param {string} round
+ */
+export function describeRoundEffort(data, model, round) {
+  const runs = openRuns(data).filter((run) => run.model_id === model);
+  const held = runs.find((run) => run.round === round);
+  if (!held || runs.every((run) => run.effort === NOT_SET)) return [];
+  const said = describeEffort(data, held);
+  return said.length > 0 ? said : [say(data.words, "effort.not_set")];
 }
