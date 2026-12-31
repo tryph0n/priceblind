@@ -234,7 +234,7 @@ def test_a_dear_question_without_a_known_cost_in_one_round_does_not_make_it_the_
     )
 
     assert read_column(told, "Compared with the cheapest") == [
-        ["The cheapest"],
+        ["The cheapest", "on 19 of the 20 questions"],
         ["1.2 times the cost", "on 19 of the 20 questions", right],
     ]
     assert read_column(told, "Cost of 1,000 questions") == [["$2.00", "on 19 of the 20"], ["$2.40", "on 19 of the 20"]]

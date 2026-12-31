@@ -205,11 +205,11 @@ function describeWeighed(data, { questions, compared, rows }, { weighed, hasCost
   if (compared === 0) {
     return { figure: say(words, "costs.not_compared"), notes: [say(words, "costs.none_known")], isNone: true };
   }
+  const known = compared < questions ? [say(words, "costs.on_known", { number: compared, questions })] : [];
   if (weighed === null) {
     const isOfAll = rows.every((row) => row.hasCost);
-    return { figure: say(words, isOfAll ? "costs.cheapest" : "costs.cheapest_known"), notes: [] };
+    return { figure: say(words, isOfAll ? "costs.cheapest" : "costs.cheapest_known"), notes: known };
   }
-  const known = compared < questions ? [say(words, "costs.on_known", { number: compared, questions })] : [];
   return { figure: writeTimes(words, weighed.times), notes: [...known, compareRight(data, weighed)] };
 }
 
