@@ -142,6 +142,9 @@
       padding-right: 0.75rem;
       overflow-wrap: anywhere;
     }
+    .two-models tbody th {
+      overflow-wrap: normal;
+    }
     .two-models :is(th, td):last-child {
       padding-right: 0;
     }
