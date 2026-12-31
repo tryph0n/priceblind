@@ -9,8 +9,9 @@ import { KINDS } from "./grade.js";
  * them.
  * @typedef {"text" | "radio" | "chosen" | "control" | "page"} Focus
  */
+/** @typedef {"shiftKey" | "ctrlKey" | "altKey" | "metaKey"} Held */
 /**
- * @typedef {Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "altKey" | "metaKey" | "repeat" | "isComposing">} Key
+ * @typedef {Pick<KeyboardEvent, "key" | "code" | Held | "repeat" | "isComposing">} Key
  */
 
 /** The number field, which a key opens and does not press. */
@@ -28,12 +29,14 @@ const CHOICES = [...KINDS.map((kind) => `kind-${kind}`), "is-other-amount"];
  * @param {Key} pressed
  * @param {Focus} focus
  */
-export function findControl({ key, code, ctrlKey, altKey, metaKey, repeat, isComposing }, focus) {
+export function findControl({ key, code, shiftKey, ctrlKey, altKey, metaKey, repeat, isComposing }, focus) {
   if (ctrlKey || altKey || metaKey || repeat || isComposing || focus === "text") return null;
+  const isDigit = /^[1-6]$/.test(key);
+  if (shiftKey && !isDigit) return null; // a French keyboard needs Shift for a digit
   // On a control, the browser presses that one. On a choice that is on, this would take it back: Space does that.
   if (key === "Enter") return focus === "page" || focus === "chosen" ? "pass" : null;
   if (key in ARROWS) return focus === "radio" ? null : ARROWS[key];
   // The row of the digits gives "&", "é" and so on on a French keyboard: there, the place of the key says the digit.
-  const digit = /^[1-6]$/.test(key) ? key : /^Digit([1-6])$/.exec(code)?.[1];
+  const digit = isDigit ? key : /^Digit([1-6])$/.exec(code)?.[1];
   return LETTERS[key.toLowerCase()] ?? (digit ? CHOICES[Number(digit) - 1] : null);
 }

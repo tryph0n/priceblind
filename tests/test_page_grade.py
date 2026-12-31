@@ -398,6 +398,8 @@ def test_the_arrows_stop_at_both_ends_of_a_list():
         pytest.param({"key": "c", "ctrlKey": True}, "page", None, id="Ctrl"),
         pytest.param({"key": "c", "altKey": True}, "page", None, id="Alt"),
         pytest.param({"key": "c", "metaKey": True}, "page", None, id="Meta"),
+        pytest.param({"key": "ArrowRight", "shiftKey": True}, "page", None, id="Shift"),
+        pytest.param({"key": "2", "code": "Digit2", "shiftKey": True}, "page", "kind-price", id="Shift for a digit"),
         pytest.param({"key": "c", "repeat": True}, "page", None, id="a held key"),
         pytest.param({"key": "c", "isComposing": True}, "page", None, id="a letter that is being composed"),
         pytest.param({"key": "2", "code": "Numpad2"}, "page", "kind-price", id="a digit"),
@@ -412,7 +414,7 @@ def test_the_arrows_stop_at_both_ends_of_a_list():
     ],
 )
 def test_a_key_presses_one_control_or_none(pressed, focus, control):
-    usual = {"code": "", **dict.fromkeys(("ctrlKey", "altKey", "metaKey", "repeat", "isComposing"), False)}
+    usual = {"code": "", **dict.fromkeys(("shiftKey", "ctrlKey", "altKey", "metaKey", "repeat", "isComposing"), False)}
     assert run_page([call(KEYS, "findControl", usual | pressed, focus)]) == [control]
 
 
