@@ -79,3 +79,15 @@ export function openPage(data) {
     ...NOT_READING,
   };
 }
+
+/**
+ * The tab of an address that already has something to show in it: a view, or the tab Data, which has no choice. It needs
+ * no data, and `read` still says if the choices are good.
+ * @param {string} hash
+ * @returns {Tab | null}
+ */
+export function findShownTab(hash) {
+  const [name, query] = hash.replace(/^#/, "").split("?");
+  const tab = TABS.find((one) => one === name);
+  return tab && (query || tab === "data") ? tab : null;
+}

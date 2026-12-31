@@ -1,12 +1,13 @@
 /* A chart: a form of site/charts/, which results_page/charts.py writes, drawn with the figures of the page.
  *
- * The library is loaded by the first chart, or earlier by a screen that will draw one. The module that lays a form out
- * comes at the same time, because the opening of the page has no use for it. Vega makes functions from the texts of a
- * form, which the policy of the page refuses, so it reads these texts with the interpreter. The colours are names of
- * styles/tokens.css: the browser changes them with the theme, and nothing is drawn again.
+ * The module that lays a form out comes with the first chart of this form, because the opening of the page has no use for
+ * it. Vega makes functions from the texts of a form, which the policy of the page refuses, so it reads these texts with
+ * the interpreter. The colours are names of styles/tokens.css: the browser changes them with the theme, and nothing is
+ * drawn again.
  */
 
-import { el, loadInHead } from "./dom.js";
+import { el } from "./dom.js";
+import { findLibrary, prepareLibrary } from "./library.js";
 
 /** @typedef {{ form: "lines", label: string } & import("./lines.js").Lines} LinesFigures */
 /** @typedef {{ form: "shops", label: string } & import("./shops.js").Shops} ShopsFigures */
@@ -24,17 +25,11 @@ const LAYOUTS = {
   lines: async () => (await import("./lines.js")).layLines,
   shops: async () => (await import("./shops.js")).layShops,
 };
-const findFile = (/** @type {string} */ path) => new URL(`../${path}`, import.meta.url).href;
 
-/** @type {Promise<any> | undefined} */
-let library;
-
-/**
- * Ask for the library and the layout of the lines, for a chart that comes later. A failure says nothing here: the first
- * chart asks again, and gives the sentence.
- */
-export function prepareLibrary() {
-  Promise.all([findLibrary(), LAYOUTS.lines()]).catch(() => {});
+/** Ask for the library and the layout of the lines, for a chart that comes later. A failure says nothing here either. */
+export function prepareChart() {
+  prepareLibrary();
+  LAYOUTS.lines().catch(() => {});
 }
 
 /**
@@ -163,24 +158,7 @@ async function openForm(name, box) {
 
 /** @param {string} name */
 async function loadForm(name) {
-  const served = await fetch(findFile(`charts/${name}.json`));
+  const served = await fetch(new URL(`../charts/${name}.json`, import.meta.url));
   if (!served.ok) throw new Error(`charts/${name}.json: ${served.status}`);
   return served.json();
-}
-
-/** The library, loaded once. After a failure, the next call loads it again. */
-function findLibrary() {
-  library ??= loadLibrary().catch((problem) => {
-    library = undefined;
-    throw problem;
-  });
-  return library;
-}
-
-/** The interpreter needs Vega, which is not a module: it leaves `vega` on the window. */
-async function loadLibrary() {
-  await loadInHead(el("script", { src: findFile("vendor/vega.min.js") }));
-  const { expressionInterpreter } = await import(findFile("vendor/vega-interpreter.js"));
-  const { vega } = /** @type {any} */ (globalThis);
-  return { vega, expressionInterpreter };
 }

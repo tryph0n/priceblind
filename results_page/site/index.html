@@ -10,6 +10,12 @@
 <link rel="stylesheet" href="styles/base.css">
 <link rel="stylesheet" href="styles/options.css">
 <link rel="stylesheet" href="styles/choices.css">
+<link rel="modulepreload" href="early.js">
+<link rel="modulepreload" href="parts/dom.js">
+<link rel="modulepreload" href="parts/library.js">
+<link rel="modulepreload" href="parts/words.js">
+<link rel="modulepreload" href="screens/tab-content.js">
+<link rel="modulepreload" href="state/state.js">
 <link rel="modulepreload" href="main.js">
 <link rel="modulepreload" href="data/load.js">
 <link rel="modulepreload" href="data/opened.js">
@@ -18,7 +24,6 @@
 <link rel="modulepreload" href="state/counts.js">
 <link rel="modulepreload" href="state/lines.js">
 <link rel="modulepreload" href="state/settle.js">
-<link rel="modulepreload" href="state/state.js">
 <link rel="modulepreload" href="state/store.js">
 <link rel="modulepreload" href="state/view.js">
 <link rel="modulepreload" href="calc/cells.js">
@@ -29,23 +34,21 @@
 <link rel="modulepreload" href="calc/sides.js">
 <link rel="modulepreload" href="calc/summary.js">
 <link rel="modulepreload" href="calc/view.js">
-<link rel="modulepreload" href="parts/dom.js">
 <link rel="modulepreload" href="parts/marks.js">
 <link rel="modulepreload" href="parts/options.js">
 <link rel="modulepreload" href="parts/question-set.js">
-<link rel="modulepreload" href="parts/words.js">
 <link rel="modulepreload" href="screens/choices.js">
 <link rel="modulepreload" href="screens/filter.js">
 <link rel="modulepreload" href="screens/filters.js">
 <link rel="modulepreload" href="screens/frame.js">
 <link rel="modulepreload" href="screens/layout.js">
 <link rel="modulepreload" href="screens/rounds.js">
-<link rel="modulepreload" href="screens/tab-content.js">
 <link rel="modulepreload" href="screens/tabs.js">
 <link rel="modulepreload" href="screens/view-name.js">
 <link rel="preload" href="data.json.gz.txt" as="fetch" crossorigin>
 <link rel="preload" href="fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script type="module" src="early.js"></script>
 <script type="module" src="main.js"></script>
 </head>
 <body>
