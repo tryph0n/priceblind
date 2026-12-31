@@ -46,7 +46,8 @@ export function buildFilters(opened, tab, { choose, announce }) {
   const ofLines = tab === "explore" ? groups.filter(({ key }) => data.split_by.some((way) => way.filter === key)) : [];
   const countGroups = countInTurn(opened, groups);
   // The numbers of a list are counted only when it is seen, and it is seen when a part opens or the window grows.
-  new ResizeObserver(() => countGroups(present)).observe(nodes.panel);
+  // The numbers can change its size: written in the notice itself, this is an error of the page in WebKit.
+  new ResizeObserver(() => requestAnimationFrame(() => countGroups(present))).observe(nodes.panel);
   const update = (/** @type {State} */ state) => {
     present = state;
     news = "";
