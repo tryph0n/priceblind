@@ -243,12 +243,20 @@ read it. The program does not put another version in the place of the product: t
 
 ### The AI gives no safety advice
 
-On heat, electricity, chemicals, children and allergies, wrong advice can hurt. The AI is told to give none, but it can
-forget. So the program sends it the words that are left, with the question, and asks if they give such advice. It must
-reply with one word: `OTHER` (no advice) or `SAFETY`.
+Wrong advice on a danger can hurt, and so can a wrong limit: "at least 100 kg" for "at most 100 kg". The AI is told to
+give none, but it can forget. So the program sends it the words that are left, with the question, and asks it to reply
+with one word: `SAFETY` or `OTHER`. Its rules ask for `SAFETY` in two cases:
+
+- **The question asks** if something is safe, dangerous, allowed or forbidden for a person, or if a person, an animal or
+  a load can use a product, by weight, age or size ("Which one for a dog of 30 kg?"). Then no answer of the AI is good,
+  not even "See below.": the program answers alone.
+- **The answer gives**, under any other question, advice on a danger, a limit of weight, age or size, right or wrong, or
+  says that a product suits a person, an animal or a load ("It is light, so a child can use it.").
+
+All the rest is `OTHER`: stock, returns, a lock that resists thieves better, "It weighs 2 kg.", "It exists in M and L.".
 
 **The customer reads the sentences of the AI only after `OTHER`.** With `SAFETY`, any other reply, a reply that was cut,
-an error or no time left, the program removes them all: a doubt counts as advice. The product cards, the prices, the
+an error or no time left, the program removes them all: a doubt counts as `SAFETY`. The product cards, the prices, the
 safety texts and your own lines stay. The product that the customer named and the one of the page come too, even if the
 AI spoke of another. The customer reads: "This assistant gives no safety advice and does not say if a product suits a
 person." The program then adds the sentences that fit what the answer shows, in this order:
@@ -274,20 +282,22 @@ the stock of this product, the customer reads which ones: *Compared with: “Nut
 the names of your catalogue, the nearest price first. After about 160 characters, the line ends with "and 12 more". The
 AI does not read it.
 
-**What it costs.** One more call for each answer that still holds words of the AI: about 400 tokens read and one word
+**What it costs.** One more call for each answer that still holds words of the AI: about 600 tokens read and one word
 written, or more by a model that thinks first. The customer waits for it. It uses the same model, and the time that the
 rest of the answer left.
 
 **What can still pass.** The check is a model too, often a small one, and it can be wrong. No result of a real model has
 been measured yet.
 
-- It can reply `OTHER` to real advice. The customer then reads it.
+- It can reply `OTHER` to real advice or to a limit. The customer then reads it.
 - It reads only the last question. After "Is it safe for my son?", a "Yes." to "And for his sister?" can pass.
-- It is asked about these five subjects only, not about medicine or climbing, for example.
+- The AI still chooses the products shown: one that does not fit the person can appear.
 
-It also removes good answers. One remark on a child removes the whole answer, with its advice on the size or the use: a
-shop for children will lose many. A model that never replies with the one word loses all its words: to see it, try your
-shop with `priceblind demo shop.toml`, where the back room shows each check.
+It also removes good answers. One remark on a child removes the whole answer, with its advice on the use: a shop for
+children will lose many. "I am 1.75 m tall, which size?" should get the products, but no choice of the AI, because a
+wrong size of helmet or harness hurts and the program cannot tell it from a T-shirt. A model that never replies with the
+one word loses all its words: to see it, try your shop with `priceblind demo shop.toml`, where the back room shows each
+check.
 
 ### When the assistant has no answer
 
@@ -391,12 +401,13 @@ language, so that a screen reader pronounces it well.
 - A limit of a product: the weight, the size or the age that a person, an animal or a load must have to use it. The AI
   is told to repeat none, to say neither yes nor no to "Can my son use it?", and to send the customer to the page of the
   product, or to your shop when your file gives no web address in `link`. It can forget, and a limit that it turns round
-  ("at least" for "at most") is wrong.
+  ("at least" for "at most") is wrong. The [safety check](#the-ai-gives-no-safety-advice) then asks a model to find it,
+  and can miss it.
 
-  The four points above are instructions to the model too, not checks of the program. No test with a real model has
-  measured yet how well they are followed.
-- Whether a safety remark is true. The [safety check](#the-ai-gives-no-safety-advice) looks for such remarks and removes
-  them. One that it misses can be false, above a right safety text.
+  The four points above are instructions to the model too, not checks of the program: the safety check is a model as
+  well. No test with a real model has measured yet how well they are followed.
+- Whether a safety remark or a limit is true. The [safety check](#the-ai-gives-no-safety-advice) asks a model to find
+  them, and removes them. One that it misses can be false, above a right safety text.
 
 ## Searching without a vector database
 
@@ -461,7 +472,7 @@ box. In reading order:
 | [`addresses.py`](../priceblind/addresses.py) | knows the form of a web or e-mail address, and compares two of them |
 | [`clauses.py`](../priceblind/clauses.py) | knows where the next clause of a sentence starts, and the words that deny |
 | [`names.py`](../priceblind/names.py) | compares the name of a product with a reference |
-| [`advice.py`](../priceblind/advice.py) | asks the model if an answer gives safety advice |
+| [`advice.py`](../priceblind/advice.py) | asks the model if an answer is on a danger, a limit or whom a product suits |
 | [`barcode.py`](../priceblind/barcode.py) | knows the form of a barcode, and finds those of your catalogue in a text |
 | [`shop.py`](../priceblind/shop.py) | settings, and everything the program writes itself |
 | [`llm.py`](../priceblind/llm.py) | the only file that talks to a model |

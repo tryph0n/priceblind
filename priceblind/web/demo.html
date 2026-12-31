@@ -170,7 +170,7 @@
     addSentences(add(slip("The AI writes", "ai"), "p"), room.checked, " ");
     const [, words, reply] = room.safety_check;  // empty when no word of the AI was left to check
     if (words) {
-      add(slip("The program asks the AI if these words give safety advice", "program"), "code", words);
+      add(slip("The program asks the AI if these words give safety advice or say whom a product suits", "program"), "code", words);
       const result = slip(room.is_recorded ? "The result of this check" : "The AI replies", "ai");
       if (reply === undefined) add(result, "p", "Nothing. The program then removes all the words of the AI.");
       else add(result, "code", reply);
