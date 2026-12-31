@@ -127,32 +127,54 @@ def keep_answers_of(runs, answers):
     return [answer for answer in answers if answer["run_id"] in names]
 
 
+def find_effort(options):
+    """The effort that a run asked of its model, as `medium` or `none`, or None when it did not set one.
+
+    options: those of the model, as `options` of models.toml. Each provider has its own place for the effort: only
+    this function knows them.
+    """
+    # Anthropic: https://platform.claude.com/docs/en/build-with-claude/effort
+    # OpenAI, and those that copy its API: https://developers.openai.com/api/docs/guides/reasoning
+    return options.get("output_config", {}).get("effort") or options.get("reasoning_effort")
+
+
 def count(runs, answers, repeats):
-    """One line for each model, for the last ones tested when there are many: this table must stay short.
+    """One line for each effort of each model, for the last models tested when there are many: this table must stay
+    short. Two efforts are never added up: they give other answers, at another cost.
 
     runs: the rounds. repeats: the runs of the repeats, counted in a column of their own, which is there only when a
     repeat is. A repeat adds nothing else: it would make a model look more tested than it is.
     """
     groups, asked = defaultdict(list), defaultdict(list)
-    model_of = {run["run_id"]: run["model_id"] for run in runs}
+    tested_of = {run["run_id"]: find_tested(run) for run in runs}
     for run in runs:
-        groups[run["model_id"]].append(run)
+        groups[tested_of[run["run_id"]]].append(run)
     for answer in answers:
-        asked[model_of[answer["run_id"]]].append(answer)
-    last_days = {model: max(map(day_of, found)) for model, found in groups.items()}
-    shown = sorted(groups, key=lambda model: (last_days[model], model), reverse=True)[:MODELS_SHOWN]
+        asked[tested_of[answer["run_id"]]].append(answer)
+    repeated = Counter(map(find_tested, repeats))
+    last_days = {}
+    for run in runs:
+        last_days[run["model_id"]] = max(day_of(run), last_days.get(run["model_id"], day_of(run)))
+    shown = sorted(last_days, key=lambda model: (last_days[model], model), reverse=True)[:MODELS_SHOWN]
     lines = []
-    for model in sorted(shown):
-        no_final = [answer for answer in asked[model] if answer["final_answered"] is None]
+    for tested, found in sorted(groups.items()):
+        model, effort = tested
+        if model not in shown:
+            continue
+        no_final = [answer for answer in asked[tested] if answer["final_answered"] is None]
         only_provisional = [answer for answer in no_final if answer["provisional_answered"] is not None]
-        shops = {run["shop_id"] for run in groups[model]}
-        first_day = min(map(day_of, groups[model]))
-        tested = [f"`{model}`", len(shops), len(groups[model])]
+        days = list(map(day_of, found))
+        line = [
+            f"`{model}`",
+            f"`{effort}`" if effort else "not set",
+            len({run["shop_id"] for run in found}),
+            len(found),
+        ]
         if repeats:
-            tested.append(sum(run["model_id"] == model for run in repeats))
-        tested += [first_day, last_days[model]]
-        lines.append([*tested, len(asked[model]), len(asked[model]) - len(no_final), len(only_provisional)])
-    heads = ["Model tested", "Shops", "Runs", *(["Runs of repeats"] if repeats else [])]
+            line.append(repeated[tested])
+        line += [min(days), max(days)]
+        lines.append([*line, len(asked[tested]), len(asked[tested]) - len(no_final), len(only_provisional)])
+    heads = ["Model tested", "Effort", "Shops", "Runs", *(["Runs of repeats"] if repeats else [])]
     heads += [
         "First day (UTC)",
         "Last day (UTC)",
@@ -160,11 +182,19 @@ def count(runs, answers, repeats):
         "With a final grade",
         "With a provisional grade only",
     ]
-    table = draw_table(heads, lines)
-    if not (others := len(groups) - len(shown)):
+    table = (
+        f"{draw_table(heads, lines)}\n\nEffort: how much a run asked the model to work on each answer. When a run did"
+        " not set it, the provider chose."
+    )
+    if not (others := len(last_days) - len(shown)):
         return table
     left = "1 model" if others == 1 else f"{others} models"
     return f"{table}\n\nNot shown here: {left} tested earlier. The table `runs` names each model."
+
+
+def find_tested(run):
+    """What a line of the table counts: (the model, its effort, empty when the run did not set it)."""
+    return run["model_id"], find_effort(run["model_options"]) or ""
 
 
 def describe_grades(runs, answers, folder):
