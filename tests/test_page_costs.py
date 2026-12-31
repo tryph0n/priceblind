@@ -96,6 +96,24 @@ def test_a_round_that_asked_three_times_counts_as_often_as_the_one_that_asked_on
     assert [row["bill"]["dollars"] for row in costs["rows"]] == [1, 8]
 
 
+def ask_series(day, *tries, **changes):
+    """A round that asked Q1 once in each series. tries: what changes in the answer of each one."""
+    same = {"program_sha256": f"{day}" * 64}
+    return [
+        a_round(day, an_answer("Q1", **FULL | one), run_id=f"{day}-{place}", series=f"{day}-{place}", **same)
+        for place, one in enumerate(tries)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("tries", "failed"),
+    [pytest.param([{}, a_failure()], 0, id="the second time"), pytest.param([a_failure(), {}], 1, id="the first time")],
+)
+def test_only_a_failure_of_the_first_time_is_one_of_the_right_answers(tries, failed):
+    costs = compare_rounds(*ask_series(1, *tries), *ask_series(2, {}, {}))
+    assert [row["failed"] for row in costs["rows"]] == [failed, 0]
+
+
 def test_right_answers_are_compared_only_on_grades_of_the_same_source():
     costs = compare_rounds(
         a_round(1, *ask((1, 2, 3), cost_usd=0.001, **WRONG)),

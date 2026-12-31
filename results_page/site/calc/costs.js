@@ -43,7 +43,7 @@ import { findMeasure, MODEL } from "./view.js";
  * @property {Figure} cost of 1,000 questions, on the `compared` ones. No value when it has no cost, or when there are none
  * @property {Figure} right
  * @property {Figure} wait
- * @property {number} failed how many first tries gave no answer
+ * @property {number} failed how many questions have no first answer, the one that `right` reads
  * @property {Weighed | null} weighed null: it is the cheapest one, or no cost is known
  */
 
@@ -121,7 +121,7 @@ export function compareCosts(opened, sides, filters) {
       cost: costs[index],
       right: measure(opened, "right", some),
       wait: measure(opened, "wait", some),
-      failed: readTries(some, answers).filter(({ attempt, error }) => attempt === 1 && error).length,
+      failed: some.filter((line) => answers[line.index].error).length,
       weighed:
         cheapest === null || cheapest === index
           ? null
