@@ -915,7 +915,9 @@ class Conversation:
         kept = [said for said, why in checked if not why]
         if not (kept and all(map(only_points_below, kept))):
             return []
-        return [line for line in shop_lines(self.shop.info) if line_subjects(line) & {"delivery", *AFTER_THE_SALE}]
+        # Under "How much is it?", the "60 €" of a free delivery would read as the price.
+        lines = [line for line in shop_lines(self.shop.info) if not MONEY.search(visible(line))]
+        return [line for line in lines if line_subjects(line) & {"delivery", *AFTER_THE_SALE}]
 
     def own_answers(self, checked: list[tuple[str, str | None]], named: set[str], something_left: bool) -> list[str]:
         """What the program says itself on a subject that it recognizes, when the shop has no line on it."""

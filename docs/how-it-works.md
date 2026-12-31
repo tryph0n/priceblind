@@ -197,7 +197,8 @@ even with the next question. The program writes nothing when it is not sure of t
 
 The AI answers "See below." to a question on your rules, and the program shows the line. But it does not recognise
 each question: "The handle came off after a year, who pays?" names no warranty. When nothing else is shown, the
-program then shows all your lines of `info` on returns, delivery and warranty, in your order, and your line `contact`.
+program then shows your lines of `info` on returns, delivery and warranty, in your order, and your line `contact`. It
+leaves out a line with an amount of money: under "How much is it?", "Delivery is free from 60 €" would read as the price.
 Some of them do not matter for the question, but they are true, and the customer sees the one that does. Above them, the
 customer reads "Here is what I found." and not the sentence of the AI: the lines would seem to confirm "It's covered
 below."

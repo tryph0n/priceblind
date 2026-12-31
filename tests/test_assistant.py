@@ -460,6 +460,7 @@ def test_see_below_brings_the_rules_and_the_contact_when_the_subject_is_not_reco
         ("Returns: 30 days.", "Thanks!", "See below."),
         ("Returns: 30 days.", "Which ones do you have?", "Our drills are shown below."),
         ("Returns: 30 days.", "How much is it?", "The price below."),
+        ("Delivery is free from 60 €.", "How much is it?", "See below."),
     ],
     ids=[
         "the shop has no rule",
@@ -467,6 +468,7 @@ def test_see_below_brings_the_rules_and_the_contact_when_the_subject_is_not_reco
         "a thank-you",
         "the sentence says what is below",
         "the sentence is on a price",
+        "the line holds an amount",
     ],
 )
 def test_see_below_is_removed_when_no_line_can_be_what_it_means(shop, talk, info, question, said):
