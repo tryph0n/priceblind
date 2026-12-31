@@ -33,6 +33,7 @@ import { drawWritten } from "./grade-written.js";
  * @property {ReturnType<typeof import("./grade-numbers.js").makeNumbers>} numbers the list of them
  * @property {import("./grade-send.js").Send} send the way out of the grades
  * @property {HTMLElement} sendPlace where it is while an answer is open: at the end it is in the page itself
+ * @property {ReturnType<typeof import("./grade-former.js").makeFormer>} former the grades of the sets before this one
  * @property {HTMLDialogElement} sheet where the list is while the window has no room for it
  * @property {import("../calc/way.js").Way} way what the person chose for the arrows. It ends with the visit: in a week, they
  *   would not know why some answers are passed over.
@@ -52,6 +53,7 @@ export function drawAnswer(page, gestures) {
   parts.peek.replaceChildren(...(answer ? [drawPeek(answer.key, parts.key)] : []));
   const { send, sendPlace } = page;
   if (answer) sendPlace.append(send.node);
+  parts.former.replaceChildren(...page.former.draw());
   parts.asked.replaceChildren(
     answer ? drawAsked(answer) : drawEnd(answers.length, send.node, drawMarked(page, gestures)),
   );

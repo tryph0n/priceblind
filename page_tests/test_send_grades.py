@@ -92,6 +92,49 @@ def test_a_browser_that_refuses_the_copy_shows_the_text_selected_and_gives_a_fil
     expect(page.get_by_text(re.compile("^Fichier enregistré\u00a0: 1 note\\."))).to_be_visible()
 
 
+def test_the_grades_of_a_former_set_are_copied_and_none_shows_on_the_new_one(grader, page):
+    grader.open("#1")
+    grade_right(grader)
+    grader.expect_left("8 à noter")
+    grader.change_set("0badcafe")
+
+    page.reload()  # at the answer 2
+    grader.press("Réponse précédente")
+    assert grader.read_grade() == {"on": [], "touched": []}
+    grader.expect_left("9 à noter")
+    grader.press("Copier les notes d’avant")  # it stays in reach on the next answers
+
+    expect(page.get_by_text(COPIED)).to_be_visible()
+    assert read_clipboard(page) == [
+        *HEAD,
+        f"1 {CODES[0]} complète erreurs=aucune",
+        "à_finir",
+        "à_noter 2-9",
+        "fin 1",
+        "",
+    ]
+
+    told = page.get_by_text("De nouvelles réponses sont arrivées.")
+    page.reload()
+    expect(page.get_by_role("button", name="Copier les notes d’avant")).to_be_visible()
+    expect(told).to_have_count(0)
+
+
+def test_a_former_grade_that_is_damaged_is_counted_beside_the_copy_of_the_others(grader, page):
+    grader.open("#1")
+    grade_right(grader)
+    grade_right(grader)
+    grader.expect_left("7 à noter")
+    page.evaluate("key => localStorage.setItem(key, '{')", f"priceblind.notes.{SET}.2")
+    grader.change_set("0badcafe")
+
+    page.reload()
+
+    expect(page.get_by_text(re.compile("De nouvelles réponses sont arrivées.*Une autre est illisible"))).to_be_visible()
+    grader.press("Copier les notes d’avant")
+    expect(page.get_by_text(COPIED)).to_be_visible()
+
+
 def test_a_page_that_saves_nothing_closes_without_a_word_once_its_grades_are_copied(grader, page):
     page.add_init_script(NO_STORAGE)
     grader.resize(390)

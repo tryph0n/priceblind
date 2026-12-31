@@ -11,6 +11,15 @@ export function readText(key) {
   }
 }
 
+/** The names of all that is kept here, also by other pages of the same address. */
+export function listKeys() {
+  try {
+    return Object.keys(localStorage);
+  } catch {
+    return [];
+  }
+}
+
 /**
  * @param {string} key
  * @param {string} text

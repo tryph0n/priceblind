@@ -5,6 +5,9 @@ import re
 from playwright.sync_api import expect
 
 from page_tests.visitor import Visitor
+from results_page import check_site
+from results_page.data import pack, write_json
+from results_page.invented.answers import tell_answers
 
 READ_GRADE = """main => ({
     on: [...main.querySelectorAll(".open-answer :is([aria-pressed=true], input:checked)")].map(one => one.id),
@@ -19,6 +22,11 @@ class Grader(Visitor):
         """Open the page, at an address such as "#12", and wait until its title is there."""
         self.page.goto(f"{self.base}noter.html{address}")
         expect(self.page.get_by_role("heading", level=1)).to_be_visible()
+
+    def change_set(self, code):
+        """From the next load, the site has another set to grade. Its answers are the same ones, the hardest case."""
+        body = pack(write_json(tell_answers() | {"set": code}))
+        self.page.route(f"**/{check_site.TO_GRADE}", lambda route: route.fulfill(body=body))
 
     def press(self, name):
         """Click the button with this name."""

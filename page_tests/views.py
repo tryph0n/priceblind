@@ -89,6 +89,16 @@ def open_copy(visitor):
     grader.press("Copier mes notes")
 
 
+def open_former(visitor):
+    """The page to grade, once other answers took the place of those that have grades."""
+    grader = Grader(visitor.page, visitor.base)
+    grader.open("#1")
+    grader.press("Complète")
+    grader.press("Aucune erreur")
+    grader.change_set("0badcafe")
+    grader.page.reload()
+
+
 def open_data(visitor):
     """Data."""
     visitor.open("#data")

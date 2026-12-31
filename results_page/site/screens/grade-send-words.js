@@ -10,6 +10,15 @@ export const MINE = {
     "Le navigateur refuse la copie. Le texte est là, sélectionné\u00a0: copiez-le à la main, ou enregistrez un fichier.",
 };
 
+/** Those of the answers that were on the page before. */
+export const FORMER = {
+  title: "Vos notes d’avant",
+  why: "De nouvelles réponses sont arrivées. Vos notes sur celles d’avant sont toujours là\u00a0: copiez-les si vous ne les avez pas envoyées.",
+  copy: "Copier les notes d’avant",
+  file: "Les enregistrer dans un fichier",
+  refused: MINE.refused,
+};
+
 export const SEND = {
   title: "Mes notes",
   copy_now: "Copier mes notes maintenant",
@@ -39,6 +48,11 @@ export function writeToCopy(graded, total) {
 /** @param {number} graded */
 export function writeCopied(graded) {
   return `Copié\u00a0: ${nameNotes(graded)}. Collez le texte dans la conversation où l’on vous a demandé de noter.`;
+}
+
+/** @param {number} count the grades that were damaged where the browser keeps them */
+export function writeUnreadable(count) {
+  return count === 1 ? "Une autre est illisible." : `${count} autres sont illisibles.`;
 }
 
 /** @param {number} graded */

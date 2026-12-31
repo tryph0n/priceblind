@@ -9,6 +9,12 @@
 .send [role="status"] {
   font-weight: 600;
 }
+/* One way out has the dark button: the one of the answers that are on the page. */
+.of-former .main-button,
+.former .main-button {
+  color: inherit;
+  background: none;
+}
 .send .main-button:disabled {
   color: var(--quiet);
   background: none;
@@ -21,6 +27,7 @@
   color: var(--link);
   background: none;
   border: 0;
+  text-align: start;
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -41,6 +48,19 @@
 .asked .send {
   max-width: 26rem;
   margin-block: 1.25rem 2.5rem;
+}
+
+.notice .send {
+  max-width: 26rem;
+  margin-top: 0.7rem;
+}
+.former:not(:empty) {
+  margin: 1.5rem var(--end) 0 var(--edge);
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+.former .send {
+  margin-top: 0.6rem;
 }
 
 .of-send {

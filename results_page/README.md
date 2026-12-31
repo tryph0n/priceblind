@@ -76,7 +76,7 @@ for you to look at. The CI keeps those of each run.
 | [site/README.md](site/README.md) | The card of the site on Hugging Face |
 | [site/data/](site/data/load.js) | Loads the data files, and describes them for the JavaScript |
 | [site/calc/](site/calc/lines.js) | The counts, [what a grade given by hand needs](site/calc/grade.js), and [the text](site/calc/copied-text.js) that `benchmarks/fill_form.py` reads, with no page: a test runs them in Node.js |
-| [site/state/](site/state/state.js) | What the visitor chose, and the address that holds it. [notebook.js](site/state/notebook.js) keeps in the browser the grades given by hand, through [storage.js](site/state/storage.js), and [copies.js](site/state/copies.js) what was copied of them |
+| [site/state/](site/state/state.js) | What the visitor chose, and the address that holds it. [notebook.js](site/state/notebook.js) keeps in the browser the grades given by hand, through [storage.js](site/state/storage.js). [copies.js](site/state/copies.js) keeps what was copied of them, and [former.js](site/state/former.js) finds the grades of the sets of before |
 | [site/screens/](site/screens/tab-content.js) | What each tab shows. The files `grade-*.js` draw the page to grade, with its French words: [those of a grade](site/screens/grade-form-words.js), [those of the copy](site/screens/grade-send-words.js) and [the others](site/screens/grade-words.js) |
 | [site/parts/](site/parts/dom.js) | The pieces that several screens use: a chart, a list, a mark |
 | [site/styles/](site/styles/tokens.css) | The look. Each colour and size is in `tokens.css` |
@@ -108,6 +108,7 @@ in `page_tests/`.
 | --- | --- |
 | "This page and its data do not go together" | The two numbers `FORMAT`, in `fields.py` and in `site/data/load.js`, differ |
 | "The rounds came in a form that this page cannot read" | The console of the browser: it names a word or a value that is missing |
+| "De nouvelles réponses sont arrivées", on the page to grade | The site has another set of answers, and this browser still holds grades of the one before. Copy them there: they name their own set, and `benchmarks/fill_form.py` puts them in its form |
 | "Ce navigateur ne garde pas vos notes", on the page to grade | The browser refuses to save: a private window, a frame of another site or a full disk. The page still holds the grades until it closes, and its button copies them |
 | "Le navigateur refuse la copie", on the page to grade | The browser gives no access to the clipboard: a setting, or a frame of another site. The text is under the sentence, selected, and the page also saves it in a file |
 | "La note gardée pour la réponse 12 est illisible", on the page to grade | The entry `priceblind.notes.<set>.12` of `localStorage`, then `site/calc/saved-grade.js` |

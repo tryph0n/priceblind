@@ -4,10 +4,12 @@ import { findMissing } from "../calc/grade.js";
 import { findNextToGrade, isGraded } from "../calc/way.js";
 import { byId, el, focusTitle } from "../parts/dom.js";
 import { makeSheet } from "../parts/sheet.js";
+import { listFormer } from "../state/former.js";
 import { putAddress, readAddress } from "../state/grade-address.js";
 import { followTabs, openNotebook } from "../state/notebook.js";
 import { drawAnswer, drawChange, drawForm, readGrade } from "./grade-draw.js";
 import { MISSING } from "./grade-form-words.js";
+import { makeFormer } from "./grade-former.js";
 import { followKeys } from "./grade-keys.js";
 import { arrange, DESK, makeParts, WIDE } from "./grade-layout.js";
 import { tellDone } from "./grade-notices.js";
@@ -67,6 +69,7 @@ export function openPage(data, main, heard) {
     numbers,
     send: makeSend(notebook.copies, { set: data.set, total: answers.length }, MINE),
     sendPlace: el("section", { class: "of-send", "aria-label": SEND.title }),
+    former: makeFormer(listFormer(data.set)),
     sheet,
     way: "all",
     main,
@@ -79,7 +82,7 @@ export function openPage(data, main, heard) {
     // The browser gives the focus back to the button that opened the sheet, which may have been drawn again since.
     if (document.activeElement === document.body) document.getElementById("where")?.focus();
   });
-  const index = el("div", { class: "index" }, numbers.node, page.sendPlace, followKeys(main, heard));
+  const index = el("div", { class: "index" }, numbers.node, page.sendPlace, followKeys(main, heard), page.former.place);
   const place = () => arrange(main, page.parts, index, sheet);
   place();
   open(page);

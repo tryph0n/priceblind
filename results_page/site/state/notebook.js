@@ -14,7 +14,8 @@ import { readText, writeText } from "./storage.js";
 /** @typedef {import("../calc/grade.js").Grade} Grade */
 /** @typedef {ReturnType<typeof openNotebook>} Notebook */
 
-const PREFIX = "priceblind.notes.";
+/** The start of each key. The code of the set follows, then the number of the answer: former.js reads them too. */
+export const PREFIX = "priceblind.notes.";
 
 /** @param {import("../data/to-grade.js").ToGrade} data */
 export function openNotebook({ set, rule, answers }) {

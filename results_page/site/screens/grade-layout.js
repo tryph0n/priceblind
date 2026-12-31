@@ -12,11 +12,13 @@ export const DESK = matchMedia("(min-width: 76rem)");
 
 /**
  * The parts, from the top. A gesture draws again those that can change with it, and never the expected answer, which can
- * be open or scrolled, nor the remarks, where the person can be typing.
+ * be open or scrolled, the grades of a former set, which the person can be copying, nor the remarks, where they can be
+ * typing.
  */
 const PARTS = /** @type {const} */ ([
   "where",
   "peek",
+  "former",
   "notices",
   "asked",
   "key",
@@ -43,10 +45,10 @@ export function makeParts() {
  */
 export function arrange(main, parts, index, sheet) {
   const held = document.activeElement;
-  const { where, peek, notices, asked, key, screen, written, kinds, remarks, pass, form } = parts;
+  const { where, peek, former, notices, asked, key, screen, written, kinds, remarks, pass, form } = parts;
   const read = WIDE.matches
-    ? [notices, asked, screen, written]
-    : [notices, asked, key, screen, written, kinds, remarks];
+    ? [former, notices, asked, screen, written]
+    : [former, notices, asked, key, screen, written, kinds, remarks];
   const judge = WIDE.matches ? [key, form, kinds, remarks, pass] : [pass, form];
   if (DESK.matches) sheet.close();
   else sheet.append(index);
