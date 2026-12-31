@@ -84,7 +84,9 @@ function drawChartButton({ words }) {
   const said = el("span", { role: "status" });
   const button = drawButton(say(words, "take_away.chart"), () => {
     const place = button.closest(".result")?.querySelector(".lines, .shops, .kinds");
-    const isDrawn = place instanceof HTMLElement && place.querySelector("svg") !== null;
+    // The names of the shops have their marks before the chart is there, and also when it could not be drawn.
+    const isWaiting = place?.querySelector(".loading, [role=alert]");
+    const isDrawn = place instanceof HTMLElement && !isWaiting && place.querySelector("svg") !== null;
     said.replaceChildren(isDrawn ? "" : say(words, "take_away.chart_missing"));
     if (isDrawn) download("priceblind.svg", "image/svg+xml", makePicture(place, document.title));
   });

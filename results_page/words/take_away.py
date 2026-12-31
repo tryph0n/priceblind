@@ -8,7 +8,7 @@ WORDS = {
     " in Excel, choose Data, From Text/CSV, then “Do not detect data types”;"
     " in LibreOffice, give the columns the type Text.",
     "chart": "Chart (SVG)",
-    "chart_missing": "The chart is not on the page yet.",
+    "chart_missing": "The chart is not drawn, so there is no picture.",
     "sql": "Same query in SQL",
     "python": "Same query in Python",
     "console": "Run it on Hugging Face (new tab)",

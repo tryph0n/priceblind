@@ -144,14 +144,16 @@ def test_the_picture_opens_alone_with_the_shapes_the_names_and_the_colours_of_th
     assert "var(--" not in file.read_text(encoding="utf-8")
 
 
-def test_without_the_chart_the_button_says_that_there_is_no_picture_to_take(page, serve):
+@pytest.mark.parametrize("way", ["round", "shop"])
+def test_without_the_chart_the_button_says_that_there_is_no_picture_to_take(page, serve, way):
     page.route("**/vendor/**", lambda route: route.abort())
     visitor = Visitor(page, serve(DATA))
-    visitor.open(CHART)
+    visitor.open(f"{CHART}&along={way}")
+    expect(page.get_by_text("The chart could not be drawn.")).to_be_visible()
 
     page.get_by_role("button", name="Chart (SVG)").click()
 
-    expect(page.get_by_text("The chart is not on the page yet.")).to_be_visible()
+    expect(page.get_by_text("The chart is not drawn, so there is no picture.")).to_be_visible()
 
 
 @pytest.mark.webkit
