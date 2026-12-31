@@ -2,7 +2,7 @@
 
 import { ROUND } from "../calc/view.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
-import { drawMark, drawSquare } from "../parts/marks.js";
+import { drawMark, drawResultMark } from "../parts/marks.js";
 import { makeGroup, makeRow } from "../parts/options.js";
 import { say } from "../parts/words.js";
 import { findDay, makeStrip } from "./rounds.js";
@@ -106,7 +106,7 @@ function buildValues(data, { key, reads, values }) {
   const isOne = reads === "grade";
   const list = values.map((value) => {
     const row = makeRow(isOne ? "radio" : "checkbox", key, ...breakAfterSlashes(value.label));
-    row.sign.append(...drawSquares(key, value.key));
+    row.sign.append(...drawResultMarks(key, value.key));
     return { ...value, ...row };
   });
   if (!isOne) return { nodes: list.map(({ node }) => node), list };
@@ -117,16 +117,16 @@ function buildValues(data, { key, reads, values }) {
 }
 
 /**
- * The squares of a value, as those of the answers that it keeps. An answer that is full but cut has no false statement,
- * so this value has two.
+ * The result marks of a value, as those of the answers that it keeps. An answer that is full but cut has no false
+ * statement, so this value has two.
  * @param {string} key of the filter
  * @param {string} value
  */
-function drawSquares(key, value) {
-  if (key === "fault") return [drawSquare("wrong", true)];
+function drawResultMarks(key, value) {
+  if (key === "fault") return [drawResultMark("wrong", true)];
   if (key !== "result") return [];
-  const result = /** @type {Parameters<typeof drawSquare>[0]} */ (value);
-  return [drawSquare(result), ...(value === "flawed" ? [drawSquare(result, true)] : [])];
+  const result = /** @type {Parameters<typeof drawResultMark>[0]} */ (value);
+  return [drawResultMark(result), ...(value === "flawed" ? [drawResultMark(result, true)] : [])];
 }
 
 /**

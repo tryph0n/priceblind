@@ -272,3 +272,14 @@ def test_the_link_to_the_other_questions_says_which_ones_it_gives_and_the_next_o
     visitor.expect_heard("On the questions that can be compared between these rounds, 2 in round 2.")
     visitor.expect_number("Price", 2)
     assert visitor.read_view() == before
+
+
+def test_the_mark_of_a_result_is_not_the_shape_of_the_box_that_it_follows(open_page):
+    visitor = open_page("#answers?model=Model%20A")
+    visitor.pick(ROUND_1)
+    row = visitor.find_row("Right")
+
+    box, mark = (row.locator(place).bounding_box() for place in ("input", ".result-mark path >> nth=2"))
+
+    assert box["width"] == pytest.approx(box["height"], abs=1)
+    assert mark["width"] > 1.3 * mark["height"]

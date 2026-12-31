@@ -20,7 +20,7 @@
   .beside .basis {
     font-size: 0.9375rem;
   }
-  /* The words of each square are in the rows, and the shop, the kind and the wait are in the panel. */
+  /* The words of each mark are in the rows, and the shop, the kind and the wait are in the panel. */
   .beside :is(.legend, td:is(.of-shop, .of-kind, .of-wait)) {
     display: none;
   }
@@ -47,7 +47,7 @@
   .answer-list tr:has([aria-current]) :is(.quiet, strong) {
     color: inherit;
   }
-  .answer-list tr:has([aria-current]) .square {
+  .answer-list tr:has([aria-current]) .result-mark {
     outline: 3px solid var(--page);
     background: var(--page);
   }

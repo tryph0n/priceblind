@@ -1,4 +1,4 @@
-/* The squares of the results with their words, and their legend. Answers and Explore both load it. */
+/* The result marks of the results with their words, and their legend. Answers and Explore both load it. */
 
 .legend {
   display: flex;
@@ -15,7 +15,7 @@
   align-items: baseline;
   gap: 0.5rem;
 }
-.result :is(.legend, .sign) .square {
+.result :is(.legend, .sign) .result-mark {
   flex: none;
   position: relative;
   top: 0.15em;

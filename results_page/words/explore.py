@@ -24,8 +24,8 @@ WORDS = {
     "split_by": "One line for each model, shop or kind of question",
     "taken": "already in the title",
     "one_round_of": "Round {round}.",
-    "squares": "One square for each question.",
-    "squares_of_result": "One square for each question: it shows the result of the answer, not this measure.",
+    "result_marks": "One mark for each question.",
+    "result_marks_of_result": "One mark for each question: it shows the result of the answer, not this measure.",
     # The least good figure of a row decides its place, also one of a single question.
     # See `putInOrder` in site/calc/points.js.
     "weakest_first": "The kind with the weakest figure comes first, even when few questions give it.",

@@ -315,7 +315,7 @@ def test_by_kind_the_weakest_comes_first_and_the_box_gives_each_kind_with_the_ke
     expect(ways).to_be_focused()
     price = kinds.get_by_role("row", name="Price").get_by_role("cell")
     expect(price).to_have_text(["3 of 6", "5 of 6"])
-    expect(price.nth(0).locator(".square")).to_have_count(6)
+    expect(price.nth(0).locator(".result-mark")).to_have_count(6)
     expect(box).to_contain_text("0 right of 2.")
 
     box.get_by_role("button", name="After Safety").focus()
@@ -350,7 +350,7 @@ def test_a_click_on_a_kind_shows_it_in_the_box_and_back_gives_the_whole_view_aga
 @pytest.mark.parametrize(
     ("choices", "data", "last"),
     [
-        pytest.param("along=kind", SIXTY, ".kinds tr:last-child td:last-child .square:nth-child(60)", id="squares"),
+        pytest.param("along=kind", SIXTY, ".kinds tr:last-child td:last-child .result-mark:nth-child(60)", id="marks"),
         pytest.param("numbers=yes", MANY, ".numbers tbody:nth-of-type(30) tr:nth-child(4) .of-value", id="numbers"),
     ],
 )

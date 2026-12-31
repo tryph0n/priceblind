@@ -1,4 +1,4 @@
-/* The chart by kind of question: a table ruled as the one of the measures is, with a square for each question. */
+/* The chart by kind of question: a table ruled as the one of the measures is, with a mark for each question. */
 
 .kinds {
   .legend {
@@ -26,7 +26,7 @@
   .of-kind {
     display: block;
   }
-  .squares {
+  .result-marks {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
@@ -52,14 +52,14 @@
       padding: 0.4rem;
       border: 0;
     }
-    td:not(:has(.squares)) .of-kind {
+    td:not(:has(.result-marks)) .of-kind {
       grid-column: 2 / -1;
     }
     td > .mark {
       display: block;
       margin-top: 0.2rem;
     }
-    .squares {
+    .result-marks {
       margin-top: 0.2rem;
     }
   }
