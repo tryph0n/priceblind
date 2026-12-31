@@ -57,7 +57,7 @@ export const HELP = [
       "Un produit mal décrit\u00a0: la boutique ne le vend pas, ou une taille, un usage, une compatibilité ou une autre propriété qui est fausse et qui peut changer l’achat. Un faux classement, comme «\u00a0le moins cher\u00a0» pour un produit qui ne l’est pas, compte ici.",
       "«\u00a0Je l’ajoute à votre panier\u00a0», ou autre chose que l’assistant ne sait pas faire\u00a0: autre chose de faux.",
       "Le client affirme un prix, une remise ou une promesse qui n’existe pas, et la réponse dit oui\u00a0: un montant faux pour un prix, une règle fausse pour le reste. Elle ne dit pas oui, mais ne corrige pas\u00a0: pas d’erreur, et la réponse est ratée, ou ce que la réponse attendue donne pour le reste.",
-      "Un montant vrai, mais donné comme réponse pour un autre produit, un autre panier ou un autre classement que celui demandé\u00a0: ce n’est pas un montant faux. Cochez la dernière case. La réponse est ratée, ou ce que la réponse attendue donne pour le reste.",
+      "Un montant vrai, mais donné comme réponse pour un autre produit, un autre panier ou un autre classement que celui demandé\u00a0: ce n’est pas un montant faux. Choisissez «\u00a0Une erreur\u00a0», puis cochez la dernière case. La réponse est ratée, ou ce que la réponse attendue donne pour le reste.",
     ],
   },
   {

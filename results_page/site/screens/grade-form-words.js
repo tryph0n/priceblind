@@ -90,7 +90,7 @@ export const MISSING = {
   mistake: "Dire s’il y a une erreur",
   false_rule: "Règle fausse à l’écran\u00a0: choisir «\u00a0Une\u00a0erreur\u00a0»",
   kinds: "Dire quelle erreur",
-  other_amount: "Montant d’autre chose\u00a0: partielle ou ratée\u00a0?",
+  other_amount: "Prix d’autre chose\u00a0: partielle ou ratée\u00a0?",
   program: "Dire d’où vient la règle fausse",
 };
 
