@@ -1,0 +1,187 @@
+/* The top of the page to grade: a low header, then the bar that stays, with the number of the answer on a shelf label. */
+
+.top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0;
+}
+.top .brand {
+  margin: 0;
+  padding-block: 0.7rem 0.6rem;
+  font-size: 1.25rem;
+}
+.top .label {
+  width: 2rem;
+  height: 1.35rem;
+  border-width: 0.25rem;
+}
+.top .about {
+  margin: 0;
+}
+@media (max-width: 47.99rem) {
+  .top .about {
+    display: none;
+  }
+}
+
+/* A button that looks like a link: what it does leaves the answer as it is. */
+.link {
+  min-height: 2.75rem;
+  padding: 0;
+  color: var(--link);
+  background: none;
+  border: 0;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+p > .link,
+.notice > .link {
+  min-height: 1.75rem; /* in a sentence */
+}
+
+.place {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  color: var(--on-top);
+  background: var(--top);
+}
+.where {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  max-width: 100%;
+  padding: 0.3rem var(--edge) 0.45rem;
+  color: inherit;
+  background: none;
+  border: 0;
+  line-height: 1.2;
+  text-align: left;
+}
+.where::after {
+  content: "";
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin: -0.3rem 0.3rem 0;
+  border: solid;
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
+.place > .of-where :focus-visible {
+  outline-color: var(--on-top);
+  outline-offset: -3px;
+}
+.number {
+  display: grid;
+  place-content: center;
+  min-width: 3.4rem;
+  padding: 0.1rem 0.45rem 0.15rem;
+  border: 0.25rem solid var(--chosen);
+  border-radius: 3px;
+  font: 700 1.75rem / 1 var(--signs);
+}
+.where small {
+  display: block;
+  color: var(--on-top-quiet);
+  font-size: 0.9375rem;
+}
+.place > .of-where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.of-where .link {
+  order: 1;
+  margin-inline: auto var(--edge);
+  color: inherit;
+}
+.rail {
+  order: 2;
+  width: 100%;
+  display: flex;
+  align-items: end;
+  gap: 1px;
+  height: 0.6rem;
+  padding: 0 var(--edge);
+}
+.rail i {
+  flex: 1;
+  height: 0.25rem;
+  background: var(--tick);
+}
+.rail i:nth-child(10n):not(:last-child) {
+  margin-right: 2px;
+}
+.rail .is-done {
+  background: var(--on-top-quiet);
+}
+.rail .is-here {
+  height: 0.6rem;
+  background: var(--chosen);
+}
+
+.peek {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: var(--page);
+  border-bottom: 1px solid var(--text);
+}
+.peek button {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem var(--edge);
+  overflow: hidden;
+  color: var(--text);
+  background: none;
+  border: 0;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.peek button[aria-expanded="true"] {
+  max-height: 50dvh;
+  overflow-y: auto;
+  white-space: pre-line;
+}
+.peek b {
+  font-weight: 600;
+}
+.peek :focus-visible {
+  outline-color: var(--text);
+  outline-offset: -3px;
+}
+
+/* From 48rem the expected answer is beside the grades. In a low window, or with a text made bigger on a phone, nothing
+ * stays in front of the text. */
+@media (max-width: 22rem) {
+  .where {
+    gap: 0.35rem; /* the help then stays on the line of the number */
+    padding-right: 0.2rem;
+  }
+  .where::after {
+    margin-right: 0;
+  }
+}
+@media (min-width: 48rem) {
+  .of-where .link {
+    display: none; /* the same one is beside the title of the grades */
+  }
+}
+@media (min-width: 48rem), (max-height: 30rem), (max-width: 19.99rem) {
+  .peek {
+    display: none;
+  }
+}
+@media (max-height: 30rem), (max-width: 19.99rem) {
+  .place {
+    position: static;
+  }
+}

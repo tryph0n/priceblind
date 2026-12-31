@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<title>Noter les réponses, priceblind</title>
+<link rel="stylesheet" href="styles/tokens.css">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/answer-content.css">
+<link rel="stylesheet" href="styles/grade-place.css">
+<link rel="stylesheet" href="styles/grade-read.css">
+<link rel="stylesheet" href="styles/options.css">
+<link rel="stylesheet" href="styles/grade-form.css">
+<link rel="stylesheet" href="styles/grade-numbers.css">
+<link rel="stylesheet" href="styles/grade-send.css">
+<link rel="stylesheet" href="styles/grade-help.css">
+<link rel="modulepreload" href="noter.js">
+<link rel="modulepreload" href="calc/amounts.js">
+<link rel="modulepreload" href="calc/copied-text.js">
+<link rel="modulepreload" href="calc/expected.js">
+<link rel="modulepreload" href="calc/grade.js">
+<link rel="modulepreload" href="calc/keys.js">
+<link rel="modulepreload" href="calc/saved-grade.js">
+<link rel="modulepreload" href="calc/way.js">
+<link rel="modulepreload" href="data/packed.js">
+<link rel="modulepreload" href="data/to-grade.js">
+<link rel="modulepreload" href="parts/dom.js">
+<link rel="modulepreload" href="parts/hand-over.js">
+<link rel="modulepreload" href="parts/marks.js">
+<link rel="modulepreload" href="parts/options.js">
+<link rel="modulepreload" href="parts/sheet.js">
+<link rel="modulepreload" href="screens/grade-draw.js">
+<link rel="modulepreload" href="screens/grade-form.js">
+<link rel="modulepreload" href="screens/grade-form-words.js">
+<link rel="modulepreload" href="screens/grade-former.js">
+<link rel="modulepreload" href="screens/grade-help.js">
+<link rel="modulepreload" href="screens/grade-help-words.js">
+<link rel="modulepreload" href="screens/grade-kinds.js">
+<link rel="modulepreload" href="screens/grade-keys.js">
+<link rel="modulepreload" href="screens/grade-layout.js">
+<link rel="modulepreload" href="screens/grade-notices.js">
+<link rel="modulepreload" href="screens/grade-numbers.js">
+<link rel="modulepreload" href="screens/grade-page.js">
+<link rel="modulepreload" href="screens/grade-peek.js">
+<link rel="modulepreload" href="screens/grade-place.js">
+<link rel="modulepreload" href="screens/grade-problem.js">
+<link rel="modulepreload" href="screens/grade-read.js">
+<link rel="modulepreload" href="screens/grade-remarks.js">
+<link rel="modulepreload" href="screens/grade-send.js">
+<link rel="modulepreload" href="screens/grade-send-words.js">
+<link rel="modulepreload" href="screens/grade-words.js">
+<link rel="modulepreload" href="screens/grade-written.js">
+<link rel="modulepreload" href="state/copies.js">
+<link rel="modulepreload" href="state/former.js">
+<link rel="modulepreload" href="state/grade-address.js">
+<link rel="modulepreload" href="state/notebook.js">
+<link rel="modulepreload" href="state/storage.js">
+<link rel="preload" href="to-grade.json.gz.txt" as="fetch">
+<link rel="preload" href="fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script type="module" src="noter.js"></script>
+</head>
+<body>
+<a id="skip" class="skip" href="#main">Aller au contenu</a>
+<header class="top">
+  <p class="brand"><span class="label" aria-hidden="true"></span><span lang="en">priceblind tests</span></p>
+  <p class="about">Noter les réponses</p>
+</header>
+<div id="band" class="band"></div>
+<main id="main">
+  <p>Cette page sert à noter les réponses à la main. Elle a besoin de JavaScript.</p>
+</main>
+<p id="heard" class="unseen" role="status"></p>
+</body>
+</html>

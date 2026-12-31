@@ -19,8 +19,10 @@ from pathlib import Path
 from benchmarks.stop import Stop
 from results_page import charts, check_site, viewer, weights
 from results_page.data import make_data, pack, read_data, write_json
+from results_page.invented.answers import tell_answers
 from results_page.invented.story import tell_effort_story, tell_repeat_story, tell_story
 from results_page.rounds import PERSONS
+from results_page.series_to_grade import read_series
 
 ROOT = Path(__file__).resolve().parent.parent
 NO_LOGS = """<!doctype html>
@@ -39,15 +41,19 @@ NO_LOGS = """<!doctype html>
 """
 
 
-def make_site(out, data, logs=None):
+def make_site(out, data, logs=None, to_grade=None):
     """Write the site in `out`, a folder that is not there yet. data: the data file, as `make_data` gives it.
 
     logs: the folder of the logs that the runs name, for the viewer. Without it, the viewer is one page that says that
     there is none.
+
+    to_grade: the answers to grade, as `make_to_grade` gives them. Without it, the site has no such file.
     """
     shutil.copytree(ROOT / check_site.SOURCE, out, ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(ROOT / "docs" / check_site.FONTS, out / check_site.FONTS)
     (out / check_site.DATA).write_bytes(pack(write_json(data)))
+    if to_grade is not None:
+        (out / check_site.TO_GRADE).write_bytes(pack(write_json(to_grade)))
     if logs is None:
         (out / check_site.VIEWER).mkdir()
         (out / check_site.VIEWER / "index.html").write_text(NO_LOGS, encoding="utf-8")
@@ -99,11 +105,15 @@ def stop_as_ctrl_c(*_):
 
 
 def see(tables_folder, port, invented="rounds"):
-    """Show the page on this machine until the person stops it. Without tables, it shows this story of INVENTED."""
-    data = INVENTED[invented]() if tables_folder is None else read_data(tables_folder, None)
+    """Show the page on this machine until the person stops it.
+
+    Without tables, it shows this story of INVENTED, and invented answers to grade.
+    """
+    is_invented = tables_folder is None
+    data = INVENTED[invented]() if is_invented else read_data(tables_folder, None)
     with tempfile.TemporaryDirectory(prefix="results-page-see-") as folder:
         site = Path(folder, "site")
-        make_site(site, data)
+        make_site(site, data, to_grade=tell_answers() if is_invented else None)
         charts.write_charts(site / "charts")  # the forms as they are now, before `charts` writes them to be committed
         add_charts_page(site)
         with serve(site, port) as server:
@@ -146,8 +156,11 @@ def serve(site, port):
         raise Stop(f"The port {port} is taken. Give another one, or none") from None
 
 
-def build(tables_folder, logs, commit, out):
+def build(tables_folder, logs, commit, out, series=None):
     """Write the site that can be published in `out`, or stop and write nothing. It sends nothing.
+
+    series: the folder of the runs and the name of the one whose answers a person will grade on the page, or None. What
+    this command prints does not name it, because this person must not know which model answered.
 
     The site is made beside `out`, checked, and moved in one step: a refusal leaves no folder, and no
     parent folder that it made. A data file that makes the page slow to open gives a warning, and no refusal.
@@ -155,12 +168,13 @@ def build(tables_folder, logs, commit, out):
     if out.exists():
         raise Stop(f"{out} is there already. Remove it, or give another folder")
     data = read_data(tables_folder, commit)
+    to_grade = read_series(*series, data) if series else None
     made = [folder for folder in out.parents if not folder.exists()]  # the nearest first
     try:
         out.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".site-", dir=out.parent) as draft:
             site = Path(draft, "site")
-            make_site(site, data, logs)
+            make_site(site, data, logs, to_grade)
             check_site.check_site(site, logs)
             os.replace(site, out)
     except BaseException:
@@ -169,5 +183,7 @@ def build(tables_folder, logs, commit, out):
                 folder.rmdir()
         raise
     print(f"{len(data['rounds'])} rounds, {len(data['runs'])} runs: {out}")
+    if to_grade:
+        print(f"{len(to_grade['answers'])} answers to grade, in the set {to_grade['set']}")
     if too_heavy := weights.weigh_data(out / check_site.DATA):
         print(f"Warning: {too_heavy}", file=sys.stderr)

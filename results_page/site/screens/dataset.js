@@ -50,6 +50,7 @@ export function draw({ data }) {
         drawFiles(files),
         drawExample(files),
         el("div", { class: "pair of-texts" }, drawMethod(files), drawLimits(files)),
+        el("p", {}, link(files.words, "by_hand", "noter.html")),
       ),
     ),
   ];

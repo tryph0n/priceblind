@@ -11,6 +11,7 @@ import httpx2
 import test_bench_dataset as sending
 import test_results_page_check_site as checking
 import test_results_page_data as tabling
+import test_results_page_series_to_grade as to_grading
 from test_bench_dataset import FalseApi, Service, raising
 from test_bench_repository import commit, git
 
@@ -25,6 +26,7 @@ from results_page.invented.rows import a_round, an_answer, final, provisional
 folder, answered, here = checking.folder, checking.answered, checking.here
 published, run, service = checking.published, checking.run, sending.service
 write_tables = tabling.folder
+repository, held = to_grading.repository, to_grading.held
 SPACE = "sam-bot/priceblind-tests"
 RULES = b"*.zip filter=lfs diff=lfs merge=lfs -text\nfonts/one.woff2 filter=lfs diff=lfs merge=lfs -text\n"
 ONLINE = {".gitattributes": RULES, "index.html": b"the page before", "old/chart.js": b"a file of the page before"}
@@ -160,6 +162,14 @@ def test_without_the_word_public_the_command_says_what_would_change_and_sends_no
     assert added.startswith("Added: ") and "\nviewer/index.html  " in added and "\nindex.html  " not in added
     assert replaced == "Replaced: index.html  0.0 kB" and gone == "Taken away: old/chart.js"
     assert last.startswith("Nothing was sent.") and space.commits == [ONLINE]
+
+
+def test_answers_to_grade_leave_and_the_command_says_that_the_dataset_does_not_have_them(held, site, send, space):
+    (site.folder / check_site.TO_GRADE).write_bytes(pack(write_json(held)))
+    status, shown = send("--public")
+    assert status is None and check_site.TO_GRADE.as_posix() in space.files
+    assert f"{check_site.TO_GRADE} holds answers that wait for their grades. Their runs are not in" in shown
+    assert not [name for name in ("evening", "small", "Small") if name in shown]
 
 
 def test_a_send_that_is_cut_leaves_the_page_before_it_online(send, space):

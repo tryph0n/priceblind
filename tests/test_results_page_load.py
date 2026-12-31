@@ -5,7 +5,8 @@ import json
 import pytest
 from page_bridge import REFUSED, call, export, fetched, run_page
 
-from results_page import data, fields, words
+from results_page import data, fields, to_grade, words
+from results_page.invented.answers import tell_answers
 from results_page.invented.rows import a_round, an_answer, final
 
 
@@ -32,8 +33,9 @@ def serve(body, status=200):
 PRESENT = pack({"format": fields.FORMAT, "rounds": list(range(1000))})
 
 
-def test_the_page_reads_the_format_that_python_writes():
-    assert run_page([export("data/load.js", "FORMAT")]) == [fields.FORMAT]
+def test_each_page_reads_the_format_that_python_writes():
+    pages = [export("data/load.js", "FORMAT"), export("data/to-grade.js", "FORMAT")]
+    assert run_page(pages) == [fields.FORMAT, to_grade.FORMAT]
 
 
 def test_a_file_of_the_present_format_is_given_as_it_is():
@@ -57,6 +59,13 @@ def test_a_file_of_the_present_format_is_given_as_it_is():
 )
 def test_a_file_that_the_page_cannot_use_gives_its_reason_and_never_a_half_page(served, problem):
     assert load(served) == [{"problem": problem}]
+
+
+def test_the_answers_to_grade_come_as_they_are_and_a_site_without_them_is_no_failure():
+    made = tell_answers()
+    served = [serve(made), serve("Not found", status=404), serve("Busy", status=503)]
+    loaded = run_page([call("data/to-grade.js", "loadToGrade", answer) for answer in served])
+    assert loaded == [{"data": made}, {"problem": "absent"}, {"problem": "missing"}]
 
 
 @pytest.mark.parametrize(

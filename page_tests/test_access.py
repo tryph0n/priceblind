@@ -44,6 +44,13 @@ READ_WITH_AXE = r"""async levels => {
         # Beside an open answer, a row of the comparison has the yellow ground, which no other table with sides has.
         pytest.param(views.open_compared_answer, "Answer of INVENTED/small, round 12", id="an answer of a comparison"),
         pytest.param(views.open_data, "runs.parquet", id="Data"),
+        pytest.param(views.open_to_grade, "Réponse attendue", id="the page to grade"),
+        pytest.param(views.open_numbers, "Aller au numéro", id="the numbers of the answers to grade"),
+        pytest.param(views.open_mistake, "Les cas difficiles", id="a mistake to grade"),
+        pytest.param(views.open_copy, "Enregistrer un fichier", id="the copy of the grades"),
+        pytest.param(views.open_former, "Copier les notes d’avant", id="the grades of the answers of before"),
+        pytest.param(views.open_help, "Une fiche de produit suffit pour donner un prix.", id="how to grade"),
+        pytest.param(views.open_rules, "Dire si une phrase retirée manque", id="the rules of an answer to grade"),
     ],
 )
 def test_axe_finds_no_fault_in_a_view_that_is_drawn_in_its_theme(site, visit, open_view, drawn, theme):

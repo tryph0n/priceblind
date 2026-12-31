@@ -7,6 +7,7 @@ import { writeCsv } from "../calc/rows.js";
 import { ROUND } from "../calc/view.js";
 import { drawCopyLink } from "../parts/copy-link.js";
 import { el, makeScrollable } from "../parts/dom.js";
+import { saveFile } from "../parts/hand-over.js";
 import { makePicture } from "../parts/picture.js";
 import { say } from "../parts/words.js";
 import { openChart } from "../state/chart.js";
@@ -130,15 +131,13 @@ function drawButton(name, act) {
 }
 
 /**
- * Gives a file that the page makes itself: no server has it. Its name is the title of the window, which says the view,
- * without the signs that a system refuses in a name, and short enough for each of them.
+ * The name of the file is the title of the window, which says the view, without the signs that a system refuses in a
+ * name, and short enough for each of them.
  * @param {string} ending
  * @param {string} type
  * @param {string} text
  */
 function download(ending, type, text) {
   const name = `${document.title.replace(/[\\/:*?"<>|]+/g, "-").slice(0, 150)}.${ending}`;
-  const address = URL.createObjectURL(new Blob([text], { type }));
-  el("a", { href: address, download: name }).click();
-  setTimeout(() => URL.revokeObjectURL(address), 60_000); // a browser can read it after the click
+  saveFile(name, type, text);
 }

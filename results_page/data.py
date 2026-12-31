@@ -30,8 +30,8 @@ def pack(text):
     """The bytes of the data file in the site, from the text of data.json. The same text gives the same bytes.
 
     A static Space sends each file as it is, so the file is made small here, with gzip: the browser opens it itself, in
-    site/data/load.js. It is then written as text, in base64, because Hugging Face answers a request for a large binary
-    file with a redirect to another host, which the policy of the page blocks.
+    site/data/packed.js. It is then written as text, in base64, because Hugging Face answers a request for a large
+    binary file with a redirect to another host, which the policy of the page blocks.
 
     To look at the data: base64 -d data.json.gz.txt | gunzip | uv run python -m json.tool --no-ensure-ascii
     """

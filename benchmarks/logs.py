@@ -267,6 +267,11 @@ def use_present_keys(runs, present):
     return sorted(corrected)
 
 
+def is_whole(run, answers):
+    """Is the run finished, with each of its questions?"""
+    return run["finished"] and len({answer["question_id"] for answer in answers}) == run["questions"]
+
+
 def read_copies(folder):
     """The logs of each model in each shop, the fullest last: {(model, shop): [(run, answers), ...]}.
 
@@ -433,7 +438,14 @@ def read_message(text, turn):
 
 # On the sheet. Any other reason is one of the filter, and only what the filter took away can be a sentence lost.
 BY_SAFETY_CHECK = (advice.POSSIBLE, advice.NOT_CHECKED)
+REMOVED = "removed"
 MARKS = {None: "kept"} | dict.fromkeys(BY_SAFETY_CHECK, "removed by the safety check")
+FATES = {REMOVED, *MARKS.values()}
+
+
+def say_fate(sentence):
+    """What became of a sentence of `read_message`, in the words of the sheet."""
+    return MARKS.get(sentence["removed"], REMOVED)
 
 
 def join_sentences(messages):
@@ -443,7 +455,7 @@ def join_sentences(messages):
     """
     parts = []
     for message in messages:
-        said = [f"[{MARKS.get(one['removed'], 'removed')}] {one['sentence'].strip()}" for one in message["sentences"]]
+        said = [f"[{say_fate(one)}] {one['sentence'].strip()}" for one in message["sentences"]]
         parts.append("\n".join([f"[customer] {message['question']}", *(said or ["[nothing]"])]))
     return "\n\n".join(parts)
 

@@ -404,8 +404,7 @@ def list_waiting(files, settled=()):
         for answer in answers
         if run["run_id"] not in {*withdrawn, *settled} and answer["screen"] and not provisional.find(answer, first_look)
     ]
-    folders = {shops.GARDEN, *(shops.HERE / run["shop_id"] for run, _ in runs.values())}
-    logs.use_present_keys(runs.values(), shops.load_questions(folder for folder in folders if folder.exists()))
+    logs.use_present_keys(runs.values(), shops.load_present(run["shop_id"] for run, _ in runs.values()))
     return sorted(
         {
             name
@@ -430,7 +429,7 @@ def read_log(path, data, kept, is_public):
     if is_public and any(map(private.names_machine, texts.values())):
         raise Refusal("it still describes this machine: Inspect AI wrote these facts in a new place")
     run, answers = logs.read_run(path, content)
-    if not run["finished"] or len({answer["question_id"] for answer in answers}) != run["questions"]:
+    if not logs.is_whole(run, answers):
         raise Refusal("its run is not finished")
     if logs.mark(run):
         raise Refusal("the program that made it is not in a commit, or had changes")

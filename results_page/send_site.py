@@ -39,6 +39,12 @@ def send(site, logs, is_public):
         check_dataset(files[check_site.DATA.as_posix()], commit)
         space, changed, gone = compare(files)
         show(space, changed, gone)
+        if check_site.TO_GRADE.as_posix() in changed:
+            print(
+                f"\n{check_site.TO_GRADE} holds answers that wait for their grades. Their runs are not in {DATASET}:"
+                " it gets them after the grades",
+                flush=True,
+            )
     if not is_public:
         print("\nNothing was sent. Everybody can read what the Space holds, for ever: --public sends these changes")
         return

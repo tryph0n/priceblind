@@ -1,7 +1,7 @@
 """The commands of the page: see it, build it, send it, write the forms of its charts, and check its code.
 
 uv run --group page python -m results_page see
-uv run --group page python -m results_page build --tables T --logs L --commit HASH --out OUT
+uv run --group page python -m results_page build --tables T --logs L --commit HASH --out OUT [--to-grade RUNS SERIES]
 uv run --env-file FILE --group page python -m results_page send --site OUT --logs L --public
 uv run --group page python -m results_page charts
 uv run --group page python -m results_page check
@@ -36,7 +36,9 @@ def main():
         elif given.command == "charts":
             charts.write_charts(charts.COMMITTED)
         else:
-            make_site.build(given.tables, given.logs, given.commit, given.out)
+            # argparse has one type for the two words, and only the first one is a folder.
+            to_grade = given.to_grade and (whole_path(given.to_grade[0]), given.to_grade[1])
+            make_site.build(given.tables, given.logs, given.commit, given.out, to_grade)
     except Stop as problem:
         raise SystemExit(f"{problem}\nNothing was written") from None
 
@@ -61,6 +63,12 @@ def read_command():
         "--commit", type=read_commit, required=True, help=f"the commit of the dataset, 40 signs, or {LOCAL}"
     )
     build.add_argument("--out", type=whole_path, required=True, help="the folder to write: it must not be there")
+    build.add_argument(
+        "--to-grade",
+        nargs=2,
+        metavar=("RUNS", "SERIES"),
+        help="also show the answers of this series, for a person to grade them: the folder of the runs, then its name",
+    )
     send = commands.add_parser("send", help=f"send the site to {send_site.SPACE}, after the check")
     send.add_argument("--site", type=whole_path, required=True, help="the folder that build wrote")
     send.add_argument("--logs", type=whole_path, required=True, help="the folder of the logs that build was given")

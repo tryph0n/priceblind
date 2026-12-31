@@ -11,7 +11,8 @@ Type each command at the root of the repository. [README.md](README.md) explains
    shorter piece: a sentence can be made of several texts, or cut on two lines. It is in one of these places:
    - [words/](words/__init__.py), one file for each screen: nearly all the sentences;
    - [measures.py](measures.py): the names of the measures, of the filters and of their values;
-   - [site/index.html](site/index.html): the header; [site/data/load.js](site/data/load.js): why the page has no rounds.
+   - [site/index.html](site/index.html): the header; [site/data/load.js](site/data/load.js): why the page has no rounds;
+   - [site/screens/](site/screens/grade-words.js), the files `grade-*words.js`: the French sentences of the page to grade.
 2. Change it there only. Keep each part in braces, such as `{total}`: the page fills it.
 
 If a brace is wrong, `check` names the text. A few tests hold a whole sentence: they fail and show the old and the new.
@@ -90,6 +91,8 @@ A field that is not a column of the tables is made in [data.py](data.py) and des
   [invented/rows.py](invented/rows.py). To run one file: `uv run --group page pytest tests/test_page_figures.py`.
 - A case to look at with `see`: [invented/story.py](invented/story.py). The tests in a browser read the same rounds.
   `see --invented efforts` shows those of one model with several efforts, `see --invented repeat` those of a repeat.
+- An answer to grade: [invented/answers.py](invented/answers.py). `see` serves them in `to-grade.json.gz.txt`, but not
+  with `--tables`: the site then has no such file.
 - A click, a key, a width: `page_tests/`. These tests are slow: only for what the others cannot see.
 
 ## Update Altair, vl-convert-python and Vega

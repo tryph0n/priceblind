@@ -10,6 +10,7 @@ PAGE = (
     '<link rel="stylesheet" href="a.css"><link rel="preload" href="data.json.gz.txt" as="fetch">'
     '<script type="module" src="main.js"></script>'
 )
+TO_GRADE = '<link rel="preload" href="to-grade.json.gz.txt" as="fetch"><script type="module" src="noter.js"></script>'
 ONE_TAB = '  data: { code: () => import("./data.js"), styles: ["../styles/data.css"] },\n'
 
 
@@ -35,7 +36,8 @@ def make_files(root, files):
 
 def make_site(root, **sizes):
     """A site whose page loads a.css and main.js, with each of these files at its size, or empty."""
-    make_files(root, {"index.html": PAGE, "a.css": 0, "main.js": 0, "vendor/vega.js": 0, weights.TABS: ONE_TAB} | sizes)
+    pages = {"index.html": PAGE, "a.css": 0, "main.js": 0, "noter.html": TO_GRADE, "noter.js": 0}
+    make_files(root, pages | {"vendor/vega.js": 0, weights.TABS: ONE_TAB} | sizes)
 
 
 @pytest.mark.parametrize(
@@ -43,6 +45,7 @@ def make_site(root, **sizes):
     [
         pytest.param(None, None, id="each part is at its limit"),
         pytest.param("main.js", "The opening: 300001 bytes, for a limit of 300000. OVER", id="the opening"),
+        pytest.param("noter.js", "The page to grade: 300001 bytes, for a limit of 300000. OVER", id="another page"),
         pytest.param("screens/data.js", "The tab data: 150001 bytes, for a limit of 150000. OVER", id="a tab"),
         pytest.param(
             "vendor/vega.js", "The chart library: 650001 bytes, for a limit of 650000. OVER", id="the library"
@@ -51,7 +54,7 @@ def make_site(root, **sizes):
 )
 def test_one_byte_over_a_limit_names_the_part_and_its_biggest_file(tmp_path, file, said):
     sizes = {"a.css": 50_000, "main.js": 200_000 - len(PAGE), "vendor/vega.js": 650_000}
-    sizes |= {"styles/data.css": 50_000, "screens/data.js": 100_000}
+    sizes |= {"styles/data.css": 50_000, "screens/data.js": 100_000, "noter.js": 250_000 - len(TO_GRADE)}
     make_site(tmp_path / "site", **{name: size + (name == file) for name, size in sizes.items()})
     make_files(tmp_path / "fonts", {"a.woff2": 50_000})
     parts = weights.weigh(tmp_path / "site", tmp_path / "fonts")
@@ -70,11 +73,12 @@ def test_the_opening_is_what_the_page_names_and_imports_at_once_and_nothing_that
     assert opening == {"index.html", "a.css", "main.js", "parts/a.js", "parts/b.js"}
 
 
-def test_the_page_asks_at_once_for_each_module_of_its_opening():
+@pytest.mark.parametrize("page", ["index.html", weights.TO_GRADE_PAGE])
+def test_the_page_asks_at_once_for_each_module_of_its_opening(page):
     """Else a module comes only after the one that imports it, and the opening waits for each of them in turn."""
     site = check_code.PAGE / "site"
-    asked = re.findall(r'<link rel="modulepreload" href="([^"]+)">', (site / "index.html").read_text(encoding="utf-8"))
-    opening = {file.relative_to(site).as_posix() for file in weights.list_opening(site)}
+    asked = re.findall(r'<link rel="modulepreload" href="([^"]+)">', (site / page).read_text(encoding="utf-8"))
+    opening = {file.relative_to(site).as_posix() for file in weights.list_opening(site, page)}
     assert sorted(asked) == sorted(file for file in opening if file.endswith(".js"))
 
 

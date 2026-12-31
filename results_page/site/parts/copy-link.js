@@ -1,6 +1,7 @@
 /* The button that copies the address of the present view, to send it to somebody. */
 
 import { el } from "./dom.js";
+import { copyText } from "./hand-over.js";
 
 /**
  * The button, and the place of what it says. Also in the frame of huggingface.co, the link is the one of the page
@@ -17,14 +18,13 @@ export function drawCopyLink({ copy, copied, refused }) {
     place.querySelector("label")?.remove();
     said.replaceChildren();
     const address = location.href;
-    try {
-      await navigator.clipboard.writeText(address);
+    if (await copyText(address)) {
       said.append(copied);
-    } catch {
-      const input = /** @type {HTMLInputElement} */ (el("input", { type: "text", readonly: "", value: address }));
-      place.append(el("label", {}, refused, " ", input));
-      input.select();
+      return;
     }
+    const input = /** @type {HTMLInputElement} */ (el("input", { type: "text", readonly: "", value: address }));
+    place.append(el("label", {}, refused, " ", input));
+    input.select();
   });
   return place;
 }

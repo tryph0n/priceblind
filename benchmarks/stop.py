@@ -1,5 +1,6 @@
 """How a command of this folder ends with one line for the person who typed it, and reads and writes its files."""
 
+import argparse
 import csv
 import os
 import signal
@@ -56,6 +57,13 @@ def say(text, screen):
         os.dup2(os.open(os.devnull, os.O_WRONLY), screen.fileno())
         return False
     return True
+
+
+def reader_number(text):
+    """The number of a reader, for argparse: a name would be published with the grades."""
+    if not text.isdecimal():
+        raise argparse.ArgumentTypeError("a number, not a name: the grades can be published")
+    return int(text)
 
 
 def whole_path(text):

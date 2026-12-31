@@ -32,6 +32,7 @@ def seen(monkeypatch):
 
     def serve(site, port):
         made["data"] = json.loads(unpack((site / check_site.DATA).read_bytes()))
+        made["has_answers_to_grade"] = (site / check_site.TO_GRADE).exists()
         made["viewer"] = (site / "viewer/index.html").read_text(encoding="utf-8")
         raise Served
 
@@ -42,7 +43,7 @@ def seen(monkeypatch):
 def test_see_without_tables_shows_invented_rounds(seen):
     with pytest.raises(Served):
         make_site.see(None, 0)
-    assert seen["data"]["is_invented"] is True
+    assert seen["data"]["is_invented"] is True and seen["has_answers_to_grade"]
 
 
 def test_the_invented_rounds_say_that_they_are_invented():
@@ -57,7 +58,7 @@ def test_see_with_tables_shows_them_with_no_band_and_no_logs(folder, seen):  # n
     tables = folder([a_run("run1")], [an_answer(**final(2))])
     with pytest.raises(Served):
         make_site.see(tables, 0)
-    assert seen["data"]["is_invented"] is False
+    assert seen["data"]["is_invented"] is False and not seen["has_answers_to_grade"]
     assert seen["data"]["answers"]["question_id"] == ["Q1"]
     assert "No full record here" in seen["viewer"]
 

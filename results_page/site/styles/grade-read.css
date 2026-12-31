@@ -1,0 +1,231 @@
+/* The page to grade: what is read, and the place of the grades. A phone first: one column, and
+ * the grades stay at the bottom under the thumb. From 48rem, the grades are at the right, after a yellow rule. */
+
+html {
+  scroll-padding: 8rem 0 12rem; /* the bar and the line under it, then the grades */
+}
+[hidden] {
+  display: none;
+}
+button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+main:has(> .place) {
+  flex: 1;
+  width: 100%;
+  max-width: none;
+  padding: 0;
+}
+
+main.is-just-open * {
+  pointer-events: none; /* DOUBLE_TAP of grade-page.js */
+}
+.open-answer {
+  padding: 1rem var(--edge) 15rem;
+}
+.notice {
+  margin: 0 0 1rem;
+  padding: 0.7rem 0.9rem;
+  background: var(--column);
+}
+.notice.is-problem {
+  background: none;
+  border: 1.5px solid var(--fault);
+}
+.shop {
+  margin: 0 0 0.3rem;
+  color: var(--quiet);
+}
+.open-answer h1 {
+  font-size: 1.75rem;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.open-answer h1:focus {
+  outline: none; /* a place to read from, and no control */
+}
+.asked .number {
+  display: none; /* the bar shows it */
+}
+.is-asked {
+  white-space: pre-line;
+}
+.open-answer h2 {
+  margin: 0 0 0.5rem;
+  font: 700 1.3rem / 1.15 var(--signs);
+}
+.open-answer .part {
+  margin-top: 1.5rem;
+}
+.open-answer .expected {
+  margin: 0;
+}
+.expected b {
+  font-weight: 600;
+}
+.quiet {
+  color: var(--quiet);
+}
+.open-answer .screen {
+  margin-bottom: 0;
+}
+.screen p {
+  margin-block: 0 0.6rem;
+}
+.delivery_title {
+  font-weight: 600;
+}
+
+/* What can be touched to say where the mistake is: dots under a sentence, or around a product or a line. */
+.touch {
+  text-decoration: underline dotted 1.5px;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+.touch input {
+  position: absolute;
+  z-index: 1;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+.touch.is-block {
+  position: relative;
+  outline: 1.5px dotted var(--quiet);
+  text-decoration: none;
+}
+.added > .touch.is-block {
+  padding: 0.35rem 0.5rem;
+}
+.touch.is-block input {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: inherit;
+}
+.touch:hover {
+  text-decoration-style: solid;
+}
+.open-answer .touch:has(:checked) {
+  color: var(--on-chosen);
+  background: var(--chosen);
+  text-decoration: none;
+  outline: none;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.open-answer .touch:has(:focus-visible) {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .open-answer .touch:has(:checked) {
+    outline: 3px solid Highlight;
+  }
+}
+
+/* The button of a problem has a line of its own. */
+[role="alert"] p > button {
+  margin-left: 0;
+}
+
+/* On a phone the grades stay at the bottom, under the thumb. */
+.judge {
+  position: fixed;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 0.6rem var(--edge) calc(0.6rem + env(safe-area-inset-bottom));
+  background: var(--page);
+  border-top: 2px solid var(--text);
+}
+@media (max-width: 22rem) {
+  .open-answer .screen {
+    padding-inline: 0.8rem;
+  }
+}
+
+@media (min-width: 48rem) {
+  html {
+    scroll-padding: 5rem 0 1rem;
+  }
+  .open-answer {
+    display: grid;
+    grid-template-columns: minmax(0, 52rem) 20.5rem;
+    min-height: calc(100dvh - 7rem);
+    padding: 0;
+  }
+  .read {
+    padding: 1.5rem 1.5rem 4rem var(--edge);
+    border-right: 0.4rem solid var(--chosen);
+  }
+  .open-answer h1 {
+    font-size: 2rem;
+  }
+  .judge {
+    position: sticky;
+    z-index: auto;
+    inset: 3.9rem auto auto;
+    align-self: start;
+    max-height: calc(100dvh - 7rem);
+    scroll-padding-bottom: 6.5rem; /* the way on, which stays under the kinds */
+    padding: 1.5rem 1.25rem 0;
+    border: 0;
+    overflow-y: auto;
+  }
+  .open-answer .of-key .part {
+    margin-top: 0;
+  }
+  .judge .expected {
+    max-height: max(8rem, min(40dvh, 100dvh - 30.5rem)); /* the grades and the way on fit under it */
+    overflow-y: auto;
+  }
+}
+@media (min-width: 76rem) {
+  html {
+    scroll-padding: 1rem 0;
+  }
+  .open-answer {
+    grid-template-columns: minmax(0, 52rem) 23rem;
+  }
+  .read {
+    padding: 1.75rem 2rem 4rem;
+  }
+  .asked:has(.number) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 1.1rem;
+    align-items: start;
+  }
+  .asked .number {
+    display: grid;
+    grid-row: 1 / 3;
+    min-width: 4.6rem;
+    padding: 0.3rem 0.5rem 0.4rem;
+    font-size: 2.75rem;
+  }
+  .judge {
+    top: 0;
+    max-height: calc(100dvh - 5.2rem); /* the way on is in the window with the header above too */
+    padding: 1.75rem var(--edge) 0 1.5rem;
+  }
+}
+
+/* A low window, a phone on its side, or a text made bigger on a phone, which stacks the grades: nothing stays in front of the text. */
+@media (max-height: 30rem), (max-width: 19.99rem) {
+  html {
+    scroll-padding: 0;
+  }
+  .judge {
+    position: static;
+    max-height: none;
+  }
+  .open-answer {
+    padding-bottom: 2rem;
+  }
+}
