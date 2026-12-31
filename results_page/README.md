@@ -45,6 +45,9 @@ uv run --group page python -m results_page charts
 uv run --group page python -m results_page check
 ```
 
+`uv run --group page python -m page_tests.pictures` takes eight pictures of the page, in the two themes and on a phone,
+for you to look at. The CI keeps those of each run.
+
 ## The files
 
 | Where | What it holds |

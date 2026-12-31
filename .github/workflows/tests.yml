@@ -62,3 +62,12 @@ jobs:
           name: page-tests-failures
           path: test-results/
           if-no-files-found: ignore
+      # Eight pictures of the page in the two themes, for a person to look at. No step compares them.
+      - run: uv run --locked --group page python -m page_tests.pictures
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9    # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: page-pictures
+          path: test-results/pictures/
+          if-no-files-found: ignore
