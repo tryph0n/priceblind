@@ -68,7 +68,7 @@ def tell(story, repeated=None, pinned=(), danger=None, faults=FAULTS):
         for model, times in models.items():
             for time in range(times):
                 for shop, size in ((TOOLS, 24), (FLOWERS, 9)):
-                    if shop == FLOWERS and number == 0:
+                    if shop == FLOWERS and (number == 0 or number in (repeated or {})):  # it came after round 0
                         continue
                     run_id = f"{number}-{model}-{time}-{shop}"
                     most = options[shop] if isinstance(options, dict) else options

@@ -35,6 +35,7 @@ def test_the_point_of_a_repeat_opens_its_comparison_with_the_round_that_it_asks_
 
     table = visitor.page.get_by_role("table", name="The questions of the two sides")
     expect(table.get_by_role("columnheader")).to_contain_text(["INVENTED/small, round 1", "INVENTED/small, round 3"])
+    expect(visitor.page.locator(".result")).to_contain_text("Not the same: who graded.")
 
 
 def test_a_repeat_is_told_from_its_round_in_the_list_of_rounds_and_in_an_open_answer(visit, repeat_site):
