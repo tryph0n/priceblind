@@ -53,7 +53,7 @@ The words on this picture are large, because GitHub makes it narrow on a phone.
 
 ![Activity: the limits, the search, the checks of each sentence, the safety check, then the price, with what the customer reads at each end](question-activity.drawio.png)
 
-- **Shown on:** [docs/how-it-works.md](../how-it-works.md#when-something-goes-wrong) (planned)
+- **Shown on:** [docs/how-it-works.md](../how-it-works.md#when-something-goes-wrong)
 - **Code:** [`priceblind/web/chat.js`](../../priceblind/web/chat.js),
   [`priceblind/server.py`](../../priceblind/server.py),
   [`priceblind/assistant.py`](../../priceblind/assistant.py),
@@ -105,7 +105,7 @@ nginx, cron and systemd are not in the code: `docs/setup.md` says how to set the
 
 ![Flows: what the browser, the server and the AI provider send to each other, and what each one keeps](data-sent-and-kept.drawio.png)
 
-- **Shown on:** [docs/how-it-works.md](../how-it-works.md#the-ai-gets-everything-except-the-price) (planned)
+- **Shown on:** [docs/how-it-works.md](../how-it-works.md#what-the-ai-gets-and-what-it-never-gets)
 - **Code:** [`priceblind/assistant.py`](../../priceblind/assistant.py),
   [`priceblind/guard.py`](../../priceblind/guard.py),
   [`priceblind/barcode.py`](../../priceblind/barcode.py),

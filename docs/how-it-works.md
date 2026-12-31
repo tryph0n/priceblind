@@ -1,24 +1,46 @@
-# In the back room
+# How it works
 
-What happens between a customer's question and the answer, what is guaranteed, and what is not.
+A customer asks a question. The AI asks priceblind to search the catalogue, and gets the products without their prices.
+It writes an answer. priceblind checks each sentence, removes some, and adds the prices of your catalogue. [The picture
+in the README](../README.md#how-it-works) shows one question, step by step.
 
-![One question, step by step](img/one-question.svg)
+This page says what is guaranteed, and what is not. It uses three names:
 
-## The AI gets everything except the price
+- **the filter**: the checks that read each sentence of the AI and remove some;
+- **the safety check**: after the filter, the program asks the AI if the sentences left hold safety advice;
+- **the back room**: the side of the demo page that shows what the AI gets and writes.
 
-For each product the AI receives the name, category, description, availability, and whether other sizes or
-colours exist. When a price is missing it is told "on request", otherwise nothing. Amounts written in a
-description are blanked out ("Was 99 €" becomes "Was [price hidden]"), and removed from a name. A currency hides the
-numbers on both its sides, because "Pack of 5 € 149" does not tell which one is the price: the AI does not read the 5
-either. After an amount such as "149 €", a number with its unit stays ("149 € 18V").
+## What the AI gets, and what it never gets
+
+| About | The AI gets | It never gets |
+| --- | --- | --- |
+| The products | the name, the category, the description, the stock and the other versions | the prices and the totals of the catalogue. The column of the safety texts (the same words in a description do reach it). The ids, the links and the images |
+| What the program says of them | which one is the cheapest, the most expensive or within the budget; that a price is on request, a safety text exists, or there is no product page | the prices behind it |
+| The shop | its name, its categories, and the text `info` as it is, also its amounts. The carriers and their days | the delivery costs and postcodes, `delivers_to` and `contact` |
+| The customer | the questions, with their amounts, names and postal addresses. When the page gives its id, the product of the page, at each question | the e-mails and the phone, card and bank account numbers that the program recognises. The IP address |
+| The answer | its earlier searches and their results. The earlier answers, with the lines that the program wrote in them, but without the sentence on the price and the cards. For the safety check: the last two questions and the sentences left | the sentences removed, and why. The price that the program adds |
+
+Two limits of this table:
+
+- The program hides the amounts of a description when it recognises them. It [does not recognise all of
+  them](#what-is-certain-and-what-is-not).
+- When the program gave a price in a sentence, it hides this price in the next questions. It does not hide a price that
+  the customer read on a card.
+
+**What goes to the AI, what never does, and who keeps what, for how long?**
+
+![Flows: what the browser, the server and the AI provider send to each other, and what each one keeps](diagrams/data-sent-and-kept.drawio.png)
+
+Amounts written in a description are blanked out ("Was 99 €" becomes "Was [price hidden]"), and removed from a name. A
+currency hides the numbers on both its sides, because "Pack of 5 € 149" does not tell which one is the price: the AI
+does not read the 5 either. After an amount such as "149 €", a number with its unit stays ("149 € 18V").
 
 The text inside `<style>` and `<script>` tags and the codes of WordPress page builders are not words: they are
 removed, and the text between two codes stays. The program knows a code by an underscore in its name (`[vc_row]`), a
 value between quotes (`[col span="6"]`) or the `/` of its end (`[/col]`). Any other text in brackets stays: "[2
 pieces]", but also a code such as `[row]`. Web and e-mail addresses are removed too, from a description, a category,
 and the brand, colour, size, material and `mpn` that join the description (a brand "Booking.com" reaches the AI as
-"Brand: ."). A name keeps its addresses, also those of a colour, a size or a material that joins it. For delivery
-the AI receives carriers and days, not costs.
+"Brand: ."). A name keeps its addresses, also those of a colour, a size or a material that joins it.
 
 The AI does not read the safety texts either (`consumer_notice`): it would shorten them, or answer in their place. It
 only learns that the website shows one under the product, and nothing when there is none. The program puts the whole
@@ -42,7 +64,7 @@ person cannot see could give it instructions that you would never find in your c
 your texts, from the names, the descriptions and the categories, from the question and from the earlier answers. The
 search reads the same text. The customer still reads the names and your lines as you wrote them.
 
-It has five tools, all read-only:
+The AI has five tools, all read-only:
 
 | Tool | The AI chooses | The program does |
 | --- | --- | --- |
@@ -121,6 +143,18 @@ after a question on delivery, the carriers come back under each answer until the
 finds one, and a right "Yes." to "Is this one quiet?" is lost. A false "We cover Corsica as well for this drill." can
 pass, as without a page, but the carriers are shown with it.
 
+## What is kept, where and how long
+
+| Where | What | Until |
+| --- | --- | --- |
+| The tab of the customer, with no cookie | the conversation, with its prices | the customer erases it, closes the tab, or opens a page more than one hour after the last answer |
+| The memory of the program | the conversation, without the numbers and the e-mails that the program hides. 500 conversations at most: the oldest one goes first | one hour after the last answer, or a restart |
+| The [file `log`](setup.md#4-measure-what-it-brings), only if you set it | the time, the words of the searches, the products shown, and counts. Not the question itself, but the words of a search can repeat some of its words | you delete it |
+| The [access log of the web server](setup.md#https-and-a-limit) | the IP address and the time, as you set it | as you set it |
+| The provider of the AI | what the AI gets | its own terms say it |
+
+[Legal reminders for the European Union](setup.md#legal-reminders-for-the-european-union) has the details.
+
 ## The program reads the answer before the customer does
 
 Hiding prices is not enough: a model that knows no price sometimes makes one up. So each sentence is checked,
@@ -140,7 +174,7 @@ and removed if it contains:
 | a price comparison | it is about the product that the program itself found to be the cheapest or the most expensive of those it compared. "The cheapest of the shop" about this product gets through: the card says how many products were compared, and which ones |
 | "within your budget" | the program checked it with the real prices |
 
-The program judges each sentence without the [characters that show nothing](#the-ai-gets-everything-except-the-price):
+The program judges each sentence without the [characters that show nothing](#what-the-ai-gets-and-what-it-never-gets):
 one of them inside a word does not hide this word. The customer reads the sentence as the AI wrote it, because some
 emoji are several signs joined by such a character.
 
@@ -452,30 +486,65 @@ Four problems mattered more than the engine:
 
 ## When something goes wrong
 
+priceblind makes its checks in this order:
+
+1. **The limits:** the size of the request, the questions of the day, one question at a time, the length of the
+   conversation. The box takes 500 characters for a question.
+2. **The search:** the program looks up the product of the page and those that the question names. Then the AI can ask
+   for its tools.
+3. **The filter:** the program reads each sentence of the AI, and removes some.
+4. **The safety check:** the program asks the AI about the sentences left. When none is left, it does not ask.
+5. **The price:** the program adds the lines of your shop, and the prices of the catalogue.
+
+The words between quotes are those of a shop in English. "Then `contact`" means your line `contact`, if you wrote one.
+
 | Problem | What the customer sees |
 | --- | --- |
-| The export stopped working | no price after `max_age_hours` (off until you set it), and a link to the product page |
+| A request is over 10,000 bytes, too slow to arrive (30 seconds) or not valid | "The assistant is not available right now.", then `contact` |
+| Someone asks thousands of questions | "The assistant is not available right now.", then `contact`, after `max_questions_per_day` (1,000 until you change it), for everybody until the next day |
+| A question comes before the end of the last answer in the same conversation | "I am still answering your last question. Ask again in a moment." |
+| One customer asks more than 30 questions in the same conversation, or a very long one | "The assistant is not available right now.", then `contact`, once. Then a new conversation that remembers nothing |
+| The page gives an id that is not in the catalogue | the same answers as on a page without an id |
+| The model does not answer, or not in time: 90 seconds for the whole question, until you change `timeout` | "The assistant is not available right now.", then `contact` |
+| The AI asks for tools six times, and so writes no answer | the same as when no words are left: the next two lines |
+| No words of the AI are left, but there are products or lines of the shop to show | "Here is what I found." above them, or [a sentence of the program](#the-program-reads-the-answer-before-the-customer-does) on the subject or on the price |
+| No words of the AI are left, and there is nothing to show | "I found no answer in the catalogue." or "I have no information from the shop on this point.", then `contact`. On a discount: "This assistant cannot give a discount or a promo code.", with `contact` only if the AI asked for it |
+| The [safety check](#the-ai-gives-no-safety-advice) finds advice, gives no clear reply, fails or comes too late | "This assistant gives no safety advice and does not say if a product suits a person.", what to read or to do next, then the products, the lines of the shop and `contact`, without the words of the AI. When the check failed, the log gives the kind of error |
+| A product has no price in the file | "Price on request" in place of the price |
+| The export stopped working | when the shop sets `max_age_hours`, an older file hides the prices and the totals. The customer reads "See the price on the product page", with a link to this page when your file gives one. Without `max_age_hours`, the old prices stay |
 | The new catalogue file is broken or missing | the previous catalogue |
 | A few lines of the file are wrong | the other products, without the one just before a wrong line when its safety text may be cut; `check` lists the lines left out, and the log gives each cause with its count |
 | A new file has fewer products than the previous one | the new file; the log gives both counts, because a shop can really remove products |
 | A new file has fewer products with a safety text | the products, without the texts that are gone; the log gives both counts |
-| A sale price is above the normal price, or has no normal price | the normal price, or "price on request" when there is none |
-| The model does not answer, or not in time | "The assistant is not available right now", then your line `contact` |
-| The model answers, but its [safety check](#the-ai-gives-no-safety-advice) fails or comes too late | the products and the lines of the shop, without the words of the AI; the log gives the kind of error |
-| priceblind stops while a customer has the page open | the same message and the same line: the chat box got them with the page |
-| The page gives an id that is not in the catalogue | the same answers as on a page without an id |
+| A sale price is above the normal price, or has no normal price | the normal price, or "Price on request" when there is none |
+| priceblind stops while a customer has the page open | "The assistant is not available right now.", then `contact`: the chat box got them with the page |
 | priceblind is down when the page loads | your page without the chat box |
-| Someone asks thousands of questions | the same message, after `max_questions_per_day`, for everybody until the next day |
-| One customer asks more than 30 questions in the same conversation, or a very long one | the same message once, then a new conversation that remembers nothing |
-| A supplier hides instructions in a description | at worst a false sentence, or a discount code or phone number copied from that description. The AI reads no web or e-mail address of a description or a category: the program takes them out by their form first, and one with a less usual ending still gets through. "6W@4000K.Dimmable" is kept, but "4K@120Hz.HDMI" loses its figures, because a sign "at" with no space looks like an e-mail address. A subject whose name looks like an address ("a book on ASP.NET") loses its sentence when the name is in a description only: the card still shows the product. A sentence that repeats an address that the customer wrote is removed too: the program knows nothing of this site. The AI has no access to orders, customers or prices |
+
+**A supplier hides instructions in a description.** The worst case is a false sentence, or a discount code or phone
+number copied from that description. The AI reads no web or e-mail address of a description or a category: the program
+takes them out by their form first, and one with a less usual ending still gets through. "6W@4000K.Dimmable" is kept,
+but "4K@120Hz.HDMI" loses its figures, because a sign "at" with no space looks like an e-mail address. A subject whose
+name looks like an address ("a book on ASP.NET") loses its sentence when the name is in a description only: the card
+still shows the product. A sentence that repeats an address that the customer wrote is removed too: the program knows
+nothing of this site. The AI has no access to orders, customers or prices.
+
+The same checks in one diagram, with what the customer reads at each end:
+
+<details>
+<summary><b>Which checks does a question go through, in which order, and what does the customer read when one stops it?</b></summary>
+
+![Activity: the limits, the search, the checks of each sentence, the safety check, then the price, with what the customer reads at each end](diagrams/question-activity.drawio.png)
+
+</details>
 
 ## The code
 
 The search, the checks and the prices use the Python standard library only; FastAPI and uvicorn serve the chat
-box. In reading order:
+box. In reading order, from the commands:
 
 | File | Role |
 | --- | --- |
+| [`cli.py`](../priceblind/cli.py) | the commands: `demo`, `check`, `chat`, `serve`, `report` |
 | [`catalog.py`](../priceblind/catalog.py) | reads the feed, searches |
 | [`safety.py`](../priceblind/safety.py) | reads the safety texts |
 | [`assistant.py`](../priceblind/assistant.py) | the conversation, the tools |
@@ -490,3 +559,5 @@ box. In reading order:
 | [`shop.py`](../priceblind/shop.py) | settings, and everything the program writes itself |
 | [`llm.py`](../priceblind/llm.py) | the only file that talks to a model |
 | [`server.py`](../priceblind/server.py), [`web/`](../priceblind/web) | the chat box and the demo page |
+| [`demo/`](../priceblind/demo) | the demo shop and its recorded answers |
+| [`recipes/`](../priceblind/recipes) | the SQL files that export the catalogue of PrestaShop or WooCommerce |
