@@ -51,23 +51,36 @@ export function listNotes(data, state, { chart, gaps, lines, places }, top) {
 }
 
 /**
- * What each repeat is, among the rounds of the chart or of its numbers. For a share of faults, also the models that have
- * a figure there from fewer tries: the faults alone are read over all the tries.
+ * What each repeat is, among the rounds of the chart or of its numbers, and the models that have a figure there from
+ * fewer tries.
  * @param {Data} data
  * @param {State} state
  * @param {Pick<ChartView, "chart" | "places">} chartView
  */
 export function describeRepeats(data, { along, split_by, models, measure }, { chart, places }) {
   if (along !== ROUND) return [];
-  const isOfFaults = findMeasure(data, measure).calculation === "share_of_worst";
   return places
     .filter((at) => isRepeat(data, at))
     .map((at) => {
       const drawn = chart.lines.filter(({ points }) => points.some((point) => point.at === at && point.value !== null));
       const shown = split_by === MODEL ? drawn.map(({ key }) => key) : models;
-      const fewer = isOfFaults && drawn.length > 0 ? sayFewerTries(data, at, shown, chart.series) : [];
+      const fewer = drawn.length > 0 ? warnOfFewerTries(data, measure, at, shown, chart.series) : [];
       return [...explainRepeat(data, at, models), ...fewer].join(" ");
     });
+}
+
+/**
+ * A warning for a figure of a repeat that can be lower because it had fewer tries. The faults alone are read over all
+ * the tries, so the other measures have none.
+ * @param {Data} data
+ * @param {string} measure
+ * @param {string} at the round
+ * @param {string[]} models
+ * @param {number | null} series of the chart
+ */
+export function warnOfFewerTries(data, measure, at, models, series) {
+  const isOfFaults = findMeasure(data, measure).calculation === "share_of_worst";
+  return isOfFaults ? sayFewerTries(data, at, models, series) : [];
 }
 
 /**

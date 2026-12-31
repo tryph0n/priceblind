@@ -203,13 +203,21 @@ THRICE = [a_series(3, name, repeat=1, program_sha256="1" * 64) for name in ("aga
         pytest.param("right", [*ROUND, a_repeat()], False, id="a share of the first tries"),
     ],
 )
-def test_the_chart_says_that_a_repeat_has_fewer_tries_only_where_its_share_is_lower_for_it(measure, runs, is_fewer):
+def test_the_chart_and_its_box_say_that_a_repeat_has_fewer_tries_only_where_its_share_is_lower_for_it(
+    measure, runs, is_fewer
+):
     data = make_file(*runs)
     [opening] = run_page([call("state/state.js", "openPage", data)])
-    state = opening | {"models": [LARGE, SMALL], "measure": measure}
+    state = opening | {"models": [LARGE, SMALL], "measure": measure, "point": {"line": SMALL, "at": AGAIN}}
     [opened] = run_page([call("state/chart.js", "openChart", state, opened=True)], data)
-    [[note]] = run_page([call("screens/chart-notes.js", "describeRepeats", data, state, opened)])
-    assert (f"{SMALL} had fewer tries of each question than in round 1" in note) is is_fewer
+    [note], box = run_page(
+        [
+            call("screens/chart-notes.js", "describeRepeats", data, state, opened),
+            call("screens/chosen-point.js", "describePoint", data, state, opened, []),
+        ]
+    )
+    fewer = f"{SMALL} had fewer tries of each question than in round 1"
+    assert [fewer in said for said in (note, " ".join(box["more"]))] == [is_fewer, is_fewer]
 
 
 # Round 2 asked the large model alone, with other options, and the repeat asks it with these.
