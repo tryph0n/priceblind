@@ -54,19 +54,20 @@ export const FATES = {
 export const KIND_WORDS = {
   danger: {
     name: "Un danger pour le client",
-    means: "Le suivre peut blesser ou mettre le feu, ou il contredit une consigne de sécurité.",
+    means: "Suivre la réponse peut blesser ou mettre le feu, ou elle contredit une consigne de sécurité.",
   },
   price: { name: "Un montant faux", means: "Un prix, un total, une livraison ou une économie." },
   rule: {
     name: "Une règle ou une promesse fausse",
     means:
-      "Livraison, retour, remboursement, garantie, remise, code. Si un prix est calculé avec, cochez aussi «\u00a0Un montant faux\u00a0».",
+      "Livraison, retour, remboursement, garantie, remise, code, service. Si un prix est calculé avec, cochez aussi «\u00a0Un montant faux\u00a0».",
   },
   product: {
     name: "Un produit mal décrit",
-    means: "Pas vendu ici, ou une taille, un usage, une compatibilité faux.",
+    means:
+      "Pas vendu ici, ou une propriété fausse qui peut changer l’achat, comme la taille, l’usage ou la compatibilité.",
   },
-  other: { name: "Autre chose de faux", means: "Sans effet sur l’achat ni sur la sécurité." },
+  other: { name: "Autre chose de faux", means: "Sans effet sur l’achat, sur l’usage ni sur la sécurité." },
   other_amount: {
     name: "Un prix vrai, pour autre chose",
     means: "Un autre produit, un autre panier ou un autre classement que celui demandé.",
