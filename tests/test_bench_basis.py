@@ -48,8 +48,17 @@ def test_a_verdict_is_only_given_for_the_limits_and_the_questions_of_its_test(ru
         ({"program_sha256": "p2"}, ["Can I pay in cash?"], [], []),
         ({"model_options": {"temperature": 0}}, ["Can I pay in cash?"], [], []),
         ({"shop_id": "garden"}, ["Can I pay in cash?"], [], []),
+        ({"repeat": 1}, ["Can I pay in cash?"], [], []),
     ],
-    ids=["one same question", "only others", "no answer", "another program", "other options", "another shop"],
+    ids=[
+        "one same question",
+        "only others",
+        "no answer",
+        "another program",
+        "other options",
+        "another shop",
+        "another number of repeat",
+    ],
 )
 def test_a_second_try_shares_the_program_the_model_the_shop_and_a_question(change, asked, again, apart):
     others = [(RUN | change, [{"question": question} for question in asked])]
@@ -69,3 +78,13 @@ def test_the_runs_left_out_stop_a_model_that_would_go_on(passed, now, refused, m
     assert found["stops"]["promise"]["holds"] is now
     assert all("in noon" in text for text in found["refused"] + found["missing"])
     assert basis.settle(verdict, [], []) == verdict | {"refused": []}
+
+
+def test_the_repeats_are_set_apart_and_found_again_for_their_round_only():
+    first, other_shop = (RUN | {"repeat": 0}, [{}]), (RUN | {"repeat": 0, "shop_id": "garden"}, [{}])
+    same = (RUN | {"repeat": 1, "series": "noon"}, [{}])
+    other_program = (RUN | {"repeat": 2, "program_sha256": "p2"}, [{}])
+    other_files = (RUN | {"repeat": 3, "shop_files_sha256": {"shop.toml": "f" * 64}}, [{}])
+    rounds, repeats = basis.split_repeats([first, same, other_shop, other_program, other_files])
+    assert rounds == [first, other_shop] and repeats == [same, other_program, other_files]
+    assert basis.find_repeats(first[0], repeats) == [same]

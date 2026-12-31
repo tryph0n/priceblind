@@ -1,3 +1,4 @@
+import json
 import os
 
 import pytest
@@ -10,6 +11,7 @@ import test_bench_run as asking
 from test_bench_grade import ALL_RIGHT, BITS, NO_IDEA, WRONG
 
 from benchmarks import calculator, logs, shops, withdrawals
+from benchmarks.stop import Stop
 
 folder, answered, command, read_as = grading.folder, grading.answered, grading.command, grading.read_as
 provider, settings, folders, ask_models = asking.provider, asking.settings, asking.folders, asking.command
@@ -128,3 +130,20 @@ def test_a_withdrawn_run_is_replaced_by_another_series_and_never_finished(ask_mo
     assert "the run of this series is withdrawn" in status and not provider.sent
     assert ask_models("new", series="night")[0] is None and len(provider.sent) == 9
     assert "began all the runs of the test already, in evening, night, noon" in ask_models("new", series="last")[0]
+
+
+@pytest.mark.parametrize(
+    ("wrong", "instead", "same"),
+    [("morning", "again", "noon"), ("again", "morning", "again-2")],
+    ids=["round", "repeat"],
+)
+def test_a_repeat_and_a_round_never_replace_each_other_and_a_run_of_the_same_number_does(
+    ask_models, withdraw, tmp_path, wrong, instead, same
+):
+    for series, words in (("morning", []), ("noon", []), ("again", ["--repeat", "1"]), ("again-2", ["--repeat", "1"])):
+        assert ask_models("new", *words, series=series)[0] is None
+    with pytest.raises(Stop, match="about another number of repeat, so it does not replace"):
+        withdraw(wrong, replaced_by=instead)
+    assert not (tmp_path / "runs/withdrawn").exists()
+    _, path = withdraw(wrong, replaced_by=same)
+    assert json.loads(path.read_text(encoding="utf-8"))["replaced_by"]

@@ -4,7 +4,7 @@
 
 import { isShare, writeCount, writeFigure, writeRange } from "../calc/figure.js";
 import { listKinds } from "../calc/kinds.js";
-import { findFilter, findLabel, findMeasure, ROUND } from "../calc/view.js";
+import { findFilter, findLabel, findMeasure, MODEL } from "../calc/view.js";
 import { el } from "../parts/dom.js";
 import { drawMark, drawSquare } from "../parts/marks.js";
 import { say } from "../parts/words.js";
@@ -12,6 +12,7 @@ import { change } from "../state/change.js";
 import { nameReason } from "./chart-notes.js";
 import { drawLineName, markShown } from "./figure-table.js";
 import { drawLegend } from "./legend.js";
+import { introduceRound } from "./rounds.js";
 
 /** @typedef {import("../calc/kinds.js").KindCell} KindCell */
 /** @typedef {import("../data/load.js").Data} Data */
@@ -71,7 +72,7 @@ export function introduceKinds(data, { view, chart }, hasSquares) {
   const measure = findMeasure(data, view.measure);
   const squares = measure.column === RESULT ? "explore.squares" : "explore.squares_of_result";
   return [
-    say(words, "explore.one_round_of", { round: findLabel(data, ROUND, chart.round ?? "") }),
+    introduceRound(data, chart.round ?? "", view.filters[MODEL] ?? []),
     ...(hasSquares ? [say(words, squares)] : []),
     ...(isShare(measure) ? [say(words, "explore.weakest_first")] : []),
   ].join(" ");

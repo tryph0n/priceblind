@@ -24,6 +24,7 @@ OLD = run("old", 1)
         pytest.param(run("new", 2, model_options='{"max_tokens":2000}'), [["old"], ["new"]], id="other options"),
         pytest.param(run("new", 2, served=["small-2"]), [["old"], ["new"]], id="another model answers"),
         pytest.param(run("new", 2, served=[]), [["old", "new"]], id="a provider that names no model"),
+        pytest.param(run("same", 1, repeat=1), [["old"], ["same"]], id="a repeat on the day of its round, same series"),
     ],
 )
 def test_a_round_is_one_program_until_a_model_is_asked_in_another_way_in_the_same_shop(newer, rounds):
@@ -40,6 +41,24 @@ def test_a_series_with_one_change_begins_a_round_with_all_its_runs_and_the_next_
         ["flowers1", "tools1"],
         ["flowers2", "tools2", "flowers3", "tools3"],
     ]
+
+
+def test_the_three_series_of_a_round_and_the_three_of_its_repeat_stay_together_also_when_they_overlap():
+    round_ = [run(f"round{day}", day, program_sha256="e" * 64) for day in (1, 3, 5)]
+    again = [run(f"again{day}", day, program_sha256="e" * 64, repeat=1) for day in (2, 4, 6)]
+    found = make_rounds([*again, *round_])
+    assert [[one["run_id"] for one in a_round] for a_round in found] == [
+        ["round1", "round3", "round5"],
+        ["again2", "again4", "again6"],
+    ]
+    alone = make_rounds(round_)
+    assert [a_round[0]["run_id"] for a_round in alone] == [found[0][0]["run_id"]]
+
+
+def test_a_repeat_does_not_join_the_round_of_another_program_between_it_and_its_round():
+    again = run("again", 3, repeat=1)
+    found = make_rounds([OLD, run("between", 2, program_sha256="e" * 64), again])
+    assert [[one["run_id"] for one in a_round] for a_round in found] == [["old"], ["between"], ["again"]]
 
 
 NO_GRADE = {"final_answered": None}
@@ -85,6 +104,7 @@ def shown(number, shop="tools", model="small", **changes):
     """A run as `make_data` writes it, for find_changes."""
     return {
         "round": number,
+        "repeat": 0,
         "model_id": model,
         "shop_id": shop,
         "program_sha256": "a" * 64,
@@ -167,6 +187,17 @@ def test_a_value_is_compared_with_the_last_earlier_one_that_exists():
     assert changed_in(2, *runs) == [("rule", None, "r" * 64, "s" * 64)]
     [_, between, last] = find_changes(runs, SOURCES)
     assert between["changed"] == [] and last["since"] == 1
+
+
+def test_nothing_is_compared_with_a_repeat_neither_the_next_round_nor_another_repeat():
+    repeats = [shown(1, repeat=1, sources=[2]), shown(2, repeat=2)]
+    entries = find_changes([shown(0), *repeats, shown(3)], SOURCES)
+    assert [(entry["since"], [one["word"] for one in entry["changed"]]) for entry in entries] == [
+        (None, []),
+        (0, ["graders"]),
+        (0, []),
+        (0, []),
+    ]
 
 
 def test_a_model_that_skipped_a_round_is_compared_with_the_last_one_that_asked_it():

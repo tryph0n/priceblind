@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
+import duckdb
 import pytest
 
 from benchmarks import card, credit, graders
@@ -16,6 +17,7 @@ RUN = {
     "model_id": "maker/small",
     "started_at": "2027-06-22T08:00:00+00:00",
     "withdrawn_on": None,
+    "repeat": 0,
 }
 ANSWER = {
     "run_id": "one",
@@ -255,6 +257,62 @@ def test_the_page_of_a_private_dataset_promises_nothing_that_is_true_of_a_public
     for words in ("license_name:", "The machine that ran the program is not described", "## Licence", "@misc"):
         assert words in public and words not in private
     assert "public only" not in public + private and "## Versions" in private
+
+
+def test_the_example_query_gives_one_line_for_each_number_of_repeat(write):
+    query = write().partition("```sql\n")[2].partition("```")[0]
+    query = re.sub(r"'hf://datasets/[^']*/(answers|runs)\.parquet'", r"\1", query)
+    base = duckdb.connect()
+    base.sql(
+        "CREATE TABLE runs AS SELECT * FROM (VALUES"
+        " ('one', 'bike_shop', 'maker/small', NULL::DATE, 0, 'q', 'p', '{}'),"
+        " ('again', 'bike_shop', 'maker/small', NULL::DATE, 1, 'q', 'p', '{}'))"
+        " AS t(run_id, shop_id, model_id, withdrawn_on, repeat, questions_sha256, program_sha256, model_options)"
+    )
+    base.sql(
+        "CREATE TABLE answers AS SELECT * FROM (VALUES"
+        " ('one', 1, 2, 'persons', 'right', 1, 'right'),"
+        " ('again', 1, 2, 'persons', 'right', 1, 'right'),"
+        " ('again', 1, 2, 'persons', 'wrong', 1, 'wrong'))"
+        " AS t(run_id, attempt, final_answered, final_by, final_result, provisional_answered, provisional_result)"
+    )
+    found = base.sql(query).fetchall()
+    assert [(line[0], line[1], line[5], line[8]) for line in found] == [
+        ("maker/small", 0, 1, 1),
+        ("maker/small", 1, 2, 1),
+    ]
+
+
+def test_a_repeat_changes_only_the_column_of_the_repeats(write):
+    runs = [RUN, RUN | {"run_id": "two", "started_at": "2027-06-23T08:00:00+00:00"}]
+    answers = [ANSWER | FINAL, ANSWER | FAILED | {"run_id": "two"}]
+    before = write(runs, answers)
+    again = [RUN | {"run_id": "again", "repeat": 1, "started_at": "2027-09-01T08:00:00+00:00"}]
+    more = [ANSWER | BY_AI | {"run_id": "again", "question_id": name} for name in "abc"]
+    after = write([*runs, *again], [*answers, *more])
+    assert read_table(before, "Model tested") == [
+        ["`maker/small`", "1", "2", "2027-06-22", "2027-06-23", "2", "1", "0"]
+    ]
+    assert read_table(after, "Model tested") == [
+        ["`maker/small`", "1", "2", "1", "2027-06-22", "2027-06-23", "2", "1", "0"]
+    ]
+    assert "Runs of repeats" not in before and "counted in its own column only" not in before
+    said = lambda page: re.search(r"^\*\*.*$", page, re.MULTILINE)[0]  # noqa: E731
+    assert (
+        said(after)
+        == said(before)
+        == (
+            "**Each answer that came has a final grade.** Final grades by persons: 1."
+            " The provisional grades come from `other/judge`."
+        )
+    )
+    assert "Final grades by two AI graders" not in after
+
+
+def test_a_repeat_whose_round_is_withdrawn_is_not_a_round(write):
+    runs = [RUN | {"withdrawn_on": "2027-07-01"}, RUN | {"run_id": "again", "repeat": 1}]
+    page = write(runs, [ANSWER | {"run_id": "again"}])
+    assert "No round of this dataset is counted" in page and not read_table(page, "Model tested")
 
 
 def test_each_link_to_the_results_page_opens_a_view_and_not_a_page_that_waits_for_a_choice(write):

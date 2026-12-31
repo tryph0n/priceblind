@@ -1,10 +1,10 @@
 /* The conditions of a side: all that can change its results, but for the questions one by one. */
 
 import { keepCells } from "./cells.js";
+import { OF_RUN } from "./repeats.js";
 import { findLabel, MODEL, ROUND, SHOP } from "./view.js";
 
 /** @typedef {import("../data/opened.js").Opened} Opened */
-/** @typedef {import("../data/opened.js").OpenedRun} Run */
 
 /**
  * A model in a round, and whose grades are read. null: nobody graded it. shops: the only ones to read, else all.
@@ -27,24 +27,6 @@ export const CONDITIONS = /** @type {const} */ ([
 ]);
 
 /** @typedef {typeof CONDITIONS[number]} Condition */
-
-/** The settings that do not move when a round is asked again: only what is behind the name of the model can. */
-export const SETTINGS = /** @type {Condition[]} */ (["asked", "options", "timeout", "provider", "serving", "program"]);
-
-/**
- * What each run says of a condition. An empty text: it says nothing.
- * @type {Partial<Record<Condition, (run: Run) => string[]>>}
- */
-const OF_RUN = {
-  asked: (run) => [run.model_asked],
-  served: (run) => run.served,
-  options: (run) => [run.model_options],
-  timeout: (run) => [run.timeout === null ? "" : String(run.timeout)],
-  provider: (run) => [[run.provider, run.host].filter(Boolean).join(", ")],
-  serving: (run) => [run.serving ?? ""],
-  program: (run) => [run.program_sha256],
-  catalogue: (run) => [`${run.shop_id} ${run.shop_sha256}`],
-};
 
 /**
  * The values of each condition of a side, each once and in order. A question has its index as its value.

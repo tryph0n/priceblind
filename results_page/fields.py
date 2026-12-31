@@ -9,10 +9,11 @@ from results_page import rounds
 
 # The number of the form of data.json. A test fails when the names or the types of FIELDS change and this number does
 # not. Change it with them: a page that reads another form says so.
-FORMAT = 8
+FORMAT = 9
 # Of a run, what the page shows as the tables give it. A value in JSON stays a text: a query can then look for it.
 OF_A_RUN = (
-    *("run_id", "series", "started_at", "log_file", "model_id", "model_asked", "model_options", "timeout"),
+    *("run_id", "series", "repeat", "started_at", "log_file", "model_id", "model_asked", "model_pinned"),
+    *("model_options", "timeout"),
     *("provider", "host", "serving", "program_commit", "program_sha256"),
     *("input_usd_per_mtok", "output_usd_per_mtok", "cache_read_usd_per_mtok", "cache_write_usd_per_mtok"),
     *("shop_id", "shop_sha256", "shop_type", "shop_language", "shop_products", "questions", "questions_sha256"),
@@ -84,7 +85,9 @@ FIELDS = {
         "python": describe_field("VARCHAR", "The code, in Python. It reads the tables of `dataset_commit`"),
         "sql": describe_field("VARCHAR", "The same query, alone"),
         "grades": describe_field("VARCHAR", "The grades that it reads: final or provisional"),
-        "prints": describe_field("STRUCT[]", "The rows that it prints: the last runs, the newest first"),
+        "prints": describe_field(
+            "STRUCT[]", "The rows that it prints: the last runs but for the repeats, the newest first"
+        ),
     },
     "example.prints": {
         **of_table("runs", ("model_id", "shop_id")),
@@ -160,16 +163,16 @@ FIELDS = {
         "model_id": describe_field("VARCHAR", "The model, as in `runs`"),
         "since": describe_field(
             "BIGINT",
-            "The index of the last earlier round that asked this model. A value that it did not give there is compared"
-            " with the last one that it gave before",
-            "its first round",
+            "The index of the last earlier round that asked this model, but for the repeats. A value that it did not"
+            " give there is compared with the last one that it gave before",
+            "no earlier round",
         ),
         "changed": describe_field(
             "STRUCT[]",
             "What changed, for each word: its value now, against the last earlier value that this model had in the same"
-            " shop. A model with no earlier value in a shop has no change there. The words hold all that begins a new"
-            " round, but the questions, which the page counts, and also the prices, the rule and who graded. An empty"
-            " list: nothing, or no earlier round",
+            " shop, but for those of the repeats. A model with no earlier value in a shop has no change there. The"
+            " words hold all that begins a new round, but the questions, which the page counts, and also the prices,"
+            " the rule and who graded. An empty list: nothing, or no earlier round",
         ),
     },
     "changes.changed": {
@@ -189,6 +192,11 @@ FIELDS = {
         "started_at": describe_field("VARCHAR", "When its first run began (UTC)"),
         "program_sha256": describe_field("VARCHAR", "The hash of the program of the round"),
         "program_commits": describe_field("VARCHAR[]", "The commits of its runs, each once"),
+        "repeat": describe_field(
+            "BIGINT",
+            "The number of the repeat, one number for all its runs. 0: a round. The page never puts a repeat in the"
+            " place of a round by itself",
+        ),
     },
     "runs": {
         **of_table("runs", OF_A_RUN),

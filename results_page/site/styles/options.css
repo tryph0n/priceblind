@@ -34,6 +34,9 @@
   margin: 0;
   padding: 0 var(--end) 0 var(--edge);
 }
+.strip + .only {
+  padding-top: 0.35rem;
+}
 .why {
   padding-top: 0.5rem;
   font-size: 0.9375rem;
@@ -100,6 +103,12 @@
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* "2 rounds and 1 repeat" goes on two lines: the name of the model keeps its width. */
+.row .note {
+  max-width: 6rem;
+  text-align: right;
+  white-space: normal;
 }
 .sign {
   display: flex;

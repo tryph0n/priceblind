@@ -37,6 +37,7 @@ WORDS = {
     "likely": "Likely between",
     "counted": "Questions",
     "changed": "What changed",
+    "changed_of_repeat": "since {place}: {changes}",
     "no_point": "no point",
     # Under the chart.
     "changed_since": "changed since",

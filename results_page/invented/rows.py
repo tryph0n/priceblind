@@ -14,6 +14,7 @@ def a_run(run_id="run1", day=0, **changes):
     return {
         "run_id": run_id,
         "series": f"INVENTED-{day}",
+        "repeat": 0,
         "started_at": FIRST_DAY + timedelta(days=day),
         "finished": True,
         "mark": None,
@@ -22,6 +23,7 @@ def a_run(run_id="run1", day=0, **changes):
         "log_file": f"INVENTED-{day}/{run_id}.eval",
         "model_id": "INVENTED/small",
         "model_asked": "small-1",
+        "model_pinned": False,
         "model_options": '{"max_tokens":4000}',
         "timeout": None,
         "provider": "INVENTED provider",

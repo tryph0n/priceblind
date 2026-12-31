@@ -5,7 +5,7 @@ import { listChanges } from "../calc/changes.js";
 import { listGaps } from "../calc/gaps.js";
 import { filterCounted } from "../calc/list.js";
 import { findPoint, makeChart, weighPoint } from "../calc/points.js";
-import { findMeasure, ROUND, SHOP, SOURCE } from "../calc/view.js";
+import { findMeasure, leaveRepeats, ROUND, SHOP, SOURCE } from "../calc/view.js";
 import { openAnswers } from "./change.js";
 import { listShown } from "./lines.js";
 import { dropAnswerFilters, makeView } from "./view.js";
@@ -52,9 +52,9 @@ export function openChart(opened, state) {
 }
 
 /**
- * The last point drawn of the last line. Without one, the last place, where the page says why. The kinds and the shops
- * have no last one: it is the weakest line of the first kind, or the weakest point of the first shop that has one, and
- * the last of equal ones.
+ * The last point drawn of the last line, but for the repeats, unless only they have a figure. Without one, the last place,
+ * where the page says why. The kinds and the shops have no last one: it is the weakest line of the first kind, or the
+ * weakest point of the first shop that has one, and the last of equal ones.
  * @param {import("../data/load.js").Data} data
  * @param {import("../calc/view.js").View} view
  * @param {import("../calc/points.js").Chart} chart
@@ -75,8 +75,15 @@ function findUsual(data, { along, measure: key }, chart, lines, places) {
   }
   const line = lines[lines.length - 1];
   const points = chart.lines.find(({ key }) => key === line)?.points ?? [];
-  const last = points.filter((point) => point.drawn).pop() ?? points[points.length - 1];
-  return { line, at: last?.at ?? places[places.length - 1] };
+  const own = leaveRepeats(
+    data,
+    points,
+    ({ at }) => at,
+    ({ total }) => total > 0,
+  );
+  const last = own.findLast(({ drawn }) => drawn) ?? own.at(-1);
+  const others = leaveRepeats(data, places, (at) => at);
+  return { line, at: last?.at ?? others[others.length - 1] };
 }
 
 /**

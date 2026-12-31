@@ -4,7 +4,8 @@
 
 import { isShare, writeFigure, writeRange } from "../calc/figure.js";
 import { findPoint } from "../calc/points.js";
-import { findLabel, findMeasure, KIND, ROUND } from "../calc/view.js";
+import { findRepeated } from "../calc/repeats.js";
+import { findLabel, findMeasure, isRepeat, KIND, MODEL, ROUND } from "../calc/view.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
 import { drawMark } from "../parts/marks.js";
 import { drawPickList } from "../parts/pick-list.js";
@@ -14,8 +15,8 @@ import { write } from "../state/address.js";
 import { change } from "../state/change.js";
 import { openPoint } from "../state/chart.js";
 import { compareWith, listSides } from "../state/sides.js";
-import { nameReason } from "./chart-notes.js";
-import { findDay, namePlace } from "./rounds.js";
+import { nameReason, warnOfFewerTries } from "./chart-notes.js";
+import { findDay, namePlace, sayRepeat } from "./rounds.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
@@ -64,14 +65,17 @@ export function drawPoint(opened, state, chartView, changes, show) {
 }
 
 /**
- * "Compare with round 7", for a point of the chart: the round before that has its line. Nothing for its first one.
+ * "Compare with round 7", for a point of the chart: the round before that has its line, or the one that a repeat asks
+ * again. Nothing for the first one.
  * @param {Data} data
  * @param {State} state that of the answers of the point
- * @param {string | undefined} since the round before
+ * @param {string | undefined} before the round before
  */
-function drawRoundOpening(data, state, since) {
+function drawRoundOpening(data, state, before) {
   const { model, round } = state;
-  if (model === null || round === null || since === undefined) return [];
+  if (model === null || round === null) return [];
+  const since = isRepeat(data, round) ? findRepeated(data, round, model) : before;
+  if (!since) return [];
   const canCompare = listSides(data, { model, round }).some((side) => {
     return side.model === model && side.round === since && side.why === null;
   });
@@ -100,10 +104,13 @@ export function describePoint(data, state, chartView, changes) {
   const isKind = state.along === KIND;
   const why = holes ? [say(words, "explore.gap", { holes })] : [];
   const changed = describeChange(data, state, shown, changes);
-  const asked = state.along === ROUND ? [say(words, "explore.asked_on", { day: findDay(data, shown.at) })] : [];
+  const isRound = state.along === ROUND;
+  const asked = isRound ? [say(words, "explore.asked_on", { day: findDay(data, shown.at) })] : [];
+  const models = state.split_by === MODEL ? [shown.line] : state.models;
+  const repeat = isRound ? sayRepeat(data, shown.at, models) : [];
   const point = findPoint(chartView.chart, shown);
   const see = point ? nameList(data, measure, point) : null;
-  if (!point || point.value === null) return { figure: null, count: null, more: [...why, ...changed], see };
+  if (!point || point.value === null) return { figure: null, count: null, more: [...why, ...repeat, ...changed], see };
   return {
     figure: writeFigure(measure, limits, point),
     count: countPoint(data, measure, point),
@@ -112,6 +119,8 @@ export function describePoint(data, state, chartView, changes) {
       ...describeRest(data, measure, point),
       ...(isKind ? [] : why), // the table has a figure for each kind, also of a few questions
       ...asked,
+      ...repeat,
+      ...(isRound ? warnOfFewerTries(data, state.measure, shown.at, models, chartView.chart.series) : []),
       ...changed,
     ],
     see,

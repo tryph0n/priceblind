@@ -27,20 +27,20 @@ export function makeRow(type, list, ...name) {
 }
 
 /**
- * A cell of a strip of numbers. Only its number is seen, and a screen reader gets the name in its place.
+ * A cell of a strip of numbers. Only its number is seen, and a screen reader gets `name` in its place.
  * @param {Type} type
  * @param {string} list
  * @param {string} number
- * @param {string} name
- * @returns {Option}
+ * @returns {Option & { name: HTMLElement }}
  */
-export function makeCell(type, list, number, name) {
+export function makeCell(type, list, number) {
   const input = makeInput(type, list);
-  const note = el("span", { class: "unseen" });
+  const [name, note] = [el("span", { class: "unseen" }), el("span", { class: "unseen" })];
   const seen = el("span", { "aria-hidden": "true" }, number);
   return {
-    node: el("label", { class: "cell" }, input, el("span", { class: "unseen" }, name), " ", note, seen),
+    node: el("label", { class: "cell" }, input, name, " ", note, seen),
     input,
+    name,
     note,
   };
 }

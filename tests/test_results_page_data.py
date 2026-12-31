@@ -6,6 +6,7 @@ from functools import partial
 import pytest
 
 from results_page.invented.rows import a_failure, a_round, a_run, an_answer, final, provisional
+from results_page.invented.story import tell_repeat_story
 
 if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide these tests
     pytest.importorskip("duckdb", reason="needs: uv sync --group bench")
@@ -69,6 +70,41 @@ def test_tables_older_than_the_page_stop_with_the_missing_columns(tmp_path):
         Stop, match=r"it has no series, started_at, .* Make the tables again with python -m benchmarks.history"
     ):
         tables.load(tmp_path)
+
+
+def test_tables_made_before_the_repeat_and_the_pinned_name_still_make_the_data(folder, tmp_path):
+    tables_folder = folder([a_run(), a_run("run2", 1)], [an_answer(**final(2))])
+    older = tmp_path / "older"
+    older.mkdir()
+    for name in ("runs", "answers", "grades"):
+        duckdb.sql(f"SELECT * FROM '{tables_folder / name}.parquet'").write_parquet(str(older / f"{name}.parquet"))
+    duckdb.sql(f"SELECT * EXCLUDE (repeat, model_pinned) FROM '{tables_folder}/runs.parquet'").write_parquet(
+        str(older / "runs.parquet")
+    )
+    assert "repeat" not in duckdb.sql(f"SELECT * FROM '{older}/runs.parquet'").columns
+    made = json.loads(data.write_json(data.read_data(older, None)))
+    assert [(run["repeat"], run["model_pinned"]) for run in made["runs"]] == [(0, False), (0, False)]
+    assert made == json.loads(data.write_json(data.read_data(tables_folder, None)))
+
+
+def test_the_tables_give_the_repeat_and_the_pinned_name_of_each_run(folder):
+    runs = [a_run(repeat=1, model_pinned=True), a_run("run2", 1, program_sha256="e" * 64)]
+    made = json.loads(data.write_json(data.read_data(folder(runs, [an_answer(), an_answer(run_id="run2")]), None)))
+    assert [(run["repeat"], run["model_pinned"]) for run in made["runs"]] == [(1, True), (0, False)]
+    assert [one["repeat"] for one in made["rounds"]] == [1, 0]
+
+
+def test_the_invented_repeat_is_a_round_of_its_own_between_two_rounds_and_keeps_the_keys_of_the_others():
+    made = json.loads(data.write_json(data.make_data(*tell_repeat_story(), None, grades=0)))
+    by_round = [{(run["series"], run["repeat"]) for run in made["runs"] if run["round"] == n} for n in range(3)]
+    assert by_round == [
+        {("INVENTED-0", 0), ("INVENTED-1", 0), ("INVENTED-2", 0)},
+        {("INVENTED-10", 0)},
+        {("INVENTED-20", 1)},
+    ]
+    runs, answers = tell_repeat_story()
+    without = data.make_data([run for run in runs if run["repeat"] == 0], answers, None, grades=0)
+    assert [one["key"] for one in without["rounds"]] == [one["key"] for one in made["rounds"][:2]]
 
 
 def test_a_question_is_the_same_while_its_shop_its_words_and_its_key_stay():
@@ -160,6 +196,7 @@ def test_the_form_of_data_json_changes_with_the_fields_that_describe_it():
         6: "5cc84a01e4bbca0fe673f5e23a81dc7acefee4c2c6f5bc0e6d1031f612cdbc95",
         7: "2435e3f9beca2163bf36ba413f5e7052bff9ccdfb069992c7f2acdc6d968cc58",
         8: "23e77d0fbec0810aa7a4cdb65a2357ff8725110dacd2617dc44b71e410f3da00",
+        9: "8dc1583aa3cb53ab5c760228ed6c18aaf066c5df9aa62fcb2b1bffcaae460931",
     }
     shape = {where: {name: field["type"] for name, field in fields.items()} for where, fields in fields.FIELDS.items()}
     made = hashlib.sha256(json.dumps(shape, sort_keys=True).encode()).hexdigest()

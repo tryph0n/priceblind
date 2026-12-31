@@ -279,19 +279,40 @@ def test_a_question_that_is_no_longer_asked_opens_the_answer_of_the_other_side(o
     expect(panel.get_by_role("link", name="See the answer of")).to_have_count(0)
 
 
-def test_the_same_settings_are_said_to_be_the_same_and_never_that_nothing_changed(open_comparison):
-    same = {"program_sha256": "a" * 64}
+CAN_MOVE = "We cannot see it. It can change with no notice."
+SAME_VERSION = "The provider writes that this name always gives the same version."
+
+
+@pytest.mark.parametrize(
+    ("pinned", "said", "behind"),
+    [
+        pytest.param((False, False), "The provider can change what is behind the name.", [CAN_MOVE], id="can move"),
+        pytest.param((True, True), SAME_VERSION, [f"We cannot see it. {SAME_VERSION}"], id="pinned"),
+        pytest.param(
+            (False, True),
+            "The provider can change what is behind the name.",
+            [CAN_MOVE, f"We cannot see it. {SAME_VERSION}"],
+            id="pinned in one round only",
+        ),
+    ],
+)
+def test_the_same_settings_are_said_to_be_the_same_and_never_that_nothing_changed(
+    open_comparison, pinned, said, behind
+):
+    older, newer = ({"program_sha256": "a" * 64, "model_pinned": one} for one in pinned)
     data = make_file(
-        a_round(1, an_answer(**RIGHT), **same),
-        a_round(2, an_answer(**RIGHT, model_served="small-2"), **same),
+        a_round(1, an_answer(**RIGHT), **older),
+        a_round(2, an_answer(**RIGHT, model_served="small-2"), **newer),
     )
     visitor = open_comparison(data)
     result = visitor.page.locator(".result")
     expect(result).to_contain_text(
-        "The program, the name of the model and its settings are the same. The provider can change what is behind the"
-        " name. Not the same: model served."
+        f"The program, the name of the model and its settings are the same. {said} Not the same: model served."
     )
     expect(result).not_to_contain_text("othing changed")
+    visitor.page.get_by_text("All the conditions", exact=True).click()
+    row = visitor.page.get_by_role("row", name="What the provider runs behind this name")
+    expect(row.get_by_role("cell")).to_have_text(behind)
 
 
 def test_the_conditions_that_differ_come_first_and_an_answer_gives_those_of_its_round(open_comparison):

@@ -1,8 +1,42 @@
-/* Explore: the title with its list, the chart, and the box of one point. */
+/* Explore: the title with its list, the switch between the chart and its numbers, the chart, and the box of one point. */
 
 .of-explore {
   h1 {
     text-wrap: pretty;
+  }
+
+  .under-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    max-width: 68rem;
+
+    .basis {
+      flex: 1 1 24rem;
+      min-width: 0;
+      margin: 0;
+    }
+  }
+  /* Two cells of one strip, as the rounds are: the ink says which one the page shows. */
+  .switch {
+    display: flex;
+    border: 1px solid var(--text);
+
+    a {
+      padding: 0.35rem 0.9rem;
+      color: var(--text);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    a[aria-current] {
+      color: var(--page);
+      background: var(--text);
+    }
   }
 
   /* The chart, or a table in its place. */

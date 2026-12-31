@@ -17,10 +17,10 @@ GRADERS, READER = f"graders:{'r' * 64}", "provisional:INVENTED/reader"
 TWO = an_answer("Q1", **final(2), **provisional(2)), an_answer("Q2", question_kind="need", **final(0))
 
 
-def ask(day, model, shop, *answers):
+def ask(day, model, shop, *answers, **changes):
     """A run that asks a price and a need, or these. The runs of one day are one round, whose key is the first."""
     run_id = f"{day}-{model}-{shop}"
-    return a_round(day, *(answers or TWO), run_id=run_id, series=run_id, model_id=model, shop_id=shop)
+    return a_round(day, *(answers or TWO), run_id=run_id, series=run_id, model_id=model, shop_id=shop, **changes)
 
 
 # Eight rounds of the small model in two shops. The others were asked in the last round only.
@@ -397,12 +397,19 @@ def test_a_choice_in_answers_ends_the_number_of_series_and_what_does_not_go_with
     assert change(before, **choice) == before | {"series": None} | changed
 
 
-def test_a_model_that_the_round_did_not_ask_clears_the_round():
-    before = READING | {"model": LARGE}
-    data = make_file(*(ask(day, SMALL, TOOLS) for day in range(2)), ask(2, LARGE, TOOLS))
-    key = data["rounds"][2]["key"]
-    [seen] = run_page([call("state/change.js", "change", data, before | {"round": key}, {"model": SMALL})])
-    assert (seen["model"], seen["round"]) == (SMALL, None)
+@pytest.mark.parametrize(
+    ("second", "expected"),
+    [
+        pytest.param({}, None, id="two rounds asked it"),
+        pytest.param({"repeat": 1, "program_sha256": "0" * 64}, 0, id="one round and its repeat asked it"),
+    ],
+)
+def test_a_model_that_the_round_did_not_ask_gets_its_only_round_or_none(second, expected):
+    data = make_file(ask(0, SMALL, TOOLS), ask(1, SMALL, TOOLS, **second), ask(2, LARGE, TOOLS))
+    keys = [one["key"] for one in data["rounds"]]
+    before = READING | {"model": LARGE, "round": keys[2]}
+    [seen] = run_page([call("state/change.js", "change", data, before, {"model": SMALL})])
+    assert (seen["model"], seen["round"]) == (SMALL, None if expected is None else keys[expected])
 
 
 @pytest.mark.parametrize(

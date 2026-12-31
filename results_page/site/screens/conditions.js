@@ -1,11 +1,13 @@
 /* The conditions of a side, or of two beside each other: all that can change a result, but for the model itself. */
 
-import { CONDITIONS, readCatalogue, readConditions, readGrader, SETTINGS, sortConditions } from "../calc/conditions.js";
+import { CONDITIONS, readCatalogue, readConditions, readGrader, sortConditions } from "../calc/conditions.js";
+import { SETTINGS } from "../calc/repeats.js";
 import { findFilter, findLabel, MODEL } from "../calc/view.js";
 import { breakAfterSlashes, el, loadInHead } from "../parts/dom.js";
 import { nameQuestions } from "../parts/question-set.js";
 import { describeGrader } from "../parts/who-graded.js";
 import { joinWords, say } from "../parts/words.js";
+import { sayRepeat } from "./rounds.js";
 import { nameSide } from "./view-name.js";
 
 /** @typedef {import("../calc/conditions.js").Condition} Condition */
@@ -31,7 +33,7 @@ const NONE = { timeout: "no_timeout", serving: "no_serving", graders: "no_grade"
 
 /**
  * What is not the same between two sides, in one line. The same settings never say that nothing changed: the provider
- * alone knows what it runs behind the name of a model.
+ * alone knows what it runs behind the name of a model. For a pinned name, the page says what the provider writes of it.
  * @param {Opened} opened
  * @param {[ReadSide, ReadSide]} sides
  */
@@ -41,10 +43,26 @@ export function describeDifference(opened, sides) {
   const { differ } = sortConditions(one, other);
   const isSame = sides[0].model === sides[1].model && !SETTINGS.some((name) => differ.includes(name));
   const names = differ.map((name) => say(words, `conditions.${name}`).toLowerCase());
+  const repeats = new Set(sides.flatMap(({ model, round }) => sayRepeat(opened.data, round, [model])));
+  const settings = sides.every((side) => isPinned(opened, side)) ? "same_settings_pinned" : "same_settings";
   return [
-    ...(isSame ? [say(words, "conditions.same_settings")] : []),
+    ...repeats,
+    ...(isSame ? [say(words, `conditions.${settings}`)] : []),
     ...(names.length > 0 ? [say(words, "conditions.what_differs", { conditions: joinWords(names) })] : []),
   ].join(" ");
+}
+
+/**
+ * Whether the provider writes that the name of the model always gives the same version. One run without it is enough
+ * for no: the page does not promise what a run did not note.
+ * @param {Opened} opened
+ * @param {ReadSide} side
+ */
+function isPinned({ runs }, { model, round, shops = [] }) {
+  return runs
+    .filter((run) => run.model_id === model && run.round === round)
+    .filter(({ shop_id }) => shops.length === 0 || shops.includes(shop_id))
+    .every((run) => run.model_pinned);
 }
 
 /**
@@ -64,8 +82,12 @@ export function drawConditions(opened, sides) {
     const title = el("th", { scope: "rowgroup", colspan: width }, say(words, `conditions.${name}`));
     return [el("tbody", {}, el("tr", {}, title), ...drawRows(names))];
   };
-  const unknown = el("td", { colspan: String(sides.length) }, say(words, "conditions.behind_unknown"));
-  const last = el("tr", { class: "behind" }, el("th", { scope: "row" }, say(words, "conditions.behind")), unknown);
+  const behind = sides.map((side) => say(words, `conditions.behind_${isPinned(opened, side) ? "pinned" : "unknown"}`));
+  const isOne = new Set(behind).size === 1;
+  const said = isOne
+    ? [el("td", { colspan: String(sides.length) }, behind[0])]
+    : behind.map((text) => el("td", {}, text));
+  const last = el("tr", { class: "behind" }, el("th", { scope: "row" }, say(words, "conditions.behind")), ...said);
   const heads = [say(words, "conditions.condition"), ...sides.map((side) => nameSide(opened.data, side))];
   const table = el(
     "table",

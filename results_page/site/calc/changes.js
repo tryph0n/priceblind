@@ -11,8 +11,9 @@ import { isKept, SHOP } from "./view.js";
 /** @typedef {import("./view.js").View} View */
 
 /**
- * One model in one round, against the last earlier round that asked it. The questions are lines of `questions`: those that
- * have other words or another expected answer now, the new ones, and those that are no longer asked.
+ * One model in one round, against the last earlier round that asked it and that is not a repeat. The questions are lines
+ * of `questions`: those that have other words or another expected answer now, the new ones, and those that are no longer
+ * asked.
  * @typedef {object} Change
  * @property {string} model
  * @property {string} at
@@ -22,7 +23,8 @@ import { isKept, SHOP } from "./view.js";
  */
 
 /**
- * The changes of each model in each round that the filters keep, but its first one: it has no round before.
+ * The changes of each model in each round that the filters keep, but its first one: it has no round before. A repeat has
+ * its changes too, and nothing is compared with it.
  * @param {Opened} opened
  * @param {View["filters"]} filters
  * @returns {Change[]}
@@ -43,8 +45,8 @@ export function listChanges(opened, filters) {
     [...rounds.keys()]
       .sort((one, other) => one - other)
       .flatMap((at, index, all) => {
-        if (index === 0) return [];
-        const since = all[index - 1];
+        const since = all.slice(0, index).findLast((earlier) => !names[earlier].repeat);
+        if (since === undefined) return [];
         const words = listWords(opened, { model, since, at }, filters[SHOP]);
         const questions = compareQuestions(opened, rounds.get(since) ?? new Map(), rounds.get(at) ?? new Map());
         return [{ model, at: names[at].key, since: names[since].key, words, questions }];
@@ -65,6 +67,7 @@ function listWords({ data }, { model, since, at }, shops) {
   const values = new Map(); // by word, then by shop
   for (const { model_id, round, changed } of data.changes) {
     if (model_id !== model || round <= since || round > at) continue;
+    if (round < at && data.rounds[round].repeat) continue;
     for (const { word, shop_id, before, after } of changed) {
       const ofWord = values.get(word) ?? new Map();
       values.set(word, ofWord);
@@ -84,14 +87,17 @@ function listWords({ data }, { model, since, at }, shops) {
 }
 
 /**
- * Whether a round up to this one gave a value to a word, for one model in one shop. Each run has a value for each word,
- * but its answers can have no grade, and its provider can name no model: see `describe_state` in results_page/rounds.py.
+ * Whether a round up to this one, but for the repeats, gave a value to a word, for one model in one shop. Each run has a
+ * value for each word, but its answers can have no grade, and its provider can name no model: see `describe_state` in
+ * results_page/rounds.py.
  * @param {Opened["data"]} data
  * @param {string} word
  * @param {{ model: string, shop: string, upTo: number }} of
  */
-function hasValue({ runs, sources }, word, { model, shop, upTo }) {
-  const asked = runs.filter((run) => run.model_id === model && run.shop_id === shop && run.round <= upTo);
+function hasValue({ rounds, runs, sources }, word, { model, shop, upTo }) {
+  const asked = runs.filter(
+    (run) => run.model_id === model && run.shop_id === shop && run.round <= upTo && !rounds[run.round].repeat,
+  );
   if (word === "serves") return asked.some(({ served }) => served.length > 0);
   if (word === "graders") return asked.some((run) => run.sources.length > 0);
   if (word === "rule") return asked.some((run) => run.sources.some((source) => sources[source].rule_sha256 !== null));

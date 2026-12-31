@@ -1,6 +1,6 @@
 /* Makes a state whole: each choice is in the data and goes with the others. A link and a click have the same rules. */
 
-import { findFilter, MODEL, ROUND } from "../calc/view.js";
+import { findFilter, leaveRepeats, MODEL, ROUND } from "../calc/view.js";
 import { openRuns } from "../data/opened.js";
 import { giveMarks, listShown, listValues } from "./lines.js";
 import { listChartFilters, NOT_READING, TABS } from "./state.js";
@@ -182,7 +182,8 @@ export function countSeries(data, { model, round }) {
 }
 
 /**
- * A model with a round that asked it. A model that one round only asked has this round, because no choice is left.
+ * A model with a round that asked it. A model that one round only asked, but for the repeats, has this round, because no
+ * choice is left.
  * @param {Data} data
  * @param {{ model: string | null, round: string | null }} side
  * @param {Tell} tell
@@ -200,7 +201,8 @@ function settleSide(data, side, tell) {
   );
   if (known !== null && asked.has(known)) return { model, round: known };
   if (known !== null) tell("not_asked");
-  return { model, round: asked.size === 1 ? [...asked][0] : null };
+  const own = leaveRepeats(data, [...asked], (key) => key);
+  return { model, round: own.length === 1 ? own[0] : null };
 }
 
 /**

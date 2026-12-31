@@ -134,6 +134,36 @@ def test_a_shop_that_came_after_the_first_kept_round_has_no_change():
     assert change["words"] == ["program"]
 
 
+def a_repeat(day, *answers, **changes):
+    """Round 1 asked again on another day."""
+    return a_round(day, *answers, **{"repeat": 1, "program_sha256": "1" * 64} | changes)
+
+
+def test_a_repeat_is_compared_with_the_round_before_it_and_the_next_round_and_repeat_with_that_same_round():
+    data = make_file(
+        a_round(1, an_answer(**final(2, graded_by="persons")), an_answer("Q2")),
+        a_repeat(2, an_answer(**final(2, graded_by="graders"))),
+        a_repeat(3, an_answer(**final(2, graded_by="persons")), an_answer("Q2"), repeat=2),
+        a_round(4, an_answer(**final(2, graded_by="persons")), an_answer("Q2")),
+    )
+    first, *later = (one["key"] for one in data["rounds"])
+    found = [(one["at"], one["since"], one["words"], len(one["questions"]["removed"])) for one in list_changes(data)]
+    assert found == [(later[0], first, ["graders"], 1), (later[1], first, [], 0), (later[2], first, ["program"], 0)]
+
+
+def test_a_grade_that_only_a_repeat_had_before_the_first_kept_round_is_no_change_when_the_rule_changes_later():
+    data = make_file(
+        a_round(1, an_answer()),
+        a_repeat(2, an_answer(**final(2, rule="r"))),
+        a_round(3, an_answer()),
+        a_round(4, an_answer(**final(2, rule="r"))),
+        a_round(5, an_answer(**final(2, rule="s"))),
+    )
+    _, _, third, _, last = (one["key"] for one in data["rounds"])
+    [change] = list_changes(data, round=[third, last])
+    assert (change["since"], change["words"]) == (third, ["program"])
+
+
 def test_each_model_has_the_questions_that_changed_since_its_own_last_round():
     data = make_file(
         a_round(1, *map(an_answer, ("Q1", "Q2", "Q3"))),

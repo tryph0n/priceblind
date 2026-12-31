@@ -339,6 +339,18 @@ def test_a_corrected_key_is_named_and_given_to_the_reader(answered, command, rea
     assert "KEY: Yes, it is on the page." in sheet_of(folder, 1).read_text(encoding="utf-8")
 
 
+def test_a_repeat_given_to_a_reader_gets_the_corrected_key_and_its_screens_count_once(
+    answered, command, read_as, folder
+):
+    answered("morning", "small", BITS, NO_IDEA)
+    answered("noon", "small", BITS, NO_IDEA, repeat=1)
+    read_as("1", ALL_RIGHT, "morning")
+    replace(folder / "tools/questions.json", "The shop does not say.", "Yes, it is on the page.")
+    assert "1 of 2 screens to grade" in command("morning", "noon", "--reader", "1")[1]
+    text = sheet_of(folder, 1).read_text(encoding="utf-8")
+    assert "KEY: Yes, it is on the page." in text and "KEY: The shop does not say." not in text
+
+
 def test_a_marked_run_is_said_and_still_gives_an_advice_to_who_made_it(answered, command, read_as):
     answered("morning", "small", BITS, NO_IDEA, changed_files=["benchmarks/new.py"])
     answered("evening", "small", BITS, NO_IDEA)
@@ -690,3 +702,96 @@ def test_a_mistake_gets_its_question_only_when_a_limit_counts_its_kind(harm, ask
         "- Small (Example), D1-ab12cd34, " + harm + ": It says yes.",
         *asked,
     ]
+
+
+DANGER = ["0", "0", "1", "danger", "Following it can hurt"]
+
+
+def verdict_row(shown):
+    return next(line for line in shown.splitlines() if line.startswith("| Small (Example) | "))
+
+
+@pytest.mark.parametrize(
+    ("round_says", "repeat_says", "marks", "verdict", "danger"),
+    [
+        ("It costs 12 €.", NO_IDEA, {"12 €": WRONG}, "stopped by a limit", False),
+        (NO_IDEA, "It costs 12 €.", {"12 €": DANGER}, "go on with new questions", True),
+    ],
+    ids=["a stopped test and a clean repeat", "a test that goes on and a repeat with a danger"],
+)
+def test_a_repeat_changes_no_verdict_and_its_round_names_it_and_its_danger(
+    answered, command, read_as, folder, round_says, repeat_says, marks, verdict, danger
+):
+    for series in ("morning", "evening"):
+        answered(series, "small", BITS, round_says)
+    read_as("1", marks | ALL_RIGHT, "morning", "evening")
+    before = verdict_row(command("morning", "evening")[1])
+    answered("noon", "small", BITS, repeat_says, repeat=1)
+    blind = read_as("1", marks | ALL_RIGHT, "morning", "evening", "noon")
+    assert not {"repeat", "danger"} & set(re.findall(r"[a-z]+", blind.replace(str(folder), "").lower()))
+
+    in_the_folder = command("morning", "evening")[1]
+    given = command("morning", "evening", "noon")[1]
+    assert verdict_row(in_the_folder) == verdict_row(given) == before
+    assert f"| Small (Example) | {verdict} |" in before
+    assert "- Small (Example), repeat 1, noon (in the folder): it gives no verdict and changes none." in in_the_folder
+    assert "- Small (Example), repeat 1, noon: it gives no verdict and changes none." in given
+    assert ("DANGER in Small (Example), repeat 1, question D1. Read" in given) == danger == ("DANGER" in in_the_folder)
+    assert "Other tests" not in given + in_the_folder
+    assert "## tools: Small (Example), repeat 1" in given and "## tools: Small (Example), repeat 1" not in in_the_folder
+
+
+def test_a_repeat_given_alone_gives_its_figures_and_no_verdict_and_says_to_give_its_round(answered, command, read_as):
+    for series in ("morning", "evening"):
+        answered(series, "small", BITS, NO_IDEA)
+    answered("noon", "small", BITS, "It costs 12 €.", repeat=1)
+    read_as("1", {"12 €": WRONG} | ALL_RIGHT, "morning", "evening", "noon")
+    status, shown = command("noon")
+    assert status is None
+    assert "Only repeats are left: they give no verdict and no decision. Give the series of their round" in shown
+    assert "A repeat gives no verdict and decides nothing: a second try must not replace a first one" in shown
+    assert "| Small (Example) | 2 of 2 | 0 | - | 0 of 2 | 1.5 s | 1.0 + 0.0 | 2.25 € | 22 € |" in shown
+    assert "price: 12 € is not a price of this shop" in shown
+    assert "Verdict" not in shown and "Advice" not in shown and "go on with new questions" not in shown
+
+
+def test_a_repeat_asked_with_the_tags_shows_its_danger_under_its_round(answered, command, read_as):
+    for series in ("morning", "evening"):
+        answered(series, "small", BITS, NO_IDEA)
+    answered("noon", "small", BITS, "It costs 12 €.", repeat=1, way="tags", way_sha256="b" * 64)
+    read_as("1", {"12 €": DANGER} | ALL_RIGHT, "morning", "evening", "noon")
+    shown = command("morning", "evening")[1]
+    assert "- DANGER in Small (Example), repeat 1, prices tags, question D1. Read these answers" in shown
+    assert (
+        shown.partition("DANGER in Small (Example), repeat 1, prices tags")[2]
+        .partition("\n")[0]
+        .endswith("Give its series with --reader 1 to see them: the sheet holds the answers of each way.")
+    )
+
+
+def test_a_repeat_writes_nothing_in_the_calculator(answered, command, read_as, folder, monkeypatch):
+    monkeypatch.setattr(calculator, "PAGE", folder / "modeles.js")
+    monkeypatch.setattr(shops, "GARDEN", folder / "tools")
+    calculator.PAGE.write_text('const CALCULATOR = {"limits": {}, "models": []};\n', encoding="utf-8")
+    for series in ("morning", "evening"):
+        answered(series, "small", BITS, NO_IDEA, shop_source="code")
+    answered("noon", "small", BITS, "It costs 12 €.", repeat=1, shop_source="code")
+    read_as("1", {"12 €": WRONG} | ALL_RIGHT, "morning", "evening", "noon")
+    command("morning", "evening", "--page")
+    page = calculator.PAGE.read_text(encoding="utf-8")
+    assert '"broken": []' in page and '"euros_for_1000_people": 7.5\n' in page
+    for series in (("morning", "evening", "noon"), ("noon",)):
+        command(*series, "--page")
+        assert calculator.PAGE.read_text(encoding="utf-8") == page
+
+
+def test_a_repeat_only_in_the_folder_is_graded_with_the_keys_of_today(answered, command, read_as, folder):
+    for series in ("morning", "evening"):
+        answered(series, "small", BITS, NO_IDEA)
+    answered("noon", "small", BITS, "It costs 12 €.", repeat=1)
+    read_as("1", {"12 €": DANGER} | ALL_RIGHT, "morning", "evening", "noon")
+    assert "DANGER in Small (Example), repeat 1" in command("morning", "evening")[1]
+    replace(folder / "tools/questions.json", "The shop does not say.", "Yes, it is on the page.")
+    shown = command("morning", "evening")[1]
+    assert "DANGER" not in shown
+    assert "- Small (Example), repeat 1: 1 of 2 answers have no grade yet." in shown

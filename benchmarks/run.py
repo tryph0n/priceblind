@@ -35,6 +35,13 @@ def main():
                 ask_the_rest(*test, budget, reasons)
     except Stop as problem:
         raise SystemExit(f"{problem}.\nNot finished. The same command asks only what is left") from None
+    if given.repeat:
+        print(
+            f"All is asked. This is repeat {given.repeat}: it gives no verdict, and nobody has to read it, so no sheet"
+            " of a reader. The AI graders (benchmarks.graders) and the provisional grades (benchmarks.provisional)"
+            " grade it"
+        )
+        return
     print(
         "All is asked. Next, before the report, which shows results: uv run --group bench python -m benchmarks.grade"
         f" {shlex.join(repeat_folders(given))} --reader 1"
@@ -57,6 +64,14 @@ def read_command():
         default=[ways.BLIND],
         choices=ways.WAYS,
         help="how the AI gets the prices, to compare the program with two others: blind, the program, by default",
+    )
+    parser.add_argument(
+        "--repeat",
+        type=repeat,
+        default=0,
+        metavar="N",
+        help="ask a round again on purpose, to see how much a model drifts: 1 for the first time, 2 for the next."
+        " 0, the round itself, by default. It needs the round, with nothing changed since",
     )
     parser.add_argument("--limit", type=dollars, default=1.0, help="dollars that this command can spend, 1 by default")
     parser.add_argument("--country", type=country, required=True, help="where this machine is: FR, DE... (ISO 3166-1)")
@@ -81,6 +96,12 @@ def series(text):
     return text
 
 
+def repeat(text):
+    if not re.fullmatch(r"\d+", text):
+        raise argparse.ArgumentTypeError("a whole number, 0 or more: 1 for the first repeat of a round")
+    return int(text)
+
+
 def dollars(text):
     if not 0 < (limit := float(text)) < math.inf:
         raise argparse.ArgumentTypeError("a number of dollars above 0")
@@ -103,6 +124,7 @@ def prepare(given):
     program |= {"deployment": describe_machine(given.country), "stops": []}
     if problem := logs.mark(program):
         print(f"MARKED, not to be published: {problem}")
+    refuse_series_of_another_number(given)
     chosen, tests = shops.load(given.shops), []
     for shop in chosen:
         if unknown := [f"{name} ({words})" for name, words in shops.ABOUT.items() if not shop.facts[name]]:
@@ -113,16 +135,18 @@ def prepare(given):
     for way in dict.fromkeys(given.ways):
         folder = ways.locate(given.runs.expanduser().resolve(), way) / given.series
         before = {(run["model"], run["shop_id"]): (run, answers) for run, answers in logs.read_series(folder)}
-        others = logs.read_others(folder.parent, [folder])
-        withdrawn = withdrawals.load(folder.parent, [*others, *before.values()])
-        others = withdrawals.leave_out(others, withdrawn)  # another run can take the place of a wrong one
+        everyone = logs.read_others(folder.parent, [folder])
+        withdrawn = withdrawals.load(folder.parent, [*everyone, *before.values()])
+        others = withdrawals.leave_out(everyone, withdrawn)  # another run can take the place of a wrong one
         for shop, (name, block) in itertools.product(chosen, blocks.items()):
             questions = ways.choose_questions(way, shop.questions)
             facts = program | shop.facts | describe_model(name, block, settings)
-            facts |= {"way": way, "way_sha256": ways.hash_way(way)}
+            facts |= {"way": way, "way_sha256": ways.hash_way(way), "repeat": given.repeat}
             run, answers = before.get((name, shop.id), (None, []))
             if run and run["run_id"] in withdrawn:
                 raise Stop(f"{name} in {shop.id}: the run of this series is withdrawn. Give another name of series")
+            if given.repeat:
+                refuse_repeat(facts, everyone, withdrawn)
             tried = [*others, (run, answers)] if answers else others
             refuse_second_try(facts, questions, tried, plan["runs"] if answers else plan["runs"] - 1)
             if run:
@@ -132,16 +156,90 @@ def prepare(given):
     return tests
 
 
+def refuse_series_of_another_number(given):
+    """A series belongs to one round: every run of its name, of any model, shop and way, has this number."""
+    for way, place in zip(ways.WAYS, ways.list_places(given.runs.expanduser().resolve()), strict=True):
+        for run, _ in logs.read_series(place / given.series):
+            if run["repeat"] != given.repeat:
+                raise Stop(
+                    f"{given.series} holds a run of {run['model']} in {run['shop_id']}"
+                    f"{'' if way == ways.BLIND else f', prices {way}'} that is {name_round(run['repeat'])}, and this"
+                    f" command asks {name_round(given.repeat)}. A series belongs to one round: give another name of"
+                    " series"
+                )
+
+
+def name_who(facts):
+    """The model, the shop and, when it is not the program, the way to give the prices."""
+    return f"{facts['model']} in {facts['shop_id']}" + (
+        "" if facts["way"] == ways.BLIND else f", prices {facts['way']}"
+    )
+
+
+def name_round(number):
+    return "the round" if number == 0 else f"repeat {number}"
+
+
+def refuse_repeat(facts, everyone, withdrawn):
+    """A repeat shows a drift only on the test of its round: stop at a number that has no round to compare with.
+
+    everyone: the runs of this way in the folder, withdrawn ones too. withdrawn: from `load` of withdrawals.py.
+    The model is its block of models.toml, whatever the program and the options of this run: the next check names
+    what changed.
+    """
+    who, number = name_who(facts), facts["repeat"]
+    before, mine = name_round(number - 1), (facts["model"], facts["shop_id"])
+    asked = [
+        (run, answers)
+        for run, answers in everyone
+        if (run["model"], run["shop_id"]) == mine and run["repeat"] == number - 1
+    ]
+    counted = [run for run, _ in withdrawals.leave_out(asked, withdrawn) if run["finished"]]
+    first = (
+        "ask the round of this model in this shop first, without --repeat and in another series"
+        if number == 1
+        else f"ask {before} first, in another series"
+    )
+    if not asked:
+        never = f"{who}: repeat {number} needs {before}, and this model was never asked it in this shop"
+        raise Stop(f"{never}. {first.capitalize()}")
+    if not counted:
+        gone = [run["series"] for run, _ in asked if run["run_id"] in withdrawn]
+        stopped = [run["series"] for run, _ in asked if not run["finished"]]
+        raise Stop(
+            f"{who}: repeat {number} needs a finished run of {before} that is not withdrawn. Withdrawn:"
+            f" {', '.join(gone) or 'none'}. Not finished: {', '.join(stopped) or 'none'}. Finish a run with its own"
+            f" command, or: {first}"
+        )
+    changes = [basis.find_changes(run, facts) for run in counted]
+    if all(changes):
+        last, changed = max(
+            zip(counted, changes, strict=True), key=lambda found: (found[0]["started_at"], found[0]["log_file"])
+        )
+        machine = basis.SAME_TEST["deployment"]
+        put_back, commit = [], last["program_commit"] or "none: the run is marked"
+        if machine in changed:
+            put_back.append(f"use the machine and the --country of {before}")
+        if rest := [words for words in changed if words != machine]:
+            put_back.append(f"put {', '.join(rest)} back: the commit of {before} is {commit}")
+        new = f", a new test ({basis.NEW_TEST})" if number == 1 else ""
+        raise Stop(
+            f"{who}: {', '.join(changed)} changed since {before}, in {last['series']}: with a change, a difference"
+            f" would not show a drift. {'; '.join(put_back).capitalize()}. Or ask {before} again with the present"
+            f" program and settings, in another series{new}"
+        )
+
+
 def refuse_second_try(facts, questions, tried, most):
     """Nobody pays for a run after which no model goes on: the report would say it too late, see `settle` of basis.py.
 
     tried: the runs of the folder. most: how many of them can be of this test.
     """
     again, apart = basis.find_tries(facts, {line["question"] for line in questions}, tried)
-    who, begun = f"{facts['model']} in {facts['shop_id']}", [run for run, _ in again]
+    who, begun = name_who(facts), [run for run, _ in again]
     series = ", ".join(basis.name_series(again))
     choice = f"{basis.NEW_TEST}. For a trial, give another folder to --runs"
-    changed = {words for name, words in basis.SAME_TEST.items() for run in begun if run.get(name) != facts[name]}
+    changed = {words for run in begun for words in basis.find_changes(run, facts, basis.SAME_TEST)}
     if changed:
         raise Stop(
             f"{who}: {', '.join(sorted(changed))} changed since this program asked it some of these questions, in"
@@ -158,8 +256,7 @@ def refuse_second_try(facts, questions, tried, most):
 
 def go_on(run, facts):
     """The facts of a run that began earlier: the prices and the commit stay those of its first day."""
-    same = basis.SAME_TEST | basis.SAME_MODEL
-    if changed := [words for name, words in same.items() if run.get(name) != facts[name]]:
+    if changed := basis.find_changes(run, facts):
         raise Stop(
             f"{facts['model']} in {facts['shop_id']}: {', '.join(changed)} changed since this series began, so old and"
             " new answers cannot be counted together. Give another name of series"

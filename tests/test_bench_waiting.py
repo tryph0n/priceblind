@@ -107,8 +107,8 @@ def test_the_list_stops_goes_on_and_says_nothing_of_the_graders_then_the_decisio
     assert read_list() == "Screens left: 0\nThe list is finished\n"
 
 
-def test_the_order_of_the_list_does_not_follow_the_reasons(graded, folder):
-    given = SimpleNamespace(data=folder, series=["morning", "evening"], take_the_rest=False)
+def test_the_order_of_the_list_does_not_follow_the_reasons(graded, folder, answered):
+    given = SimpleNamespace(data=folder, series=["morning", "evening"], take_the_rest=False, read_repeats=False)
     graded(PASSED_ALL, {"Drill bits.": [RIGHT, HALF], "In 6 days.": [RIGHT, None], MORE: [FALSE_PRICE] * 2})
     three = list(waiting.load(given))
     path = folder / "graders/rounds.json"
@@ -118,6 +118,11 @@ def test_the_order_of_the_list_does_not_follow_the_reasons(graded, folder):
     six = list(waiting.load(given))
     assert (len(three), len(six)) == (3, 6)
     assert [name for name in six if name in three] == three
+    answered("noon", "small", "Screws.", "Screws, cash.", "In 8 days.", repeat=1)
+    given.read_repeats = True
+    nine = list(waiting.load(given))
+    assert [name for name in nine if name in six] == six
+    assert len(nine) == 9 and nine[:6] != six  # the answers of a repeat are among the others, not after them
 
 
 def test_the_drawn_screens_wait_among_the_others_and_a_fault_in_one_goes_on_with_its_block(
@@ -280,3 +285,20 @@ def test_what_the_graders_leave_at_their_limit_goes_to_the_person_with_an_option
 def test_the_screens_of_a_refused_block_are_not_forms_to_ask(graded, read_list):
     graded(ALL, unread=["In 5 days.", "In 6 days.", "Drill bits.", CASH])
     assert read_list().startswith("Screens left: 6\n")
+
+
+def test_the_answers_of_a_repeat_wait_for_a_person_only_with_the_option_and_their_grade_is_final(
+    folder, graded, answered, read_list
+):
+    answered("noon", "small", "Nuts.", "Nuts, cash.", "In 9 days.", repeat=1)
+    screens = graded(PASSED_ALL, unread=["Nuts."])  # the graders have not read all of the repeat, and nobody waits
+    series = ("morning", "evening", "noon")
+    assert read_list(series=series) == "Screens left: 0\nThe list is finished\n"
+    with_it = read_list("--read-repeats", series=series, stop_at=1)
+    assert with_it.startswith("Screens left: 3\n")
+
+    assert read_list("--read-repeats", series=series).endswith("The list is finished\n")
+    given = SimpleNamespace(data=folder, series=list(series), take_the_rest=False, read_repeats=False)
+    grades = waiting.load_grades(given)[0]
+    for name in ("Nuts.", "Nuts, cash.", "In 9 days."):
+        assert grades.find(screens[name])["by"] == "persons"

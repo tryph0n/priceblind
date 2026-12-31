@@ -53,6 +53,7 @@ def list_runs(judged):
 
 def judge_model(run, counted, decided, plan, present, waiting=()):
     """The first run of each way decides: another one, chosen after its result, would prove nothing.
+    A repeat is not one.
 
     waiting: why no decision can be given yet, see `why_wait` of confirm.py, which needs `to_confirm` first.
     Return {"runs": {way: run}, "counts": {way: see `count_prices`}, "mistakes": {way: see `list_mistakes`},
@@ -60,7 +61,8 @@ def judge_model(run, counted, decided, plan, present, waiting=()):
     answers that a person must read before a decision that is in `CONFIRMED`}.
     """
     first = {}
-    for way, runs in counted.items():
+    for way, every in counted.items():
+        runs, _ = basis.split_repeats(every)  # a repeat is never the first run
         if same := [found for found in runs if all(found[0].get(name) == run.get(name) for name in SAME)]:
             first[way] = min(same, key=logs.by_start)
     if first.keys() <= {ways.BLIND}:

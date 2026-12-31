@@ -59,6 +59,8 @@ update: a merchant with a small shop could not read hundreds of screens after ea
   were tested together, runs `check`, asks some questions with `chat`, and reads the conversations.
 - Changes of the first two rows go together in one version, because each one costs a whole test.
 - **In doubt, a change is in the first row.**
+- **A repeat is not a new test:** it asks the same program and model again on purpose, to see how much the answers
+  move. It gives no verdict, and it gives no new try to a model that a limit stopped.
 - **A change that asks for no new test gives no right to a new try after a limit stopped the test.** This model is
   tried again only after a change of the first two rows. The [test scripts](../benchmarks/README.md#read-the-figures)
   cannot tell which row a change belongs to: they take a change in any `.py` file of the folder `priceblind/` for

@@ -62,19 +62,31 @@ def test_a_file_that_the_page_cannot_use_gives_its_reason_and_never_a_half_page(
 @pytest.mark.parametrize(
     ("days", "models", "sentence"),
     [
-        pytest.param(["05"], ["a"], "One round so far, 5 Jan 2027, and 1 model.", id="one of each"),
+        pytest.param({"05": 0}, ["a"], "One round so far, 5 Jan 2027, and 1 model.", id="one of each"),
         pytest.param(
-            ["05", "09", "16"],
+            {"05": 0, "09": 0, "16": 0},
             ["a", "b", "a"],
             "3 rounds so far, from 5 Jan 2027 to 16 Jan 2027, and 2 models.",
             id="several, with a model asked twice",
+        ),
+        pytest.param(
+            {"05": 0, "09": 1},
+            ["a"],
+            "1 round and 1 repeat so far, from 5 Jan 2027 to 9 Jan 2027, and 1 model.",
+            id="a round and its repeat",
+        ),
+        pytest.param(
+            {"05": 1, "09": 2},
+            ["a"],
+            "2 repeats so far, from 5 Jan 2027 to 9 Jan 2027, and 1 model.",
+            id="repeats alone",
         ),
     ],
 )
 def test_the_page_says_how_many_rounds_and_models_there_are(days, models, sentence):
     made = {
         "format": fields.FORMAT,
-        "rounds": [{"started_at": f"2027-01-{day}T09:00:00+00:00"} for day in days],
+        "rounds": [{"started_at": f"2027-01-{day}T09:00:00+00:00", "repeat": repeat} for day, repeat in days.items()],
         "runs": [{"model_id": model} for model in models],
         "words": words.load(),
     }

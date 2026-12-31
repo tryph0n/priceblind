@@ -2,21 +2,25 @@
 
 import { writeFigure, writeRange } from "../calc/figure.js";
 import { findPoint } from "../calc/points.js";
-import { findFilter, findMeasure, KIND, ROUND } from "../calc/view.js";
+import { findFilter, findMeasure, isRepeat, KIND, ROUND } from "../calc/view.js";
 import { el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
+import { listLineChanges, openChart } from "../state/chart.js";
 import { nameChanges } from "./chart-figures.js";
-import { nameReason } from "./chart-notes.js";
+import { describeRepeats, nameReason } from "./chart-notes.js";
 import { drawLineName, markShown } from "./figure-table.js";
-import { findDay, namePlace } from "./rounds.js";
+import { describeDay, namePlace } from "./rounds.js";
+import { titleChart } from "./view-name.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
+/** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("../state/chart.js").ChartView} ChartView */
 /** @typedef {import("../state/chart.js").LineChange} LineChange */
 /** @typedef {import("../state/state.js").State} State */
 
 /**
- * One line at one place, in words. `why`: why the chart draws no point there. `changed`: since the round before.
+ * One line at one place, in words. `why`: why the chart draws no point there. `changed`: since the round before, which it names
+ * for a repeat, because the page compares a repeat with the round that it asks again.
  * @typedef {object} NumbersRow
  * @property {string} at
  * @property {string} line
@@ -24,7 +28,7 @@ import { findDay, namePlace } from "./rounds.js";
  * @property {string | null} why
  * @property {string | null} range
  * @property {number | null} questions
- * @property {string[]} changed
+ * @property {string | null} changed
  */
 
 /**
@@ -54,22 +58,35 @@ export function listNumbers(data, state, chartView, changes) {
         why: isMissing ? nameReason(data, state, gap.why) : null,
         range: range && say(data.words, "explore.from_to", { first: range.low, last: range.high }),
         questions: isFigure ? point.total : null,
-        changed: nameChanges(data, ofLine, at),
+        changed: describeChanges(data, ofLine, at),
       };
     }),
   );
 }
 
 /**
+ * "program, 15 questions", or "since round 2: program" for a repeat.
  * @param {Data} data
- * @param {State} state
- * @param {ChartView} chartView
- * @param {LineChange[]} changes
- * @param {string} title what the table shows
+ * @param {LineChange[]} changes of one line
+ * @param {string} at
  */
-export function drawNumbers(data, state, chartView, changes, title) {
+function describeChanges(data, changes, at) {
+  const [found, named] = [changes.find((one) => one.at === at), nameChanges(data, changes, at).join(", ")];
+  if (!found || named === "") return null;
+  if (!isRepeat(data, at)) return named;
+  return say(data.words, "explore.changed_of_repeat", { place: namePlace(data, ROUND, found.since), changes: named });
+}
+
+/**
+ * The table of the chart that a state asks for.
+ * @param {Opened} opened
+ * @param {State} state
+ */
+export function draw(opened, state) {
+  const { data } = opened;
   const { words } = data;
-  const rows = listNumbers(data, state, chartView, changes);
+  const chartView = openChart(opened, state);
+  const rows = listNumbers(data, state, chartView, listLineChanges(opened, chartView));
   const isOverRounds = state.along === ROUND;
   const names = {
     place: isOverRounds ? say(words, "choices.round") : findFilter(data, state.along).label,
@@ -88,16 +105,14 @@ export function drawNumbers(data, state, chartView, changes, title) {
     drawn[0]?.prepend(drawPlace(data, state, at, ofPlace.length));
     return el("tbody", { role: "rowgroup" }, ...drawn);
   });
-  return el(
-    "div",
-    { class: "numbers" },
-    el(
-      "table",
-      { role: "table", "aria-label": title },
-      el("thead", { role: "rowgroup" }, el("tr", { role: "row" }, ...heads)),
-      ...groups,
-    ),
+  const table = el(
+    "table",
+    { role: "table", "aria-label": titleChart(data, state) },
+    el("thead", { role: "rowgroup" }, el("tr", { role: "row" }, ...heads)),
+    ...groups,
   );
+  const notes = describeRepeats(data, state, chartView);
+  return [el("div", { class: "numbers" }, table), ...notes.map((note) => el("p", { class: "aside" }, note))];
 }
 
 /**
@@ -107,8 +122,8 @@ export function drawNumbers(data, state, chartView, changes, title) {
  * @param {string} at
  * @param {number} count of its lines
  */
-function drawPlace(data, { along }, at, count) {
-  const day = along === ROUND ? [" ", el("span", { class: "quiet" }, findDay(data, at))] : [];
+function drawPlace(data, { along, models }, at, count) {
+  const day = along === ROUND ? [" ", el("span", { class: "quiet" }, describeDay(data, at, models))] : [];
   const spans = { scope: "rowgroup", rowspan: String(count) };
   return el("th", { role: "rowheader", class: "of-place", ...spans }, namePlace(data, along, at), ...day);
 }
@@ -132,7 +147,7 @@ function drawRow(data, state, { shown }, names, { at, line, value, why, range, q
     ],
     range: range === null ? [] : [range],
     questions: questions === null ? [] : [String(questions)],
-    changed: changed.length === 0 ? [] : [changed.join(", ")],
+    changed: changed === null ? [] : [changed],
   };
   const drawn = Object.entries(cells).filter(([key]) => key in names);
   return el(

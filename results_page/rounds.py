@@ -20,14 +20,16 @@ def make_rounds(runs):
 
     runs: each with `served`, see `list_served`, and its JSON as the tables write it, with sorted names.
 
-    A round is the runs of one program, for all their shops and models. The program is the hash of its code and not its
-    commit: a change of the documents makes a commit and no other program. A series that asks a model in a shop in
-    another way than the round did begins a new round, with all its runs: the round that it leaves is over.
+    A round is the runs of one program and one number of repeat (`repeat`, 0 for the round itself), for all their shops
+    and models. The program is the hash of its code and not its commit: a change of the documents makes a commit and no
+    other program. A repeat is a round of its own, also on the day of its round and while the series overlap: it must
+    not count as more series of its round. A series that asks a model in a shop in another way than the round did
+    begins a new round, with all its runs: the round that it leaves is over.
     """
     runs, rounds, last = sorted(runs, key=by_start), [], {}
     series = {}
     for run in runs:
-        series.setdefault((run["program_sha256"], run["series"]), []).append(run)
+        series.setdefault((find_round_kind(run), run["series"]), []).append(run)
     for (program, _), some in series.items():
         round_runs = last.get(program)
         if round_runs is None or any(is_another_test(run, round_runs) for run in some):
@@ -40,6 +42,11 @@ def make_rounds(runs):
     return sorted(
         (sorted(round_runs, key=by_start) for round_runs in rounds), key=lambda round_runs: by_start(round_runs[0])
     )
+
+
+def find_round_kind(run):
+    """What the runs of a round share: (the hash of the program, the number of repeat)."""
+    return run["program_sha256"], run["repeat"]
 
 
 def by_start(run):
@@ -119,6 +126,8 @@ def find_changes(runs, sources):
     When each shop of the round that was asked before gives the same change, there is one change with no shop; else one
     for each shop concerned: a shop with no grade before has no change of rule, also when the others have one.
     `since`: the last earlier round that asked this model, None for its first.
+    A repeat is compared with the rounds before it, but nothing is compared with a repeat: the next round would else
+    show a change, of grader for example, that comes only from the repeat.
     """
     asked = {}
     for run in runs:
@@ -131,6 +140,8 @@ def find_changes(runs, sources):
         now = {shop: describe_state(runs_of_shop, sources) for shop, runs_of_shop in of_shop.items()}
         changed = [change for word in WORDS for change in list_changed(word, model, now, known)]
         changes.append({"round": number, "model_id": model, "since": last.get(model), "changed": changed})
+        if some[0]["repeat"]:
+            continue
         last[model] = number
         for shop, state in now.items():
             known.setdefault((model, shop), {}).update({word: value for word, value in state.items() if value})

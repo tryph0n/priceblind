@@ -9,7 +9,7 @@ import { makeGroup, makeRow } from "../parts/options.js";
 import { say } from "../parts/words.js";
 import { listShown } from "../state/lines.js";
 import { countModels } from "./frame.js";
-import { makeStrip } from "./rounds.js";
+import { countRounds, makeStrip } from "./rounds.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../state/state.js").State} State */
@@ -83,9 +83,10 @@ export function buildReading(data, { choose }) {
   for (const { key, input } of strip.cells) {
     input.addEventListener("change", () => choose({ round: key }, (next) => describeReading(data, next, next)));
   }
-  const rounds = makeGroup(el("h2", {}, say(words, "choices.round")), strip.node);
+  const rounds = makeGroup(el("h2", {}, say(words, "choices.round")), ...strip.nodes);
   const update = (/** @type {State} */ { model, round }) => {
     list.update(model === null ? [] : [model]);
+    strip.nameRepeats(model === null ? [] : [model]);
     const asked = model === null ? null : listAsked(data, model);
     for (const { key, input, note } of strip.cells) {
       input.checked = key === round;
@@ -106,7 +107,7 @@ export function buildReading(data, { choose }) {
 function buildModels(data, type, title, pick) {
   const options = findFilter(data, MODEL).values.map(({ key, label }) => {
     const option = { key, label, ...makeRow(type, `${type}-model`, ...breakAfterSlashes(label)) };
-    option.note.textContent = countRounds(data, listAsked(data, key).length);
+    option.note.textContent = countThese(data, listAsked(data, key));
     option.input.addEventListener("change", () => pick(option));
     return option;
   });
@@ -159,7 +160,7 @@ function describeTicked(data, state) {
   const number = state.models.length;
   if (number === 0) return say(data.words, "choices.no_model");
   const models = countModels(data, number);
-  const rounds = countRounds(data, listShown(data, state, ROUND).length);
+  const rounds = countThese(data, listShown(data, state, ROUND));
   return say(data.words, "choices.ticked", { models, rounds });
 }
 
@@ -180,8 +181,11 @@ function describeReading(data, { model, round }, before) {
 
 /**
  * @param {Data} data
- * @param {number} number
+ * @param {string[]} keys of rounds
  */
-function countRounds({ words }, number) {
-  return number === 1 ? say(words, "choices.one_round") : say(words, "choices.rounds", { number });
+function countThese({ words, rounds }, keys) {
+  return countRounds(
+    words,
+    rounds.filter(({ key }) => keys.includes(key)),
+  );
 }

@@ -66,7 +66,7 @@ for you to look at. The CI keeps those of each run.
 | [viewer.py](viewer.py) | The viewer of Inspect AI, which shows the full record of an answer |
 | [package.json](package.json), [package-lock.json](package-lock.json) | The versions of the two tools that check the JavaScript |
 | [biome.json](biome.json), [jsconfig.json](jsconfig.json), [ruff.toml](ruff.toml) | Their rules, and those of ruff for this folder |
-| [invented/](invented/story.py) | The invented rounds of `see` and of the tests, and a page with only the charts |
+| [invented/](invented/story.py) | The invented rounds of `see` and of the tests, an invented repeat apart from them, and a page with only the charts |
 | [site/index.html](site/index.html), [site/early.js](site/early.js), [site/main.js](site/main.js) | What the browser opens first, and the header with its texts |
 | [site/README.md](site/README.md) | The card of the site on Hugging Face |
 | [site/data/](site/data/load.js) | Loads the data file, and describes it for the JavaScript |
@@ -84,6 +84,10 @@ The first lines of each script and style of `site/` say what it does. The tests 
 ## The words of the code
 
 - **Run**: one model asked in one shop. **Round**: the runs of one version of the program, asked in the same way.
+- **Repeat**: an older round asked again on purpose, with the same program and settings, to see if the answers change.
+  It is a round of its own on the page, with the next number and a sentence that names the round that it asks again. The
+  page never puts a repeat in the place of a round by itself. Its runs have `repeat` above 0, and no field names the
+  older round: [calc/repeats.js](site/calc/repeats.js) finds it by its settings.
 - **Question line**: one question of one model in one round and one shop. Each figure is made from these lines.
 - **Measure**: a figure that the page can draw. **Filter**: a choice of lines. **Way to draw**: what is along the chart.
 - **Form**: a chart without its figures. **View**: all that a visitor chose. The address of the page holds it.

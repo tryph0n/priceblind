@@ -1,6 +1,6 @@
 /* Which cells a view counts, by which source of grades, and which questions its lines have in common. */
 
-import { findChosenSource, findFilter, isKept, listChosen } from "./view.js";
+import { findChosenSource, findFilter, isKept, leaveRepeats, listChosen } from "./view.js";
 
 /** @typedef {import("../data/load.js").Filter} Filter */
 /** @typedef {import("../data/opened.js").Answer} Answer */
@@ -72,6 +72,15 @@ export function readColumn({ reads, column }, cell, answer) {
 }
 
 /**
+ * The cells that the page chooses from by itself: see `leaveRepeats`.
+ * @param {Opened} opened
+ * @param {Cell[]} cells
+ */
+export function leaveRepeated({ data }, cells) {
+  return leaveRepeats(data, cells, ({ run }) => run.round);
+}
+
+/**
  * The key of the last round of these cells, or null.
  * @param {Opened} opened
  * @param {Cell[]} cells
@@ -82,8 +91,8 @@ export function findLastRound(opened, cells) {
 }
 
 /**
- * The source that the visitor chose. Else that of the last round with grades: final grades go before provisional ones,
- * then the source with the most grades. null: no grade.
+ * The source that the visitor chose. Else that of the last round with grades, but for the repeats: final grades go before
+ * provisional ones, then the source with the most grades. null: no grade.
  *
  * The filter on the questions has no say: a kind that nobody graded in the last round would else bring the grader of an
  * older one.
@@ -94,9 +103,8 @@ export function findLastRound(opened, cells) {
 export function findSource(opened, filters, round = null) {
   const chosen = findChosenSource(filters);
   if (chosen !== null) return chosen;
-  const graded = keepRuns(opened, filters).filter(
-    ({ run, sources }) => sources.size > 0 && (round === null || run.round === round),
-  );
+  const shown = keepRuns(opened, filters).filter(({ run }) => round === null || run.round === round);
+  const graded = leaveRepeated(opened, shown).filter(({ sources }) => sources.size > 0);
   const last = findLastRound(opened, graded);
   /** @type {Map<string, number>} */
   const counts = new Map();

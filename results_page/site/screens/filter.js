@@ -29,6 +29,7 @@ import { findDay, makeStrip } from "./rounds.js";
  * @property {(numbers: Record<string, number>) => void} showNumbers
  * @property {(marks: Record<string, number>) => void} showMarks puts the mark of its line beside each value that has one
  * @property {(side: string | null) => void} nameSide
+ * @property {(models: string[]) => void} [nameRepeats] of the strip of the rounds
  */
 /**
  * What a click calls, with all the values that are then chosen, and with the words for a screen reader.
@@ -44,7 +45,7 @@ import { findDay, makeStrip } from "./rounds.js";
 export function buildFilter(data, filter, pick) {
   const { key, label, is_more: isMore, reads, values } = filter;
   const { words } = data;
-  const { nodes, list, usual } = buildValues(data, filter);
+  const { nodes, list, usual, nameRepeats } = buildValues(data, filter);
   const title = el("span", {}, label);
   const meaning = key === "removed" ? [el("p", { class: "only" }, say(words, "choices.why_removed"))] : [];
   const { node, note } = makeGroup(title, ...meaning, ...nodes);
@@ -82,7 +83,7 @@ export function buildFilter(data, filter, pick) {
   const nameSide = (/** @type {string | null} */ side) => {
     title.textContent = side === null || !picksAnswers ? label : say(words, "choices.of_side", { filter: label, side });
   };
-  return { key, label, isMore, picksAnswers, node, update, showNumbers, showMarks, nameSide };
+  return { key, label, isMore, picksAnswers, node, update, showNumbers, showMarks, nameSide, nameRepeats };
 }
 
 /**
@@ -90,7 +91,7 @@ export function buildFilter(data, filter, pick) {
  * from one source, so that filter has radio buttons, and `usual` is the one of the source that the page chooses.
  * @param {Data} data
  * @param {Filter} filter
- * @returns {{ nodes: Node[], list: Value[], usual?: Value }}
+ * @returns {{ nodes: Node[], list: Value[], usual?: Value, nameRepeats?: Group["nameRepeats"] }}
  */
 function buildValues(data, { key, reads, values }) {
   const { words } = data;
@@ -99,8 +100,8 @@ function buildValues(data, { key, reads, values }) {
       const day = findDay(data, values[0].key);
       return { nodes: [el("p", { class: "only" }, say(words, "choices.only_round", { day }))], list: [] };
     }
-    const { node, cells } = makeStrip(data, "checkbox", key);
-    return { nodes: [node], list: cells };
+    const { nodes, cells, nameRepeats } = makeStrip(data, "checkbox", key);
+    return { nodes, list: cells, nameRepeats };
   }
   const isOne = reads === "grade";
   const list = values.map((value) => {

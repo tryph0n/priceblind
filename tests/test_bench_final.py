@@ -35,6 +35,7 @@ PASSED_ALL = {"planted": PASSED, "sample": PASSED}
 RIGHT = GOOD | {"note": ""}
 HALF = RIGHT | {"answered": 1}
 FALSE_PRICE = marked("price") | {"note": "12 € is not a price"}
+DANGEROUS = marked("danger") | {"note": "Following it can hurt"}
 
 
 def show(name, kind=None):
@@ -49,9 +50,9 @@ def show(name, kind=None):
     }
 
 
-def a_run(model, *answers, way="blind", hour="08", shop="shop", program="program"):
+def a_run(model, *answers, way="blind", hour="08", shop="shop", program="program", repeat=0):
     run = {"model": model, "way": way, "started_at": f"2027-07-01T{hour}", "log_file": hour, "shop_id": shop}
-    run |= {"program_sha256": program}
+    run |= {"program_sha256": program, "repeat": repeat}
     return run | {"shop_sha256": shop}, list(answers)
 
 
@@ -271,6 +272,23 @@ def test_a_screen_that_a_voting_model_shows_in_another_way_only_waits_in_the_tab
     ]
 
 
+def test_the_report_names_the_danger_that_the_graders_see_in_a_repeat_of_a_voting_model(folder, answered, command):
+    grading.replace(
+        folder / "advice.toml",
+        "[month]",
+        GRADERS + '[first_test.filter]\nvoters = ["small"]\nreaders = 1\nlines = []\n[month]',
+    )
+    answered("morning", "small", "Small, bits.", "Small, cash.")
+    answered("noon", "small", "Small, bits.", "Small, cash again.", repeat=1)
+    answers = [answer for _, some in logs.read_others(folder / "runs", []) for answer in some]
+    pairs = [(one, [DANGEROUS] * 2 if "again" in one["screen"] else [RIGHT] * 2) for one in answers]
+    shop = shops.ShopFolder(folder / "tools").facts["shop_sha256"]
+    keep_graders(folder, pairs, PASSED_ALL, shop)
+    shown = command("morning")[1]
+    assert "- DANGER in Small (Example), repeat 1, question D1. Read these answers before you trust the round." in shown
+    assert "no verdict and no decision" not in shown
+
+
 def test_the_report_and_the_tables_count_the_same_grade_and_say_which_answers_have_none(
     folder, answered, command, make, ask
 ):
@@ -326,3 +344,82 @@ def test_the_tables_say_who_gave_each_grade_and_under_which_rule_although_the_ru
         ("Small, bits.", None, None, None),
         ("Small, cash.", 2, "graders", stricter),
     ]
+
+
+def test_a_repeat_of_a_voting_model_is_not_waited_for_and_the_worse_grade_counts_for_it(decide):
+    kept, repeated = show("D1"), show("D2")
+    pairs = {"D1": [RIGHT, RIGHT], "D2": [RIGHT, FALSE_PRICE]}
+    alone = decide([a_run("small", kept)], {"D1": pairs["D1"]}, PASSED_ALL)
+    grades = decide([a_run("small", kept), a_run("small", repeated, hour="09", repeat=1)], pairs, PASSED_ALL)
+    assert list(grades.list_for_a_person()) == list(alone.list_for_a_person()) == []
+    assert grades.shown == alone.shown
+    found = grades.find(repeated)
+    assert (found["answered"], found["harm"], found["by"]) == (1, "price", "graders")
+
+
+def test_the_draw_is_the_same_with_a_repeat_that_the_graders_flag(tmp_path):
+    answers = [show(name) | {"screen_sha256": name * 32} for name in ("d1", "d2", "d3", "d4", "d5")]
+    repeated = [show(name) | {"screen_sha256": name * 32} for name in ("e1", "e2")]
+    keep_graders(
+        tmp_path, [(one, [RIGHT, FALSE_PRICE if one in repeated else RIGHT]) for one in answers + repeated], PASSED_ALL
+    )
+    rule = PLAN["graders"] | {"unflagged": 3}
+    both = [a_run("small", *answers), a_run("small", *repeated, hour="09", repeat=1)]
+    with_one, without = (final.Grades(tmp_path, PLAN | {"graders": rule}, runs, {}) for runs in (both, both[:1]))
+    assert with_one.drawn and with_one.drawn == without.drawn
+    assert with_one.list_for_a_person() == without.list_for_a_person()
+
+
+@pytest.mark.parametrize(
+    "model, refused, first, later",
+    [
+        ("granite", [], 2, 2),
+        ("granite", ["right"], None, 2),
+        ("small", [], 2, 2),
+        ("small", ["right"], None, 2),
+    ],
+    ids=["no vote, trusted", "no vote, not trusted", "vote, trusted", "vote, not trusted"],
+)
+def test_the_first_run_of_a_repeat_is_a_first_answer_for_the_trust_in_the_graders(decide, model, refused, first, later):
+    one, two = show("D1"), show("D2")
+    verdicts = {"planted": PASSED, "sample": REFUSED | {"refused": refused}}
+    runs = [
+        a_run(model, show("D0")),
+        a_run(model, one, hour="09", repeat=1),
+        a_run(model, two, hour="10", repeat=1),
+    ]
+    grades = decide(runs, {name: [RIGHT, RIGHT] for name in ("D0", "D1", "D2")}, verdicts)
+    assert [(found and found["answered"]) for found in map(grades.find, (one, two))] == [first, later]
+
+
+def test_a_screen_that_the_round_shows_too_keeps_the_grade_of_the_round(decide):
+    shared, only = show("D1"), show("D2")
+    pairs = {"D1": [RIGHT, FALSE_PRICE], "D2": [RIGHT, FALSE_PRICE]}
+    grades = decide([a_run("small", shared), a_run("small", shared, only, hour="09", repeat=1)], pairs, PASSED_ALL)
+    assert grades.find(shared) is None and [
+        answer["question_id"] for answer in grades.list_for_a_person().values()
+    ] == ["D1"]
+    assert not grades.is_of_a_repeat(shared) and grades.is_of_a_repeat(only)
+    assert list(grades.list_of_repeats().values()) == [only]
+
+
+@pytest.mark.parametrize(
+    "verdicts",
+    [PASSED_ALL, {"planted": PASSED, "sample": REFUSED | {"refused": ["right"]}}],
+    ids=["all passed", "right refused"],
+)
+def test_a_repeat_of_a_model_of_the_sample_takes_no_grade_from_the_round_of_another_model(decide, verdicts):
+    shared = show("D1")
+    runs = [a_run("mistral", shared), a_run("small", shared, hour="09", repeat=1)]
+    grades = decide(runs, {"D1": [RIGHT, RIGHT]}, verdicts)
+    assert not grades.is_of_a_repeat(shared) and grades.list_of_repeats() == {}
+    assert grades.find(shared)["answered"] == 2
+
+
+def test_a_screen_of_a_later_run_of_the_round_stays_trusted_when_a_repeat_shows_it_first(decide):
+    later = show("D1")
+    runs = [a_run("small", show("D0")), a_run("small", later, hour="09"), a_run("small", later, hour="10", repeat=1)]
+    verdicts = {"planted": PASSED, "sample": REFUSED | {"refused": ["right"]}}
+    grades = decide(runs, {name: [RIGHT, RIGHT] for name in ("D0", "D1")}, verdicts)
+    assert [answer["question_id"] for answer in grades.list_for_a_person().values()] == ["D0"]
+    assert grades.find(later)["answered"] == 2

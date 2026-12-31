@@ -19,7 +19,7 @@ from pathlib import Path
 from benchmarks.stop import Stop
 from results_page import charts, check_site, viewer, weights
 from results_page.data import make_data, pack, read_data, write_json
-from results_page.invented.story import tell_story
+from results_page.invented.story import tell_repeat_story, tell_story
 from results_page.rounds import PERSONS
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -71,7 +71,16 @@ def add_charts_page(site):
 
 def invented_data():
     """The data file of the invented rounds, which nobody measured: what `see` shows, and the tests in a browser."""
-    runs, answers = tell_story()
+    return make_invented(*tell_story())
+
+
+def invented_repeat_data():
+    """The data file of the invented repeat, apart from the other rounds, for tests of what the page does with it."""
+    return make_invented(*tell_repeat_story())
+
+
+def make_invented(runs, answers):
+    """The data file of invented rows. Its table of grades has one row for each grade of a person, as the real one."""
     grades = sum(answer["final_by"] == PERSONS for answer in answers)
     return make_data(runs, answers, None, is_invented=True, grades=grades)
 

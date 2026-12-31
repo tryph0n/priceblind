@@ -1,38 +1,4 @@
-/* The switch between the chart and its numbers, and the table of these numbers. */
-
-.under-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-  max-width: 68rem;
-
-  .basis {
-    flex: 1 1 24rem;
-    min-width: 0;
-    margin: 0;
-  }
-}
-/* Two cells of one strip, as the rounds are: the ink says which one the page shows. */
-.switch {
-  display: flex;
-  border: 1px solid var(--text);
-
-  a {
-    padding: 0.35rem 0.9rem;
-    color: var(--text);
-    font-weight: 600;
-    text-decoration: none;
-  }
-  a:hover {
-    text-decoration: underline;
-  }
-  a[aria-current] {
-    color: var(--page);
-    background: var(--text);
-  }
-}
+/* The table of the numbers of a chart. */
 
 .numbers {
   table {
@@ -54,7 +20,8 @@
   }
   .of-place .quiet {
     display: block;
-    white-space: nowrap;
+    width: max-content; /* a day stays on one line */
+    max-width: 8rem; /* and "a repeat of round 1" goes under it */
   }
   :is(.of-range, .of-questions) {
     text-align: right;
@@ -64,6 +31,10 @@
   tbody th[scope="row"] {
     padding-left: 1.6rem;
     text-indent: -1.4rem;
+  }
+  /* The cells beside it give way before a word of the name is cut. */
+  th .of-line {
+    overflow-wrap: break-word;
   }
 
   /* A narrow page: each round, then a block for each line, with the name of the column before each cell. */

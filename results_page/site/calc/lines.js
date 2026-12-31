@@ -2,7 +2,7 @@
  * lines, and each list shows some of them, so a number and the list that it opens cannot differ.
  */
 
-import { findCommonQuestions, findLastRound, findSource, keepCells } from "./cells.js";
+import { findCommonQuestions, findLastRound, findSource, keepCells, leaveRepeated } from "./cells.js";
 import { checkView, findMeasure, isKept, listChosen, ROUND } from "./view.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -45,7 +45,8 @@ import { checkView, findMeasure, isKept, listChosen, ROUND } from "./view.js";
  * @property {string | null} source whose grades are read
  * @property {number | null} series how many series of each cell count for the faults. null: no grade
  * @property {string | null} round the one round that is shown, or null
- * @property {string | null} last_round the last one shown that this source graded, when the measure needs a grade
+ * @property {string | null} last_round the last one shown that this source graded, when the measure needs a grade. Not a
+ *   repeat, unless there are only repeats
  * @property {string[]} graded_by_others the rounds shown that only another source graded: they have no figure
  */
 
@@ -65,14 +66,16 @@ export function makeLines(opened, view) {
   const source = findSource(opened, filters, view.round);
   const isGraded = (/** @type {Cell} */ { sources }) => source !== null && sources.has(source);
   const isCounted = findMeasure(data, view.measure).needs_grade ? isGraded : () => true;
-  const findLastCounted = (/** @type {Cell[]} */ cells) =>
-    findLastRound(opened, cells.filter(isCounted)) ?? findLastRound(opened, cells);
+  const findLastCounted = (/** @type {Cell[]} */ cells) => {
+    const own = leaveRepeated(opened, cells);
+    return findLastRound(opened, own.filter(isCounted)) ?? findLastRound(opened, own);
+  };
 
   const round = view.round ?? (along === ROUND ? null : findLastCounted(kept));
   const shown = round === null ? kept : kept.filter(({ run }) => run.round === round);
-  const series = view.series ?? findSeries(shown.filter(isGraded));
-  // A cell without a grade gives no figure, so it takes no question away and keeps its own.
-  const isCommon = findCommonQuestions(opened, kept.filter(isCounted), split_by);
+  const series = view.series ?? findSeries(leaveRepeated(opened, shown.filter(isGraded)));
+  // A cell without a grade gives no figure, so it takes no question away and keeps its own. Nor does a repeat.
+  const isCommon = findCommonQuestions(opened, leaveRepeated(opened, kept.filter(isCounted)), split_by);
   const usesAll = all_questions || along !== ROUND;
   const worstFirst = listFaultGroups(data);
   const lines = shown.flatMap((cell) => {

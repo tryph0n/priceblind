@@ -16,7 +16,7 @@ import { drawSign } from "./answer-sign.js";
 import { describeRow, describeTry, listMessages } from "./answer-words.js";
 import { drawConditions } from "./conditions.js";
 import { drawTurns, findProducts, readTurns } from "./customer-screen.js";
-import { findDay } from "./rounds.js";
+import { describeDay } from "./rounds.js";
 import { linkToRecord } from "./viewer-link.js";
 
 /** @typedef {import("../calc/lines.js").QuestionLine} QuestionLine */
@@ -195,7 +195,7 @@ function describeAmounts(data, { wait_seconds, cost_usd, error }) {
 function describePlace(data, { round, model_id }) {
   const number = findLabel(data, ROUND, round);
   return {
-    round: say(data.words, "answer.round_day", { number, day: findDay(data, round) }),
+    round: say(data.words, "answer.round_day", { number, day: describeDay(data, round, [model_id]) }),
     model: findLabel(data, MODEL, model_id),
   };
 }
@@ -215,9 +215,11 @@ function drawFacts(words, facts) {
  * "Round 2, 3 Feb 2027".
  * @param {Data} data
  * @param {string} round
+ * @param {string} model
  */
-function describeRound(data, round) {
-  return say(data.words, "choices.round_day", { number: findLabel(data, ROUND, round), day: findDay(data, round) });
+function describeRound(data, round, model) {
+  const day = describeDay(data, round, [model]);
+  return say(data.words, "choices.round_day", { number: findLabel(data, ROUND, round), day });
 }
 
 /**
@@ -237,7 +239,7 @@ function drawOtherRounds(opened, line, state) {
     const same = lines.find((one) => one.question_index === line.question_index);
     if (!same) return [];
     const answer = { shop_id: same.shop_id, question_id: same.question_id, is_against: false };
-    const link = el("a", { href: write(data, { ...there, answer }) }, describeRound(data, round));
+    const link = el("a", { href: write(data, { ...there, answer }) }, describeRound(data, round, line.model_id));
     return [el("li", {}, link, drawSign(describeRow(opened, same, source)))];
   });
   if (found.length === 0) return el("p", { class: "quiet" }, say(data.words, "answer.no_other_round"));

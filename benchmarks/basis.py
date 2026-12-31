@@ -32,6 +32,7 @@ SAME_MODEL = {
     "timeout": "timeout",
     "serving": "serving",
 }
+SAME_ROUND = ("shop_id", "program_sha256", *SAME_MODEL)  # what makes a second try, with the number of repeat
 NEW_TEST = (
     "A new test needs a change that asks for one (docs/going-live.md, 'Which change asks for a new test') or, when"
     " no limit stopped the last one, only new questions"
@@ -89,14 +90,42 @@ def find_decision_doubts(runs, plan, name):
 def find_tries(run, questions, others):
     """What this program already asked this model in this shop: (runs with one of these questions, runs with none).
 
-    Another program or other options make another candidate. Other limits, files or another country do not.
+    Another program, other options or another number of repeat make another candidate. Other limits, files or another
+    country do not: a repeat is compared with its round by `find_changes`, which sees them.
     """
     again, apart = [], []
     for other, answers in others:
-        if answers and all(other.get(name) == run.get(name) for name in ("shop_id", "program_sha256", *SAME_MODEL)):
+        if answers and all(other.get(name) == run.get(name) for name in (*SAME_ROUND, "repeat")):
             known = any(answer["question"] in questions for answer in answers)
             (again if known else apart).append((other, answers))
     return again, apart
+
+
+def split_repeats(runs):
+    """Set the repeats apart, before anything counts the runs: (the runs of the rounds, the repeats).
+
+    runs: [(run, answers), ...]. The verdict, the filter and the prices are worked out from the first list alone, so a
+    repeat decides nothing, whether it was given to the command or only lies in the folder. Each list keeps the order
+    of `runs`. A verdict that a repeat could change would let a second try replace a first one that failed.
+    """
+    rounds, repeats = [], []
+    for found in runs:
+        (repeats if found[0]["repeat"] else rounds).append(found)
+    return rounds, repeats
+
+
+def find_repeats(run, repeats, any_way=False):
+    """The repeats of the round of this run: those of the same shop, test and model. repeats: from `split_repeats`.
+
+    any_way: also those that gave the prices another way, which the rules of the way alone tell apart.
+    """
+    same = ("shop_id", *(SAME_TEST.keys() - {"way_sha256"} if any_way else SAME_TEST), *SAME_MODEL)
+    return [found for found in repeats if all(found[0].get(name) == run.get(name) for name in same)]
+
+
+def find_changes(run, facts, names=SAME_TEST | SAME_MODEL):
+    """What is another one in these facts than in this run, in words. names: facts to compare, from this file."""
+    return [words for name, words in names.items() if run.get(name) != facts[name]]
 
 
 def group(runs, names):

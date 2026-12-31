@@ -2,7 +2,7 @@
 
 import { isCountable, makeLines, readLine } from "./lines.js";
 import { makeChart } from "./points.js";
-import { findFilter, findLabel, findMeasure, MODEL, ROUND } from "./view.js";
+import { findFilter, findLabel, findMeasure, leaveRepeats, MODEL, ROUND } from "./view.js";
 
 /** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("./lines.js").QuestionLine} QuestionLine */
@@ -11,7 +11,8 @@ import { findFilter, findLabel, findMeasure, MODEL, ROUND } from "./view.js";
 /** @typedef {import("./view.js").View} View */
 
 /**
- * The questions of one line: those of its last round with a figure, when the line has one point for each round.
+ * The questions of one line: those of its last round with a figure, but for the repeats, when the line has one point for
+ * each round.
  * @typedef {object} Counted
  * @property {string} name
  * @property {number} total those with a figure. In a list, those of the shops that the source graded
@@ -59,7 +60,8 @@ export function countPoints(opened, view, chart = makeChart(opened, view)) {
   const { column } = findFilter(data, view.split_by);
   const countable = asked.filter((line) => isCountable(measure, line));
   const lines = drawn.flatMap(({ key, points }) => {
-    const last = points.findLast(({ total }) => total > 0);
+    const withFigure = points.filter(({ total }) => total > 0);
+    const last = leaveRepeats(data, withFigure, ({ at }) => at).at(-1);
     if (!last) return [];
     const isOverRounds = view.along === ROUND; // along the shops or the kinds, each point has its own questions
     const mine = asked.filter((one) => readLine(one, column) === key && (!isOverRounds || one.round === last.at));
