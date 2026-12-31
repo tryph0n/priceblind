@@ -5,7 +5,7 @@ import { listChanges } from "../calc/changes.js";
 import { listGaps } from "../calc/gaps.js";
 import { filterCounted } from "../calc/list.js";
 import { findPoint, makeChart, weighPoint } from "../calc/points.js";
-import { findMeasure, isRepeat, leaveRepeats, ROUND, SHOP, SOURCE } from "../calc/view.js";
+import { findMeasure, leaveRepeats, ROUND, SHOP, SOURCE } from "../calc/view.js";
 import { openAnswers } from "./change.js";
 import { listShown } from "./lines.js";
 import { dropAnswerFilters, makeView } from "./view.js";
@@ -75,9 +75,12 @@ function findUsual(data, { along, measure: key }, chart, lines, places) {
   }
   const line = lines[lines.length - 1];
   const points = chart.lines.find(({ key }) => key === line)?.points ?? [];
-  const counted = points.filter(({ total }) => total > 0);
-  const isOnlyRepeats = counted.length > 0 && counted.every(({ at }) => isRepeat(data, at));
-  const own = isOnlyRepeats ? counted : leaveRepeats(data, points, ({ at }) => at);
+  const own = leaveRepeats(
+    data,
+    points,
+    ({ at }) => at,
+    ({ total }) => total > 0,
+  );
   const last = own.findLast(({ drawn }) => drawn) ?? own.at(-1);
   const others = leaveRepeats(data, places, (at) => at);
   return { line, at: last?.at ?? others[others.length - 1] };

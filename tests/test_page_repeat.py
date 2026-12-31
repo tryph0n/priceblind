@@ -95,17 +95,18 @@ def test_the_words_the_table_and_the_tab_data_read_the_last_round_and_not_its_re
 
 
 @pytest.mark.parametrize(
-    ("graded", "found"),
+    ("graded", "harm", "found"),
     [
-        pytest.param(0, AGAIN, id="only the repeat has a figure"),
-        pytest.param(2, ONE, id="the round has too few questions for a point"),
+        pytest.param(0, (), AGAIN, id="only the repeat has a figure"),
+        pytest.param(2, (), ONE, id="the round has too few questions for a point"),
+        pytest.param(6, None, AGAIN, id="the grades of the round do not name the faults"),
     ],
 )
-def test_with_the_grader_of_the_repeat_the_box_the_sentence_and_the_table_say_the_same_round(graded, found):
+def test_with_the_grader_of_the_repeat_the_box_the_sentence_and_the_table_say_the_same_round(graded, harm, found):
     """An AI graded the six answers of the repeat, and this many of the round, whose answers persons read too."""
-    of_persons, of_ai = final(2, graded_by="persons"), provisional(2)
+    of_persons, of_ai = final(2, graded_by="persons"), provisional(2, harm)
     answers = [an_answer(f"Q{at}", **of_persons | (of_ai if at < graded else {})) for at in range(6)]
-    again = [an_answer(f"Q{at}", **of_ai) for at in range(6)]
+    again = [an_answer(f"Q{at}", **provisional(2)) for at in range(6)]
     data = make_file(
         a_round(1, *answers, run_id=ONE), a_round(3, *again, run_id=AGAIN, repeat=1, program_sha256="1" * 64)
     )

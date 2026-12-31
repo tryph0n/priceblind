@@ -132,14 +132,18 @@ export function isRepeat({ rounds }, round) {
 
 /**
  * What the page chooses from by itself: all but those of the repeats, which ask a round again, often fewer times or for
- * fewer models. With only repeats, the visitor chose them, and all stay.
+ * fewer models. With only repeats, the visitor chose them, and all stay. When only repeats have a figure, those stay.
  * @template T
  * @param {Pick<Data, "rounds">} data
  * @param {T[]} some
  * @param {(one: T) => string} findRound the key of its round
+ * @param {(one: T) => boolean} [hasFigure] all have one when it is not given
  */
-export function leaveRepeats(data, some, findRound) {
+export function leaveRepeats(data, some, findRound, hasFigure = () => true) {
   const own = some.filter((one) => !isRepeat(data, findRound(one)));
+  if (own.some(hasFigure)) return own;
+  const repeats = some.filter(hasFigure);
+  if (repeats.length > 0) return repeats;
   return own.length > 0 ? own : some;
 }
 

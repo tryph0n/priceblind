@@ -36,7 +36,12 @@ export function measureAll(opened, view, chart, lines) {
   return lines.map((line) => {
     const atRounds = groupBy(ofLines.get(line) ?? [], findFilter(data, ROUND).column);
     const asked = data.rounds.map(({ key }) => key).filter((key) => atRounds.has(key));
-    const all = leaveRepeats(data, asked, (key) => key);
+    const all = leaveRepeats(
+      data,
+      asked,
+      (key) => key,
+      (key) => measureLines(drawn, atRounds.get(key) ?? [], opened.answers).total > 0,
+    );
     const rounds = all.length > 1 ? [all[0], all[all.length - 1]] : all;
     const figures = data.measures.map((measure) => [
       measure.key,
