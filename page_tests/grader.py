@@ -28,6 +28,12 @@ class Grader(Visitor):
         """Click a box, or a part of the screen that can be touched, whose name begins so."""
         self.page.get_by_role("checkbox", name=re.compile(f"^{re.escape(name)}")).click()
 
+    def type_keys(self, *keys):
+        """Press keys, each one once the page takes them: it takes none just after an answer opened by itself."""
+        for key in keys:
+            expect(self.page.locator("main")).not_to_have_class(re.compile("is-just-open"))
+            self.page.keyboard.press(key)
+
     def judge(self, sentence, name):
         """Say what a sentence of the AI is: "Règle vraie" or "Règle fausse"."""
         self.page.get_by_role("group", name=sentence).get_by_role("button", name=name).click()

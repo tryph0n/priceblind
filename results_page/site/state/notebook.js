@@ -5,6 +5,7 @@
  */
 
 import { isGradeOf, readGrade, writeGrade } from "../calc/saved-grade.js";
+import { readText, writeText } from "./storage.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
 /** @typedef {import("../calc/grade.js").Grade} Grade */
@@ -25,11 +26,11 @@ export function openNotebook({ set, rule, answers }) {
   let [place, isPlaceKept] = [readPlace(own), true];
 
   const savePlace = () => {
-    isPlaceKept = write(own, JSON.stringify({ rule, total: answers.length, place }));
+    isPlaceKept = writeText(own, JSON.stringify({ rule, total: answers.length, place }));
   };
   const saveGrades = () => {
     for (const answer of unkept) {
-      if (write(keyOf(answer), writeGrade(answer, grades[answer.number]))) unkept.delete(answer);
+      if (writeText(keyOf(answer), writeGrade(answer, grades[answer.number]))) unkept.delete(answer);
     }
     warnBeforeClosing(unkept.size > 0);
   };
@@ -118,30 +119,4 @@ function readPlace(own) {
 function readGradeOf(answer, text) {
   const saved = readGrade(text);
   return saved && isGradeOf(answer, saved) ? saved.grade : null;
-}
-
-/**
- * A browser that refuses can throw on the word `localStorage` itself.
- * @param {string} key
- */
-function readText(key) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * @param {string} key
- * @param {string} text
- * @returns {boolean} did the browser take it?
- */
-function write(key, text) {
-  try {
-    localStorage.setItem(key, text);
-    return true;
-  } catch {
-    return false;
-  }
 }

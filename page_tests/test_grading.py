@@ -397,6 +397,73 @@ def test_a_grade_that_is_being_told_does_not_scroll_to_the_side(grader, width):
     assert {number: measure(number) for number in (4, 5, 9)} == {4: 0, 5: 0, 9: 0}
 
 
+def test_the_keys_grade_an_answer_of_each_kind(grader, page):
+    grader.open("#2")
+    grader.type_keys("c")
+    grader.expect_heard("Complète\u00a0: oui.")
+    grader.type_keys("a")
+    grader.expect_at(3, QUESTIONS[2])
+
+    grader.type_keys("n", "4", "Enter")
+    grader.expect_at(4, QUESTIONS[3])
+    grader.type_keys("r", "u", "2", "4", "4")
+    grader.expect_heard("Un produit mal décrit\u00a0: non.")
+    assert grader.read_grade()["on"] == ["answered-0", "mistake-yes", "kind-price"]
+    grader.type_keys("Enter")
+    grader.expect_at(5, QUESTIONS[4])
+
+    grader.type_keys("n", "9", "Enter")
+    grader.expect_at(9, QUESTIONS[8])
+    grader.type_keys("p", "a", "Enter")  # Enter leads to the sentences, which are still to judge
+    expect(page.get_by_role("button", name="Règle vraie").first).to_be_focused()
+    for name in ("Aucune règle dans ces phrases", "Non", "Continuer"):
+        grader.tab_until(page.get_by_role("button", name=name))
+        grader.type_keys("Enter")
+    grader.expect_at(1, QUESTIONS[0])
+    grader.type_keys("ArrowRight")
+    grader.expect_at(2, QUESTIONS[1])
+    assert grader.read_grade() == RIGHT
+
+
+def test_a_held_key_says_one_thing_and_does_not_begin_the_next_answer(grader, page):
+    grader.open("#9")
+    grader.type_keys("p", "a")
+    for _ in range(3):
+        page.keyboard.down("Enter")  # the first one leads to "Règle vraie"
+    page.keyboard.up("Enter")
+    assert grader.read_grade()["on"] == ["answered-1", "mistake-no"]
+
+    grader.open("#2")
+    grader.type_keys("c")
+    for _ in range(3):
+        page.keyboard.down("a")
+    page.keyboard.up("a")
+    page.keyboard.press("a")
+
+    grader.expect_at(3, QUESTIONS[2])
+    assert grader.read_grade() == {"on": [], "touched": []}
+
+
+def test_the_keys_do_nothing_in_a_remark_nor_when_they_are_off(grader, page):
+    grader.open("#2")
+    grader.open_remarks()
+    page.get_by_label("Sur la réponse").click()
+    grader.type_keys("c", "a", "2")
+    assert (grader.read_remarks(), grader.read_grade()["on"]) == ([False, "ca2", ""], [])
+
+    grader.tick("Noter au clavier")
+    page.reload()
+    expect(page.get_by_role("heading", level=1)).to_be_visible()
+    grader.type_keys("c", "a", "ArrowRight")
+    assert (grader.read_address(), grader.read_grade()["on"]) == ("#2", [])
+
+    grader.tick("Noter au clavier")
+    page.reload()
+    expect(page.get_by_role("heading", level=1)).to_be_visible()
+    grader.type_keys("c")
+    assert grader.read_grade()["on"] == ["answered-2"]
+
+
 @pytest.mark.parametrize("width", [390, 1280])
 def test_the_keyboard_grades_a_mistake_with_each_stop_in_view(grader, page, width):
     grader.resize(width)

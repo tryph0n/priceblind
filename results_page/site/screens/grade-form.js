@@ -48,6 +48,14 @@ export function makeButtons(question, look, ...buttons) {
 }
 
 /**
+ * The key of a button is its first letter.
+ * @param {string} name
+ */
+function showKey(name) {
+  return [el("span", { class: "key-letter" }, name[0]), name.slice(1)];
+}
+
+/**
  * @param {Grade} grade
  * @param {Gestures} gestures
  */
@@ -56,7 +64,7 @@ export function drawGrades(grade, { change }) {
   const answered = GRADES.map(({ value, mark, name }) => {
     // The grade is the last gesture only for a person who began with "no mistake".
     const press = () => change({ ...grade, answered: value }, grade.hasMistake === false);
-    return makeButton(`answered-${value}`, grade.answered === value, press, drawResultMark(mark), name);
+    return makeButton(`answered-${value}`, grade.answered === value, press, drawResultMark(mark), ...showKey(name));
   });
   const none = () => change({ ...grade, hasMistake: false }, true);
   const some = () => change({ ...grade, hasMistake: true });
@@ -67,8 +75,8 @@ export function drawGrades(grade, { change }) {
     makeButtons(
       FORM.is_wrong,
       "two",
-      makeButton("mistake-no", isOn === false, none, FORM.no_mistake),
-      makeButton("mistake-yes", isOn === true, some, FORM.a_mistake),
+      makeButton("mistake-no", isOn === false, none, ...showKey(FORM.no_mistake)),
+      makeButton("mistake-yes", isOn === true, some, ...showKey(FORM.a_mistake)),
     ),
   );
 }

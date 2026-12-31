@@ -72,11 +72,11 @@ for you to look at. The CI keeps those of each run.
 | [biome.json](biome.json), [jsconfig.json](jsconfig.json), [ruff.toml](ruff.toml) | Their rules, and those of ruff for this folder |
 | [invented/](invented/story.py) | The invented rounds of `see` and of the tests, an invented repeat and invented efforts apart from them, [invented answers to grade](invented/answers.py), and a page with only the charts |
 | [site/index.html](site/index.html), [site/early.js](site/early.js), [site/main.js](site/main.js) | What the browser opens first, and the header with its texts |
-| [site/noter.html](site/noter.html), [site/noter.js](site/noter.js) | The page where a person grades answers by hand, in French. It loads the answers to grade and never the results |
+| [site/noter.html](site/noter.html), [site/noter.js](site/noter.js) | The page where a person grades answers by hand, in French. It loads the answers to grade and never the results. [keys.js](site/calc/keys.js) says what each key of the keyboard does |
 | [site/README.md](site/README.md) | The card of the site on Hugging Face |
 | [site/data/](site/data/load.js) | Loads the data files, and describes them for the JavaScript |
 | [site/calc/](site/calc/lines.js) | The counts, and [what a grade given by hand needs](site/calc/grade.js), with no page: a test runs them in Node.js |
-| [site/state/](site/state/state.js) | What the visitor chose, and the address that holds it. [notebook.js](site/state/notebook.js) keeps in the browser the grades given by hand |
+| [site/state/](site/state/state.js) | What the visitor chose, and the address that holds it. [notebook.js](site/state/notebook.js) keeps in the browser the grades given by hand, through [storage.js](site/state/storage.js) |
 | [site/screens/](site/screens/tab-content.js) | What each tab shows. The files `grade-*.js` draw the page to grade, with [its French words](site/screens/grade-words.js) |
 | [site/parts/](site/parts/dom.js) | The pieces that several screens use: a chart, a list, a mark |
 | [site/styles/](site/styles/tokens.css) | The look. Each colour and size is in `tokens.css` |

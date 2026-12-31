@@ -8,7 +8,8 @@ from page_bridge import call, export, run_page
 
 from benchmarks import logs, reading, sheet
 
-EXPECTED, GRADE, SAVED, WAY = "calc/expected.js", "calc/grade.js", "calc/saved-grade.js", "calc/way.js"
+EXPECTED, GRADE, KEYS = "calc/expected.js", "calc/grade.js", "calc/keys.js"
+SAVED, WAY = "calc/saved-grade.js", "calc/way.js"
 NOTHING = {
     "answered": None,
     "hasMistake": None,
@@ -385,6 +386,33 @@ def test_the_arrows_stop_at_both_ends_of_a_list():
     answers = [{"number": 2}, {"number": 5}]
     found = run_page([call(WAY, "findNeighbour", answers, *asked) for asked in ((2, 1), (5, 1), (5, -1), (2, -1))])
     assert found == [{"number": 5}, None, {"number": 2}, None]
+
+
+@pytest.mark.parametrize(
+    ("pressed", "focus", "control"),
+    [
+        pytest.param({"key": "c"}, "page", "answered-2", id="a letter"),
+        pytest.param({"key": "C"}, "control", "answered-2", id="a capital, on a button"),
+        pytest.param({"key": "z"}, "page", None, id="a letter of no control"),
+        pytest.param({"key": "c"}, "text", None, id="a letter in a field"),
+        pytest.param({"key": "c", "ctrlKey": True}, "page", None, id="Ctrl"),
+        pytest.param({"key": "c", "altKey": True}, "page", None, id="Alt"),
+        pytest.param({"key": "c", "metaKey": True}, "page", None, id="Meta"),
+        pytest.param({"key": "c", "repeat": True}, "page", None, id="a held key"),
+        pytest.param({"key": "c", "isComposing": True}, "page", None, id="a letter that is being composed"),
+        pytest.param({"key": "2", "code": "Numpad2"}, "page", "kind-price", id="a digit"),
+        pytest.param({"key": "é", "code": "Digit2"}, "page", "kind-price", id="the digits of a French keyboard"),
+        pytest.param({"key": "6", "code": "Digit6"}, "page", "is-other-amount", id="the last choice"),
+        pytest.param({"key": "7", "code": "Digit7"}, "page", None, id="a digit of no choice"),
+        pytest.param({"key": "ArrowLeft"}, "control", "before", id="an arrow"),
+        pytest.param({"key": "ArrowLeft"}, "radio", None, id="an arrow in a list to choose from"),
+        pytest.param({"key": "Enter"}, "page", "pass", id="Enter"),
+        pytest.param({"key": "Enter"}, "control", None, id="Enter on a button, which it presses"),
+    ],
+)
+def test_a_key_presses_one_control_or_none(pressed, focus, control):
+    usual = {"code": "", **dict.fromkeys(("ctrlKey", "altKey", "metaKey", "repeat", "isComposing"), False)}
+    assert run_page([call(KEYS, "findControl", usual | pressed, focus)]) == [control]
 
 
 def test_the_kinds_of_mistakes_are_those_of_the_form():

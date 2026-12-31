@@ -176,8 +176,45 @@ html:has(.sheet[open]) {
   display: none;
 }
 
+.of-keys dl {
+  margin: 0.2rem var(--end) 0 var(--edge);
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+.of-keys dl div {
+  display: flex;
+  gap: 0.7rem;
+  padding: 0.15rem 0;
+  line-height: 1.35;
+}
+.of-keys dt {
+  flex: none;
+  width: 4.4rem;
+}
+.of-keys dd {
+  margin: 0;
+}
+kbd {
+  font: 700 1em / 1 var(--signs);
+}
+.kinds kbd {
+  display: none;
+}
+
 .index .row:has(:disabled) {
   color: var(--quiet);
+}
+
+/* A window with room for a keyboard: the keys are on the controls too, while they are on. */
+@media (min-width: 48rem) {
+  .has-keys .key-letter {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.18em;
+  }
+  .has-keys .kinds kbd {
+    display: inline;
+  }
 }
 
 @media (min-width: 76rem) {

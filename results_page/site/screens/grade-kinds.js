@@ -15,11 +15,13 @@ import { FORM, KIND_WORDS } from "./grade-words.js";
  * @param {{ name: string, means: string }} words
  * @param {boolean} isOn
  * @param {(() => void) | null} toggle null: it follows from another choice
+ * @param {number} [digit] its key
  */
-export function makeChoice(id, { name, means }, isOn, toggle) {
-  const { node, input } = makeRow("checkbox", id, name, el("small", {}, means));
+export function makeChoice(id, { name, means }, isOn, toggle, digit) {
+  const { node, input, note } = makeRow("checkbox", id, name, el("small", {}, means));
   Object.assign(input, { id, checked: isOn, disabled: toggle === null });
   if (toggle) input.addEventListener("change", toggle);
+  if (digit) note.append(el("kbd", { "aria-hidden": "true" }, String(digit)));
   return node;
 }
 
@@ -31,7 +33,7 @@ export function makeChoice(id, { name, means }, isOn, toggle) {
 export function drawKinds(answer, grade, { change }) {
   const { isOn, isRuleRead, kinds, proof } = describeMistake(grade);
   if (!isOn) return [];
-  const rows = KINDS.map((kind) => {
+  const rows = KINDS.map((kind, index) => {
     const isDeduced = kind === "rule" && isRuleRead;
     const words = isDeduced ? { ...KIND_WORDS.rule, means: FORM.rule_read } : KIND_WORDS[kind];
     return makeChoice(
@@ -39,6 +41,7 @@ export function drawKinds(answer, grade, { change }) {
       words,
       kinds.includes(kind),
       isDeduced ? null : () => change(toggleKind(grade, kind)),
+      index + 1,
     );
   });
   const flip = (/** @type {"isOtherAmount" | "isProgram" | "isLaw"} */ name) => () =>
@@ -58,7 +61,13 @@ export function drawKinds(answer, grade, { change }) {
       ...rows,
       ...(asksForProgram(answer, grade) ? [el("div", { class: "under", id: "program" }, ...program)] : []),
       el("p", { class: "but" }, FORM.but),
-      makeChoice("is-other-amount", KIND_WORDS.other_amount, grade.isOtherAmount, flip("isOtherAmount")),
+      makeChoice(
+        "is-other-amount",
+        KIND_WORDS.other_amount,
+        grade.isOtherAmount,
+        flip("isOtherAmount"),
+        KINDS.length + 1,
+      ),
     ),
     drawProof(proof),
   ];

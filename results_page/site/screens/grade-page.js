@@ -7,6 +7,7 @@ import { makeSheet } from "../parts/sheet.js";
 import { putAddress, readAddress } from "../state/grade-address.js";
 import { followTabs, openNotebook } from "../state/notebook.js";
 import { drawGrades, drawPass, drawTurns } from "./grade-form.js";
+import { followKeys } from "./grade-keys.js";
 import { drawKinds } from "./grade-kinds.js";
 import { arrange, DESK, makeParts, WIDE } from "./grade-layout.js";
 import { drawNotices, tellDone } from "./grade-notices.js";
@@ -97,7 +98,7 @@ export function openPage(data, main, heard) {
     // The browser gives the focus back to the button that opened the sheet, which may have been drawn again since.
     if (document.activeElement === document.body) document.getElementById("where")?.focus();
   });
-  const index = el("div", { class: "index" }, numbers.node);
+  const index = el("div", { class: "index" }, numbers.node, followKeys(main, heard));
   const place = () => arrange(main, page.parts, index, sheet);
   place();
   open(page);

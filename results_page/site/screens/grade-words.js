@@ -81,6 +81,19 @@ export const WAY_WORDS = {
   },
 };
 
+/** The setting of the keyboard, and what each key does: `findControl` of calc/keys.js. */
+export const KEYS = {
+  name: "Noter au clavier",
+  list: [
+    { keys: ["C", "P", "R"], means: "complète, partielle, ratée" },
+    { keys: ["A", "U"], means: "aucune erreur, une erreur" },
+    { keys: ["1", "…", "6"], means: "quelle erreur" },
+    { keys: ["Entrée"], means: "continuer" },
+    { keys: ["←", "→"], means: "réponse d’avant, d’après" },
+    { keys: ["N"], means: "aller à un numéro" },
+  ],
+};
+
 /** What the list of the numbers says of an answer: `findState` of calc/way.js. */
 export const STATES = { graded: "notée", begun: "à finir", left: "à noter" };
 
@@ -257,6 +270,15 @@ export function writeDamaged(numbers) {
 export function writeDone(number, answered, hasMistake) {
   const name = GRADES.find(({ value }) => value === answered)?.name.toLowerCase();
   return `Réponse ${number} notée\u00a0: ${name}, ${(hasMistake ? FORM.a_mistake : FORM.no_mistake).toLowerCase()}.`;
+}
+
+/**
+ * What a key did, for a screen reader.
+ * @param {string} name
+ * @param {boolean} isOn
+ */
+export function writePressed(name, isOn) {
+  return `${name}\u00a0: ${isOn ? "oui" : "non"}.`;
 }
 
 /** @param {number} number */
