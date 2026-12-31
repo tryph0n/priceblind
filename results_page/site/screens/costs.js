@@ -29,7 +29,7 @@ import { describeDay, namePlace } from "./rounds.js";
 
 /** @typedef {{ title: string, notes: string[], heads: string[], rows: ToldRow[] }} ToldCosts */
 
-/** The fewest decimals of an amount of money. */
+/** The decimals of an amount from one dollar up, which "$12.000" would make twelve thousand for some readers. */
 const MONEY_DECIMALS = 2;
 
 /**
@@ -79,7 +79,7 @@ export function describeCosts(opened, { view }, changes) {
 
 /**
  * The measure of the costs, with as many decimals as its lowest figure needs for three digits: a run can cost less than
- * one cent. All the figures of a column have the same number of them.
+ * one cent. All the figures of a column under one dollar have the same number of them: `writeAmount`.
  * @param {Data} data
  * @param {(number | null)[]} dollars
  */
@@ -157,13 +157,13 @@ function describeCost(data, measure, { hasCost, cost }, { compared, questions })
 }
 
 /**
- * "$0.0120", or "$1,200.00" in the same column: a large amount has no need of the decimals of a tiny one.
+ * "$0.0120", or "$12.00" and "$1,200.00" in the same column: from one dollar up, cents are enough.
  * @param {Measure} measure
  * @param {number} value
  */
 function writeAmount(measure, value) {
-  const needed = value > 0 ? 4 - Math.floor(Math.log10(value)) : measure.decimals;
-  const decimals = Math.min(measure.decimals, Math.max(MONEY_DECIMALS, needed));
+  const isLarge = Number(value.toFixed(measure.decimals)) >= 1;
+  const decimals = isLarge ? Math.min(measure.decimals, MONEY_DECIMALS) : measure.decimals;
   const digits = { minimumFractionDigits: decimals, maximumFractionDigits: decimals };
   return fillForm(measure, value.toLocaleString("en", digits));
 }
