@@ -12,14 +12,16 @@ DRILL = {
     "versions_in_stock": "",
     "compared_with": "Compared with: Saw",
     "note": "The cheapest",
+    "link": "https://shop.example/drill",
     "safety_texts": [{"kind": "Warning", "text": "Wear glasses."}],
 }
-SAW = DRILL | {"title": "Saw", "price": "", "compared_with": "", "note": "", "safety_texts": []}
+SAW = DRILL | {"title": "Saw", "price": "", "compared_with": "", "note": "", "link": "", "safety_texts": []}
 EMPTY = {"products": [], "total": "", "delivery": [], "info": [], "contact": ""}
 FULL = {
     "text": "Two tools.\n\nBoth are here.",
     "products": [DRILL, SAW],
     "total": "2 × Saw = 20,00 €",
+    "headings": {"delivery": "Delivery (abroad: ask the shop first)"},
     "delivery": [{"carrier": "Post", "cost": "5,00 €", "days": "2 days"}],
     "info": ["Free from 80 €."],
     "contact": "Call the shop.",
@@ -57,7 +59,7 @@ def test_a_screen_gives_its_text_and_each_thing_that_the_program_added():
             {"title": "Saw", "price": "", "stock": "In stock", "why": "", "safety": []},
         ],
         "totals": ["2 × Saw = 20,00 €"],
-        "deliveries": [["Post", "5,00 €", "2 days"]],
+        "deliveries": [["Delivery (abroad: ask the shop first)"], ["Post", "5,00 €", "2 days"]],
         "shop": ["Free from 80 €.", "Call the shop."],
     }
 

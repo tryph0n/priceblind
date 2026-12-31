@@ -37,7 +37,7 @@ class ShopFolder:
             "shop_sha256": hash_shop(shop),
             "shop_files_sha256": {file.name: hash_file(file) for file in files if file.exists()},
             "shop_source": "code" if self.path.is_relative_to(HERE) else "private",
-            "shop_language": shop.settings.get("language", "en"),
+            "shop_language": shop.language,
             "shop_products": len(shop.catalog.products),
             "protocol": IN_CONVERSATIONS if any("messages" in line for line in self.questions) else ALONE,
             **dict.fromkeys(ABOUT),  # only a person knows these: the same .tsv comes from more than one program

@@ -2,6 +2,7 @@ name = "Papeterie Lavandin"
 catalog = "catalog.csv"
 language = "fr"
 price_example = "1 234,56 €"
+contact = "Écrivez à bonjour@example.com, ou passez au 12 rue des Halles, à Tours."
 info = """
 Retours : 30 jours, article non utilisé, dans son emballage.
 Boutique : 12 rue des Halles, Tours, ouverte du lundi au samedi de 10 h à 19 h. Les commandes en ligne sont ouvertes tous les jours.

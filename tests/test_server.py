@@ -247,15 +247,27 @@ def test_a_chat_box_hidden_by_a_wrong_site_is_told_in_the_log(shop, caplog):
 
 
 @pytest.mark.parametrize(
-    "lines, language, send, contact",
-    [("", "en", "Send", ""), ('language = "fr"\ncontact = "Appelez-nous."\n', "fr", "Envoyer", "Appelez-nous.")],
+    "lines, language, send, contact, delivers_to",
+    [
+        ("", "en", "Send", "", ""),
+        (
+            'language = "fr"\ncontact = "Appelez-nous."\ndelivers_to = "France métropolitaine"\n',
+            "fr",
+            "Envoyer",
+            "Appelez-nous.",
+            "France métropolitaine",
+        ),
+    ],
     ids=["by default", "French"],
 )
-def test_the_chat_box_gets_its_texts_from_the_settings_of_the_shop(shop, tmp_path, lines, language, send, contact):
+def test_the_chat_box_gets_its_texts_from_the_settings_of_the_shop(
+    shop, tmp_path, lines, language, send, contact, delivers_to
+):
     file = tmp_path / "shop.toml"
     file.write_text(lines + file.read_text(encoding="utf-8"), encoding="utf-8")
     sent = TestClient(web_app(App(Shop(file)))).get("/settings").json()
     assert (sent["language"], sent["labels"]["send"], sent["contact"]) == (language, send, contact)
+    assert sent["delivers_to"] == delivers_to
 
 
 @pytest.mark.parametrize(

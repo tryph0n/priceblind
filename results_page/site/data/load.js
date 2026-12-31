@@ -25,7 +25,7 @@ const FILE = "data.json.gz.txt";
 
 /**
  * One list for each column: the entry at an index is one answer.
- * @typedef {{ run: number[], question_index: number[], question_id: string[], attempt: number[], question_kind: string[], screen: (string | null)[], error: (string | null)[], cut: boolean[], cost_usd: (number | null)[], wait_seconds: (number | null)[], result: Result[], fault_group: FaultGroup[], removed_sentences: string[][][], removed_reasons: string[][], grades: Grade[][] }} Answers
+ * @typedef {{ run: number[], question_index: number[], question_id: string[], attempt: number[], question_kind: string[], screen: (string | null)[], error: (string | null)[], cut: boolean[], cost_usd: (number | null)[], wait_seconds: (number | null)[], result: Result[], fault_group: FaultGroup[], message_languages: (string | null)[][], removed_sentences: string[][][], removed_reasons: string[][], grades: Grade[][] }} Answers
  */
 
 /**

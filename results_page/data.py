@@ -183,11 +183,9 @@ def describe(answer, final, sources):
     if answer["provisional_answered"] is not None:
         source = sources.find((rounds.PROVISIONAL, None, answer["provisional_reader"]))
         grades.append(read_grade(answer, "provisional", source) | {"graded_by": rounds.PROVISIONAL})
+    messages = json.loads(answer["messages"])
     removed_sentences = [
-        [one["sentence"], one["removed"]]
-        for message in json.loads(answer["messages"])
-        for one in message["sentences"]
-        if one["removed"]
+        [one["sentence"], one["removed"]] for message in messages for one in message["sentences"] if one["removed"]
     ]
     ungraded = {} if grades else {"result": answer["final_result"], "fault_group": answer["final_fault_group"]}
     return (
@@ -195,11 +193,18 @@ def describe(answer, final, sources):
         | {"result": None, "fault_group": None}
         | ungraded
         | {
+            "message_languages": list_languages(messages),
             "removed_sentences": removed_sentences,
             "removed_reasons": answer["removed_reasons"],
             "grades": grades,
         }
     )
+
+
+def list_languages(messages):
+    """The language of the lines of the program for each message. [] when no message says: the shop's language."""
+    found = [message.get("language") for message in messages]
+    return found if any(found) else []
 
 
 def read_grade(answer, kind, source):

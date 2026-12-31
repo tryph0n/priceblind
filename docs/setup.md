@@ -17,7 +17,8 @@ This copy holds the settings of the demo shop. Go through all of it before you s
 
 - `name`, `catalog`, `price_example`, `delivers_to`, `info`: yours.
 - `contact`: off in the demo. Turn it on, with your own phone, address or link.
-- `language`: `"en"` or `"fr"`, for the words that the program writes itself.
+- `language`: `"en"` or `"fr"`, the language of your shop. The program writes the words of the box in it. In an
+  answer, [its lines follow the question](how-it-works.md#the-language-of-the-answer).
 - `[[delivery]]`: customers see these costs as they are. Replace the three blocks of the demo, or delete them.
 - `max_age_hours`: off in the demo. [Turn it on](#keep-it-fresh).
 
@@ -81,9 +82,10 @@ but most false promises and price comparisons get through.
 Under each answer on delivery, the customer reads all your `[[delivery]]` options, with the `postcodes` of those
 that have some. The program does not ask for a country, and shows them all to everybody. Say where you deliver in
 `delivers_to`, for example "mainland France" or "France, Belgium and Luxembourg": the list then has the heading
-"Delivery (mainland France)". Without it, the heading is "Delivery (abroad: ask the shop first)". Without any
-`[[delivery]]`, there is no list and no heading, and `check` warns you that `delivers_to` is never shown. If an
-option is for one country only, name the country in `carrier` ("Post, Belgium").
+"Delivery (mainland France)", or "Livraison (mainland France)" after a question in French. Without it, the heading is
+"Delivery (abroad: ask the shop first)". Without any `[[delivery]]`, there is no list and no heading, and `check` warns
+you that `delivers_to` is never shown. If an option is for one country only, name the country in `carrier` ("Post,
+Belgium").
 
 The notice at the top of the box starts with two sentences: "You are talking to an AI." and "Do not write sensitive
 data, such as your health." The program writes them, and no setting removes them: the words of a customer go to the
@@ -160,6 +162,9 @@ mysql --batch --default-character-set=utf8mb4 YOUR_DATABASE < prestashop.sql > c
 - The file reads products, prices, taxes and stock status. No customer, no order, no purchase price.
 - It exports no safety text. The program reads them in a column that you add: [Warnings and safety
   information](#warnings-and-safety-information).
+- It exports one category per product, with its last name only (no path). When products are filed in "Bikes" itself, a search in it
+  leaves out those of "Electric bikes". To give the path, change the `product_type` line of
+  your copy: the files do not do it, because it was not tried on a real shop.
 - It exports the barcode of each product (`gtin`), and not those of its sizes and colours. WooCommerce has this field
   since version 9.2: with an older one, the column is empty. This column was not tried on a real shop: compare a few
   barcodes with your products.
@@ -208,7 +213,7 @@ line break, otherwise it is refused, because the export may have been cut. If yo
 | `id` | yes | `4021` |
 | `title` | yes | `Steel Mill hand grinder` |
 | `description` | strongly advised | what a good salesperson would say about it |
-| `product_type` | advised | `Grinders` |
+| `product_type` | advised | `Grinders`. For a tree, write the whole path with `>` between the levels, as [Google asks](https://support.google.com/merchants/answer/6324406): `Grinders > Manual`. A search in `Grinders` then takes `Grinders > Manual` too. With only the last name (`Manual`), the shop cannot say what is under what: a search in `Grinders` finds only the products filed in `Grinders` itself |
 | `price` | no | `89.00`, final price, tax included, one currency for the whole file. `1 299,00`, `1.299,00` and `€1,299.00` are read too; `1,299` alone is unclear, so the line is left out. Empty or zero means "price on request" |
 | `sale_price`, `sale_price_effective_date` | no | `79.00`, `2026-12-26T00:00+0100/2027-01-31T23:59+0100`. Without `+0100`, the time is read as UTC, [as Google does](https://support.google.com/merchants/answer/6324460). A sale price must be below the `price`, [as Google asks](https://support.google.com/merchants/answer/6324471): a sale price above it is ignored, and one with no `price` shows "price on request". `check` and `serve` count them |
 | `availability` | advised | `in_stock`, `out_of_stock`, `preorder`, `backorder`. Empty counts as in stock, any other word does not |
@@ -895,7 +900,7 @@ the right names. Write the settings without a section first, above `[model]` and
 | `name` | the program stops | The name of your shop, for the AI and above your own lines in the chat box |
 | `catalog` | the program stops | Your product file: `.csv`, `.tsv`, `.txt` or `.xml`. The path starts at the folder of `shop.toml` |
 | `price_example` | the program stops | The price 1234.56 as your site writes it, VAT included: `"1 234,56 €"` |
-| `language` | `"en"` | The language of the words that the program writes itself: `"en"` or `"fr"` |
+| `language` | `"en"` | The language of your shop, `"en"` or `"fr"`: that of the box, and of an answer when the question is not clearly in one of the two |
 | `info` | no rules | Your rules, one on each line. The AI reads them, and your customers read them word for word |
 | `contact` | no line | How to reach you, in one line. Your customers read it, the AI does not |
 | `delivers_to` | "abroad: ask the shop first" | Where you deliver: the heading of your delivery options |

@@ -87,6 +87,11 @@ CONTRACTION = re.compile(r"\b(?:(?:l|d|j|qu|n|s|c|m)['’]|['’](?:s|m|d|t|ll|r
 log = logging.getLogger(__name__)
 
 
+def is_web_link(link: str) -> bool:
+    """Does the chat box make a link of this address? Not of "shop.example/p1"."""
+    return link.startswith(("https://", "http://", "//"))
+
+
 @dataclass
 class Product:
     id: str
@@ -119,6 +124,11 @@ class Product:
         """A sale price needs a normal price above it. Google: "The product sale price should be less than the price
         for the product" (https://support.google.com/merchants/answer/6324471)."""
         return self.sale_price is not None and (self.regular_price is None or self.sale_price > self.regular_price)
+
+    @property
+    def has_web_link(self) -> bool:
+        """The chat box makes a link of it, as `isWeb` of chat.js says: not of "shop.example/p1"."""
+        return is_web_link(self.link)
 
     @property
     def sellable(self) -> bool:
@@ -165,6 +175,8 @@ def read_xml(path: str) -> list[dict[str, Any]]:
                 element.clear()
     except ElementTree.ParseError as error:
         raise ValueError(f"{path}: broken XML, {error}. The export may be cut, or hold & instead of &amp;") from None
+    except RecursionError:  # `inner` calls itself for each level
+        raise ValueError(f"{path}: a text has too many tags inside each other") from None
     return rows
 
 
@@ -174,7 +186,10 @@ def local_name(element: ElementTree.Element) -> str:
 
 def text_of(element: ElementTree.Element) -> str | tuple[str, str]:
     """The text of an element. For a safety text with a type, both: written into one text, a type can lose its signs."""
-    if column_name(local_name(element)) != SAFETY_COLUMN:
+    name = column_name(local_name(element))
+    if name == "description":
+        return inner(element)
+    if name != SAFETY_COLUMN:
         return element.text or element.get("href") or ""
     type, text = "", element.text or ""
     for child in element:  # <g:notice_type> and <g:notice_message>, or the tags of a text that is alone
@@ -520,6 +535,31 @@ def load(path: str) -> Feed:
     return Feed(products, problems, columns)
 
 
+def category_levels(text: str) -> tuple[str, ...]:
+    """The levels of a category as Merchant Center writes them ("Gloves > Winter"), without capitals or spaces."""
+    return tuple(level for level in (level.strip() for level in text.casefold().split(">")) if level)
+
+
+class Categories:
+    """The categories of a catalogue, read once at the load, so that a search compares each different one once."""
+
+    def __init__(self, names: Iterable[str] = ()) -> None:
+        self.levels = {name: category_levels(name) for name in set(names) if name}
+        # Each category and each one above it: "Gloves" exists when only "Gloves > Winter" does.
+        self.known = {path[:size] for path in self.levels.values() for size in range(1, len(path) + 1)}
+
+    def named(self, asked: str) -> tuple[set[str], bool]:
+        """The categories that the asked one means, and whether the catalogue has it.
+
+        When the catalogue has it, these are it and those under it ("Gloves" and "Gloves > Winter", not "Children's
+        gloves"). Else any category that holds the text.
+        """
+        wanted = category_levels(asked)
+        if wanted in self.known:
+            return {name for name, path in self.levels.items() if path[: len(wanted)] == wanted}, True
+        return {name for name in self.levels if asked.lower() in name.lower()}, False
+
+
 class Catalog:
     def __init__(self, path: str, price_example: str = "") -> None:
         self.path, self.price_example = path, price_example  # a file in another currency is refused
@@ -527,6 +567,7 @@ class Catalog:
         self.loading = threading.Lock()  # one thread loads the new file, the others go on with the previous one
         self.modified: float | None = None
         self.products: dict[str, Product] = {}
+        self.category_tree = Categories()
         self.barcodes: dict[str, list[Product]] = {}  # the normal form of each `gtin` -> its products
         self.last_error = ""
         self.refresh()
@@ -591,10 +632,11 @@ class Catalog:
         for product in products.values():
             if product.gtin:
                 barcodes.setdefault(product.gtin, []).append(product)
+        categories = Categories(p.category for p in products.values())
         group_sizes = Counter(p.group for p in products.values())
         with self.lock:
             self.products, self.problems, self.columns, self.index = products, problems, columns, index
-            self.barcodes = barcodes
+            self.barcodes, self.category_tree = barcodes, categories
             self.group_sizes, self.loaded, self.last_error = group_sizes, modified, ""
 
     def age_in_hours(self) -> float:
@@ -645,23 +687,28 @@ class Catalog:
     ) -> tuple[list[Product], bool]:
         """Return (products, exact). `exact` is False when these are only the nearest products, not what was asked."""
         terms = important_words(words)
+        if not category_levels(category):
+            category = ""
         self.refresh()
         with self.lock:
-            found = self._match(terms, " OR ") if terms else list(self.products.values())
+            every_product, categories = list(self.products.values()), self.category_tree
+            found = self._match(terms, " OR ") if terms else every_product
             complete = self._match(terms, " AND ") if terms else found
-        exact = bool(complete)
+        words_found = bool(complete)
         best = complete or found
-        in_category = [p for p in best if category.lower() in p.category.lower()]
+        named, category_exists = categories.named(category) if category else (set(), False)
+        in_category = [p for p in best if p.category in named]
+        nearest_only = category_exists and not in_category
         if order != "best_match" and terms and best:
             # The cheapest result for "grinder" would be a pack of grinder cleaning tablets. So, when sorting by price,
             # keep the products that have every word, in the category that was asked or else in that of the best match.
             found = in_category if category and in_category else [p for p in best if p.category == best[0].category]
         elif category and in_category:
-            found = [p for p in found if category.lower() in p.category.lower()]
+            found = [p for p in found if p.category in named]
         elif category:
             # A wrong category, or words in another language than the catalogue, must not make the shop look empty.
-            exact = exact and bool(terms)
-            found = found or [p for p in self.products.values() if category.lower() in p.category.lower()]
+            words_found = words_found and bool(terms)
+            found = found or [p for p in every_product if p.category in named]
 
         products = [
             p
@@ -669,7 +716,7 @@ class Catalog:
             if (not max_price or (p.price is not None and p.price <= Decimal(str(max_price))))
             and (not in_stock or p.sellable)
         ]
-        if exact and terms and not {p.id for p in products} & {p.id for p in complete}:
+        if words_found and terms and not {p.id for p in products} & {p.id for p in complete}:
             # What was asked exists, but beyond the budget or out of stock: do not pass off something else.
             products = []
         if order != "best_match":
@@ -679,7 +726,8 @@ class Catalog:
         one_per_group: dict[str, Product] = {}
         for product in products:
             one_per_group.setdefault(product.group, product)
-        return list(one_per_group.values()), exact
+        # A category that exists and holds no match gives the nearest products, never an exact result.
+        return list(one_per_group.values()), words_found and not nearest_only
 
     def with_barcode(self, text: str) -> list[Product]:
         """The products whose `gtin` is written in the text, each version by its own barcode, in the order of the text.
@@ -766,4 +814,4 @@ def comparable(text: str) -> str:
     # The letters come first and what precedes them last: four times faster on the descriptions of a large shop.
     text = re.sub(r"aux\b(?<=\w[^\Wey]aux)", "al", text, flags=re.IGNORECASE)  # animaux -> animal
     text = re.sub(r"x\b(?<=[aeo]ux)", "", text, flags=re.IGNORECASE)  # couteaux, tuyaux, bijoux, jeux
-    return re.sub(r"(?<![^\W\d])(\d+)(mm|cm|ml|cl|kg|g|l|m|w|v|ah|bar|inch|in)\b", r"\1 \2", text, flags=re.IGNORECASE)
+    return re.sub(r"(?<![^\W\d])(\d)(mm|cm|ml|cl|kg|g|l|m|w|v|ah|bar|inch|in)\b", r"\1 \2", text, flags=re.IGNORECASE)

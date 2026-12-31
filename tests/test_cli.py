@@ -176,16 +176,30 @@ def test_chat_shows_the_lines_of_the_shop(run, tmp_path, monkeypatch, capsys):
     assert text.count("Call us.") == 1  # under the second answer only
 
 
-def test_chat_shows_each_safety_text_under_its_product(run, tmp_path, monkeypatch, capsys):
+def test_chat_shows_the_carriers_in_the_language_of_the_question(run, tmp_path, monkeypatch, capsys):
     (tmp_path / "logs").mkdir()
-    rows = "id,title,price,consumer_notice,consumer_notice\n1,Glue,5,safety_warning:Flammable<br>Toxic,Wear gloves\n"
-    (tmp_path / "catalog.csv").write_text(rows + "2,Glue brush,3,,\n", encoding="utf-8")
+    monkeypatch.setattr(cli, "Conversation", lambda shop: Conversation(shop, ScriptedModel("Voir ci-dessous.")))
+    monkeypatch.setattr("sys.stdin", io.StringIO("Quels sont les frais de livraison ?\n"))
+    run("chat")
+    assert capsys.readouterr().out.split("  Livraison ", 1)[1].splitlines()[:3] == [
+        "(à l’étranger\u00a0: demandez d’abord à la boutique)",
+        "  Courier (codes postaux qui commencent par 75): 14,90\u00a0€, 1 jour",
+        "  Post: 4,35\u00a0€, 3 jours",
+    ]
+
+
+def test_chat_shows_the_link_and_each_safety_text_under_their_product(run, tmp_path, monkeypatch, capsys):
+    (tmp_path / "logs").mkdir()
+    glue = "1,Glue,5,https://shop.example/glue,safety_warning:Flammable<br>Toxic,Wear gloves\n"
+    rows = f"id,title,price,link,consumer_notice,consumer_notice\n{glue}2,Glue brush,3,,,\n"
+    (tmp_path / "catalog.csv").write_text(rows, encoding="utf-8")
     model = ScriptedModel(("search_products", {"words": "glue"}), "The Glue [P1] or the Glue brush [P2].")
     monkeypatch.setattr(cli, "Conversation", lambda shop: Conversation(shop, model))
     monkeypatch.setattr("sys.stdin", io.StringIO("Glue?\n"))
     run("chat")
     under_glue = capsys.readouterr().out.split("  Glue |")[1].split("  Glue brush |")
     assert under_glue[0].splitlines()[1:] == [
+        "    https://shop.example/glue",
         "    Warnings and safety information",
         "    Safety warning: Flammable",
         "    Toxic",

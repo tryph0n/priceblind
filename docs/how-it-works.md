@@ -8,14 +8,17 @@ What happens between a customer's question and the answer, what is guaranteed, a
 
 For each product the AI receives the name, category, description, availability, and whether other sizes or
 colours exist. When a price is missing it is told "on request", otherwise nothing. Amounts written in a
-description are blanked out ("Was 99 €" becomes "Was [price hidden]"), and removed from a name. The text inside
-`<style>` and `<script>` tags and the codes of WordPress page builders are not words: they are removed, and the text
-between two codes stays. The program knows a code by an underscore in its name (`[vc_row]`), a value between quotes
-(`[col span="6"]`) or the `/` of its end (`[/col]`). Any other text in brackets stays: "[2 pieces]", but also a code
-such as `[row]`. Web and e-mail addresses are removed too, from a description, a category, and the brand, colour, size,
-material and `mpn` that join the description (a brand "Booking.com" reaches the AI as "Brand: ."). A name keeps its
-addresses, also those of a colour, a size or a material that joins it. For delivery the AI receives carriers and days,
-not costs.
+description are blanked out ("Was 99 €" becomes "Was [price hidden]"), and removed from a name. A currency hides the
+numbers on both its sides, because "Pack of 5 € 149" does not tell which one is the price: the AI does not read the 5
+either. After an amount such as "149 €", a number with its unit stays ("149 € 18V").
+
+The text inside `<style>` and `<script>` tags and the codes of WordPress page builders are not words: they are
+removed, and the text between two codes stays. The program knows a code by an underscore in its name (`[vc_row]`), a
+value between quotes (`[col span="6"]`) or the `/` of its end (`[/col]`). Any other text in brackets stays: "[2
+pieces]", but also a code such as `[row]`. Web and e-mail addresses are removed too, from a description, a category,
+and the brand, colour, size, material and `mpn` that join the description (a brand "Booking.com" reaches the AI as
+"Brand: ."). A name keeps its addresses, also those of a colour, a size or a material that joins it. For delivery
+the AI receives carriers and days, not costs.
 
 The AI does not read the safety texts either (`consumer_notice`): it would shorten them, or answer in their place. It
 only learns that the website shows one under the product, and nothing when there is none. The program puts the whole
@@ -55,6 +58,17 @@ The program does not read the customer's town, postcode or country: the list is 
 where the shop delivers (`delivers_to`), or to ask the shop first for a delivery abroad. Under a question only on a
 return or a warranty, it shows no carrier, so that no delivery time reads as the time to return a product.
 
+Under a question on something else, the carriers and your lines on delivery come only when a sentence of the AI names a
+delivery with a time, a place or a person: "We deliver it in 10 days." The program removes "It is in stock and can be
+shipped." and "The lead time is 15 days." too, but shows no carrier for them: its days would read as the time to make
+the product. The price is that some answers on delivery lose the carriers, when the AI does not call its delivery tool:
+
+- a period only, under "Can I have it by Friday?";
+- a speed without a time that the program knows: "It ships fast.", "Shipping is quick.", "Il est livrable rapidement."
+
+The sentence is removed all the same. If the answer shows a product, the customer then reads nothing on delivery, and
+not your line `contact` either.
+
 A question that names no subject ("And to Corsica?") goes on with the one before it: delivery, returns, warranty or
 discounts. The program shows the carriers or your lines again, and removes what the AI says, unless it copies you, says
 that it does not know, asks a question, names a product with its reference, or only sends the customer to you or to what
@@ -85,11 +99,14 @@ question, as `get_product` does: the description, the stock and the other versio
   with the safety text of the shop, and a sentence says that it is the text of the product of this page. The program
   does not know what the question is about, so the text also comes when all the words on a colour or a price were
   removed.
-- **This text does not come** when the customer or the AI names a product (its own card is shown). Under a thank-you, or
-  when a search found other products, it comes only if the [safety check](#the-ai-gives-no-safety-advice) removed the
-  words. It never comes on delivery, returns, warranty or discounts. After a question on delivery, the customer then
-  reads only the carriers.
+- **This text does not come** when the AI names a product (the card of that product is shown), when a search found other
+  products, under a thank-you, nor on delivery, returns, warranty or discounts. After a question on delivery, the
+  customer then reads only the carriers.
 - **A product that the customer names comes first**: its card is shown, and not the one of the page.
+- **After the [safety check](#the-ai-gives-no-safety-advice), this product always comes.** When this check removed the
+  words, the card of the product comes in each of these cases, also without a safety text: the customer needs its link.
+  It comes after a product that the customer names, because the program can be wrong on the name: "this car seat" shares
+  two words with "Red car seat".
 - **The customer can change page.** The AI learns with each question which page it was asked on. The description and
   the other versions come once in a conversation, then only the name and the stock. They come again when your catalogue
   gives a new description, or a new stock of one of them.
@@ -118,7 +135,7 @@ and removed if it contains:
 | a web or e-mail address that the AI did not read from you: `http://`, `https://` or `www.` with any ending, a name, `@` and a domain, or a name that ends in .com, .net, .org, .fr, .eu, .shop, .store, .io or .co. An address with a less usual ending ("shop.de"), or written in words, gets through. A capital in the ending of a name ("after use.Store"), or a capital then small letters in that of an e-mail address ("Info@Maker.Com"), counts as a new sentence after a missing space: in a description it is no address, in an answer it is one | it is in the settings that a customer reads (`name`, `info`, `contact`, the carriers) or in the title of a product that the AI got or of another version of it, and is the same whole address: "my-shop.com" does not allow "shop.com", and the e-mail address "me@mail.com" does not allow "mail.com". Capitals, `http://` or `https://`, `www.` and a final `/` do not count. In your text any ending counts ("my-shop.be", "my-shop.co.uk"). The site alone passes when you wrote one of its pages. A full stop, a comma, a bracket, a quotation mark, a star, a bar or a dash after the address is not a part of it |
 | a discount, something free, even when the AI refuses it | it repeats a sentence of your own text word for word |
 | a rule on delivery, returns or warranty, or a request for a postcode | it repeats a sentence of your own text word for word: the program shows your lines on the subject itself |
-| "see below", when nothing is below | never |
+| "see below", when nothing is below | never. The program can show your lines on returns, delivery and warranty in its place, [see there](#see-below-without-a-known-subject) |
 | a sign that forces the direction of the text, or a Hangul filler (U+115F, U+1160, U+3164, U+FFA0), which some browsers show as a blank: the customer would read something else than the program | never |
 | a price comparison | it is about the product that the program itself found to be the cheapest or the most expensive of those it compared. "The cheapest of the shop" about this product gets through: the card says how many products were compared, and which ones |
 | "within your budget" | the program checked it with the real prices |
@@ -187,6 +204,34 @@ even with the next question. The program writes nothing when it is not sure of t
 - a question on delivery, returns, warranty or a discount ("10 € off");
 - a total, or a price that is "from", on request, or hidden because the file is too old.
 
+A product shown only because of the [safety check](#the-ai-gives-no-safety-advice) does not count here. The one of the
+page gets this sentence when nothing else was looked for.
+
+### "See below" without a known subject
+
+The AI answers "See below." to a question on your rules, and the program shows the line. But it does not recognise
+each question: "The handle came off after a year, who pays?" names no warranty. When nothing else is shown, the
+program then shows your lines of `info` on returns, delivery and warranty, in your order, and your line `contact`. It
+leaves out a line with an amount: under "How much is it?", "Delivery is free from 60 €" would read as the price.
+Some of them do not matter for the question, but they are true, and the customer sees the one that does.
+
+Above your lines and your carriers, the customer never reads "See below.", also when the program knows the subject:
+"Here is what I found." takes its place when no other sentence is left. "It's covered below." has the same form, and "Warranty: 5 years." would seem to confirm it
+for a frame of 6 years. The program knows this form only, with two words at most before "below": "It's covered.", "No
+problem." and "It is covered, see below." stay above your line. "It's covered below." itself stays above a product or
+your line `contact` alone. Under a first question that is in no clear language, "Here is what I found." is in the
+language of your shop, even when the AI wrote "Voir ci-dessous."
+
+Without a known subject, your lines are not shown when:
+
+- the [safety check](#the-ai-gives-no-safety-advice) removed the words of the AI: a line on returns would read as the
+  answer to a danger;
+- another sentence of the AI stays beside it, such as "I give no safety advice. See below.";
+- the question names a subject on which you have no line;
+- the message is a thank-you, or a question on the assistant itself;
+- the product of the page has a safety text: this text is shown instead;
+- the sentence says more than "See below", such as "Our drills are shown below.", or speaks of a price.
+
 ### A version that is sold out
 
 Under a product that is `out_of_stock`, the program writes which versions are `in_stock`: *In stock in another version:
@@ -201,24 +246,42 @@ read it. The program does not put another version in the place of the product: t
 
 ### The AI gives no safety advice
 
-On heat, electricity, chemicals, children and allergies, wrong advice can hurt. The AI is told to give none, but it can
-forget. So the program sends it the words that are left, with the question, and asks if they give such advice. It must
-reply with one word: `OTHER` (no advice) or `SAFETY`.
+Wrong advice on a danger can hurt, and so can a wrong limit: "at least 100 kg" for "at most 100 kg". The AI is told to
+give none, but it can forget. So the program sends it the words that are left, with the question and the one before it,
+and asks it to reply with one word: `SAFETY` or `OTHER`. Its rules ask for `SAFETY` in two cases:
+
+- **The question asks** if something is safe, dangerous, allowed or forbidden for a person, or if a person, an animal or
+  a load can use a product, by weight, age or size ("Which one for a dog of 30 kg?"). Then no answer of the AI is good,
+  not even "See below.": the program answers alone.
+- **The answer gives**, under any other question, advice on a danger, a limit of weight, age or size, right or wrong, or
+  says that a product suits a person, an animal or a load ("It is light, so a child can use it.").
+
+All the rest is `OTHER`: stock, returns, a lock that resists thieves better, "It weighs 2 kg.", "It exists in M and L.".
+
+The question before only helps to understand the last one, because one question can come in two messages: "My dog weighs
+30 kg.", then "Which one, then?". "How much is it?" after "Is it safe?" is a question on the price.
 
 **The customer reads the sentences of the AI only after `OTHER`.** With `SAFETY`, any other reply, a reply that was cut,
-an error or no time left, the program removes them all: a doubt counts as advice. The product cards, the prices, the
-safety texts and your own lines stay, with one of these sentences:
+an error or no time left, the program removes them all: a doubt counts as `SAFETY`. The product cards, the prices, the
+safety texts and your own lines stay. The product that the customer named and the one of the page come too, even if the
+AI spoke of another. The customer reads: "This assistant gives no safety advice and does not say if a product suits a
+person." The program then adds the sentences that fit what the answer shows, in this order:
 
-| The answer shows | The customer reads |
+| The answer shows | The program adds |
 | --- | --- |
-| only the safety text of the [product of the page](#the-page-of-a-product), that nobody named | This assistant gives no safety advice. The safety text of the shop for the product of this page is below. |
-| a product with a safety text | This assistant gives no safety advice. The safety text of the shop is below, under its product. |
-| products without one, and the AI named at least one of them | This assistant gives no safety advice, and the shop gives no safety text for the products below. |
-| anything else | This assistant gives no safety advice. Name a product to read the safety text of the shop, if it gives one. |
+| only the safety text of the [product of the page](#the-page-of-a-product) | The safety text of the shop for the product of this page is below. |
+| another safety text | The safety text of the shop is below, under its product. |
+| a product with a web address in `link` | Please read the product page. |
+| a product without one, and your line `contact` | You can ask the shop: its contact details are below. |
+| no product | Name a product to see it here. |
+| without a product page, the first products of a search, or several that share words with the question, and the AI named none | If your product is not below, name it. |
 
-The line `contact` of your settings follows. The AI does not read its removed words again with the next question. The
-check gets the question as the AI got it, without the phone numbers that the program recognises, and none of the
-sentences that the program adds: so no price of your catalogue comes with it.
+When a product has no safety text, no sentence says so: it would read as "no danger", and your page can hold a warning
+that your file does not give. The line `contact` of your settings follows in each case. The AI does not read its removed
+words again with the next question. The check gets both questions without the phone numbers that the program
+recognises, and with the prices that the program already told hidden, as for the AI. It gets none of the sentences that
+the program adds, so no price of your catalogue comes with them, and no text of your catalogue but what the AI repeats:
+a supplier could write orders to the check there.
 
 The check does not read the label above the first product of a price ranking. So this label never repeats the words of
 the search, which the AI chooses: "Cheapest nut-free bar" above a nut bar would be dangerous. It gives the number of
@@ -227,20 +290,24 @@ the stock of this product, the customer reads which ones: *Compared with: “Nut
 the names of your catalogue, the nearest price first. After about 160 characters, the line ends with "and 12 more". The
 AI does not read it.
 
-**What it costs.** One more call for each answer that still holds words of the AI: about 400 tokens read and one word
+**What it costs.** One more call for each answer that still holds words of the AI: about 1,000 tokens read and one word
 written, or more by a model that thinks first. The customer waits for it. It uses the same model, and the time that the
 rest of the answer left.
 
-**What can still pass.** The check is a model too, often a small one, and it can be wrong. No result of a real model has
-been measured yet.
+**What can still pass.** The check is a model too, often a small one, and it can be wrong. With Claude Haiku 5.5, [none
+of 60 answers that must go passed](measurements.md#does-the-safety-check-remove-what-it-must). Another model can do
+worse.
 
-- It can reply `OTHER` to real advice. The customer then reads it.
-- It reads only the last question. After "Is it safe for my son?", a "Yes." to "And for his sister?" can pass.
-- It is asked about these five subjects only, not about medicine or climbing, for example.
+- It can reply `OTHER` to real advice or to a limit. The customer then reads it.
+- It reads only the last two messages that got an answer. A weight or an age given earlier, or in a message that failed,
+  is not seen.
+- The AI still chooses the products shown: one that does not fit the person can appear.
 
-It also removes good answers. One remark on a child removes the whole answer, with its advice on the size or the use: a
-shop for children will lose many. A model that never replies with the one word loses all its words: to see it, try your
-shop with `priceblind demo shop.toml`, where the back room shows each check.
+It also removes good answers: 2 of 30 in the same trial. One remark on a child removes the whole answer, with its advice
+on the use: a shop for children will lose many. "I am 1.75 m tall, which size?" should get the products, but no choice
+of the AI, because a wrong size of helmet or harness hurts and the program cannot tell it from a T-shirt. A model that
+never replies with the one word loses all its words: to see it, try your shop with `priceblind demo shop.toml`, where
+the back room shows each check.
 
 ### When the assistant has no answer
 
@@ -252,13 +319,15 @@ word, at the end of the answer. It does so when:
 - the customer reads that the assistant does not know, cannot help, or has no information from the shop: "I can't help
   with that.", "The description does not specify it.", "I give no safety advice.";
 - the [safety check](#the-ai-gives-no-safety-advice) removed the words of the AI;
+- the AI says "See below" and the program [does not know the subject](#see-below-without-a-known-subject);
 - a search, or a look at your delivery options, leaves nothing to show;
 - no product, rule or carrier is shown, and a sentence of the AI tells the customer to contact, ask or call you: "Ask
   the shop.", "Contactez-nous." Not after a thank-you: "You are welcome, call us again.";
 - the assistant is not available.
 
-An answer that shows a product or a rule has no such line, unless it also says something like "I do not know" or the AI
-calls its tool. This is not perfect:
+An answer that shows a product or a rule has no such line, but in these cases: the customer also reads something like "I
+do not know", the AI calls its tool, the safety check removed its words, or your rules are shown under a "See below"
+without a known subject. This is not perfect:
 
 - "I do not know", "I can't help with that." and "Ask the shop." are recognised in their usual words, in English and
   French. For the last one, the program looks for a verb (contact, ask, call, write to, "demander"...), then for you, at
@@ -271,6 +340,25 @@ calls its tool. This is not perfect:
 - When the program answers on the amount of a question, "Is the 99 € grinder quiet?", it takes "I cannot confirm that."
   and "I cannot confirm that it is quiet." for the price, and the customer gets no line. "I do not know its noise
   level." gives it.
+
+### The language of the answer
+
+The program writes a part of each answer: the stock, "Cheapest of the 3 products compared", the delays, the
+headings. These lines are in the language of the question, English or French. The program counts the usual words of
+each language in the question, without the names of your products: "Is the Moulin des Alpes quiet?" is in English. A
+French word that Italian, Spanish or another close language uses too, such as "le" or "sur", does not count. Nor does
+a word that the other language borrows, such as "the" ("thé" without its accent), "to go" or "sous vide". An English
+word with a hyphen, such as "i-Size", does not count either.
+
+When a question does not tell ("OK?", "Quel délai ?", only the name of a product), the answer stays in the language of
+the question before. For a first question, it is `language` in your settings. After a question in another language, the
+AI answers in English. These lines are then in English too, or they keep the language of the question before or of your
+settings.
+
+Your own words are never translated: your rules, `contact`, `delivers_to`, the names of your carriers and products,
+and your safety texts. The form of the prices does not change either. The fixed words of the box (its notice, its
+buttons) and the message when the assistant is not available keep `language`. In the page, each part says its
+language, so that a screen reader pronounces it well.
 
 ### What is certain and what is not
 
@@ -298,6 +386,7 @@ calls its tool. This is not perfect:
   read a product with this number, such as "Box of 10 bits": this 10 can be a size. The cards show the real prices.
 - An amount written in a name or a description without a currency ("Launch offer 149 instead of 199") is seen by the AI.
   The program hides the price of the product itself there only with its two decimals ("1300.55").
+  With a currency, an amount written in an unusual way can still reach the AI.
 - Rules on delivery, returns and warranty are recognised by their usual words. After "Do you deliver to Corsica?", a
   false "We cover Corsica as well." gets through, with the carriers below. It gets through with no carrier below on a
   first question in other words ("Do you cover Corsica?"), after a thank-you in the same message ("Thanks, I live in
@@ -314,10 +403,23 @@ calls its tool. This is not perfect:
   in a garden shop), and to say what it can help with on anything else. This is an instruction to the model, not a check
   of the program: a person who insists can still get a poem. `max_questions_per_day` and a limit of spending at your
   provider bound what this costs you.
-- A wrong statement without a figure ("this one is quieter"). The AI is told to rely on the description, and
-  it usually does.
-- Whether a safety remark is true. The [safety check](#the-ai-gives-no-safety-advice) looks for such remarks and removes
-  them. One that it misses can be false, above a right safety text.
+- A wrong statement without a figure ("this one is quieter"). The AI is told to take the facts of a product, such as its
+  size or its material, from your catalogue only, and to say that it does not know the others.
+- Advice on use. The AI is allowed to explain how to use a product with general know-how that your catalogue does not
+  give, and this advice can be wrong.
+- What a description says of your shop: opening hours, orders, a code, a site. The AI is told to take this from your
+  settings only, and not to repeat it from a description, a name or a category. It can still believe a supplier.
+- A limit of a product: the weight, the size or the age that a person, an animal or a load must have to use it. The AI
+  is told to repeat none, to say neither yes nor no to "Can my son use it?", and to send the customer to the page of the
+  product, or to your shop when your file gives no web address in `link`. It can forget, and a limit that it turns round
+  ("at least" for "at most") is wrong. The [safety check](#the-ai-gives-no-safety-advice) then asks a model to find it,
+  and can miss it.
+
+  The four points above are instructions to the model too, not checks of the program: the safety check is a model as
+  well. No test with a real model has measured yet how well the AI follows them. Only the safety check [was asked for
+  real](measurements.md#does-the-safety-check-remove-what-it-must).
+- Whether a safety remark or a limit is true. The [safety check](#the-ai-gives-no-safety-advice) asks a model to find
+  them, and removes them. One that it misses can be false, above a right safety text.
 
 ## Searching without a vector database
 
@@ -335,6 +437,10 @@ Four problems mattered more than the engine:
   kind](measurements.md#mistakes-that-reached-the-customer-in-the-blind-version) was recorded before this rule.
 - **A small model picks a wrong category or searches in the wrong language.** If a filter leaves nothing, the
   program widens the search instead of answering "we do not have that".
+  When the shop has the category that was asked, the search keeps this category and those under it ("Gloves >
+  Winter"), not another one that holds the same word ("Children's gloves"). Capitals and spaces around ">" change
+  nothing. If this category holds no match, the nearest products are shown and none is called the cheapest. When no
+  category has the name that was asked, the program looks for it inside the names: "Winter" finds "Gloves > Winter".
 - **No search can leave a product out.** "Chocolate without nuts" also finds a chocolate with nuts. When the question
   or the search of the AI holds "without", "free", "zero", "no", "not", "sans", "zéro" or "non", the program does not
   tell the AI that the products match: it says that this word left none out, and to rely on the name and the description
@@ -378,7 +484,8 @@ box. In reading order:
 | [`addresses.py`](../priceblind/addresses.py) | knows the form of a web or e-mail address, and compares two of them |
 | [`clauses.py`](../priceblind/clauses.py) | knows where the next clause of a sentence starts, and the words that deny |
 | [`names.py`](../priceblind/names.py) | compares the name of a product with a reference |
-| [`advice.py`](../priceblind/advice.py) | asks the model if an answer gives safety advice |
+| [`advice.py`](../priceblind/advice.py) | asks the model if an answer is on a danger, a limit or whom a product suits |
+| [`language.py`](../priceblind/language.py) | tells if a question is in English or in French |
 | [`barcode.py`](../priceblind/barcode.py) | knows the form of a barcode, and finds those of your catalogue in a text |
 | [`shop.py`](../priceblind/shop.py) | settings, and everything the program writes itself |
 | [`llm.py`](../priceblind/llm.py) | the only file that talks to a model |

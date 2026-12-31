@@ -23,7 +23,7 @@ import json
 import re
 import sys
 import tomllib
-from contextlib import contextmanager, nullcontext
+from contextlib import nullcontext
 from functools import partial
 from pathlib import Path
 
@@ -43,6 +43,7 @@ from benchmarks.recorder import Caller, describe
 from benchmarks.run import dollars
 from benchmarks.spending import KeptBudget
 from benchmarks.stop import Stop, note_interrupt, read, say, whole_path
+from benchmarks.stop import alone as alone_at
 from priceblind.safety import to_lines
 
 SETTINGS = Path(__file__).with_name("graders.toml")
@@ -256,22 +257,9 @@ def list_planted():
     return folder, screens
 
 
-@contextmanager
 def alone(data):
-    """One command asks at a time.
-
-    The system frees this lock when the command ends, also when it is killed. The file stays, and says nothing.
-    """
-    import fcntl  # not on Windows, where the commands that spend nothing must start
-
-    path = data / replies.PLACE / "lock"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a") as file:
-        try:
-            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise Stop("Another command is asking the graders. Wait for its end") from None
-        yield
+    """One command asks at a time, as the graders: see `stop.alone`."""
+    return alone_at(data / replies.PLACE / "lock", "Another command is asking the graders. Wait for its end")
 
 
 def ask_the_rest(data, screens, graders, reasons):

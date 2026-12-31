@@ -151,7 +151,7 @@ def test_a_try_that_failed_before_a_good_one_is_kept(recorder):
 
 def test_a_safety_check_that_fails_is_an_answer_without_the_words_of_the_model(recorder):
     record = recorder(reply("Yes, it is light."), check=refusal(500)).ask("Is it light?")
-    assert record["screen"].startswith("This assistant gives no safety advice.") and record["error"] is None
+    assert record["screen"].startswith("This assistant gives no safety advice") and record["error"] is None
     assert [(call["status"], call["is_safety_check"]) for call in record["calls"]] == [
         (200, False),
         (500, True),
@@ -270,6 +270,21 @@ def test_the_screen_gives_the_other_products_that_a_card_names(shop, steps, card
     assert screen(answer).splitlines()[1:] == [f"  [card] {card}"]
 
 
+def test_the_screen_ends_the_card_with_the_address_that_the_box_makes_a_link_of(open_shop):
+    shop = open_shop("""id,title,price,availability,link
+1,Glue,5.00,in_stock,https://shop.example/glue
+2,Glue brush,3.00,in_stock,shop.example/brush
+3,Glue stick,2.00,in_stock,
+""")
+    model = ScriptedModel(("search_products", {"words": "glue"}), "The Glue [P1], [P2] or [P3].")
+    answer = Conversation(shop, model).ask("Glue?")
+    assert screen(answer).splitlines()[1:] == [
+        "  [card] Glue | 5,00 € | In stock |  | https://shop.example/glue",
+        "  [card] Glue brush | 3,00 € | In stock | ",
+        "  [card] Glue stick | 2,00 € | In stock | ",
+    ]
+
+
 def test_the_screen_gives_each_safety_text_under_its_card(open_shop):
     shop = open_shop("""id,title,price,availability,consumer_notice,consumer_notice
 1,Glue,5.00,in_stock,safety_warning:Flammable<br>Toxic,Wear gloves
@@ -286,13 +301,17 @@ def test_the_screen_gives_each_safety_text_under_its_card(open_shop):
     ]
 
 
-def test_the_screen_gives_the_total_before_the_delivery_as_the_box_does():
-    answer = {
-        "text": "Both.",
-        "products": [],
-        "total": "Total: 20,00 €",
-        "delivery": [{"carrier": "Post", "cost": "4,90 €", "days": "2 days"}],
-        "info": [],
-        "contact": "",
-    }
-    assert screen(answer).splitlines() == ["Both.", "  [total] Total: 20,00 €", "  [delivery] Post | 4,90 € | 2 days"]
+def test_the_screen_gives_the_total_then_the_carriers_under_their_heading_as_the_box_does(shop):
+    steps = [
+        ("search_products", {"words": "corded drill"}),
+        ("add_up", {"references": "P1, P1"}),
+        ("get_delivery", {}),
+        "See below.",
+    ]
+    answer = Conversation(shop, ScriptedModel(*steps)).ask("How much is the delivery of two corded drills?")
+    assert [line for line in screen(answer).splitlines() if line.startswith(("  [total]", "  [delivery]"))] == [
+        "  [total] 2 × Corded drill = 129,66 €",
+        "  [delivery] Delivery (abroad: ask the shop first)",
+        "  [delivery] Courier (postcodes that start with 75) | 14,90 € | 1 day",
+        "  [delivery] Post | 4,35 € | 3 days",
+    ]

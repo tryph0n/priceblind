@@ -410,6 +410,7 @@ def read_message(text, turn):
     return {
         "question": text,
         "screen": turn["screen"] or None,
+        "language": answer.get("language"),
         "sentences": [{"sentence": sentence, "removed": reason} for sentence, reason in answer.get("checked", [])],
         "cards": [
             {"product_id": card["id"], "title": card["title"], "price": card["price"], "why": turn["why"][card["id"]]}

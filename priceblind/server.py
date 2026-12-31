@@ -258,8 +258,9 @@ def web_app(app: App) -> FastAPI:
     async def settings() -> dict[str, Any]:
         return {
             "shop": app.shop.name,
-            "language": app.shop.settings.get("language", "en"),
+            "language": app.shop.language,
             "labels": app.shop.labels,
+            "delivers_to": app.shop.delivers_to,  # in the heading of an answer in another language, it keeps its own
             "contact": app.shop.contact,  # the box shows it when this program does not answer any more
             "suggestions": app.suggestions,
             "free_text": app.shop.model is not None,

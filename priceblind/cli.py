@@ -235,7 +235,7 @@ def check(arguments: argparse.Namespace) -> None:
         print(f"  {shop.price_label(product):>12}  {product.title}  {product.link}")
     print("\nWhat customers are told about your shop. Correct or delete what is not yours in the settings file:")
     print(f"  name: {shop.name}")
-    print(f"  language: {shop.settings.get('language', 'en')}")
+    print(f"  language: {shop.language}")
     print(f"  notice of the box: {shop.labels['notice']}")
     if shop.delivery:
         print(f"  heading of the delivery list: {shop.labels['delivery']}")
@@ -257,8 +257,8 @@ def tokens_per_question(shop: Shop, products: list[Product]) -> float:
     every_call = len(conversation.messages[0]["content"]) + len(json.dumps(conversation.tools))
     sample = products[:: max(1, len(products) // 60)]
     results = len(json.dumps(conversation.for_ai(sample, 300), ensure_ascii=False)) / len(sample) * RESULTS
-    # The safety check: its rules, and the question and the answer, 500 characters at most in most cases.
-    safety_check = len(json.dumps(advice.to_messages("", ""))) + 500
+    # The safety check: its rules, and the last two questions and the answer, 600 characters at most in most cases.
+    safety_check = len(json.dumps(advice.to_messages("", ""))) + 600
     return round((1.7 * every_call + 1.4 * results + safety_check) / 3.8, -2)  # 3.8 characters per token
 
 
@@ -277,16 +277,16 @@ def chat(arguments: argparse.Namespace) -> None:
                     filter(None, (product["note"], product["title"], product["price"], product["availability"]))
                 )
             )
-            for line in filter(None, (product["versions_in_stock"], product["compared_with"])):
+            for line in filter(None, (product["versions_in_stock"], product["compared_with"], product["link"])):
                 print(f"    {line}")
             if product["safety_texts"]:
-                print(f"    {shop.labels['safety']}")
+                print(f"    {answer['headings']['safety']}")
             for line in to_lines(product["safety_texts"]):
                 print(f"    {line}")
         if answer["total"]:
             print(f"  {answer['total']}")
         if answer["delivery"]:
-            print(f"  {shop.labels['delivery']}")
+            print(f"  {answer['headings']['delivery']}")
         for option in answer["delivery"]:
             print(f"  {option['carrier']}: {option['cost']}, {option['days']}")
         for line in filter(None, [*answer["info"], answer["contact"]]):

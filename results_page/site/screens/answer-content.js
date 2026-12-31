@@ -122,7 +122,7 @@ function drawTry({ data, runs }, answer) {
   const { words } = data;
   const { shop_language } = runs[answer.run];
   const { question, language } = data.questions[answer.question_index];
-  const languages = { question: language, shop: shop_language };
+  const languages = { question: language, shop: shop_language, program: answer.message_languages };
   const messages = listMessages(question, answer.screen);
   const turns = readTurns(messages, answer.screen);
   const cards = turns.flatMap(({ screen }) => screen?.cards ?? []);

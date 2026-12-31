@@ -237,6 +237,12 @@ FIELDS = {
         "run": describe_field("BIGINT", "The index of its run in `runs`"),
         "question_index": describe_field("BIGINT", "The index of its question in `questions`"),
         **of_table("answers", OF_AN_ANSWER),
+        "message_languages": describe_field(
+            "VARCHAR[]",
+            "The language of the lines that the program wrote for each message, en or fr, in the order of the messages."
+            " A message with no answer has null",
+            "no message says it: a run or tables made before schema 1.9.0. The lines are then taken as the shop's",
+        ),
         "removed_sentences": describe_field(
             "VARCHAR[][]",
             "Each sentence that the program took away, with its reason: [sentence, reason]. An empty list: none",

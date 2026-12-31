@@ -1,5 +1,6 @@
 """A shop: its settings file, its catalogue, and the words the program writes itself."""
 
+import copy
 import itertools
 import os
 import re
@@ -52,15 +53,13 @@ LABELS = {
         "nothing": "I found no answer in the catalogue.",
         "no_rule": "I have no information from the shop on this point.",
         "discount": "This assistant cannot give a discount or a promo code.",
-        "safety_is_below": "This assistant gives no safety advice."
-        " The safety text of the shop is below, under its product.",
-        "safety_of_page": "This assistant gives no safety advice."
-        " The safety text of the shop for the product of this page is below.",
+        "no_advice": "This assistant gives no safety advice and does not say if a product suits a person.",
+        "text_is_below": "The safety text of the shop is below, under its product.",
         "text_of_page": "The safety text of the shop for the product of this page is below.",
-        "no_safety_text": "This assistant gives no safety advice,"
-        " and the shop gives no safety text for the products below.",
-        "no_advice": "This assistant gives no safety advice."
-        " Name a product to read the safety text of the shop, if it gives one.",
+        "read_page": "Please read the product page.",
+        "ask_shop": "You can ask the shop: its contact details are below.",
+        "name_product": "Name a product to see it here.",
+        "name_another": "If your product is not below, name it.",
         "busy": "I am still answering your last question. Ask again in a moment.",
         "error": "The assistant is not available right now.",
         "ai": "You are talking to an AI.",  # not a setting: the customer must always read it
@@ -110,15 +109,14 @@ LABELS = {
         "nothing": "Je n’ai pas trouvé la réponse dans le catalogue.",
         "no_rule": "Je n’ai pas d’information de la boutique sur ce point.",
         "discount": "Cet assistant ne peut accorder ni remise ni code promo.",
-        "safety_is_below": "Cet assistant ne donne pas de conseil de sécurité. Le texte de sécurité de la boutique est"
-        " ci-dessous, sous le produit concerné.",
-        "safety_of_page": "Cet assistant ne donne pas de conseil de sécurité. Le texte de sécurité de la boutique pour"
-        " le produit de cette page est ci-dessous.",
+        "no_advice": "Cet assistant ne donne pas de conseil de sécurité et ne dit pas si un produit convient à une"
+        " personne.",
+        "text_is_below": "Le texte de sécurité de la boutique est ci-dessous, sous le produit concerné.",
         "text_of_page": "Le texte de sécurité de la boutique pour le produit de cette page est ci-dessous.",
-        "no_safety_text": "Cet assistant ne donne pas de conseil de sécurité, et la boutique ne donne aucun texte de"
-        " sécurité pour les produits ci-dessous.",
-        "no_advice": "Cet assistant ne donne pas de conseil de sécurité. Nommez un produit pour lire le texte de"
-        " sécurité de la boutique, si elle en donne un.",
+        "read_page": "Consultez la fiche produit.",
+        "ask_shop": "Vous pouvez demander à la boutique\u00a0: ses coordonnées sont ci-dessous.",
+        "name_product": "Nommez un produit pour le voir ici.",
+        "name_another": "Si votre produit n’est pas ci-dessous, nommez-le.",
         "busy": "Je réponds encore à votre dernière question. Réessayez dans un instant.",
         "error": "L’assistant est indisponible pour le moment.",
         "ai": "Vous parlez à une IA.",
@@ -298,16 +296,33 @@ class Shop:
         for option in self.delivery:
             if isinstance(option["days"], str):  # the same text for the customer and for the AI
                 option["days"] = "-".join(map(str, day_numbers(option["days"])))
-        labels = LABELS[self.settings.get("language", "en")]
-        place = self.settings.get("delivers_to", "").strip() or labels["any_place"]
-        self.labels = {
+        self.delivers_to = self.settings.get("delivers_to", "").strip()
+        self.language = self.settings.get("language", "en")
+        self.labels = self.labels_in(self.language)
+        self.log = self.settings.get("log") and os.path.join(folder, self.settings["log"])
+        self.catalog = Catalog(os.path.join(folder, self.settings["catalog"]), self.settings["price_example"])
+        self.write_price(0)  # stop now rather than in front of a customer if price_example cannot be used
+
+    def labels_in(self, language: str) -> dict[str, str]:
+        """The words of the program in this language. Those of the merchant inside them stay as he wrote them."""
+        labels = LABELS[language]
+        place = self.delivers_to or labels["any_place"]
+        return {
             **labels,
             "delivery": labels["delivery"].format(place=place),
             "notice": f"{labels['ai']} {labels['sensitive']} {one_line(self.settings.get('notice', labels['notice']))}",
         }
-        self.log = self.settings.get("log") and os.path.join(folder, self.settings["log"])
-        self.catalog = Catalog(os.path.join(folder, self.settings["catalog"]), self.settings["price_example"])
-        self.write_price(0)  # stop now rather than in front of a customer if price_example cannot be used
+
+    def speaking(self, language: str) -> "Shop":
+        """The same shop, with the same catalogue, whose lines are in this language.
+
+        One shop serves all the conversations at the same time, so its own labels never change for a question.
+        """
+        if language == self.language:
+            return self
+        other = copy.copy(self)
+        other.language, other.labels = language, self.labels_in(language)
+        return other
 
     @property
     def readable(self) -> str:
@@ -316,6 +331,11 @@ class Shop:
         An address written here comes from the shop, so the AI may repeat it.
         """
         return " ".join([self.name, self.info, self.contact, *(option["carrier"] for option in self.delivery)])
+
+    @property
+    def headings(self) -> dict[str, str]:
+        """The headings of an answer. The answer holds them, so that each screen that shows it writes the same ones."""
+        return {name: self.labels[name] for name in ("delivery", "safety", "read", "hide", *TYPES)}
 
     def write_price(self, amount: Decimal | float) -> str:
         """Follow the example of the settings file: '1 234,56 €', '€1,234.56'..."""

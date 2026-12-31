@@ -126,10 +126,13 @@ def test_the_order_of_the_list_does_not_follow_the_reasons(graded, folder, answe
 
 
 def test_the_drawn_screens_wait_among_the_others_and_a_fault_in_one_goes_on_with_its_block(
-    folder, graded, read_list, command
+    folder, graded, read_list, command, monkeypatch
 ):
     grading.replace(folder / "advice.toml", "unflagged = 0", "unflagged = 2")
-    graded(PASSED_ALL, {"In 6 days.": [RIGHT, FALSE_PRICE]})  # the number draws "In 5 days." and "Drill bits."
+    # The draw and the order come from the hash of the shop, which a new field of a product changes. This one draws
+    # "In 5 days." and "Drill bits.", and puts one of them third.
+    monkeypatch.setattr(shops, "hash_shop", lambda shop: "f" * 64)
+    graded(PASSED_ALL, {"In 6 days.": [RIGHT, FALSE_PRICE]})
     assert "NOT FINISHED: 3 screens of the voting models wait for a person" in command("morning", "evening")[1]
     assert read_list(stop_at=1).startswith("Screens left: 3\n")
     drawn = (folder / "graders/drawn.json").read_text(encoding="utf-8")
