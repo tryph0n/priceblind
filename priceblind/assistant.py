@@ -602,7 +602,7 @@ class Conversation:
         ] or "no delivery information, contact the shop"
 
     def contact(self, turn: Turn) -> str:
-        turn.contact = True  # also without a line to show: "See below" then means this line, and no other
+        turn.contact = True  # also without a line to show: "See below" then never brings all the rules of the shop
         if not self.shop.contact:  # a tool that was not offered: some models make one up
             raise LookupError("the shop does not say how to reach it")
         return (

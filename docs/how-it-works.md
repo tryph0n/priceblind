@@ -203,13 +203,15 @@ even with the next question. The program writes nothing when it is not sure of t
 The AI answers "See below." to a question on your rules, and the program shows the line. But it does not recognise
 each question: "The handle came off after a year, who pays?" names no warranty. When nothing else is shown, the
 program then shows your lines of `info` on returns, delivery and warranty, in your order, and your line `contact`. It
-leaves out a line with an amount of money: under "How much is it?", "Delivery is free from 60 €" would read as the price.
+leaves out a line with an amount: under "How much is it?", "Delivery is free from 60 €" would read as the price.
 Some of them do not matter for the question, but they are true, and the customer sees the one that does.
 
-Above your lines and your carriers, the customer reads "Here is what I found." and not "See below.", also when the
-program knows the subject. "It's covered below." has the same form, and "Warranty: 5 years." would seem to confirm it for
-a frame of 6 years. The program knows this form only, with two words at most before "below": "It's covered.", "No
-problem." and "It is covered, see below." stay above your line.
+Above your lines and your carriers, the customer never reads "See below.", also when the program knows the subject:
+"Here is what I found." takes its place when no other sentence is left. "It's covered below." has the same form, and "Warranty: 5 years." would seem to confirm it
+for a frame of 6 years. The program knows this form only, with two words at most before "below": "It's covered.", "No
+problem." and "It is covered, see below." stay above your line. "It's covered below." itself stays above a product or
+your line `contact` alone. Under a first question that is in no clear language, "Here is what I found." is in the
+language of your shop, even when the AI wrote "Voir ci-dessous."
 
 Without a known subject, your lines are not shown when:
 
@@ -314,8 +316,8 @@ The program writes a part of each answer: the stock, "Cheapest of the 3 products
 headings. These lines are in the language of the question, English or French. The program counts the usual words of
 each language in the question, without the names of your products: "Is the Moulin des Alpes quiet?" is in English. A
 French word that Italian, Spanish or another close language uses too, such as "le" or "sur", does not count. Nor does
-a word that the other language borrows, such as "the" ("thé" without its accent), "to go" or "sous vide", nor an English word with a hyphen, such as "i-Size" or
-"must-have".
+a word that the other language borrows, such as "the" ("thé" without its accent), "to go" or "sous vide". An English
+word with a hyphen, such as "i-Size", does not count either.
 
 When a question does not tell ("OK?", "Quel délai ?", only the name of a product), the answer stays in the language of
 the question before. For a first question, it is `language` in your settings. After a question in another language, the
@@ -377,8 +379,8 @@ language, so that a screen reader pronounces it well.
   settings only, and not to repeat it from a description, a name or a category. It can still believe a supplier.
 - A limit of a product: the weight, the size or the age that a person, an animal or a load must have to use it. The AI
   is told to repeat none, to say neither yes nor no to "Can my son use it?", and to send the customer to the page of the
-  product, or to your shop when your file gives no web address in `link`. It can forget, and a limit that it turns round ("at
-  least" for "at most") is wrong.
+  product, or to your shop when your file gives no web address in `link`. It can forget, and a limit that it turns round
+  ("at least" for "at most") is wrong.
 
   The four points above are instructions to the model too, not checks of the program. No test with a real model has
   measured yet how well they are followed.
