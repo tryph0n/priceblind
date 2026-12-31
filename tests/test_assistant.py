@@ -429,6 +429,49 @@ def test_a_removed_sentence_that_states_no_delivery_brings_no_line_on_it(shop, t
     assert (answer["delivery"], answer["info"]) == ([], [])
 
 
+WHO_PAYS = "The handle came off after a year, who pays?"
+
+
+@pytest.mark.parametrize(
+    "turns",
+    [
+        [(WHO_PAYS, "See below.")],
+        [("La poignée est tombée au bout d’un an, qui paie ?", "Voir ci-dessous.")],
+        [("A drill?", DRILL, "Take the Corded drill [P1]."), (WHO_PAYS, "See below.")],
+    ],
+    ids=["English", "French", "after an answer on a product"],
+)
+def test_see_below_brings_the_rules_and_the_contact_when_the_subject_is_not_recognised(shop, turns):
+    shop.info, shop.contact = "Open on Monday.\nWarranty: 2 years.\nReturns: 30 days.", CONTACT
+    conversation = Conversation(shop, ScriptedModel(*[step for _, *steps in turns for step in steps]))
+    answer = [conversation.ask(question) for question, *_ in turns][-1]
+    assert answer["text"] == turns[-1][-1]
+    assert (answer["info"], answer["contact"]) == (["Warranty: 2 years.", "Returns: 30 days."], CONTACT)
+
+
+@pytest.mark.parametrize(
+    "info, question, said",
+    [
+        ("Open on Monday.", WHO_PAYS, "See below."),
+        ("Returns: 30 days.", "Is there a warranty?", "See below."),
+        ("Returns: 30 days.", "Thanks!", "See below."),
+        ("Returns: 30 days.", "Which ones do you have?", "Our drills are shown below."),
+        ("Returns: 30 days.", "How much is it?", "The price below."),
+    ],
+    ids=[
+        "the shop has no rule",
+        "a subject on which the shop has no line",
+        "a thank-you",
+        "the sentence says what is below",
+        "the sentence is on a price",
+    ],
+)
+def test_see_below_is_removed_when_no_line_can_be_what_it_means(shop, talk, info, question, said):
+    shop.info = info
+    answer, _ = talk(question, said)
+    assert said not in answer["text"] and answer["info"] == []
+
+
 CORSICA = ("search_products", {"words": "Corsica"})
 
 

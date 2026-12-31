@@ -35,6 +35,7 @@ from priceblind.guard import (
     hide_told,
     line_subjects,
     numbers,
+    only_points_below,
     rules_in,
     shop_lines,
     split_sentences,
@@ -597,9 +598,9 @@ class Conversation:
         ] or "no delivery information, contact the shop"
 
     def contact(self, turn: Turn) -> str:
+        turn.contact = True  # also without a line to show: "See below" then means this line, and no other
         if not self.shop.contact:  # a tool that was not offered: some models make one up
             raise LookupError("the shop does not say how to reach it")
-        turn.contact = True
         return (
             "The website writes how to reach the shop under your answer. You are not told what it says."
             " If the question is only about that, answer: See below."
@@ -686,6 +687,7 @@ class Conversation:
         advice_is_possible = self.check_safety([said for said, why in checked if not why], turn)
         checked = [(said, why or advice_is_possible) for said, why in checked]
         spoken = self.asked.union(*(self.spoken_of(said, why) for said, why in checked))
+        no_subject = not spoken and not aside
         # Under "how long to return it?" or "how long to make it?", the "1 day" of a carrier reads as the answer.
         on_delivery = not self.asked & AFTER_THE_SALE and any(states_a_delivery(said) for said, _ in checked)
         if "delivery" not in self.asked and not on_delivery:
@@ -695,11 +697,19 @@ class Conversation:
         totalled = [product.id for product in turn.totalled]
         # The products are shown even if the sentence about them is removed: the card says the price.
         ids = [*turn.order, *totalled, *cited] or [product.id for product in turn.products][:3]
+        # The product of the page has its own answer to "See below.", with its safety text: see `page_to_read`.
+        nothing_is_shown = not (info or delivery or ids or turn.contact or (turn.page and turn.page.safety_texts))
+        below = self.lines_below(checked) if no_subject and nothing_is_shown else []
+        info += below
         written = [said for said, why in checked if not why] + info
         contact = "" if is_written(self.shop.contact, written) else self.shop.contact
         other_is_shown = bool(ids or (turn.contact and contact))
+        rule_is_shown = bool(info or delivery) and not below
         self.checked = checked = [
-            (said, why or self.points_to_nothing(said, bool(info or delivery), other_is_shown)) for said, why in checked
+            (said, why)
+            if why or (below and only_points_below(said))
+            else (said, self.points_to_nothing(said, rule_is_shown, other_is_shown))
+            for said, why in checked
         ]
         kept = [said for said, why in checked if not why]
         # A guard can write in the sentence that it gives back (benchmarks/ways.py): the customer then reads this one.
@@ -731,7 +741,7 @@ class Conversation:
         own_answers = self.own_answers(checked, named, something_left)
         text = "\n".join(filter(None, [text, *own_answers, on_safety]))
         is_stuck = self.is_stuck(turn, kept, shown, something_shown, own_answers, price)
-        needs_contact = turn.contact or is_stuck or bool(on_safety)
+        needs_contact = turn.contact or is_stuck or bool(on_safety or below)
         # Without the sentence on the price: the AI reads this with the next question.
         self.add({"role": "assistant", "content": text or "(removed)"})
         return {
@@ -892,6 +902,16 @@ class Conversation:
 
         lines = filter(is_wanted, shop_lines(self.shop.info))
         return sorted(lines, key=lambda line: (not line_subjects(line) & asked, len(line_subjects(line) - asked)))
+
+    def lines_below(self, checked: list[tuple[str, str | None]]) -> list[str]:
+        """The rules of the shop under a "See below." when the program does not know what the question is about.
+
+        "The handle came off after a year, who pays?": the customer finds the line that matters. Never when this
+        sentence was removed, by the safety check too: a line on returns would read as the answer to a danger.
+        """
+        if not any(only_points_below(said) for said, why in checked if not why):
+            return []
+        return [line for line in shop_lines(self.shop.info) if line_subjects(line) & {"delivery", *AFTER_THE_SALE}]
 
     def own_answers(self, checked: list[tuple[str, str | None]], named: set[str], something_left: bool) -> list[str]:
         """What the program says itself on a subject that it recognizes, when the shop has no line on it."""

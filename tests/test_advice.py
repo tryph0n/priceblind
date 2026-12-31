@@ -133,6 +133,7 @@ REMOVED = "It is 100% safe."  # by the check of the numbers, so the safety check
         ("Thanks!", "1", [REMOVED], "OTHER", "I found no answer in the catalogue.", []),
         ("Is this one dangerous?", "2", [ASK], "SAFETY", NO_PRODUCT, []),
         ("Is this one light?", "1", [ASK], "OTHER", ASK, []),
+        ("Is this one light?", "1", ["See below."], "OTHER", f"Here is what I found. {OF_PAGE}", ["1"]),
         ("Do you deliver?", "1", [ASK], "SAFETY", NO_PRODUCT, []),
         ("Can the kettle descaler burn?", "1", [ASK], "SAFETY", NO_PRODUCT, ["2"]),
         ("Is this one dangerous?", "1", [DESCALER, "The Kettle descaler [P2] is safe."], "SAFETY", NONE_GIVEN, ["2"]),
@@ -155,6 +156,7 @@ REMOVED = "It is 100% safe."  # by the check of the numbers, so the safety check
         "a thank-you",
         "no safety text",
         "words that stay",
+        "words that point to nothing",
         "a question on a rule",
         "a product that the customer names",
         "a product that the ai names",
@@ -167,6 +169,13 @@ def test_the_safety_text_of_the_page_is_read_when_no_word_of_the_ai_is_left(
     """The AI names no product. The sentence says whose text it is: the customer can speak of another product."""
     answer = Conversation(kettles, ScriptedModel(*steps, check=check)).ask(question, page)
     assert (answer["text"], [card["id"] for card in answer["products"]]) == (text, cards)
+
+
+def test_under_a_danger_see_below_brings_no_rule_of_the_shop(kettles):
+    """A line on returns would read as the answer."""
+    kettles.info = "Returns: 30 days."
+    answer = Conversation(kettles, ScriptedModel("See below.", check="SAFETY")).ask("Is it dangerous for my baby?")
+    assert (answer["text"], answer["info"]) == (NO_PRODUCT, [])
 
 
 def test_the_sentence_is_in_the_language_of_the_shop_with_its_contact_line(tmp_path):

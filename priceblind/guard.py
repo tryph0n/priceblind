@@ -303,6 +303,8 @@ IGNORANCE = any_of(
 )
 # "See below": it points to what the program shows. Not "below the handle", "below 40 °C", "en dessous de 5 °C".
 BELOW = any_of(r"below(?! (?:the|an?|your|its|\d))", "ci-dessous", r"(?:en |au-)dessous(?! d)")
+# At most two words before it: with more, the sentence says what is below.
+ONLY_BELOW = re.compile(rf"\W*(?:[\w'’]+ ){{0,2}}{BELOW.pattern}\W*", re.IGNORECASE)
 RULE = any_of("rules?", "règles?")
 
 # After "is it 99 €?", a sentence that starts with "yes" confirms the price as surely as "99 €" would.
@@ -543,6 +545,11 @@ def states_a_delivery(sentence: str) -> bool:
     """ "We deliver it in 10 days.", not "It is in stock and can be delivered." nor "The period is 15 days."."""
     is_for_a_place = PLACE_OR_PERSON.search(sentence) or re.search(POSTCODE, sentence, re.IGNORECASE)
     return bool(TIME.search(sentence) or is_for_a_place) and "delivery" in named_subjects(sentence)
+
+
+def only_points_below(sentence: str) -> bool:
+    """ "See below." or "Please see below.", which can point to any line. Not "Our drills are below.", nor a price."""
+    return bool(ONLY_BELOW.fullmatch(sentence)) and not PRICE.search(sentence)
 
 
 def is_within_budget(part: str) -> bool:
