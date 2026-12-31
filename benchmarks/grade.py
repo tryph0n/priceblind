@@ -30,7 +30,7 @@ from benchmarks import (
     withdrawals,
 )
 from benchmarks.recorder import now
-from benchmarks.stop import Stop, whole_path
+from benchmarks.stop import Stop, reader_number, whole_path
 
 GRADES = logs.DATA / "grades"
 SAME_NAME = ("shop_id", "host", "model_asked")
@@ -158,14 +158,11 @@ def main():
 
 
 def read_command():
-    def reader(text):
-        if not text.isdecimal():
-            raise argparse.ArgumentTypeError("a number, not a name: the grades can be published")
-        return int(text)
-
     parser = argparse.ArgumentParser(prog="python -m benchmarks.grade", description=__doc__.partition("\n")[0])
     parser.add_argument("series", nargs="*", help="names given to benchmarks.run: three runs are three series")
-    parser.add_argument("--reader", type=reader, metavar="N", help="write the sheet of this reader, read the form back")
+    parser.add_argument(
+        "--reader", type=reader_number, metavar="N", help="write the sheet of this reader, read the form back"
+    )
     parser.add_argument(
         "--shops", nargs="+", type=whole_path, default=[shops.GARDEN], metavar="FOLDER", help="their keys"
     )

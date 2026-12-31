@@ -165,6 +165,20 @@ Before the first answer, write `readers = 2` in the table `first_test.filter` of
 decision on the filter then waits for both. When you do not agree, the report says so: talk about it, then correct one
 of the two grades.
 
+**Grades copied from the page** (a text in French, one answer per line) go in the form of a reader with
+`uv run --group bench python -m benchmarks.fill_form SERIES TEXT --reader 1`. Give `TEXT` as a file: `-` reads the
+keyboard, but a terminal cuts a line after 4,095 bytes. It checks the whole text first. A missing last line break,
+Windows line ends, spaces at the ends of lines, empty lines at the end, a byte order mark and accents in two signs are
+accepted; anything else that is not the format is refused with its reason, and its line when it has one. Then it changes
+the form in one move.
+
+A second text replaces the lines that it holds and keeps the others. The command says how many lines are new, the same
+or changed, and which numbers changed; when a grade changes it keeps a copy of the former form beside it (`.before-1`,
+`.before-2`, ...). It also says which numbers the text lists as not graded while the form keeps a grade for them, which
+points to a wrong `--reader` or an old text. It prints the remarks on questions, which the form cannot hold, and the
+`benchmarks.grade` command to type next, with the `--shops` that the codes need. It works only for the shops of this
+repository.
+
 ### The whole test, in order
 
 It has three models. Claude Haiku 5.5 and Claude Sonnet 5.6, at `medium` effort, vote in the decisions. Granite 4.0 H
