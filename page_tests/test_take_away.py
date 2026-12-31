@@ -169,7 +169,7 @@ def test_without_the_chart_the_button_says_that_there_is_no_picture_to_take(page
 
     page.get_by_role("button", name="Chart (SVG)").click()
 
-    expect(page.get_by_text("The chart is not drawn, so there is no picture.")).to_be_visible()
+    expect(page.get_by_text("No picture: the chart was not on the page when you asked.")).to_be_visible()
 
 
 @pytest.mark.webkit
