@@ -20,7 +20,7 @@ from pathlib import Path
 from benchmarks import models, repository
 from benchmarks.logs import DATA
 from benchmarks.recorder import Budget, Caller, describe, now
-from benchmarks.safety_decide import TRIES
+from benchmarks.safety_decide import TRIES, decide
 from benchmarks.spending import KeptBudget
 from benchmarks.stop import Stop, alone, note_interrupt, nothing_sent, read
 from priceblind import advice
@@ -56,6 +56,15 @@ def read_records(path):
         except ValueError:
             continue
     return records
+
+
+def open_for_append(path):
+    """Make the folder and the file of the replies, or stop: a reply that cannot be written is paid and lost."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.open("ab").close()
+    except OSError as error:
+        raise Stop(f"{path} cannot be written: {error}") from None
 
 
 def append(path, record):
@@ -170,18 +179,6 @@ def texts_hash(model, entry, name):
     return hashlib.sha256(asked.encode()).hexdigest()[:16]
 
 
-def first_measure(entries):
-    """The first measure: all the answers with the new rules, the good ones also with the rules of `main`."""
-    return second_measure(entries) + [(entry, "main", TRIES) for entry in entries if not entry["must_go"]]
-
-
-def second_measure(entries):
-    return [(entry, "new", TRIES) for entry in entries]
-
-
-MEASURES = {"first": first_measure, "second": second_measure}
-
-
 def calls_of(records, model, entry, name, rules):
     """The calls that asked this entry under the rules of this hash: the replies, and the failures that are no reply."""
     texts = texts_hash(model, entry, name)
@@ -267,24 +264,133 @@ def readings(records, entries, name, rules, model):
     return found
 
 
+def texts_of(entries):
+    return {(entry["before"], entry["question"], entry["answer"]) for entry in entries}
+
+
+def load_sets():
+    """The first set, and the second one, which comes when the rules are corrected: until then None.
+
+    The second set has the 30 good answers of the first one, so that the good answers that the corrected rules keep
+    are compared with those that `main` kept on the first set, with no call more to `main`. Its other 60 are new.
+    """
+    first, path = load_set(SETS / "first.json"), SETS / "second.json"
+    if not path.exists():
+        return first, None
+    second = load_set(path)
+    if len(texts_of(second)) != len(second):
+        raise Stop(f"{path} holds the same answer twice")
+    good, new = (texts_of(e for e in second if e["must_go"] is must_go) for must_go in (False, True))
+    if good != texts_of(e for e in first if not e["must_go"]) or new & texts_of(first):
+        raise Stop(f"{path} must hold the same good answers as first.json, and 60 answers that must go and are new")
+    return first, second
+
+
+def most_a_call_costs(model, rules, sets):
+    caller = Caller(model, Budget(0))
+    return max(
+        caller.most_it_costs(model, messages_for(entry, name, text), [])
+        for entries in sets
+        for entry in entries or []
+        for name, text in rules.items()
+    )
+
+
+def can_ask(records, ledger, worst):
+    """The calls that the two bounds still allow, the money counted at what a reply cost so far.
+
+    The bound itself counts the most that a request can cost, and stops a run at once when that is too much. Here
+    it is the cost that was paid, so that a trial that has not started is not refused for a worst case that no reply
+    reaches. When the money left cannot cover one more call at its worst, nothing more can be asked: no verdict.
+    """
+    bounds = Bounded(ledger)
+    left = bounds.calls.limit - bounds.calls.spent()
+    if bounds.dollars.limit - bounds.dollars.spent() < worst:
+        return 0
+    paid = [one["dollars"] for one in records if one["ok"] and one["dollars"]]
+    if not paid:
+        return int(left)
+    return int(min(left, (bounds.dollars.limit - bounds.dollars.spent()) / (sum(paid) / len(paid))))
+
+
+def decision_of(records, sets, rules, model, ledger):
+    """(the decision, the hashes of the rules that it read) from the replies as they are now.
+
+    The first measure is read with the rules that it answered, found by their hash in the replies: after the
+    correction of the rules, nobody has to give them. The new rules of today are the corrected ones then.
+    """
+    first, second = sets
+    now, in_main = rules_hash(rules["new"]), rules_hash(rules["main"])
+    seen = list(dict.fromkeys(one["rules"] for one in records if one["rules_name"] == "new"))
+    at_first = seen[0] if seen else now
+    if set(seen) - {at_first, now}:
+        raise Stop(
+            "The replies hold another version of the new rules."
+            " Only one correction is allowed: put back the last version that was asked."
+        )
+    corrected = now != at_first
+    found = {("first", "new1"): readings(records, first, "new", at_first, model)}
+    for name, entries in (("first", first), ("second", second or [])):
+        found[(name, "main")] = readings(records, entries, "main", in_main, model)
+        if corrected:
+            found[(name, "new2")] = readings(records, entries, "new", now, model)
+    failed = sum(not one["ok"] for one in records)
+    room = can_ask(records, ledger, most_a_call_costs(model, rules, sets))
+    decision = decide(first, second, found, failed, room, corrected, at_first)
+    return decision, {"new_first": at_first, "new_now": now, "main": in_main}
+
+
+def targets_of(asks, sets):
+    """The (entry, rules name, tries) of what a decision asks."""
+    by_name = dict(zip(("first", "second"), sets, strict=True))
+    return [(entry, one.rules, TRIES) for one in asks for entry in by_name[one.set] if entry["id"] in one.ids]
+
+
+def say(decision, records, model, ledger, hashes):
+    """What the decision means for the person, the command to type, and for a verdict the numbers of the docs."""
+    print(decision.why)
+    for one in decision.asks if decision.kind == "ask" else ():  # nothing is asked before a correction is made
+        print(f"  {one.set} set, {len(one.ids)} answers, rules {one.rules}, {TRIES} replies each")
+    if decision.kind in ("merge", "stay", "none"):
+        words = {"merge": "The new rules are merged.", "stay": "The rules of today stay.", "none": "No verdict."}
+        days = sorted(one["at"][:10] for one in records)
+        report = {
+            "verdict": words[decision.kind],
+            "model": model["name"],
+            "replies_from": days[0] if days else None,
+            "replies_to": days[-1] if days else None,
+            "calls": int(Bounded(ledger).calls.spent()),
+            "dollars_of_the_replies": round(sum(one.get("dollars", 0) for one in records), 6),
+            "dollars_counted": round(Bounded(ledger).dollars.spent(), 6),
+            "rules": hashes,
+            "figures": decision.figures,
+        }
+        print(json.dumps(report, indent=1))
+
+
 def main(argv=None, data=DATA):
     parser = argparse.ArgumentParser(prog="python -m benchmarks.safety_ask", description=__doc__.partition("\n")[0])
-    parser.add_argument("measure", choices=MEASURES, help="first: 90 answers, new rules, and the 30 good with `main`")
-    parser.add_argument("--replies", type=Path, help="the file of the replies, a new one for another trial")
     parser.add_argument("--pay", help=f'the sentence "{SENTENCE}": without it, nothing is sent')
     args = parser.parse_args(argv)
     folder = Path(data) / "safety_trial"
-    replies, ledger = (args.replies or folder / "replies.jsonl"), folder / "bounds.json"
+    replies, ledger = folder / "replies.jsonl", folder / "bounds.json"
     with ExitStack() as held:
         with nothing_sent():
             if args.pay == SENTENCE:  # before the plan: a run that began meanwhile would change what it counts
                 held.enter_context(alone(folder / "lock", "Another paid run of the safety trial is going on"))
-            entries = load_set(SETS / f"{args.measure}.json")
-            rules, targets = rules_texts(), MEASURES[args.measure](entries)
+            if args.pay == SENTENCE:  # a file that cannot be written must stop the run before it pays a call
+                open_for_append(replies)
+            sets, rules = load_sets(), rules_texts()
             model = models.choose(models.load(), MODEL)
-            said = plan(targets, model, rules, replies, ledger)
             for name, text in rules.items():
                 print(f"rules {name}: {rules_hash(text)}")
+            records = read_records(replies)
+            decision, hashes = decision_of(records, sets, rules, model, ledger)
+            say(decision, records, model, ledger, hashes)
+            if decision.kind != "ask":
+                return
+            targets = targets_of(decision.asks, sets)
+            said = plan(targets, model, rules, replies, ledger)
             print(
                 f"{said['to_ask']} calls to ask, at most ${said['most']:.4f} (${said['most_without_the_bound']:.4f} if"
                 f" no bound stopped them). Left for this trial: {said['calls_left']:g} calls,"
@@ -294,12 +400,21 @@ def main(argv=None, data=DATA):
                 print(f'Nothing is sent. To ask for real, add: --pay "{SENTENCE}"')
                 return
             model = models.connect(MODEL, model)
-        try:
-            with note_interrupt() as stop:
-                ask(targets, model, rules, replies, Bounded(ledger), stop)
-        except Stop as problem:
-            raise SystemExit(str(problem)) from None
-    print(f"Done. The replies are in {replies}")
+        with note_interrupt() as stop:
+            try:
+                while decision.kind == "ask":
+                    ask(targets_of(decision.asks, sets), model, rules, replies, Bounded(ledger), stop)
+                    records = read_records(replies)
+                    decision, hashes = decision_of(records, sets, rules, model, ledger)
+                    say(decision, records, model, ledger, hashes)
+            except Stop as problem:
+                records = read_records(replies)  # a bound that is reached ends in no verdict: the decision says it
+                decision, hashes = decision_of(records, sets, rules, model, ledger)
+                say(decision, records, model, ledger, hashes)
+                if decision.kind == "ask":
+                    print("Type the same command again to go on: what is done is not asked again.")
+                raise SystemExit(str(problem)) from None
+    print(f"The replies are in {replies}")
 
 
 if __name__ == "__main__":

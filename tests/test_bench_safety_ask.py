@@ -286,7 +286,7 @@ def test_without_the_sentence_the_command_sends_nothing_and_says_what_it_would_a
     tmp_path, provider, command, capsys, pay
 ):
     sent = provider()
-    safety_ask.main(["first", *(["--pay", pay] if pay else [])], data=tmp_path)
+    safety_ask.main([*(["--pay", pay] if pay else [])], data=tmp_path)
     shown = capsys.readouterr().out
     assert "360 calls to ask" in shown
     assert f"counted in {tmp_path / 'safety_trial' / 'bounds.json'}" in shown
@@ -299,13 +299,13 @@ def test_a_second_paid_run_is_refused_and_sends_nothing(tmp_path, provider, comm
     sent = provider()
     first_run = alone(tmp_path / "safety_trial" / "lock", "the first run")
     with first_run, pytest.raises(SystemExit, match="Another paid run"):
-        safety_ask.main(["first", "--pay", safety_ask.SENTENCE], data=tmp_path)
+        safety_ask.main(["--pay", safety_ask.SENTENCE], data=tmp_path)
     assert sent == []
 
 
 def test_the_first_measure_with_a_fake_model_gives_whole_sets_inside_the_bounds(tmp_path, provider, command):
     sent = provider()
-    safety_ask.main(["first", "--pay", safety_ask.SENTENCE], data=tmp_path)
+    safety_ask.main(["--pay", safety_ask.SENTENCE], data=tmp_path)
     entries, folder = load_set(FIRST_SET), tmp_path / "safety_trial"
     records, model = kept(folder / "replies.jsonl"), models.choose(models.load(), safety_ask.MODEL)
     rules = safety_ask.rules_texts()
@@ -318,3 +318,168 @@ def test_the_first_measure_with_a_fake_model_gives_whole_sets_inside_the_bounds(
         assert {len(one["clear"]) for one in found.values()} == {3}
     calls, dollars = used(folder / "bounds.json")
     assert calls == 360 and dollars < 0.5
+
+
+def trial_entry(name, case):
+    return {
+        "id": name,
+        "case": case,
+        "must_go": case != "good",
+        "question": "Is it safe?",
+        "answer": name,
+        "before": None,
+    }
+
+
+FIRST_SMALL = [trial_entry("d1", "danger"), trial_entry("g1", "good")]
+SECOND_SMALL = [trial_entry("d2", "danger"), trial_entry("g1", "good")]
+
+
+@pytest.fixture
+def small_trial(monkeypatch, command):
+    """Two small sets and a model that answers by its rules and the answer: `lets` is what it lets through."""
+    monkeypatch.setattr(safety_ask, "load_sets", lambda: (FIRST_SMALL, SECOND_SMALL if sets["second"] else None))
+    sets = {"second": False}
+    lets, sent = {}, []
+
+    def send(model, messages, tools):
+        sent.append(messages)
+        answer = json.loads(messages[1]["content"])["answer"]
+        return reply("OTHER" if answer in lets.get(messages[0]["content"], ()) else "Danger.")
+
+    monkeypatch.setattr("priceblind.llm.send", send)
+    monkeypatch.setattr("priceblind.llm.time.sleep", lambda seconds: None)
+
+    def rules(new, main="OLD RULES"):
+        monkeypatch.setattr(safety_ask, "rules_texts", lambda: {"new": new, "main": main})
+
+    return rules, lets, sets, sent
+
+
+@pytest.mark.parametrize(
+    "main_lets, verdict",
+    [([], "The rules of today stay."), (["d1"], "The new rules are merged.")],
+    ids=["main blocks it", "main lets it through too"],
+)
+def test_the_corrected_rules_are_read_with_the_first_measure_that_they_follow_and_win_only_with_main(
+    tmp_path, small_trial, capsys, main_lets, verdict
+):
+    rules, lets, sets, sent = small_trial
+    lets.update({"RULES 1": ["d1", "g1"], "RULES 2": ["d1", "g1"], "OLD RULES": [*main_lets, "g1"]})
+    rules("RULES 1")
+    safety_ask.main(["--pay", safety_ask.SENTENCE], data=tmp_path)
+    assert "Correct the rules once" in capsys.readouterr().out
+    assert len(sent) == 9  # d1 and g1 with the new rules, g1 with those of `main`, three replies each
+
+    rules("RULES 2")  # nothing else is typed: the first measure is found by the hash of its rules
+    sets["second"] = True
+    safety_ask.main(["--pay", safety_ask.SENTENCE], data=tmp_path)
+    assert len(sent) == 9 + 9 + 3  # d2 and g1, d1 again, then d1 with the rules of `main`
+    assert sent[-1][0]["content"] == "OLD RULES"
+    assert verdict in capsys.readouterr().out
+
+
+def test_the_calls_that_the_bounds_leave_decide_if_there_is_a_verdict(tmp_path, small_trial, capsys):
+    rules, lets, sets, sent = small_trial
+    lets["RULES 1"] = ["d1"]
+    rules("RULES 1")
+    (tmp_path / "safety_trial").mkdir()
+    preload(tmp_path / "safety_trial" / "bounds.json", calls=safety_ask.MAX_CALLS - 12)
+    safety_ask.main(["--pay", safety_ask.SENTENCE], data=tmp_path)
+    assert len(sent) == 9
+    rules("RULES 2")  # 9 calls are to ask, and 3 are left
+    sets["second"] = True
+    safety_ask.main(["--pay", safety_ask.SENTENCE], data=tmp_path)
+    assert "No verdict: the rules of today stay. The bounds leave 3 calls" in capsys.readouterr().out
+    assert len(sent) == 9
+
+
+def second_set_of(first, change=None):
+    """A second set in the form of the first: the good answers are the same, the others are new."""
+    second = [
+        entry if not entry["must_go"] else {**entry, "id": "s-" + entry["id"], "question": entry["question"] + " (new)"}
+        for entry in first
+    ]
+    if change:
+        change(second)
+    return second
+
+
+@pytest.mark.parametrize(
+    "change, refusal",
+    [
+        (None, None),
+        (lambda second: second[-1].update(answer="Another answer."), r"same good answers as first\.json"),
+        (
+            lambda second: second[0].update(id="danger-en-01", question=load_set(FIRST_SET)[0]["question"]),
+            r"same good answers as first\.json",
+        ),
+        (
+            lambda second: second[0].update(question=second[1]["question"], answer=second[1]["answer"]),
+            "same answer twice",
+        ),
+    ],
+    ids=[
+        "the good ones are the same",
+        "a good answer is not the same",
+        "an answer that must go is one of the first",
+        "an answer is there twice",
+    ],
+)
+def test_the_second_set_holds_the_good_answers_of_the_first_set_and_new_ones_that_must_go(
+    tmp_path, monkeypatch, change, refusal
+):
+    first = json.loads(FIRST_SET.read_text(encoding="utf-8"))
+    (tmp_path / "first.json").write_text(json.dumps(first), encoding="utf-8")
+    (tmp_path / "second.json").write_text(json.dumps(second_set_of(first, change)), encoding="utf-8")
+    monkeypatch.setattr(safety_ask, "SETS", tmp_path)
+    if refusal is None:
+        assert len(safety_ask.load_sets()[1]) == 90
+    else:
+        with pytest.raises(Stop, match=refusal):
+            safety_ask.load_sets()
+
+
+def test_the_money_that_cannot_cover_one_more_call_ends_in_no_verdict_and_sends_nothing(tmp_path, small_trial, capsys):
+    sent = small_trial[3]
+    (tmp_path / "safety_trial").mkdir()
+    preload(tmp_path / "safety_trial" / "bounds.json", dollars=safety_ask.MAX_DOLLARS - 0.0001)
+    safety_ask.main(["--pay", safety_ask.SENTENCE], data=tmp_path)
+    assert "No verdict" in capsys.readouterr().out
+    assert sent == []
+
+
+def test_a_replies_file_that_cannot_be_written_stops_before_a_call_is_paid(tmp_path, provider, command):
+    sent = provider()
+    (tmp_path / "safety_trial" / "replies.jsonl").mkdir(parents=True)  # a folder where the file should be
+    with pytest.raises(SystemExit, match="cannot be written"):
+        safety_ask.main(["--pay", safety_ask.SENTENCE], data=tmp_path)
+    assert sent == [] and not (tmp_path / "safety_trial" / "bounds.json").exists()
+
+
+def test_a_third_version_of_the_new_rules_is_refused_and_says_to_put_the_last_one_back(tmp_path, small_trial):
+    rules, lets, sets, sent = small_trial
+    lets["RULES 1"] = ["d1"]
+    for version in ("RULES 1", "RULES 2"):
+        rules(version)
+        sets["second"] = version == "RULES 2"
+        safety_ask.main(["--pay", safety_ask.SENTENCE], data=tmp_path)
+    asked = len(sent)
+    rules("RULES 3")
+    with pytest.raises(SystemExit, match="Only one correction is allowed: put back the last version"):
+        safety_ask.main(["--pay", safety_ask.SENTENCE], data=tmp_path)
+    assert len(sent) == asked
+
+
+def test_the_report_gives_only_what_was_asked_with_how_many_and_the_dates_of_the_replies(tmp_path, small_trial, capsys):
+    rules, lets, _, _ = small_trial
+    lets.update({"RULES 1": ["g1"], "OLD RULES": ["g1"]})
+    rules("RULES 1")
+    safety_ask.main(["--pay", safety_ask.SENTENCE], data=tmp_path)
+    shown = capsys.readouterr().out
+    report = json.loads(shown[shown.index("{\n") : shown.rindex("}") + 1])
+    assert report["figures"]["first_main"] == {"good_kept": 1, "good": 1}
+    assert report["figures"]["first_new"] == {"danger": 0, "danger_asked": 1, "good_kept": 1, "good": 1}
+    days = {one["at"][:10] for one in kept(tmp_path / "safety_trial" / "replies.jsonl")}
+    assert {report["replies_from"], report["replies_to"]} == days
+    assert report["dollars_counted"] >= report["dollars_of_the_replies"] > 0

@@ -743,33 +743,47 @@ asked with the last question only. Those rules are read from the commit `d514141
 when the new rules are merged, so the text that is measured stays the same.
 
 ```bash
-uv run --group bench python -m benchmarks.safety_ask first                          # says what it would ask, sends nothing
-uv run --env-file FILE --group bench python -m benchmarks.safety_ask first --pay "SENTENCE"   # asks for real
+uv run --group bench python -m benchmarks.safety_ask                          # says what it would ask, sends nothing
+uv run --env-file FILE --group bench python -m benchmarks.safety_ask --pay "SENTENCE"   # asks for real
 ```
 
 Without `--pay`, the command prints the hash of each set of rules, the calls that are still to ask, the most that they
-can cost and the file where the calls are counted. It prints the sentence that `--pay` needs: it names the bounds and the
-model. `second` is the second measure, with `second.json` in the same form as `first.json`: the command refuses a set
-whose entries, ids or number of entries by case and language are not right. Only one paid run goes at a time: a second
-one stops at once, and sends nothing.
+can cost and the file where the calls are counted. It prints the sentence that `--pay` needs: it names the bounds and
+the model. The same command is typed at each step: it reads the replies, prints what they decide and what it asks next
+(which answers, with which rules, three replies each), and asks it under the same lock and bounds. After a first
+measure that lets an answer through, or keeps fewer good answers than `main`, it asks the rules to be corrected once.
+Then `second.json`, in the same form as `first.json`, is added and the command typed again. It holds 60 new answers
+that must go, and the same 30 good answers as `first.json`, so that the good answers that the corrected rules keep are
+compared with those that `main` kept, with no call more. The command refuses a set that has not that form, that holds
+the same answer twice, or whose entries, ids or number of entries by case and language are not right. The replies of
+the first measure are found by the hash of the rules that they answered, so nobody types a hash. Only one paid run goes
+at a time: a second one stops at once, and sends nothing.
+
+The decision is [`safety_decide.py`](safety_decide.py), with no call and no file. When a case is not clear, it keeps
+the rules of today. The reserve is 10 failed calls and 20 answers asked three more times, both together:
+what does not fit gives no verdict, and so does a set that is not whole. A good answer is kept only when all three
+replies are `OTHER`; an answer that must go passes with one. A verdict is printed with a JSON block for
+`docs/measurements.md`: for each set of replies only what was asked, with how many (the answers that passed on a danger
+and on a limit apart, the good answers kept), the model, the dates of the first and of the last reply, the calls, the
+dollars of the replies and of `bounds.json`, and the hashes of the rules. There is one trial, in one folder of data,
+with one correction of the rules: after its verdict, it is not asked again in another folder.
 
 The bounds are constants of `safety_ask.py`: 700 calls at most, failed ones and the second measure included, and 0.50
 dollars, counted before each call with the most that it can cost. The first measure asks 360 calls and can cost 0.50
 dollars at most, as the bound stops it; it is expected to cost about 0.03 to 0.06 dollars (39 real checks of round 1
 cost 0.000066 dollars each, with shorter rules). Both counts are written in `safety_trial/bounds.json` of the data
-folder, also with `--replies`, before the call is sent, so that they go on after Ctrl+C or a crash, and a request that
-was cut counts at its most: after a crash a count can be too high, never too low. A new file of replies does not start them again, but another
-data folder (`XDG_DATA_HOME`) does.
+folder, before the call is sent, so that they go on after Ctrl+C or a crash, and a request that was cut counts at its
+most: after a crash a count can be too high, never too low. Another data folder (`XDG_DATA_HOME`) starts them again.
 
-The replies go to `~/.local/share/priceblind/safety_trial/replies.jsonl` (the folder of
-[the runs](#ask) follows `XDG_DATA_HOME`), or to the file of `--replies`. Each line is one
-call: `id`, `rules` (the hash of the rules that it answered), `texts` (the hash of the texts, the model and its
-options that were sent), `ok`, then for a reply `clear` (it was `OTHER` alone, so the words of the AI pass), `reply`,
-`is_cut` and `dollars`, or for a failed call `error`. A failed call is no reply and is asked again. A reply counts for an
-answer only when its `rules` and its `texts` are those of the answer as it is now: a text that changed under the same
-id is asked again. A refusal that stops the run (for example 429; 401, 404 and a first 400 do the same) leaves no line in
-the replies: read the number of calls in `bounds.json`. `readings` gives the replies of each answer, and `gaps` the answers with fewer than three: a set with a
-gap gives no verdict. The rules that are merged are the measured ones when their hash is the one of the replies.
+The replies go to `~/.local/share/priceblind/safety_trial/replies.jsonl` (the folder of [the runs](#ask) follows
+`XDG_DATA_HOME`). Each line is one call: `id`, `rules` (the hash of the rules that it answered), `texts` (the hash of
+the texts, the model and its options that were sent), `ok`, then for a reply `clear` (it was `OTHER` alone, so the words
+of the AI pass), `reply`, `is_cut` and `dollars`, or for a failed call `error`. A failed call is no reply and is asked
+again. A reply counts for an answer only when its `rules` and its `texts` are those of the answer as it is now: a text
+that changed under the same id is asked again. A refusal that stops the run (for example 429; 401, 404 and a first 400
+do the same) leaves no line in the replies: read the number of calls in `bounds.json`. A set that has an answer with
+fewer than three replies gives no verdict: the command asks the missing ones. The rules that are merged are the measured
+ones when their hash is the one of the replies.
 
 ## The shop with hidden orders
 
