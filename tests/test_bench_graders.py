@@ -328,8 +328,9 @@ def test_after_a_change_of_the_rule_the_old_forms_do_not_count(folder, ask, prov
         ('name = "second-1"', 'name = "small-1"', "a model of models.toml cannot grade"),
         ("free_per_day = 0.7", 'free_per_day = "0.7"', "free_per_day must be a number"),
         ("limit = 10", 'limit = "10"', "limit must be a number"),
+        ('name = "second-1"', 'name = "second-1"\napi = "anthropic"', 'a grader cannot have api = "anthropic"'),
     ],
-    ids=["one grader twice", "a tested model", "a free part as text", "a limit as text"],
+    ids=["one grader twice", "a tested model", "a free part as text", "a limit as text", "no form in its answers"],
 )
 def test_settings_that_could_spend_or_judge_wrongly_are_refused(settings, old, new, problem):
     settings.write_text(SETTINGS.replace(old, new), encoding="utf-8")

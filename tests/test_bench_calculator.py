@@ -19,7 +19,13 @@ BLOCK = {
 NEW = {"label": "New (Example)", "name": "new-1"}
 TITLE = {"title": "A price that is false"}
 SETTINGS = {"prices_read": "2027-06-22", "dollars_for_a_euro": 1.25, "models": {"small": BLOCK, "new": BLOCK | NEW}}
-ASKED = {"name": "small-1", "host": "api.example.com", "options": {"max_tokens": 600}, "timeout": None}
+ASKED = {
+    "name": "small-1",
+    "host": "api.example.com",
+    "api": "openai",
+    "options": {"max_tokens": 600},
+    "timeout": None,
+}
 PLAN = {
     "title": "A test",
     "decided": date(2027, 1, 1),
@@ -69,6 +75,7 @@ RUN = {
     "shop_id": "garden_shop",
     "host": "api.example.com",
     "model_asked": "small-1",
+    "api": "openai",
     "model_options": {"max_tokens": 600},
     "timeout": None,
 }
@@ -135,7 +142,7 @@ def test_the_calculator_gets_the_verdict_and_the_bill_of_the_last_test(page):
         ({"rests_on": rest_on("d") | {"questions": "0123abcd"}}, "a question or a key of its test has changed"),
         ({"figures": None, "verdict": None}, "no answer came yet"),
         ({"figures": FIGURES | {"read": None}}, "never answered"),
-        ({"runs": [RUN | {"model_options": {"max_tokens": 900}}]}, "another address, name of model, options"),
+        ({"runs": [RUN | {"model_options": {"max_tokens": 900}}]}, "another address, name of model, api, options"),
         ({"runs": [RUN | {"timeout": 90}]}, "options or timeout"),
         ({"runs": [RUN | {"model": "removed"}]}, "removed is not in the calculator"),
         ({"block": BLOCK | {"read": 0}}, "no public price"),

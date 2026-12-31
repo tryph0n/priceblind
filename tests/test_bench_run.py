@@ -357,6 +357,7 @@ def test_the_facts_of_a_run_say_what_was_tested_where_and_at_what_price(command,
     expected = {
         "model_id": "maker/new",
         "model_asked": "new-1",
+        "api": "openai",
         "model_options": {"max_tokens": 600},
         "model_pinned": True,
         "provider": "Example",

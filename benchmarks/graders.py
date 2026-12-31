@@ -186,6 +186,12 @@ def load():
     for name, block in settings["models"].items():
         shared = {field: value for field, value in block.items() if field != "free_per_day"}
         models.check_block(name, shared, SETTINGS.name)
+        if (spoken := models.find_api(block)) != models.DEFAULT_API:
+            raise Stop(
+                f'{name}, in {SETTINGS.name}: a grader cannot have api = "{spoken}", which has no response_format, the'
+                " option that holds the form to fill. Give the address of this provider that speaks as OpenAI does,"
+                " and remove the line api"
+            )
         if not models.is_number(block.get("free_per_day", 0)):
             raise Stop(f"{name}, in {SETTINGS.name}: free_per_day must be a number without quotes")
     if not models.is_number(settings["limit"]):

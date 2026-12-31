@@ -7,18 +7,20 @@ from datetime import UTC, datetime
 
 import duckdb
 
+from benchmarks.models import DEFAULT_API
 from benchmarks.stop import Stop
 
 RUNS = (
     *("run_id", "series", "repeat", "started_at", "finished", "mark", "withdrawn_on", "withdrawn_reason", "log_file"),
-    *("model_id", "model_asked", "model_pinned", "model_options", "timeout", "provider", "host", "serving"),
+    *("model_id", "model_asked", "model_pinned", "api", "model_options", "timeout", "provider", "host", "serving"),
     *("input_usd_per_mtok", "output_usd_per_mtok", "cache_read_usd_per_mtok", "cache_write_usd_per_mtok"),
     *("program_commit", "program_sha256"),
     *("shop_id", "shop_sha256", "shop_type", "shop_language", "shop_products", "questions", "questions_sha256"),
 )
-# What a table made before a column existed gives for it, as the page reads it: no run was a declared repeat, and no
-# provider had written that a name never changes, so the page does not say it. The page builds from such tables.
-OLDER = {"repeat": 0, "model_pinned": False}
+# What a table made before a column existed gives for it, as the page reads it: no run was a declared repeat, no
+# provider had written that a name never changes, so the page does not say it, and the program had one form of requests.
+# The page builds from such tables.
+OLDER = {"repeat": 0, "model_pinned": False, "api": DEFAULT_API}
 ANSWERS = (
     *("run_id", "question_id", "attempt", "question", "question_kind", "question_key", "screen", "messages"),
     *("model_served", "cut", "cost_usd", "wait_seconds", "error"),

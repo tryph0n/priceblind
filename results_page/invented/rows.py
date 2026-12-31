@@ -24,6 +24,7 @@ def a_run(run_id="run1", day=0, **changes):
         "model_id": "INVENTED/small",
         "model_asked": "small-1",
         "model_pinned": False,
+        "api": "openai",
         "model_options": '{"max_tokens":4000}',
         "timeout": None,
         "provider": "INVENTED provider",

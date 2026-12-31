@@ -108,6 +108,7 @@ def shown(number, shop="tools", model="small", **changes):
         "model_id": model,
         "shop_id": shop,
         "program_sha256": "a" * 64,
+        "api": "openai",
         "model_options": '{"max_tokens":4000}',
         "timeout": None,
         "serving": None,

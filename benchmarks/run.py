@@ -331,6 +331,7 @@ def describe_model(name, block, settings):
         "label": block["label"],
         "model_id": block["model_id"],
         "model_asked": block["name"],
+        "api": models.find_api(block),
         "model_options": block["options"],
         "model_pinned": block.get("pinned", False),
         "timeout": block.get("timeout"),

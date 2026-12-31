@@ -72,13 +72,13 @@ def test_tables_older_than_the_page_stop_with_the_missing_columns(tmp_path):
         tables.load(tmp_path)
 
 
-def test_tables_made_before_the_repeat_and_the_pinned_name_still_make_the_data(folder, tmp_path):
+def test_tables_made_before_some_columns_of_the_runs_still_make_the_data(folder, tmp_path):
     tables_folder = folder([a_run(), a_run("run2", 1)], [an_answer(**final(2))])
     older = tmp_path / "older"
     older.mkdir()
     for name in ("runs", "answers", "grades"):
         duckdb.sql(f"SELECT * FROM '{tables_folder / name}.parquet'").write_parquet(str(older / f"{name}.parquet"))
-    duckdb.sql(f"SELECT * EXCLUDE (repeat, model_pinned) FROM '{tables_folder}/runs.parquet'").write_parquet(
+    duckdb.sql(f"SELECT * EXCLUDE (repeat, model_pinned, api) FROM '{tables_folder}/runs.parquet'").write_parquet(
         str(older / "runs.parquet")
     )
     assert "repeat" not in duckdb.sql(f"SELECT * FROM '{older}/runs.parquet'").columns

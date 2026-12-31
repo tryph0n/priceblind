@@ -14,7 +14,7 @@ from priceblind.shop import KNOWN_SETTINGS, is_number
 
 SETTINGS = Path(__file__).with_name("models.toml")
 NEEDED = {"label", "model_id", "provider", "url", "name", "options", "read", "written"}
-OPTIONAL = {"key_env", "timeout", "cache_read", "cache_write", "terms", "serving", "pinned"}
+OPTIONAL = {"api", "key_env", "timeout", "cache_read", "cache_write", "terms", "serving", "pinned"}
 # In a log, these names are read months later, without models.toml. In that file, a person writes the short ones.
 PRICES = {
     "input_usd_per_mtok": "read",
@@ -22,6 +22,9 @@ PRICES = {
     "cache_read_usd_per_mtok": "cache_read",
     "cache_write_usd_per_mtok": "cache_write",
 }
+# How the program speaks to a provider when nothing says it: in a block, as in a shop.toml, and in a run or a table that
+# is older than this setting.
+DEFAULT_API = "openai"
 VARIABLE = r"\{([A-Z][A-Z0-9_]*)\}"  # in a url, in place of what must not be in a public file
 TOKENS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")
 
@@ -58,12 +61,13 @@ def check_block(name, block, file=SETTINGS.name):
         raise Stop(f"{name}, in {file}, has names that mean nothing here: {', '.join(sorted(unknown))}")
     if wrong := [field for field in PRICES.values() if field in block and not is_number(block[field])]:
         raise Stop(f"{name}, in {file}: {', '.join(wrong)} must be a number without quotes")
-    is_right, rule = KNOWN_SETTINGS["model"]["timeout"]  # the same as in a shop.toml, where this line is copied
-    if "timeout" in block and not is_right(block["timeout"]):
-        raise Stop(f"{name}, in {file}: timeout must be {rule}")
+    for field in ("api", "timeout", "options"):  # the same rules as in a shop.toml, where these lines are copied
+        is_right, rule = KNOWN_SETTINGS["model"][field]
+        if field in block and not is_right(block[field]):
+            raise Stop(f"{name}, in {file}: {field} must be {rule}")
     if not llm.longest_answer(block):
         raise Stop(
-            f"{name}, in {file}: options must hold {' or '.join(llm.LIMITS)}, a whole number above 0"
+            f"{name}, in {file}: options must hold {' or '.join(llm.way_of(block).limits)}, a whole number above 0"
             " without quotes, to limit the cost"
         )
     if not re.fullmatch(rf"https?://[^/\s{{}}]+(/([^\s{{}}]|{VARIABLE})*)?", block["url"]):
@@ -106,6 +110,11 @@ def read_part(name, variable):
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", value):
         raise Stop(f"{name}: {variable} must hold only letters, digits, '-', '_' and '.', as the ID of an account does")
     return value
+
+
+def find_api(block):
+    """How the program speaks to the provider, as a shop.toml says it, also for a block that does not."""
+    return block.get("api", DEFAULT_API)
 
 
 def host(block):

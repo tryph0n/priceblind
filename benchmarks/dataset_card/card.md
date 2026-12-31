@@ -81,7 +81,7 @@ again on purpose, with nothing changed on the side of the project, to see how mu
 own line, because a repeat is not one more series of its round.
 
 ```sql
-SELECT r.model_id, r.repeat, r.questions_sha256, r.program_sha256, r.model_options,
+SELECT r.model_id, r.repeat, r.questions_sha256, r.program_sha256, r.api, r.model_options,
        count(*) AS questions,
        count(a.final_answered) AS final_grades,
        string_agg(DISTINCT a.final_by, ' and ' ORDER BY a.final_by) AS final_by,

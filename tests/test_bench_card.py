@@ -265,9 +265,9 @@ def test_the_example_query_gives_one_line_for_each_number_of_repeat(write):
     base = duckdb.connect()
     base.sql(
         "CREATE TABLE runs AS SELECT * FROM (VALUES"
-        " ('one', 'bike_shop', 'maker/small', NULL::DATE, 0, 'q', 'p', '{}'),"
-        " ('again', 'bike_shop', 'maker/small', NULL::DATE, 1, 'q', 'p', '{}'))"
-        " AS t(run_id, shop_id, model_id, withdrawn_on, repeat, questions_sha256, program_sha256, model_options)"
+        " ('one', 'bike_shop', 'maker/small', NULL::DATE, 0, 'q', 'p', 'openai', '{}'),"
+        " ('again', 'bike_shop', 'maker/small', NULL::DATE, 1, 'q', 'p', 'openai', '{}'))"
+        " AS t(run_id, shop_id, model_id, withdrawn_on, repeat, questions_sha256, program_sha256, api, model_options)"
     )
     base.sql(
         "CREATE TABLE answers AS SELECT * FROM (VALUES"
@@ -277,7 +277,7 @@ def test_the_example_query_gives_one_line_for_each_number_of_repeat(write):
         " AS t(run_id, attempt, final_answered, final_by, final_result, provisional_answered, provisional_result)"
     )
     found = base.sql(query).fetchall()
-    assert [(line[0], line[1], line[5], line[8]) for line in found] == [
+    assert [(line[0], line[1], line[6], line[9]) for line in found] == [
         ("maker/small", 0, 1, 1),
         ("maker/small", 1, 2, 1),
     ]

@@ -82,7 +82,7 @@ def keep_figures(before, limits, settings, garden, withdrawn):
         if before["limits"] != limits:
             problem = "the limits in advice.toml have changed since its test"
         elif model["asked"] not in calls:
-            problem = "models.toml has another model, address, options or timeout"
+            problem = "models.toml has another model, address, api, options or timeout"
         else:
             problem = basis.why_outdated(model["tried"]["rests_on"], garden.questions, withdrawn)
         if problem:
@@ -96,6 +96,7 @@ def describe_call(block):
     return {
         "name": block["name"],
         "host": models.host(block),
+        "api": models.find_api(block),
         "options": block["options"],
         "timeout": block.get("timeout"),
     }
@@ -121,11 +122,12 @@ def why_not(found, asked, tried, garden):
     called = {
         "name": run["model_asked"],
         "host": run["host"],
+        "api": run["api"],
         "options": run["model_options"],
         "timeout": run["timeout"],
     }
     if called != asked:
-        return "these answers are those of another address, name of model, options or timeout than in models.toml"
+        return "these answers are those of another address, name of model, api, options or timeout than in models.toml"
     if not found["block"]["read"]:
         return "it has no public price, and a machine of yours is not free"
     stopped = tried and tried["broken"]

@@ -235,11 +235,15 @@ REFUSED = {
     ),
     "an-option-that-is-not-on-the-server": (
         lambda site: site.change_log(lambda log: log["eval"]["metadata"]["model_options"].update(MACHINE)),
-        "no version of benchmarks/models.toml on the server has the options of its model",
+        "no version of benchmarks/models.toml on the server has the api and options of its model",
+    ),
+    "another-form-of-requests-than-on-the-server": (
+        lambda site: site.change_log(lambda log: log["eval"]["metadata"].update(api="anthropic")),
+        "no version of benchmarks/models.toml on the server has the api and options of its model",
     ),
     "a-fact-on-what-serves-the-model": (
         lambda site: site.change_log(lambda log: log["eval"]["metadata"].update(serving=MACHINE)),
-        "no version of benchmarks/models.toml on the server has the options of its model",
+        "no version of benchmarks/models.toml on the server has the api and options of its model",
     ),
     "a-limit-that-is-not-on-the-server": (
         lambda site: site.change_log(lambda log: log["eval"]["metadata"]["limits"].update(MACHINE)),

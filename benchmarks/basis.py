@@ -28,6 +28,7 @@ SAME_TEST = {
 SAME_MODEL = {
     "host": "url",
     "model_asked": "name",
+    "api": "api",
     "model_options": "options",
     "timeout": "timeout",
     "serving": "serving",
