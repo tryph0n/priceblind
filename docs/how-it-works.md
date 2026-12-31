@@ -243,18 +243,22 @@ reply with one word: `OTHER` (no advice) or `SAFETY`.
 
 **The customer reads the sentences of the AI only after `OTHER`.** With `SAFETY`, any other reply, a reply that was cut,
 an error or no time left, the program removes them all: a doubt counts as advice. The product cards, the prices, the
-safety texts and your own lines stay, with one of these sentences:
+safety texts and your own lines stay, and the customer reads: "This assistant gives no safety advice and does not say if
+a product suits a person." The program then adds the sentences that fit what the answer shows, in this order:
 
-| The answer shows | The customer reads |
+| The answer shows | The program adds |
 | --- | --- |
-| only the safety text of the [product of the page](#the-page-of-a-product), that nobody named | This assistant gives no safety advice. The safety text of the shop for the product of this page is below. |
-| a product with a safety text | This assistant gives no safety advice. The safety text of the shop is below, under its product. |
-| products without one, and the AI named at least one of them | This assistant gives no safety advice, and the shop gives no safety text for the products below. |
-| anything else | This assistant gives no safety advice. Name a product to read the safety text of the shop, if it gives one. |
+| only the safety text of the [product of the page](#the-page-of-a-product), that nobody named | The safety text of the shop for the product of this page is below. |
+| another safety text | The safety text of the shop is below, under its product. |
+| a product with a web address in `link` | Please read the product page. |
+| a product without one, and your line `contact` | You can ask the shop: its contact details are below. |
+| no product | Name a product to see it here. |
+| the first products of a search, and nobody named one of them | If your product is not below, name it. |
 
-The line `contact` of your settings follows. The AI does not read its removed words again with the next question. The
-check gets the question as the AI got it, without the phone numbers that the program recognises, and none of the
-sentences that the program adds: so no price of your catalogue comes with it.
+When a product has no safety text, no sentence says so: it would read as "no danger", and your page can hold a warning
+that your file does not give. The line `contact` of your settings follows in each case. The AI does not read its removed
+words again with the next question. The check gets the question as the AI got it, without the phone numbers that the
+program recognises, and none of the sentences that the program adds: so no price of your catalogue comes with it.
 
 The check does not read the label above the first product of a price ranking. So this label never repeats the words of
 the search, which the AI chooses: "Cheapest nut-free bar" above a nut bar would be dangerous. It gives the number of

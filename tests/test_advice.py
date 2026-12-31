@@ -10,12 +10,10 @@ from priceblind import advice, llm
 from priceblind.assistant import Conversation
 from priceblind.shop import Shop
 
-BELOW = "This assistant gives no safety advice. The safety text of the shop is below, under its product."
-NONE_GIVEN = "This assistant gives no safety advice, and the shop gives no safety text for the products below."
-NO_PRODUCT = (
-    "This assistant gives no safety advice. Name a product to read the safety text of the shop, if it gives one."
-)
-NO_ADVICE = "This assistant gives no safety advice."
+NO_ADVICE = "This assistant gives no safety advice and does not say if a product suits a person."
+BELOW = f"{NO_ADVICE} The safety text of the shop is below, under its product."
+NO_PRODUCT = f"{NO_ADVICE} Name a product to see it here."
+ANOTHER = f"{NO_ADVICE} If your product is not below, name it."
 OF_PAGE = "The safety text of the shop for the product of this page is below."
 HOT = [{"kind": "Safety warning", "text": "Hot surface"}]
 SEARCH = ("search_products", {"words": "steel kettle"})
@@ -95,19 +93,56 @@ def test_the_check_has_only_the_time_that_the_answer_left(kettles, monkeypatch):
 @pytest.mark.parametrize(
     "steps, text",
     [
-        ([DESCALER, "Yes, the Kettle descaler [P2] is safe."], NONE_GIVEN),
+        ([DESCALER, "Yes, the Kettle descaler [P2] is safe."], NO_ADVICE),
         (["Yes, it is safe."], NO_PRODUCT),
-        ([DESCALER, "Yes, it is safe."], NO_PRODUCT),
+        ([DESCALER, "Yes, it is safe."], ANOTHER),
     ],
     ids=["a product without a text", "no product", "a product found that the ai did not name"],
 )
-def test_only_a_product_that_the_ai_names_is_said_to_have_no_safety_text(kettles, steps, text):
-    """The customer speaks of the kettle, which has one."""
+def test_the_customer_is_asked_to_name_the_product_when_nobody_did(kettles, steps, text):
+    """The customer speaks of the kettle. No sentence says that the descaler has no safety text."""
     model = ScriptedModel(SEARCH, "Take the Steel kettle [P1].", *steps)
     conversation = Conversation(kettles, model)
     conversation.ask("Which kettle?")
     model.check = "SAFETY"
     assert conversation.ask("Is it safe for a child of two?")["text"] == text
+
+
+SEATS = ("search_products", {"words": "car seat"})
+READ_PAGE = "Please read the product page."
+ASK_SHOP = "You can ask the shop: its contact details are below."
+
+
+@pytest.fixture
+def seats(open_shop):
+    """Two products without a safety text: only the first one has a link that the page of the shop can open."""
+    return open_shop("""id,title,description,price,availability,link
+1,Red car seat,"For a child from 9 to 22 kg",90.00,in_stock,https://shop.example/red
+2,Blue car seat,"For a child from 9 to 22 kg",95.00,in_stock,blue.html
+""")
+
+
+@pytest.mark.parametrize(
+    "steps, contact, text, cards",
+    [
+        ([SEATS, "The Red car seat [P1] suits him."], "Call us.", f"{NO_ADVICE} {READ_PAGE}", ["1"]),
+        ([SEATS, "The Blue car seat [P2] suits him."], "Call us.", f"{NO_ADVICE} {ASK_SHOP}", ["2"]),
+        ([SEATS, "The Blue car seat [P2] suits him."], "", NO_ADVICE, ["2"]),
+        (
+            [SEATS, "The Red car seat [P1] and the Blue car seat [P2] suit him."],
+            "Call us.",
+            f"{NO_ADVICE} {READ_PAGE} {ASK_SHOP}",
+            ["1", "2"],
+        ),
+        (["Yes, he can."], "Call us.", NO_PRODUCT, []),
+    ],
+    ids=["a page", "no page", "no page and no contact", "one product with a page, one without", "no product"],
+)
+def test_the_customer_is_sent_only_to_what_the_answer_shows(seats, steps, contact, text, cards):
+    seats.contact = contact
+    answer = Conversation(seats, ScriptedModel(*steps, check="SAFETY")).ask("My son weighs 25 kg, can he use it?")
+    assert (answer["text"], answer["contact"]) == (text, contact)
+    assert [card["id"] for card in answer["products"]] == cards
 
 
 ASK = "Please ask the shop."
@@ -136,8 +171,8 @@ REMOVED = "It is 100% safe."  # by the check of the numbers, so the safety check
         ("Is this one light?", "1", ["See below."], "OTHER", f"Here is what I found. {OF_PAGE}", ["1"]),
         ("Can I have it by Friday?", "1", ["We deliver in 3 days. See below."], "OTHER", "Here is what I found.", []),
         ("Do you deliver?", "1", [ASK], "SAFETY", NO_PRODUCT, []),
-        ("Can the kettle descaler burn?", "1", [ASK], "SAFETY", NO_PRODUCT, ["2"]),
-        ("Is this one dangerous?", "1", [DESCALER, "The Kettle descaler [P2] is safe."], "SAFETY", NONE_GIVEN, ["2"]),
+        ("Can the kettle descaler burn?", "1", [ASK], "SAFETY", NO_ADVICE, ["2"]),
+        ("Is this one dangerous?", "1", [DESCALER, "The Kettle descaler [P2] is safe."], "SAFETY", NO_ADVICE, ["2"]),
         (
             "Can I have it cheaper?",
             "1",
@@ -195,8 +230,8 @@ def test_the_sentence_is_in_the_language_of_the_shop_with_its_contact_line(tmp_p
     model = ScriptedModel(("search_products", {"words": "drill"}), "Oui, sans danger [P1].", check="SAFETY")
     answer = Conversation(Shop(tmp_path / "shop.toml"), model).ask("Est-ce dangereux ?")
     assert answer["text"] == (
-        "Cet assistant ne donne pas de conseil de sécurité, et la boutique ne donne aucun texte de sécurité pour les"
-        " produits ci-dessous."
+        "Cet assistant ne donne pas de conseil de sécurité et ne dit pas si un produit convient à une personne."
+        " Vous pouvez demander à la boutique\u00a0: ses coordonnées sont ci-dessous."
     )
     assert answer["contact"] == "Appelez-nous."
 

@@ -151,7 +151,7 @@ def test_a_try_that_failed_before_a_good_one_is_kept(recorder):
 
 def test_a_safety_check_that_fails_is_an_answer_without_the_words_of_the_model(recorder):
     record = recorder(reply("Yes, it is light."), check=refusal(500)).ask("Is it light?")
-    assert record["screen"].startswith("This assistant gives no safety advice.") and record["error"] is None
+    assert record["screen"].startswith("This assistant gives no safety advice") and record["error"] is None
     assert [(call["status"], call["is_safety_check"]) for call in record["calls"]] == [
         (200, False),
         (500, True),

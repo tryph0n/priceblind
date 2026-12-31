@@ -741,7 +741,8 @@ class Conversation:
         something_shown = bool(info or delivery or other_is_shown)
         on_safety = ""
         if advice_is_possible:
-            on_safety = self.writer.labels["safety_of_page"] if only_page else self.no_advice(shown, cited)
+            is_known = turn.is_named or page is not None or any(product.id in cited for product in shown)
+            on_safety = self.no_advice(shown, bool(only_page), is_known)
         elif only_page:  # the question can be on anything: "Is it blue?"
             is_found = something_shown or not turn.searches
             on_safety = f"{self.writer.labels['found' if is_found else 'nothing']} {self.writer.labels['text_of_page']}"
@@ -804,13 +805,28 @@ class Conversation:
             return None
         return turn.page if is_unsafe or not (others or THANKS.fullmatch(self.questions[-1])) else None
 
-    def no_advice(self, shown: list[Product], cited: list[str]) -> str:
-        """The sentence in place of the words of the AI. It never says that there is no danger, nor what to do."""
-        if any(product.safety_texts for product in shown):
-            return self.writer.labels["safety_is_below"]
-        # The first products found are not always those that the customer speaks of: then nothing is said on them.
-        about_these = any(product.id in cited for product in shown)
-        return self.writer.labels["no_safety_text" if about_these else "no_advice"]
+    def no_advice(self, shown: list[Product], only_page: bool, is_known: bool) -> str:
+        """What the customer reads in place of the words of the AI, on a danger or on whom a product suits.
+
+        It never says that there is no danger, nor that a product suits someone, and it names only what this answer
+        shows. So it does not say that the shop gives no safety text: this would read as "no danger", and the page of
+        the product can hold one.
+
+        only_page: the only safety text shown is the one of the product of the page.
+        is_known: the customer, the AI or the page says which product the question is on. Else those shown are the
+            first ones of a search, and the customer can speak of another.
+        """
+        has_page = [product.has_web_link for product in shown]
+        is_said = {
+            "no_advice": True,
+            "text_of_page": only_page,
+            "text_is_below": not only_page and any(product.safety_texts for product in shown),
+            "read_page": any(has_page),
+            "ask_shop": self.shop.contact and not all(has_page),
+            "name_product": not shown,
+            "name_another": shown and not is_known,
+        }
+        return " ".join(self.writer.labels[name] for name, is_true in is_said.items() if is_true)
 
     def readable(self) -> str:
         """Where an address of the answer may come from: the settings that a customer reads, the titles of the products
