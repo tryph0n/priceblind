@@ -199,6 +199,12 @@ def test_a_cost_that_is_not_known_is_said_and_tiny_costs_can_be_compared():
     ]
 
 
+def test_a_tiny_cost_gives_no_decimals_to_a_large_one_in_its_column():
+    told = describe(a_round(1, *ask((1,), cost_usd=0.000012)), a_round(2, *ask((1,), cost_usd=1.2)))
+    assert read_column(told, "Cost of 1,000 questions") == [["$0.0120"], ["$1,200.00"]]
+    assert read_column(told, "Compared with the cheapest")[1][0] == "100,000 times the cost"
+
+
 @pytest.mark.parametrize(
     ("not_known", "right"),
     [

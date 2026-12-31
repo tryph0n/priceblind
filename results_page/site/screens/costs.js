@@ -29,6 +29,9 @@ import { describeDay, namePlace } from "./rounds.js";
 
 /** @typedef {{ title: string, notes: string[], heads: string[], rows: ToldRow[] }} ToldCosts */
 
+/** The fewest decimals of an amount of money. */
+const MONEY_DECIMALS = 2;
+
 /**
  * The words of the table. null: the filters keep one round of one model, so there is nothing to compare.
  * @param {Opened} opened
@@ -123,7 +126,7 @@ function describeBill({ words }, measure, { bill }) {
   const count = (/** @type {"unknown" | "partial"} */ key) =>
     bill[key] === 0 ? [] : [say(words, bill[key] === 1 ? `costs.${key}_one` : `costs.${key}`, { number: bill[key] })];
   if (bill.dollars === null) return { figure: say(words, "costs.not_known"), notes: count("unknown"), isNone: true };
-  const cost = fillForm(measure, bill.dollars.toFixed(measure.decimals));
+  const cost = writeAmount(measure, bill.dollars);
   const figure = bill.partial > 0 ? say(words, "costs.at_least", { cost }) : cost;
   return { figure, notes: count("partial") };
 }
@@ -135,11 +138,10 @@ function describeBill({ words }, measure, { bill }) {
  * @param {number} questions
  * @returns {Told}
  */
-function describeAmount({ words, limits }, measure, figure, questions) {
-  const written = writeFigure(measure, limits, figure);
-  if (written === null) return { figure: say(words, "costs.not_known"), notes: [], isNone: true };
-  const { total } = figure;
-  return { figure: written, notes: total < questions ? [say(words, "costs.of_questions", { total, questions })] : [] };
+function describeAmount({ words }, measure, { value, total }, questions) {
+  if (value === null) return { figure: say(words, "costs.not_known"), notes: [], isNone: true };
+  const notes = total < questions ? [say(words, "costs.of_questions", { total, questions })] : [];
+  return { figure: writeAmount(measure, value), notes };
 }
 
 /**
@@ -152,6 +154,18 @@ function describeAmount({ words, limits }, measure, figure, questions) {
 function describeCost(data, measure, { hasCost, cost }, { compared, questions }) {
   if (hasCost && compared === 0) return { figure: say(data.words, "costs.not_compared"), notes: [], isNone: true };
   return describeAmount(data, measure, cost, questions);
+}
+
+/**
+ * "$0.0120", or "$1,200.00" in the same column: a large amount has no need of the decimals of a tiny one.
+ * @param {Measure} measure
+ * @param {number} value
+ */
+function writeAmount(measure, value) {
+  const needed = value > 0 ? 4 - Math.floor(Math.log10(value)) : measure.decimals;
+  const decimals = Math.min(measure.decimals, Math.max(MONEY_DECIMALS, needed));
+  const digits = { minimumFractionDigits: decimals, maximumFractionDigits: decimals };
+  return fillForm(measure, value.toLocaleString("en", digits));
 }
 
 /**
@@ -206,7 +220,7 @@ function describeWeighed(data, { questions, compared, rows }, { weighed, hasCost
  */
 function writeTimes(words, times) {
   if (times === null) return say(words, "costs.dearer");
-  const written = times.toFixed(times < 10 ? 1 : 0);
+  const written = times < 9.95 ? times.toFixed(1) : Math.round(times).toLocaleString("en");
   return written === "1.0" ? say(words, "costs.same_cost") : say(words, "costs.times", { times: written });
 }
 
