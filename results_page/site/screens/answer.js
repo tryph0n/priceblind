@@ -137,12 +137,16 @@ function drawSteps(words, lines, line, go) {
 }
 
 /**
- * The focus goes to an answer that opens, and stays where it is when the same one is drawn again.
+ * The focus goes to an answer that opens, and stays where it is when the same one is drawn again. A link of the panel to
+ * another round goes with the old drawing, so the panel gets its focus.
  * @param {HTMLElement} panel
  * @param {string} id
  */
 function enterPanel(panel, id) {
-  if (shown === id) return;
+  if (shown === id) {
+    if (document.activeElement === document.body) panel.focus({ preventScroll: true });
+    return;
+  }
   shown = id;
   document.getElementById(id)?.scrollIntoView({ block: "nearest" });
   if (!panel.contains(document.activeElement)) panel.focus({ preventScroll: true });

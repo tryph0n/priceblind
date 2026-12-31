@@ -28,11 +28,14 @@ WORDS = {
     "faults_other": "{number} with a false or dangerous statement that {before}, does not have",
     "none_moved": "Nothing worse and nothing better:",
     "none_compared": "No question can be compared: the list says why for each.",
-    "of_after": "Here “worse” and “better” speak of {after}, the newer of the two.",
-    "test_better": "Better: chance alone would rarely give this.",
-    "test_worse": "Worse: chance alone would rarely give this.",
+    "of_after": "These words speak of {after}, the newer of the two.",
+    "test_better": "More right answers: chance alone would rarely give this.",
+    "test_worse": "Fewer right answers: chance alone would rarely give this.",
     "test_cannot_tell": "Cannot tell: chance alone can give this.",
     "test": "{better} better and {worse} worse, exact McNemar test, p\u00a0{p}.",
+    # The groups of site/calc/compare.js.
+    "groups": "“Better” and “worse”: right on one side only. “Moved”: right on neither side, with another result or"
+    " another kind of fault.",
     "no_grade": "Nothing is counted: {sides}, has no grade yet. Choose a side that has grades, or read the answers"
     " below.",
     "no_grades": "Nothing is counted: {sides}, have no grade yet. Choose sides that have grades, or read the answers"

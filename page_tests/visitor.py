@@ -106,8 +106,13 @@ class Visitor:
         """Wait until a screen reader is told this text."""
         expect(self.page.locator("p.unseen").and_(self.page.get_by_role("status"))).to_have_text(text)
 
-    def read_view(self):
-        """The address, the title of the window, the text of the page and the state of each box: what an undo gives."""
+    def read_view(self, can_share=True):
+        """The address, the title of the window, the text of the page and the state of each box: what an undo gives.
+
+        It waits for "Keep or share this view", which the page loads after the rest. An open answer does not have it,
+        nor does a tab with nothing chosen.
+        """
+        expect(self.page.locator("#take-away")).to_have_count(1 if can_share else 0)
         texts = self.page.locator(".intro, .column, .result").all_inner_texts()
         inputs = self.page.locator("main input").evaluate_all(READ_INPUTS)
         return self.read_address(), self.page.title(), texts, inputs

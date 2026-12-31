@@ -29,16 +29,14 @@ export function describeGraders(words, { graded_by, grader }, read, models) {
 }
 
 /**
- * Who gave one grade: "Graded by two AI graders."
+ * Who gave one grade, or those of a round: "Graded by two AI graders."
  * @param {Words} words
  * @param {{ graded_by: string, grader: string | null }} grade
  * @param {string[]} models the names of all the tested ones, "company/model"
  */
 export function describeGrader(words, { graded_by, grader }, models) {
-  if (graded_by === "persons") return say(words, "basis.persons");
-  if (graded_by === "provisional")
-    return `${nameOne(words, String(grader), models)} ${say(words, "basis.provisional")}`;
-  return say(words, "basis.graders");
+  const said = say(words, `basis.${graded_by}`);
+  return graded_by === "provisional" ? `${nameOne(words, String(grader), models)} ${said}` : said;
 }
 
 /**

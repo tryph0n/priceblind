@@ -25,7 +25,9 @@ WORDS = {
     "one_round_of": "Round {round}.",
     "squares": "One square for each question.",
     "squares_of_result": "One square for each question: it shows the result of the answer, not this measure.",
-    "weakest_first": "The weakest kind first.",
+    # The least good figure of a row decides its place, also one of a single question.
+    # See `putInOrder` in site/calc/points.js.
+    "weakest_first": "The kind with the weakest figure comes first, even when few questions give it.",
     "share_of": "{share} ({low} to {high})",
     "few_of_kind": "Too few questions of this kind to compare.",
     # The same figures without the drawing.

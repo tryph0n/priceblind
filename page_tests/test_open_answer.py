@@ -63,12 +63,12 @@ def test_a_link_gives_the_open_answer_to_somebody_else_and_one_back_closes_it_af
         expect(panel).to_contain_text(place)
 
     expect(panel.get_by_role("definition").first).to_have_text("1, 5 Jan 2027")
-    address, view = visitor.read_address(), visitor.read_view()
+    address, view = visitor.read_address(), visitor.read_view(can_share=False)
     with browser.new_context(viewport={"width": 1280, "height": 800}) as context:
         other = Visitor(context.new_page(), serve(MANY))
         other.open(address)
         expect(find_panel(other).get_by_role("definition").first).to_be_visible()
-        assert other.read_view() == view
+        assert other.read_view(can_share=False) == view
         assert other.faults == []
     visitor.go_back()
     expect(panel).to_have_count(0)
@@ -292,6 +292,14 @@ def test_the_other_rounds_are_all_those_that_asked_the_question_whatever_the_vie
 
     expect(panel.get_by_role("definition").first).to_have_text("1, 5 Jan 2027")
     expect(others).to_have_text(["Round 3, 7 Jan 2027"])
+
+
+def test_a_link_to_another_round_keeps_the_focus_in_the_panel(open_list):
+    data = make_file(a_round(0, an_answer("Q1", **RIGHT)), a_round(1, an_answer("Q1", **RIGHT)))
+    panel = find_panel(open_list(data, choices=write_choice("Q1")))
+    panel.get_by_role("link", name="Round 1, 5 Jan 2027").press("Enter")
+    expect(panel.get_by_role("definition").first).to_have_text("1, 5 Jan 2027")
+    expect(panel).to_be_focused()
 
 
 @pytest.mark.parametrize("file", ["answer-content.js", "answer-content.css"])
