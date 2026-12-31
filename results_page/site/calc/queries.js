@@ -114,12 +114,13 @@ ORDER BY ${rank(GROUPS, '"group"')}, has_new_fault DESC,
 }
 
 /**
- * The query in Python. Its text holds any query as it is, whatever the names in it.
+ * The query in Python. Its text holds any query as it is, whatever the names in it. `print` would keep twenty rows and
+ * the width of the window: `show` with these limits hides nothing.
  * @param {string} query
  */
 export function writePython(query) {
   const text = query.replaceAll("\\", "\\\\").replaceAll('"""', '\\"\\"\\"');
-  return `import duckdb\n\nquery = """\n${text}\n"""\nprint(duckdb.sql(query))`;
+  return `import duckdb\n\nquery = """\n${text}\n"""\nduckdb.sql(query).show(max_rows=1_000_000, max_width=1_000_000)`;
 }
 
 /**

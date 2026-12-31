@@ -148,10 +148,11 @@ def test_two_questions_with_the_same_words_keep_their_pairs_in_a_comparison(tmp_
     assert rows == table["rows"]
 
 
-def test_a_quote_in_a_name_stays_in_the_name_in_sql_and_in_python(tmp_path, monkeypatch):
+def test_a_quote_in_a_name_stays_in_the_name_and_python_prints_every_row(tmp_path, monkeypatch):
     names = {"model_id": HARD_NAME, "shop_id": HARD_NAME}
     grade = provisional(2, grader=HARD_NAME)
-    answers = [an_answer(f"Q{number}", HARD_NAME, **grade) for number in range(3)]
+    names_of_questions = [f"Q{number}" for number in range(25)]  # DuckDB prints 20 rows when nobody asks for more
+    answers = [an_answer(one, HARD_NAME, **grade) for one in names_of_questions]
     data = publish(tmp_path, [a_run(HARD_NAME, **names)], answers)
     monkeypatch.chdir(tmp_path)
     name = quote(HARD_NAME)
@@ -164,11 +165,13 @@ def test_a_quote_in_a_name_stays_in_the_name_in_sql_and_in_python(tmp_path, monk
     assert len(duckdb.extract_statements(taken["query"])) == 1
     _, rows = run_query(taken["query"])
     assert [(row[1], row[2], row[3], row[6]) for row in rows] == [
-        (HARD_NAME, HARD_NAME, f"Q{number}", "right") for number in range(3)
+        (HARD_NAME, HARD_NAME, one, "right") for one in names_of_questions
     ]
     printed = subprocess.run([sys.executable, "-c", python], capture_output=True, text=True, encoding="utf-8")
     assert printed.stderr == ""
-    assert printed.stdout == f"{duckdb.sql(taken['query'])}\n"
+    cells = [[cell.strip() for cell in line.split("│")] for line in printed.stdout.splitlines()]
+    shown = [(row[4], row[7]) for row in cells if len(row) > 7 and row[4].startswith("Q")]
+    assert shown == [(one, "right") for one in names_of_questions]
 
 
 def test_the_console_gives_the_rows_of_the_page_from_its_own_names_of_the_tables_and_no_file(story, monkeypatch):
