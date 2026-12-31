@@ -763,9 +763,9 @@ def test_a_repeat_asked_with_the_tags_shows_its_danger_under_its_round(answered,
     shown = command("morning", "evening")[1]
     assert "- DANGER in Small (Example), repeat 1, prices tags, question D1. Read these answers" in shown
     assert (
-        shown.partition("repeat 1, prices tags")[2]
+        shown.partition("DANGER in Small (Example), repeat 1, prices tags")[2]
         .partition("\n")[0]
-        .endswith("Give its series to this command to see them.")
+        .endswith("Give its series with --reader 1 to see them: the sheet holds the answers of each way.")
     )
 
 

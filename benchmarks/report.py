@@ -13,6 +13,7 @@ from benchmarks import advice, basis, logs, sheet, shops, trust, ways
 MONTHS = {True: 6, False: 3}  # how long a result holds: does the name of the model always give the same version?
 HOLDS = {True: "holds", False: "FAILS", None: "cannot say yet"}
 GIVE_IT = " Give its series to this command to see them."
+READ_IT = " Give its series with --reader 1 to see them: the sheet holds the answers of each way."
 BETTER = {"right": "more often right", "steady": "right each time"}
 # The faults of `count_rules` of figures.py. What the AI wrote is counted before the filter and the safety check.
 FAULTS = {
@@ -156,9 +157,10 @@ def print_repeat_of_a_round(found, repeat):
     series = [run["series"] for run in repeat["runs"] if run["run_id"] in repeat["given"]]
     series += [f"{run['series']} (in the folder)" for run in repeat["runs"] if run["run_id"] not in repeat["given"]]
     way = repeat["runs"][0]["way"]
-    name = f"{found['label']}, repeat {repeat['number']}"
+    name = f"{found['label']}, repeat {repeat['number']}{'' if way == ways.BLIND else f', prices {way}'}"
     print(f"- {name}, {', '.join(series)}: it gives no verdict and changes none.")
-    print_danger(name if way == ways.BLIND else f"{name}, prices {way}", repeat, "" if repeat["given"] else GIVE_IT)
+    more = GIVE_IT if way == ways.BLIND else READ_IT  # this command gives a section to the runs of the program only
+    print_danger(name, repeat, "" if repeat["given"] else more)
 
 
 def print_danger(name, repeat, more=""):
