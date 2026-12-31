@@ -22,6 +22,7 @@ export function introduce(data, { questions, series, hasMoreSeries, rows }, left
   return [
     say(words, isOne ? "costs.same_question" : "costs.same_questions", { questions: nameQuestions(words, questions) }),
     ...(questions < limits.few ? [say(words, "costs.few")] : []),
+    ...(series > 1 ? [say(words, "costs.all_series", { series })] : []),
     ...(hasMoreSeries ? [say(words, series === 1 ? "costs.first_time" : "costs.first_times", { series })] : []),
     ...(rows.some(({ bill }) => bill.again) ? [say(words, "costs.second_tries")] : []),
     ...nameGraders(data, rows),

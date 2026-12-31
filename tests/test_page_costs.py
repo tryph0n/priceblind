@@ -331,3 +331,19 @@ def test_rounds_without_a_common_question_give_a_reason_and_a_round_alone_gives_
         [],
     )
     assert describe(a_round(1, *ask((1,)))) is None
+
+
+ALL_SERIES = "Each question was asked 2 times: the costs and the wait count them all, the right answers only the first."
+FIRST_SERIES = "Where a round asked them more often, only the first 2 times count."
+
+
+@pytest.mark.parametrize(
+    ("times", "said"),
+    [
+        pytest.param((2, 2), [ALL_SERIES], id="as often"),
+        pytest.param((2, 3), [ALL_SERIES, FIRST_SERIES], id="one more often"),
+    ],
+)
+def test_questions_asked_several_times_in_each_round_are_said(times, said):
+    told = describe(*[one for day, asked in enumerate(times, 1) for one in ask_series(day, *[{}] * asked)])
+    assert [note for note in told["notes"] if "times" in note] == said

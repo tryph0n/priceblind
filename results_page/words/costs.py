@@ -11,8 +11,10 @@ WORDS = {
     "no_question": "These rounds have no question in common: choose others with the filter Round.",
     "few": "So few questions decide nothing: one answer more or less can change the order.",
     "first_time": "Where a round asked them several times, only the first time counts.",
-    "first_times": "Where a round asked them several times, only the first {series} times count.",
-    "second_tries": "The cost of these questions counts every try, and the other figures the first one only.",
+    "first_times": "Where a round asked them more often, only the first {series} times count.",
+    "all_series": "Each question was asked {series} times: the costs and the wait count them all, the right answers"
+    " only the first.",
+    "second_tries": "The cost of these questions also counts the second tries, which the other figures leave out.",
     "left_out_one": "1 older round is not here. The filter Round can bring it back.",
     "left_out": "{number} older rounds are not here. The filter Round can bring them back.",
     "other_graders": "Not all were graded in the same way, so not all the right answers can be compared.",
