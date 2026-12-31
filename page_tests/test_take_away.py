@@ -76,30 +76,36 @@ def open_code(page, language):
 
 @pytest.mark.webkit
 @pytest.mark.parametrize(
-    ("address", "columns", "rows"),
+    ("address", "columns", "rows", "has_warning"),
     [
         pytest.param(
             f"{CHART}&numbers=yes",
             ["round", "model_id", "seen", "questions"],
             [["1", SMALL, "20", "21"], ["2", SMALL, "19", "21"], ["2", LARGE, "17", "21"]],
+            False,
             id="a chart",
         ),
         pytest.param(
             LIST,
             ["question", "result"],
             [["price0", "wrong"], [WORDS, "wrong"]],
+            True,
             id="a list with a filter",
         ),
         pytest.param(
             f"{COMPARISON}&filter.kind=price&filter.result=wrong",
             ["group", "question"],
             [["worse", WORDS], ["same", "price0"]],
+            True,
             id="a comparison with filters",
         ),
     ],
 )
-def test_the_downloaded_rows_are_those_of_the_view(open_view, tmp_path, address, columns, rows):
+def test_the_downloaded_rows_are_those_of_the_view_with_a_warning_when_they_hold_free_text(
+    open_view, tmp_path, address, columns, rows, has_warning
+):
     visitor = open_view(address)
+    expect(visitor.page.get_by_text("as a formula")).to_have_count(int(has_warning))
 
     file = save(visitor.page, "Rows (CSV)", tmp_path)
 

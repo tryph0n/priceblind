@@ -33,6 +33,8 @@ export function draw(opened, state) {
   const rows = drawButton(say(words, "take_away.rows"), () =>
     download("csv", "text/csv", writeCsv(takeView(opened, state).table)),
   );
+  // The rows of a chart have only names and numbers. The others have words that a person or a model wrote.
+  const warning = state.tab === "explore" ? [] : [" ", el("span", { class: "quiet" }, say(words, "take_away.formula"))];
   const hasChart = state.tab === "explore" && !state.numbers;
   return [
     el(
@@ -41,7 +43,7 @@ export function draw(opened, state) {
       el("h2", { id: "take-away" }, say(words, "take_away.title")),
       link,
       ...(hasChart ? [drawChartButton(opened, state)] : []),
-      el("p", {}, rows, " ", el("span", { class: "quiet" }, say(words, "take_away.formula"))),
+      el("p", {}, rows, ...warning),
       drawCode(data, "sql", () => takeView(opened, state).query),
       drawCode(data, "python", () => writePython(takeView(opened, state).query)),
     ),
