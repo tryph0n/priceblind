@@ -58,8 +58,13 @@ return or a warranty, it shows no carrier, so that no delivery time reads as the
 Under a question on something else, the carriers and your lines on delivery come only when a sentence of the AI names a
 delivery with a time, a place or a person: "We deliver it in 10 days." The program removes "It is in stock and can be
 shipped." and "The lead time is 15 days." too, but shows no carrier for them: its days would read as the time to make
-the product. So "Can I have it by Friday?" shows no carrier when the AI answers with a period only and does not call its
-delivery tool.
+the product. The price is that some answers on delivery lose the carriers, when the AI does not call its delivery tool:
+
+- a period only, under "Can I have it by Friday?";
+- a speed without a time that the program knows: "It ships fast.", "Shipping is quick.", "Il est livrable rapidement."
+
+The sentence is removed all the same. If the answer shows a product, the customer then reads nothing on delivery, and
+not your line `contact` either.
 
 A question that names no subject ("And to Corsica?") goes on with the one before it: delivery, returns, warranty or
 discounts. The program shows the carriers or your lines again, and removes what the AI says, unless it copies you, says
@@ -284,8 +289,9 @@ word, at the end of the answer. It does so when:
   the shop.", "Contactez-nous." Not after a thank-you: "You are welcome, call us again.";
 - the assistant is not available.
 
-An answer that shows a product or a rule has no such line, unless it also says something like "I do not know" or the AI
-calls its tool. This is not perfect:
+An answer that shows a product or a rule has no such line, but in these cases: the customer also reads something like "I
+do not know", the AI calls its tool, the safety check removed its words, or your rules are shown under a "See below"
+without a known subject. This is not perfect:
 
 - "I do not know", "I can't help with that." and "Ask the shop." are recognised in their usual words, in English and
   French. For the last one, the program looks for a verb (contact, ask, call, write to, "demander"...), then for you, at
