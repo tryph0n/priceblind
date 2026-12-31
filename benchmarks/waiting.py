@@ -5,6 +5,9 @@ uv run --group bench python -m benchmarks.waiting SERIES ...
 It asks no model. final.py chooses the screens. The person must not know why a screen is there, nor what anybody said of
 it, because an opinion read before changes the grade. So this command says how many screens are left and nothing else,
 and the order comes from a hash. What the person reads can add screens to the list: it is finished when none is left.
+
+The answers that only a repeat shows are in the list only with --read-repeats. The person then grades them blind, in the
+same order of hashes, and their grade is the final one. No other command asks for them: a repeat gives no verdict.
 """
 
 import argparse
@@ -35,6 +38,11 @@ def read_command():
         action="store_true",
         help="read also what the graders have not read, when they stop before the end, for example at their limit",
     )
+    parser.add_argument(
+        "--read-repeats",
+        action="store_true",
+        help="read also the answers that only a repeat shows, which nobody has to read, and grade them yourself",
+    )
     parser.add_argument("--data", type=whole_path, default=logs.DATA, help=f"runs and grades: {logs.DATA} by default")
     return parser.parse_args()
 
@@ -48,6 +56,8 @@ def load(given):
             " these screens in their place"
         )
     final.keep_hashes(given.data, final.DRAWN, grades.drawn)
+    if given.read_repeats:
+        left |= {name: one for name, one in grades.list_of_repeats().items() if not grades.find_first(one)}
     # Only those that are left: a list that began at a place after 1 would say that the sample is a part of it.
     return {name: left[name] for name in sorted(left, key=lambda name: hashlib.sha256(name.encode()).hexdigest())}
 
