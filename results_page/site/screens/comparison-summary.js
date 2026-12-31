@@ -47,7 +47,7 @@ export function drawSummary(opened, state, found, sides) {
   ];
   const isTwoModels = first.model !== against.model && found.both.length > 0;
   return [
-    ...(isTwoModels ? [drawModels(opened, state, found, sides)] : []),
+    ...(isTwoModels ? drawModels(opened, state, found, sides) : []),
     ...(found.counts === null
       ? [el("p", { class: "not-counted" }, explainNotCounted(opened, state, found, sides))]
       : [drawCounts(words, found, sides), ...drawTest(words, found), ...defineGroups(words, found)]),
@@ -166,7 +166,8 @@ function describeFirstOnly({ data }, { filters }, { first, against }) {
 
 /**
  * The figures of two models on the questions that both were asked in the same words. Without grades to count together,
- * the row of the right answers is not there. The costs leave out the same questions on both sides.
+ * the row of the right answers is not there. The costs leave out the same questions on both sides, and a sentence under
+ * the table says it.
  * @param {Opened} opened
  * @param {State} state
  * @param {Comparison} found
@@ -186,37 +187,39 @@ function drawModels(opened, state, { both, counts }, { first, against }) {
   });
   const lines = columns.map(({ place }) => both.map((row) => /** @type {QuestionLine} */ (row[place])));
   const measures = MEASURES.filter((key) => counts !== null || !findMeasure(data, key).needs_grade);
+  const costs = measureCosts(opened, lines);
+  const isLeftOut = costs.hasCost.every(Boolean) && costs.compared < both.length;
   const rows = measures.map((key) => {
     const measure = findMeasure(data, key);
     const cells =
       key === "cost"
-        ? writeCosts(opened, measure, lines)
+        ? writeCosts(data, measure, costs, both.length)
         : lines.map((some) => writeCell(data, measureLines(measure, some, answers), measure));
     return el("tr", {}, el("th", { scope: "row" }, measure.label), ...cells.map((cell) => el("td", {}, cell)));
   });
   const caption = say(words, "comparison.models_on", { questions: nameQuestions(words, both.length) });
-  return el(
+  const table = el(
     "table",
     { class: "two-models" },
     el("caption", {}, caption),
     el("thead", {}, el("tr", {}, el("td"), ...heads)),
     el("tbody", {}, ...rows),
   );
+  return [table, ...(isLeftOut ? [el("p", { class: "basis" }, say(words, "comparison.on_same_costs"))] : [])];
 }
 
 /**
  * "$2.40, on 19 of the 20" when a cost is missing on one side, or the amount alone.
- * @param {Opened} opened
+ * @param {Opened["data"]} data
  * @param {import("../data/load.js").Measure} measure
- * @param {QuestionLine[][]} lines of each side
+ * @param {ReturnType<typeof measureCosts>} known
+ * @param {number} questions
  */
-function writeCosts(opened, measure, lines) {
-  const { words } = opened.data;
-  const { compared, hasCost, costs } = measureCosts(opened, lines);
-  const questions = lines[0].length;
+function writeCosts(data, measure, { compared, hasCost, costs }, questions) {
+  const { words } = data;
   return costs.map((figure, index) => {
     if (hasCost[index] && compared === 0) return say(words, "comparison.no_common_cost");
-    const written = writeCell(opened.data, figure, measure);
+    const written = writeCell(data, figure, measure);
     if (!hasCost[index] || compared === questions) return written;
     return `${written}, ${say(words, "costs.of_questions", { total: compared, questions })}`;
   });

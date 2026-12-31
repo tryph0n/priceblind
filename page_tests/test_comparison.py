@@ -140,17 +140,16 @@ def test_from_the_answers_two_models_of_one_round_are_compared_each_name_on_its_
 
 
 @pytest.mark.parametrize(
-    ("of_small", "of_large", "said"),
+    ("of_small", "of_large", "said", "is_left_out"),
     [
-        pytest.param(
-            [0.002, 0.002, 0.05], [0.0024, 0.0024, None], "$2.00, on 2 of the 3$2.40, on 2 of the 3", id="one missing"
-        ),
-        pytest.param([0.002, 0.05], [None, None], "$26.00no figure", id="none on one side"),
-        pytest.param([0.002, None], [None, 0.05], "no figure to compareno figure to compare", id="none in common"),
+        pytest.param([0.002], [0.0024], "$2.00$2.40", False, id="all known"),
+        pytest.param([0.002, 0.05], [0.0024, None], "$2.00, on 1 of the 2$2.40, on 1 of the 2", True, id="one missing"),
+        pytest.param([0.002, None], [None, None], "$2.00, on 1 of the 2no figure", False, id="none on one side"),
+        pytest.param([0.002, None], [None, 0.05], "no figure to compare" * 2, True, id="none in common"),
     ],
 )
-def test_the_costs_of_two_models_are_read_on_the_same_questions(open_comparison, of_small, of_large, said):
-    """In the first case the large model costs more for each question, and its one dear question failed."""
+def test_the_costs_of_two_models_are_read_on_the_same_questions(open_comparison, of_small, of_large, said, is_left_out):
+    """In the second case the large model costs more for each question, and its one dear question failed."""
     small, large = [
         [
             an_answer(f"Q{place}", **(a_failure() if cost is None else {"cost_usd": cost}))
@@ -162,6 +161,8 @@ def test_the_costs_of_two_models_are_read_on_the_same_questions(open_comparison,
     visitor = open_comparison(data, first=(LARGE, 1), against=(SMALL, 1))
     row = visitor.page.locator(".two-models tr").filter(has_text="Cost of 1,000 questions")
     expect(row).to_have_text(f"Cost of 1,000 questions{said}")
+    why = visitor.page.get_by_text("The cost counts only the questions whose cost is known for both models.")
+    expect(why).to_have_count(int(is_left_out))
 
 
 @pytest.mark.parametrize(
