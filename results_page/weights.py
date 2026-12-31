@@ -6,7 +6,8 @@ warns about it), and what a module asks for later with `import()` or `fetch`: wh
 the JSON and the layouts of the charts. A kB is 1000 bytes.
 
 A tab adds what it loads when it opens, with what a module of it asks for later, such as the open answer. Without a
-limit on it, a weight could leave the opening and still make the visitor wait.
+limit on it, a weight could leave the opening and still make the visitor wait. No part counts the layouts of the charts,
+`lines.json` and `shops.json` of site/charts/: Explore asks for them with `fetch`, which `LATER` does not find.
 
 `weigh` gives the weights of the code, whose limits `check` refuses to pass. `weigh_data` gives the one of the data
 file, for `build`: more rounds are no fault, so it warns and still writes the site.
