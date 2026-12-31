@@ -35,7 +35,7 @@ A white box inside a grey one is a part of it. The colour of a diamond, a state 
 
 <img src="question-readme.drawio.png" width="520" alt="Sequence: the customer asks priceblind, the AI asks for a search and gets the grinders with no price, it writes a sentence, priceblind checks it and adds the price of the catalogue">
 
-- **Shown on:** [README.md](../../README.md#how-it-works) (planned)
+- **Shown on:** [README.md](../../README.md#how-it-works)
 - **Code:** [`priceblind/server.py`](../../priceblind/server.py),
   [`priceblind/assistant.py`](../../priceblind/assistant.py),
   [`priceblind/guard.py`](../../priceblind/guard.py),
@@ -53,7 +53,7 @@ The words on this picture are large, because GitHub makes it narrow on a phone.
 
 ![Activity: the limits, the search, the checks of each sentence, the safety check, then the price, with what the customer reads at each end](question-activity.drawio.png)
 
-- **Shown on:** [docs/how-it-works.md](../how-it-works.md#when-something-goes-wrong) (planned)
+- **Shown on:** [docs/how-it-works.md](../how-it-works.md#when-something-goes-wrong)
 - **Code:** [`priceblind/web/chat.js`](../../priceblind/web/chat.js),
   [`priceblind/server.py`](../../priceblind/server.py),
   [`priceblind/assistant.py`](../../priceblind/assistant.py),
@@ -74,7 +74,7 @@ The words on this picture are large, because GitHub makes it narrow on a phone.
 
 ![Deployment: the browser, the server of the shop, the server of the assistant with nginx, priceblind, cron and their files, and the AI provider](where-it-runs.drawio.png)
 
-- **Shown on:** [docs/setup.md](../setup.md) (planned)
+- **Shown on:** [docs/setup.md](../setup.md#3-put-it-on-your-page)
 - **Code:** [`priceblind/cli.py`](../../priceblind/cli.py),
   [`priceblind/server.py`](../../priceblind/server.py),
   [`priceblind/assistant.py`](../../priceblind/assistant.py),
@@ -93,7 +93,7 @@ nginx, cron and systemd are not in the code: `docs/setup.md` says how to set the
 
 ![State machine: priceblind does not start with a refused file, a later refused file leaves the previous catalogue in use, and a catalogue that is too old hides the prices](catalogue-states.drawio.png)
 
-- **Shown on:** [docs/setup.md](../setup.md#keep-it-fresh) (planned)
+- **Shown on:** [docs/setup.md](../setup.md#keep-it-fresh)
 - **Code:** [`priceblind/catalog.py`](../../priceblind/catalog.py),
   [`priceblind/shop.py`](../../priceblind/shop.py),
   [`priceblind/cli.py`](../../priceblind/cli.py),
@@ -105,7 +105,7 @@ nginx, cron and systemd are not in the code: `docs/setup.md` says how to set the
 
 ![Flows: what the browser, the server and the AI provider send to each other, and what each one keeps](data-sent-and-kept.drawio.png)
 
-- **Shown on:** [docs/how-it-works.md](../how-it-works.md#the-ai-gets-everything-except-the-price) (planned)
+- **Shown on:** [docs/how-it-works.md](../how-it-works.md#what-the-ai-gets-and-what-it-never-gets)
 - **Code:** [`priceblind/assistant.py`](../../priceblind/assistant.py),
   [`priceblind/guard.py`](../../priceblind/guard.py),
   [`priceblind/barcode.py`](../../priceblind/barcode.py),
@@ -125,7 +125,7 @@ nginx, cron and systemd are not in the code: `docs/setup.md` says how to set the
 
 ![Activity: from an invented shop to the public dataset and the results page, with what a person, the programs and the AI graders do](test-chain.drawio.png)
 
-- **Shown on:** [benchmarks/README.md](../../benchmarks/README.md#the-whole-test-in-order) (planned)
+- **Shown on:** [benchmarks/README.md](../../benchmarks/README.md#the-whole-test-in-order)
 - **Code:** [`benchmarks/planted_answers.py`](../../benchmarks/planted_answers.py),
   [`benchmarks/graders.py`](../../benchmarks/graders.py),
   [`benchmarks/advice.py`](../../benchmarks/advice.py),

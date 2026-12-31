@@ -3,9 +3,31 @@
 This guide is for the person who looks after your site, with a terminal and a small server. The merchant's part is
 to write the texts of `info` and `contact`, and to compare a dozen prices.
 
-Three steps, then a way to measure: give it your catalogue, give it a model, put it on your page. You need Git and
-[uv](https://docs.astral.sh/uv/getting-started/installation/), which downloads the rest: Python, and the
-libraries of the small web server.
+Three steps, then a way to measure: give it your catalogue, give it a model, put it on your page.
+
+## What you need
+
+A try on your computer needs much less than an open shop. Start with the try.
+
+**To try it freely on your computer:**
+
+- Git, and [uv](https://docs.astral.sh/uv/getting-started/installation/). uv downloads the rest: Python, and the
+  libraries of the small web server.
+- A catalogue file: a product feed, an export with our SQL file for PrestaShop or WooCommerce, or a
+  spreadsheet.
+- A model, and its key if it needs one. The command `check` needs no model.
+
+**To open it to customers:**
+
+- First read [when a model can open](going-live.md).
+- A server that is always on. This guide is for Debian and Ubuntu.
+- An address with HTTPS.
+- A way to add two lines, or a module, to the page of your shop.
+- For the hourly SQL task: an access to the database.
+
+[Step 3](#3-put-it-on-your-page) says what to check on the server.
+
+## Try it
 
 ```bash
 git clone https://github.com/tryph0n/priceblind
@@ -18,7 +40,7 @@ This copy holds the settings of the demo shop. Go through all of it before you s
 - `name`, `catalog`, `price_example`, `delivers_to`, `info`: yours.
 - `contact`: off in the demo. Turn it on, with your own phone, address or link.
 - `language`: `"en"` or `"fr"`, the language of your shop. The program writes the words of the box in it. In an
-  answer, [its lines follow the question](how-it-works.md#the-language-of-the-answer).
+  answer, [its lines follow the question](how-it-works-details.md#the-language-of-the-answer).
 - `[[delivery]]`: customers see these costs as they are. Replace the three blocks of the demo, or delete them.
 - `max_age_hours`: off in the demo. [Turn it on](#keep-it-fresh).
 
@@ -34,76 +56,14 @@ uv run priceblind check shop.toml
 Without uv, you need Python 3.11 or later: type `pip install .` in a virtual environment, then the same
 commands without `uv run`.
 
-In `info`, write your rules, with the usual words of your customers. On delivery, returns, warranty and discounts, the
-AI does not state them: the program shows your line, word for word, under the answer. So each line must make sense
-alone:
-
-```toml
-info = """
-Delivery is free from 60 €.
-Returns: 30 days, unopened products only.
-Warranty: 2 years on every machine.
-"""
-```
-
-- **One rule on one line.** In "Returns: 30 days. Delivery is free from 60 €.", the program sees a line on returns, and
-  does not show it for a question on delivery.
-- **The whole rule on this line, with the name of its subject.** With "Returns:" alone and the rule on the next line,
-  the customer reads only "Returns:". With "Unopened products only, within 30 days.", without the word "returns", the
-  customer reads that there is no information from the shop.
-- **A capital letter, a figure or a dash at the start.** The program joins a line that starts with a small letter or a
-  parenthesis to the line above it.
-
-`check` prints each rule after the word `info:`, as your customers will read it.
-
-The program removes a sentence of the AI that gives a rule in other words. It knows the usual wordings only: "Students
-get a reduction." gets through. On any other subject, such as opening hours or payment, the AI answers from your text
-and your line is usually not shown: a false sentence without a figure ("We open on Sunday.") gets through. An amount
-that the AI writes itself is removed on every subject.
-
-In `contact`, write in one line how to reach you: a phone, an address, your hours, a link.
-
-```toml
-contact = "Call 04 65 71 00 12, Tuesday to Saturday, 10:00 to 19:00."
-```
-
-The program shows this line word for word, at the end of the answer, when a customer asks how to reach you, when the
-assistant has no answer or sends the customer to you, and when it is not available. The AI does not read it. [When
-it is shown, and what gets through](how-it-works.md#when-the-assistant-has-no-answer).
-
-- It is plain text: a customer cannot click a link in it, so keep the link short.
-- Write your phone and your e-mail here, not in `info`. The same sentence in both is shown once, but a number inside
-  another sentence of `info` can be read twice in one answer.
-- Without `contact`, the customer reads only that the assistant has no answer or is not available.
-
-The checks know English and French only. In another language, an amount next to a currency is still removed,
-but most false promises and price comparisons get through.
-
-Under each answer on delivery, the customer reads all your `[[delivery]]` options, with the `postcodes` of those
-that have some. The program does not ask for a country, and shows them all to everybody. Say where you deliver in
-`delivers_to`, for example "mainland France" or "France, Belgium and Luxembourg": the list then has the heading
-"Delivery (mainland France)", or "Livraison (mainland France)" after a question in French. Without it, the heading is
-"Delivery (abroad: ask the shop first)". Without any `[[delivery]]`, there is no list and no heading, and `check` warns
-you that `delivers_to` is never shown. If an option is for one country only, name the country in `carrier` ("Post,
-Belgium").
-
-The notice at the top of the box starts with two sentences: "You are talking to an AI." and "Do not write sensitive
-data, such as your health." The program writes them, and no setting removes them: the words of a customer go to the
-provider of the model. They are followed by "The shop writes the prices, not the AI." If your shop shows no
-prices, or you want other words, write them in `notice`, for example `notice = "It answers from our catalogue."`.
-The box shows your text as it is, with no formatting. A line break becomes a space. An empty `notice` stops the
-program.
-
-Supported currencies: euro (`€`), dollar (`$`), pound (`£`) and Swiss franc (`CHF`). With any other one in
-`price_example`, the program does not start: it could not recognise a price in the sentences of the AI. It also
-refuses a catalogue whose prices name another currency than `price_example`. When the prices of the file name no
-currency, it cannot see the difference: compare a few with your site.
-
 ## 1. Give it your catalogue
 
-![Three ways to give the catalogue](img/catalogue.svg)
+The program reads one file. You give it in one of three ways: a product feed, an export with an SQL file, or a
+spreadsheet.
 
-The program reads one file. It never connects to your database, and it has no code to do so.
+The program never connects to your database, and it has no code to do so. With the SQL file, a task outside the
+program reads the database: `cron` runs `mysql` each hour, with an access to the database (see [Keep it
+fresh](#keep-it-fresh)).
 
 ### You already have a product feed
 
@@ -218,7 +178,7 @@ line break, otherwise it is refused, because the export may have been cut. If yo
 | `sale_price`, `sale_price_effective_date` | no | `79.00`, `2026-12-26T00:00+0100/2027-01-31T23:59+0100`. Without `+0100`, the time is read as UTC, [as Google does](https://support.google.com/merchants/answer/6324460). A sale price must be below the `price`, [as Google asks](https://support.google.com/merchants/answer/6324471): a sale price above it is ignored, and one with no `price` shows "price on request". `check` and `serve` count them |
 | `availability` | advised | `in_stock`, `out_of_stock`, `preorder`, `backorder`. Empty counts as in stock, any other word does not |
 | `link`, `image_link` | advised | web addresses |
-| `item_group_id` | for variants | the same value for all sizes and colours of one product. Under one that is sold out, the customer reads [which others are in stock](how-it-works.md#a-version-that-is-sold-out) |
+| `item_group_id` | for variants | the same value for all sizes and colours of one product. Under one that is sold out, the customer reads [which others are in stock](how-it-works-details.md#a-version-that-is-sold-out) |
 | `gtin` | no | `4006381333931`. The barcode (EAN, UPC, ISBN-13): 8, 12, 13 or 14 digits with a right check digit ([GS1 General Specifications](https://www.gs1.org/standards/barcodes-epcrfid-id-keys/gs1-general-specifications), sections 2.1 and 7.9). A customer who types it, with spaces, hyphens or zeros at the front, gets this product, and the number reaches the model. An ISBN of 10 characters is not read. An empty `gtin` is ignored. One that is not a number or has no right check digit is ignored too, with a warning in the log. Each version can have its own; two products with the same one are both found |
 | `price_is_from` | no | `yes` if `price` is the lowest of several |
 | `consumer_notice` | for a product with a warning | `safety_warning:"Flammable. Keep away from heat."`, or the text alone. Several columns can have this name: see [Warnings and safety information](#warnings-and-safety-information) |
@@ -294,6 +254,73 @@ The program reads the [forms of Google](https://support.google.com/merchants/ans
 The two SQL files for PrestaShop and WooCommerce do not export these texts, because each shop keeps them in its own
 place. Ask your IT person to add a column with the name `consumer_notice`.
 
+### Write the texts of your shop
+
+In `info`, write your rules, with the usual words of your customers. On delivery, returns, warranty and discounts, the
+AI does not state them: the program shows your line, word for word, under the answer. So each line must make sense
+alone:
+
+```toml
+info = """
+Delivery is free from 60 €.
+Returns: 30 days, unopened products only.
+Warranty: 2 years on every machine.
+"""
+```
+
+- **One rule on one line.** In "Returns: 30 days. Delivery is free from 60 €.", the program sees a line on returns, and
+  does not show it for a question on delivery.
+- **The whole rule on this line, with the name of its subject.** With "Returns:" alone and the rule on the next line,
+  the customer reads only "Returns:". With "Unopened products only, within 30 days.", without the word "returns", the
+  customer reads that there is no information from the shop.
+- **A capital letter, a figure or a dash at the start.** The program joins a line that starts with a small letter or a
+  parenthesis to the line above it.
+
+`check` prints each rule after the word `info:`, as your customers will read it.
+
+The program removes a sentence of the AI that gives a rule in other words. It knows the usual wordings only: "Students
+get a reduction." gets through. On any other subject, such as opening hours or payment, the AI answers from your text
+and your line is usually not shown: a false sentence without a figure ("We open on Sunday.") gets through. An amount
+that the AI writes itself is removed on every subject.
+
+In `contact`, write in one line how to reach you: a phone, an address, your hours, a link.
+
+```toml
+contact = "Call 04 65 71 00 12, Tuesday to Saturday, 10:00 to 19:00."
+```
+
+The program shows this line word for word, at the end of the answer, when a customer asks how to reach you, when the
+assistant has no answer or sends the customer to you, and when it is not available. The AI does not read it. [When
+it is shown, and what gets through](how-it-works-details.md#when-the-assistant-has-no-answer).
+
+- It is plain text: a customer cannot click a link in it, so keep the link short.
+- Write your phone and your e-mail here, not in `info`. The same sentence in both is shown once, but a number inside
+  another sentence of `info` can be read twice in one answer.
+- Without `contact`, the customer reads only that the assistant has no answer or is not available.
+
+The checks know English and French only. In another language, an amount next to a currency is still removed,
+but most false promises and price comparisons get through.
+
+Under each answer on delivery, the customer reads all your `[[delivery]]` options, with the `postcodes` of those
+that have some. The program does not ask for a country, and shows them all to everybody. Say where you deliver in
+`delivers_to`, for example "mainland France" or "France, Belgium and Luxembourg": the list then has the heading
+"Delivery (mainland France)", or "Livraison (mainland France)" after a question in French. Without it, the heading is
+"Delivery (abroad: ask the shop first)". Without any `[[delivery]]`, there is no list and no heading, and `check` warns
+you that `delivers_to` is never shown. If an option is for one country only, name the country in `carrier` ("Post,
+Belgium").
+
+The notice at the top of the box starts with two sentences: "You are talking to an AI." and "Do not write sensitive
+data, such as your health." The program writes them, and no setting removes them: the words of a customer go to the
+provider of the model. They are followed by "The shop writes the prices, not the AI." If your shop shows no
+prices, or you want other words, write them in `notice`, for example `notice = "It answers from our catalogue."`.
+The box shows your text as it is, with no formatting. A line break becomes a space. An empty `notice` stops the
+program.
+
+Supported currencies: euro (`€`), dollar (`$`), pound (`£`) and Swiss franc (`CHF`). With any other one in
+`price_example`, the program does not start: it could not recognise a price in the sentences of the AI. It also
+refuses a catalogue whose prices name another currency than `price_example`. When the prices of the file name no
+currency, it cannot see the difference: compare a few with your site.
+
 ### Then compare with your site
 
 ```bash
@@ -319,8 +346,8 @@ the reason.
 ### Keep it fresh
 
 Once the program is [on its server](#keep-it-running), `cron` runs the export or the download there every hour, in the
-account of the assistant. Type `sudo crontab -u priceblind -e` and add one line. The program notices the new file by
-itself.
+account of the assistant. Type `sudo crontab -u priceblind -e` and add one line. The program looks at the file when
+the next question comes.
 
 For a feed, 17 minutes past each hour:
 
@@ -340,9 +367,18 @@ refuses this access, run the export where it is allowed, and send `catalog.tsv` 
 For a file made by hand, there is nothing to run: after each change, copy it to the server again. Below, give
 `max_age_hours` more hours than the time between two copies.
 
-Set `max_age_hours` in the settings: if the export stops working, the assistant stops showing prices and sends
-people to the product page instead. With `-R`, the file keeps the date that your site gives to the feed. If
-your site gives none, the file gets the time of the download, and only a download that fails is noticed.
+**What happens to the prices when a new catalogue file comes, is refused, or does not come?**
+
+![State machine: priceblind does not start with a refused file, a later refused file leaves the previous catalogue in use, and a catalogue that is too old hides the prices](diagrams/catalogue-states.drawio.png)
+
+- A good new file is used from the next question.
+- A refused file leaves the previous catalogue in place. The log says why, once.
+- When the shop sets `max_age_hours`, an older file hides the prices and the totals.
+- At the start, a refused file stops the program. It says why.
+
+Set `max_age_hours` in the settings. When the file is too old, the customer reads "See the price on the product page" in
+place of a price. With `-R`, the file keeps the date that your site gives to the feed. If your site gives none, the file
+gets the time of the download, and only a download that fails is noticed.
 
 ## 2. Give it a model
 
@@ -436,6 +472,24 @@ options = { max_tokens = 4000, output_config = { effort = "medium" } }
 ## 3. Put it on your page
 
 Before you open the assistant to customers, read [when a model can open](going-live.md).
+
+**What runs on which machine, which files does it read, and how do the machines talk to each other?**
+
+![Deployment: the browser, the server of the shop, the server of the assistant with nginx, priceblind, cron and their files, and the AI provider](diagrams/where-it-runs.drawio.png)
+
+There are four machines:
+
+- **The browser of the customer** gets the page from the shop, and the chat box from the server of the assistant. It
+  sends each question there, over HTTPS. It keeps the conversation in the tab.
+- **The server of the shop** gives the page, and the product feed or the database.
+- **The server of the assistant** runs three programs. nginx, the web server, passes each question to priceblind. cron,
+  the timer, starts the command that writes the catalogue file each hour. A file made by hand needs no cron: you copy
+  it. priceblind reads the catalogue file and `shop.toml`. It gets the key from `priceblind.env` when it starts. It
+  writes the file `log`, if you set one.
+- **The provider of the AI** gets the question and the products, without their price, over HTTPS. With a model on your
+  own server, no provider gets them.
+
+A try needs no nginx and no cron. Both are for an open shop.
 
 ```bash
 uv run priceblind demo shop.toml       # for you: chat box and back room side by side
@@ -606,7 +660,7 @@ On the page of a product, add the id of this product, so that "Is this one quiet
   address, title or text of the page. The browser adds its own headers, as to any request: the box asks it to give the
   address of your site there, and not the one of the page.
 
-[What the assistant does with it](how-it-works.md#the-page-of-a-product).
+[What the assistant does with it](how-it-works-details.md#the-page-of-a-product).
 
 ### Colours, font and height
 
