@@ -60,11 +60,11 @@ function drawCode(data, language, write) {
   const place = /** @type {HTMLDetailsElement} */ (el("details", {}, el("summary", {}, name)));
   const fill = () => {
     const code = write();
-    const address = language === "sql" ? linkConsole(data, code) : null;
+    const isPublished = data.dataset_commit !== null;
     place.append(
       el("pre", { role: "region", "aria-label": name, tabindex: "0" }, el("code", {}, code)),
-      el("p", {}, say(words, data.dataset_commit === null ? "dataset.folder" : "dataset.needs")),
-      ...(address === null ? [] : [drawConsoleLink(words, address)]),
+      el("p", {}, say(words, isPublished ? "dataset.needs" : "dataset.folder")),
+      ...(isPublished && language === "sql" ? [drawConsoleLink(words, linkConsole(data, code))] : []),
     );
   };
   place.addEventListener("toggle", fill, { once: true });
@@ -73,9 +73,10 @@ function drawCode(data, language, write) {
 
 /**
  * @param {Data["words"]} words
- * @param {string} address
+ * @param {string | null} address null: the query is too long for one
  */
 function drawConsoleLink(words, address) {
+  if (address === null) return el("p", {}, say(words, "take_away.too_long"));
   const link = el("a", { href: address, target: "_blank" }, say(words, "take_away.console"));
   return el("p", {}, link, " ", say(words, "take_away.latest"));
 }

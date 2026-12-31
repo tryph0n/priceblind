@@ -14,5 +14,6 @@ WORDS = {
     "sql": "Same query in SQL",
     "python": "Same query in Python",
     "console": "Run it on Hugging Face (new tab)",
+    "too_long": "This query is too long for a link to Hugging Face: copy it.",
     "latest": "There, it reads the latest version of the files.",
 }

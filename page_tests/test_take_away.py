@@ -179,6 +179,17 @@ def test_the_query_of_the_view_is_under_it_with_a_link_that_runs_it(open_view):
     assert "WHERE round = 2" in parse_qs(urlsplit(link.get_attribute("href")).query)["sql"][0]
 
 
+def test_a_query_that_is_too_long_for_a_link_says_so_in_its_place(serve, visit):
+    visitor = visit(serve(make_file(ask(1, 1, run_id="r" * 8000)) | {"dataset_commit": COMMIT}))
+    visitor.open("#answers?model=INVENTED%2Fsmall")
+    page = visitor.page
+
+    open_code(page, "SQL")
+
+    expect(page.get_by_text("This query is too long for a link to Hugging Face: copy it.")).to_be_visible()
+    expect(page.get_by_role("link", name="Run it on Hugging Face")).to_have_count(0)
+
+
 @pytest.mark.webkit
 @pytest.mark.parametrize("width", [320, 375])
 @pytest.mark.parametrize("address", [CHART, LIST, COMPARISON], ids=["chart", "list", "comparison"])
