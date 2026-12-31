@@ -71,7 +71,7 @@ export function describeCosts(opened, { view }, changes) {
       describeAmount(data, wait, row.wait, costs.questions),
     ],
   }));
-  return { title, notes: introduce(data, costs, left_out), heads, rows };
+  return { title, notes: introduce(data, costs, view.filters[MODEL] ?? [], left_out), heads, rows };
 }
 
 /**

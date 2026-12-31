@@ -347,3 +347,9 @@ FIRST_SERIES = "Where a round asked them more often, only the first 2 times coun
 def test_questions_asked_several_times_in_each_round_are_said(times, said):
     told = describe(*[one for day, asked in enumerate(times, 1) for one in ask_series(day, *[{}] * asked)])
     assert [note for note in told["notes"] if "times" in note] == said
+
+
+def test_a_ticked_model_with_fewer_rows_is_said_with_the_rounds_that_it_lacks():
+    rounds = [a_round(day, *ask((1,)), run_id=f"small {day}") for day in (1, 2, 3)]
+    told = describe(*rounds, a_round(1, *ask((1,)), run_id="large", model_id=LARGE), models=(SMALL, LARGE))
+    assert told["notes"][-1] == "INVENTED/large has no answer here in rounds 2 and 3."

@@ -15,6 +15,8 @@ WORDS = {
     "all_series": "Each question was asked {series} times: the costs and the wait count them all, the right answers"
     " only the first.",
     "second_tries": "The cost of these questions also counts the second tries, which the other figures leave out.",
+    # A ticked model that some of the rounds in the table did not ask, or not with what the filters keep.
+    "no_row": "{model} has no answer here in {places}.",
     "left_out_one": "1 older round is not here. The filter Round can bring it back.",
     "left_out": "{number} older rounds are not here. The filter Round can bring them back.",
     "other_graders": "Not all were graded in the same way, so not all the right answers can be compared.",

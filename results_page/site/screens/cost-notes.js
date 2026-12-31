@@ -1,9 +1,10 @@
 /* What the table of the costs counts, and what limits it, in the sentences before it. */
 
-import { findFilter, MODEL } from "../calc/view.js";
+import { findFilter, findLabel, MODEL, ROUND } from "../calc/view.js";
 import { nameQuestions } from "../parts/question-set.js";
 import { describeGraders } from "../parts/who-graded.js";
 import { say } from "../parts/words.js";
+import { namePlaces } from "./rounds.js";
 
 /** @typedef {import("../calc/costs.js").CostRow} CostRow */
 /** @typedef {import("../calc/costs.js").Costs} Costs */
@@ -14,9 +15,10 @@ import { say } from "../parts/words.js";
  * What the figures count, how few they are, and who graded.
  * @param {Data} data
  * @param {Costs} costs
+ * @param {string[]} models the ticked ones
  * @param {number} left_out
  */
-export function introduce(data, { questions, series, hasMoreSeries, rows }, left_out) {
+export function introduce(data, { questions, series, hasMoreSeries, rows }, models, left_out) {
   const { words, limits } = data;
   const isOne = questions === 1;
   return [
@@ -26,9 +28,27 @@ export function introduce(data, { questions, series, hasMoreSeries, rows }, left
     ...(hasMoreSeries ? [say(words, series === 1 ? "costs.first_time" : "costs.first_times", { series })] : []),
     ...(rows.some(({ bill }) => bill.again) ? [say(words, "costs.second_tries")] : []),
     ...nameGraders(data, rows),
+    ...nameMissing(data, rows, models),
     ...(left_out === 1 ? [say(words, "costs.left_out_one")] : []),
     ...(left_out > 1 ? [say(words, "costs.left_out", { number: left_out })] : []),
   ];
+}
+
+/**
+ * The ticked models that have fewer rows, and in which rounds of the table they have none.
+ * @param {Data} data
+ * @param {CostRow[]} rows
+ * @param {string[]} models
+ */
+function nameMissing(data, rows, models) {
+  const all = findFilter(data, ROUND).values.map(({ key }) => key);
+  const shown = all.filter((key) => rows.some(({ side }) => side.round === key));
+  return models.flatMap((model) => {
+    const missing = shown.filter((key) => !rows.some(({ side }) => side.model === model && side.round === key));
+    if (missing.length === 0) return [];
+    const places = namePlaces(data, ROUND, all, missing);
+    return [say(data.words, "costs.no_row", { model: findLabel(data, MODEL, model), places })];
+  });
 }
 
 /**
