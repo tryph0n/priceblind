@@ -21,8 +21,9 @@ If a brace is wrong, `check` names the text. A few tests hold a whole sentence: 
 1. [site/styles/tokens.css](site/styles/tokens.css): `light-dark(light theme, dark theme)`. The charts use them too.
 2. Look at the page in the two themes of your system.
 
-No test reads the contrast. Measure it with the tools of the browser: 4.5 to 1 for a text, 3 to 1 for a line or a mark
-(WCAG 2.2, [1.4.3](https://www.w3.org/TR/WCAG22/#contrast-minimum) and
+`check` reads the contrast of the texts of the main views, but not of the charts. Measure the rest with the tools of the
+browser: 4.5 to 1 for a text, 3 to 1 for a line or a mark (WCAG 2.2,
+[1.4.3](https://www.w3.org/TR/WCAG22/#contrast-minimum) and
 [1.4.11](https://www.w3.org/TR/WCAG22/#non-text-contrast)).
 
 ## Change a curve
