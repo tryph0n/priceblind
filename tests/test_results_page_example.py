@@ -71,6 +71,13 @@ def test_the_two_codes_print_the_last_six_runs_with_the_provisional_grades_when_
     assert printed == [example["prints"]] * 2
 
 
+def test_the_two_codes_print_a_round_and_not_its_repeat(run_example):
+    runs = [a_run(), a_run("again", 1, repeat=1)]
+    example, *printed = run_example(runs, [an_answer(run_id=run["run_id"], **final(2)) for run in runs[::-1]])
+    assert example["prints"] == [A_SHOP | {"questions": 1, "graded": 1, "right_answers": 1}]
+    assert printed == [example["prints"]] * 2
+
+
 def test_the_code_reads_the_files_of_the_commit_that_the_page_shows():
     commit = "0123456789" * 4
     example = make_data([a_run()], [an_answer()], commit, grades=0)["example"]

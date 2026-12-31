@@ -85,7 +85,9 @@ FIELDS = {
         "python": describe_field("VARCHAR", "The code, in Python. It reads the tables of `dataset_commit`"),
         "sql": describe_field("VARCHAR", "The same query, alone"),
         "grades": describe_field("VARCHAR", "The grades that it reads: final or provisional"),
-        "prints": describe_field("STRUCT[]", "The rows that it prints: the last runs, the newest first"),
+        "prints": describe_field(
+            "STRUCT[]", "The rows that it prints: the last runs but for the repeats, the newest first"
+        ),
     },
     "example.prints": {
         **of_table("runs", ("model_id", "shop_id")),
