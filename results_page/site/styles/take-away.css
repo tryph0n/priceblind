@@ -1,4 +1,4 @@
-/* What is under each view, to take it away: links and one rule, because it is not part of what the view says. */
+/* What is under each view, to take it away: links, code and one rule, because it is not part of what the view says. */
 
 .take-away {
   max-width: 68ch;
@@ -17,5 +17,29 @@
     display: block;
     color: var(--quiet);
     font-size: 0.9375rem;
+  }
+
+  details {
+    margin: 0.5rem 0;
+  }
+  summary {
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  /* What is wider than the window scrolls here, and never the page. */
+  pre {
+    max-height: 26rem;
+    margin: 0.75rem 0;
+    padding: 1rem 1.25rem;
+    overflow: auto;
+    background: var(--column);
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+  /* One click takes all of it: the text is long, and only the whole of it runs. */
+  code {
+    user-select: all;
   }
 }

@@ -1,4 +1,4 @@
-"""What is under each view: its link, its rows and its chart, for a reader who takes them away."""
+"""What is under each view: its link, its rows, its chart and its code, for a reader who takes them away."""
 
 WORDS = {
     "title": "Take this view away",
@@ -9,4 +9,8 @@ WORDS = {
     " in LibreOffice, give the columns the type Text.",
     "chart": "Chart (SVG)",
     "chart_missing": "The chart is not on the page yet.",
+    "sql": "Same query in SQL",
+    "python": "Same query in Python",
+    "console": "Run it on Hugging Face (new tab)",
+    "latest": "There, it reads the latest version of the files.",
 }

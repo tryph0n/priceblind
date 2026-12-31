@@ -1,7 +1,9 @@
-"""Journey 9: what a reader takes away from a view. The rows of each view are in tests/test_page_rows.py."""
+"""Journey 9: what a reader takes away from a view. The rows of each view are in tests/test_page_rows.py,
+and the query that gives them in tests/test_page_queries.py."""
 
 import csv
 import xml.etree.ElementTree as ElementTree
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from playwright.sync_api import expect
@@ -11,6 +13,7 @@ from visitor import Visitor
 from results_page.invented.rows import a_round, an_answer, final, make_file
 from results_page.invented.story import LARGE, SMALL
 
+COMMIT = "0123456789" * 4
 RIGHT, WRONG = final(2), final(0)
 WORDS = '=1+1, "une clé"\nou un étau ?'
 KINDS = {"price": 14, "need": 7}
@@ -27,7 +30,7 @@ def ask(day, wrong, **changes):
     return a_round(day, *answers, **changes)
 
 
-DATA = make_file(ask(1, 1), ask(2, 2), ask(2, 4, run_id="with-large", model_id=LARGE))
+DATA = make_file(ask(1, 1), ask(2, 2), ask(2, 4, run_id="with-large", model_id=LARGE)) | {"dataset_commit": COMMIT}
 CHART = "#explore?models=INVENTED%2Fsmall&models=INVENTED%2Flarge"
 LIST = "#answers?model=INVENTED%2Fsmall&round=run2&filter.result=wrong"
 COMPARISON = link(DATA, (SMALL, 2), (SMALL, 1))
@@ -61,6 +64,14 @@ def save(page, name, folder):
     file = folder / found.value.suggested_filename
     found.value.save_as(file)
     return file
+
+
+def open_code(page, language):
+    """The code that is closed until a reader asks for it."""
+    page.get_by_text(f"Same query in {language}").click()
+    code = page.get_by_role("region", name=f"Same query in {language}")
+    expect(code).to_be_visible()
+    return code
 
 
 @pytest.mark.webkit
@@ -144,8 +155,23 @@ def test_without_the_chart_the_button_says_that_there_is_no_picture_to_take(page
 
 
 @pytest.mark.webkit
+def test_the_query_of_the_view_is_under_it_with_a_link_that_runs_it(open_view):
+    page = open_view(LIST).page
+
+    sql, python = (open_code(page, language) for language in ("SQL", "Python"))
+
+    expect(sql).to_contain_text("WHERE round = 2")
+    expect(sql).to_contain_text(f"@{COMMIT}/tables/answers.parquet")
+    expect(python).to_contain_text(sql.inner_text())
+    link = page.get_by_role("link", name="Run it on Hugging Face")
+    assert "WHERE round = 2" in parse_qs(urlsplit(link.get_attribute("href")).query)["sql"][0]
+
+
+@pytest.mark.webkit
 @pytest.mark.parametrize("width", [320, 375])
 @pytest.mark.parametrize("address", [CHART, LIST, COMPARISON], ids=["chart", "list", "comparison"])
 def test_what_is_under_a_view_does_not_make_a_phone_scroll_to_the_side(open_view, address, width):
     visitor = open_view(address, width)
+    for language in ("SQL", "Python"):
+        open_code(visitor.page, language)
     assert visitor.sideways_scroll() <= 0

@@ -1,16 +1,14 @@
-/* What a reader takes away from a view: its link, its rows and its chart. It is under each view and changes nothing in
- * it, so it makes a file only after a click.
+/* What a reader takes away from a view: its link, its rows, its chart, and the code that gives the same rows from the
+ * public tables. It is under each view and changes nothing in it, so it makes each of them only after a click.
  */
 
-import { compare } from "../calc/compare.js";
-import { listQuestions } from "../calc/list.js";
-import { listAnswers, listCompared, listFigures, writeCsv } from "../calc/rows.js";
+import { linkConsole, writePython } from "../calc/queries.js";
+import { writeCsv } from "../calc/rows.js";
 import { drawCopyLink } from "../parts/copy-link.js";
 import { el } from "../parts/dom.js";
 import { makePicture } from "../parts/picture.js";
 import { say } from "../parts/words.js";
-import { openChart } from "../state/chart.js";
-import { makeView } from "../state/view.js";
+import { takeView } from "../state/take-away.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
@@ -29,7 +27,7 @@ export function draw(opened, state) {
     refused: say(words, "answer.copy_refused"),
   });
   const rows = drawButton(say(words, "take_away.rows"), () =>
-    download("priceblind.csv", "text/csv", writeCsv(makeTable(opened, state))),
+    download("priceblind.csv", "text/csv", writeCsv(takeView(opened, state).table)),
   );
   const hasChart = state.tab === "explore" && !state.numbers;
   return [
@@ -40,22 +38,42 @@ export function draw(opened, state) {
       link,
       ...(hasChart ? [drawChartButton(data)] : []),
       el("p", {}, rows, " ", el("span", { class: "quiet" }, say(words, "take_away.formula"))),
+      drawCode(data, "sql", () => takeView(opened, state).query),
+      drawCode(data, "python", () => writePython(takeView(opened, state).query)),
     ),
   ];
 }
 
 /**
- * The rows of the view, from the same calculations as the view itself.
- * @param {Opened} opened
- * @param {State} state
+ * The query of the view, closed. It is written when the reader opens it.
+ * @param {Data} data
+ * @param {"sql" | "python"} language
+ * @param {() => string} write
  */
-export function makeTable(opened, state) {
-  const { data } = opened;
-  if (state.tab === "explore") return listFigures(data, openChart(opened, state));
-  const { model, round, against, filters } = state;
-  if (against === null) return listAnswers(opened, listQuestions(opened, makeView(data, state)).lines);
-  const found = compare(opened, { first: { model, round }, against, filters });
-  return listCompared(data, found.problem === null ? found.rows : []);
+function drawCode(data, language, write) {
+  const { words } = data;
+  const name = say(words, `take_away.${language}`);
+  const place = /** @type {HTMLDetailsElement} */ (el("details", {}, el("summary", {}, name)));
+  const fill = () => {
+    const code = write();
+    const address = language === "sql" ? linkConsole(data, code) : null;
+    place.append(
+      el("pre", { role: "region", "aria-label": name, tabindex: "0" }, el("code", {}, code)),
+      el("p", {}, say(words, data.dataset_commit === null ? "dataset.folder" : "dataset.needs")),
+      ...(address === null ? [] : [drawConsoleLink(words, address)]),
+    );
+  };
+  place.addEventListener("toggle", fill, { once: true });
+  return place;
+}
+
+/**
+ * @param {Data["words"]} words
+ * @param {string} address
+ */
+function drawConsoleLink(words, address) {
+  const link = el("a", { href: address, target: "_blank" }, say(words, "take_away.console"));
+  return el("p", {}, link, " ", say(words, "take_away.latest"));
 }
 
 /**

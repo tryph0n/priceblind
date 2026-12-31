@@ -3,12 +3,14 @@
  * what each answer became from the columns of the tables: the rule of a right answer is in benchmarks/meaning.py only.
  */
 
+import { DATASET } from "../data/load.js";
 import { keepCells } from "./cells.js";
 import { GROUPS } from "./compare.js";
 import { isShare } from "./figure.js";
 import {
   keep,
   listAmounts,
+  nameTable,
   orderWorstFirst,
   QUESTION,
   quote,
@@ -119,6 +121,28 @@ export function writePython(query) {
   const text = query.replaceAll("\\", "\\\\").replaceAll('"""', '\\"\\"\\"');
   return `import duckdb\n\nquery = """\n${text}\n"""\nprint(duckdb.sql(query))`;
 }
+
+/**
+ * The page of the dataset that runs a query in the browser of the reader:
+ * https://huggingface.co/docs/hub/datasets-viewer-sql-console
+ *
+ * The console opens no file. It has a view of each table, under the names of its subset and of its split in
+ * benchmarks/card.py, and only of the last version of the dataset.
+ * @param {Data} data
+ * @param {string} query one of the queries of this file
+ * @returns {string | null} null: the tables are on this machine only, or the site would refuse such a long address
+ */
+export function linkConsole(data, query) {
+  if (data.dataset_commit === null) return null;
+  const sql = query
+    .replace(nameTable(data, "runs"), () => "runs_test")
+    .replace(nameTable(data, "answers"), () => "answers_test");
+  const link = `${DATASET}?${new URLSearchParams({ sql_console: "true", sql })}`;
+  return link.length > LONGEST_LINK ? null : link;
+}
+
+/** The site answers "414 URI Too Long" a little above, and it adds the name of a tab to the address. */
+const LONGEST_LINK = 8000;
 
 /**
  * The number of a round: the page writes it, and the tables do not have it.

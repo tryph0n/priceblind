@@ -7,7 +7,7 @@ import json
 import os
 import subprocess
 import sys
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote, urlsplit
 
 import pytest
 from page_bridge import call, run_page
@@ -22,6 +22,7 @@ if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide t
 import duckdb
 from table_files import write_tables
 
+COMMIT = "0123456789" * 4
 BOTH_MODELS = "models=INVENTED/large&models=INVENTED/small"
 OF_GRADERS = f"filter.source=graders:{'s' * 64}"
 OF_A_PROGRAM = "filter.source=provisional:INVENTED: a program"
@@ -168,3 +169,32 @@ def test_a_quote_in_a_name_stays_in_the_name_in_sql_and_in_python(tmp_path, monk
     printed = subprocess.run([sys.executable, "-c", python], capture_output=True, text=True, encoding="utf-8")
     assert printed.stderr == ""
     assert printed.stdout == f"{duckdb.sql(taken['query'])}\n"
+
+
+def test_the_console_gives_the_rows_of_the_page_from_its_own_names_of_the_tables_and_no_file(story, monkeypatch):
+    place, data = story
+    table, _ = take(data, f"#explore?measure=right&{BOTH_MODELS}&{OF_GRADERS}")
+    published = data | {"dataset_commit": COMMIT}
+    _, query = take(published, f"#explore?measure=right&{BOTH_MODELS}&{OF_GRADERS}")
+    [link] = run_page([call("calc/queries.js", "linkConsole", published, query)])
+
+    asked = parse_qs(urlsplit(link).query)
+
+    assert asked["sql_console"] == ["true"]
+    with duckdb.connect() as base:
+        for name in ("runs", "answers"):  # the name of the subset in benchmarks/card.py, then the one of its split
+            base.read_parquet(str(place / f"tables/{name}.parquet")).to_table(f"{name}_test")
+        base.sql("SET enable_external_access = false")
+        assert run_query(asked["sql"][0], base) == (table["columns"], table["rows"])
+
+
+@pytest.mark.parametrize(
+    ("commit", "query"),
+    [
+        pytest.param(None, "SELECT 1", id="tables of this machine only"),
+        pytest.param(COMMIT, f"SELECT {'1' * 8000}", id="longer than the site takes"),
+    ],
+)
+def test_there_is_no_link_that_the_console_would_refuse(commit, query):
+    [link] = run_page([call("calc/queries.js", "linkConsole", {"dataset_commit": commit}, query)])
+    assert link is None
