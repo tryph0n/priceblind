@@ -1,5 +1,6 @@
 /* What a person reads before they grade: what the customer asked, what came on the screen, and the expected answer. */
 
+import { keepAmounts } from "../calc/amounts.js";
 import { cutAtGradeWords } from "../calc/expected.js";
 import { describeMistake, quotePiece, toggleProof } from "../calc/grade.js";
 import { el, makeScrollable } from "../parts/dom.js";
@@ -47,7 +48,7 @@ export function drawEnd(total, send, marked) {
 
 /** @param {Answer} answer */
 export function drawExpected({ key }) {
-  const parts = cutAtGradeWords(key).map((part, index) => (index % 2 === 1 ? el("b", {}, part) : part));
+  const parts = cutAtGradeWords(keepAmounts(key)).map((part, index) => (index % 2 === 1 ? el("b", {}, part) : part));
   const text = makeScrollable(el("p", { class: "expected" }, ...parts)); // a long one, beside the answer
   return el("section", { class: "part key" }, el("h2", {}, READ.expected), text);
 }
@@ -169,7 +170,11 @@ function drawCard({ title, price, stock, note, language }) {
 function drawLine(piece) {
   if (piece.kind === "delivery") {
     const parts = [piece.carrier, piece.cost, piece.days].filter((part) => part !== "");
-    return el("p", { class: "delivery", lang: piece.language }, ...parts.map((part) => el("span", {}, part)));
+    return el(
+      "p",
+      { class: "delivery", lang: piece.language },
+      ...parts.map((part) => el("span", {}, keepAmounts(part))),
+    );
   }
-  return el("p", { class: piece.kind, lang: piece.language }, piece.text);
+  return el("p", { class: piece.kind, lang: piece.language }, keepAmounts(piece.text));
 }

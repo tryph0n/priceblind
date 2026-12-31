@@ -269,6 +269,11 @@ def test_the_expected_answer_shows_the_words_that_say_a_grade(key, words):
     assert "".join(cut) == key
 
 
+def test_an_amount_stays_on_one_line_in_a_text_whose_other_spaces_do_not_change():
+    [shown] = run_page([call("calc/amounts.js", "keepAmounts", "La 240 W : 49,90 €. 2 pots, 5 €, ou €7.")])
+    assert shown == "La 240 W : 49,90\u00a0€. 2 pots, 5\u00a0€, ou €7."
+
+
 def test_a_saved_grade_gives_its_columns_without_its_answer():
     given = grade(
         answered=1,

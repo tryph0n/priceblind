@@ -1,6 +1,7 @@
 /* On a phone, the expected answer leaves the window while the person reads what the customer got. This line keeps it
  * under the bar: a touch opens it whole. */
 
+import { keepAmounts } from "../calc/amounts.js";
 import { el } from "../parts/dom.js";
 import { READ } from "./grade-words.js";
 
@@ -20,7 +21,13 @@ export function closePeek(place) {
  * @param {HTMLElement} drawn where the page shows it
  */
 export function drawPeek(key, drawn) {
-  const button = el("button", { type: "button", "aria-expanded": "false" }, el("b", {}, READ.peek), " ", key);
+  const button = el(
+    "button",
+    { type: "button", "aria-expanded": "false" },
+    el("b", {}, READ.peek),
+    " ",
+    keepAmounts(key),
+  );
   button.addEventListener("click", () => {
     button.setAttribute("aria-expanded", String(button.getAttribute("aria-expanded") !== "true"));
   });
