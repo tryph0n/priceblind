@@ -6,7 +6,10 @@ import pytest
 
 from results_page import check_code, weights
 
-PAGE = '<link rel="stylesheet" href="a.css"><script type="module" src="main.js"></script>'
+PAGE = (
+    '<link rel="stylesheet" href="a.css"><link rel="preload" href="data.json.gz.txt" as="fetch" crossorigin>'
+    '<script type="module" src="main.js"></script>'
+)
 ONE_TAB = '  data: { code: () => import("./data.js"), styles: ["../styles/data.css"] },\n'
 
 
