@@ -6,7 +6,7 @@ import { listHarms, listUnread, pickLines } from "./lines.js";
 import { sortWorstFirst } from "./list.js";
 import { pairQuestions } from "./pairs.js";
 import { findDifference, listShops, orderSides, readSides } from "./sides.js";
-import { checkFilters, findChosenSource, listChosen, MODEL, ROUND } from "./view.js";
+import { checkFilters, findChosenSource, listChosen, MODEL, ROUND, SHOP, SOURCE } from "./view.js";
 
 /** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("./lines.js").QuestionLine} QuestionLine */
@@ -111,7 +111,7 @@ export function compare(opened, { first, against, filters }) {
   const { order, isFirstAfter } = orderSides(opened, sides.first, sides.against);
   /** @type {[Place, Place]} */
   const [place, otherPlace] = isFirstAfter ? ["after", "before"] : ["before", "after"];
-  const { sources, series, lines } = readSides(opened, order, shops, filters);
+  const { sources, series, lines } = readSides(opened, order, { [SHOP]: shops, [SOURCE]: filters[SOURCE] ?? [] });
   const pairs = keepPairs(opened, pairQuestions(opened.data.questions, lines[0], lines[1]), place, filters);
   if (!pairs.some((pair) => pair[place])) return { problem: "not_asked", side: "first" };
   if (!pairs.some((pair) => pair[otherPlace])) return { problem: "not_asked", side: "against" };

@@ -1,8 +1,8 @@
-/* What two sides of a comparison have in common: the shops, the number of series, and the source of the grades. */
+/* What the sides of a comparison have in common: the shops, the number of series, and the source of the grades. */
 
 import { chooseRuns, findSource, keepCells } from "./cells.js";
 import { makeLines } from "./lines.js";
-import { findChosenSource, isKept, MODEL, ROUND, SHOP } from "./view.js";
+import { findChosenSource, isKept, MODEL, ROUND, SHOP, SOURCE } from "./view.js";
 
 /** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("./view.js").View} View */
@@ -52,15 +52,14 @@ export function orderSides({ data }, first, against) {
  * The question lines of each side, with the same number of series, so that a model that was asked more often does not
  * have more faults.
  * @param {Opened} opened
- * @param {Side[]} order the side before, then the side after
- * @param {string[]} shops
- * @param {View["filters"]} filters
+ * @param {Side[]} sides
+ * @param {View["filters"]} filters what else each side keeps. The one on the source is a wish: see `findSources`
  */
-export function readSides(opened, order, shops, filters) {
-  const both = order.map(({ model, round }) => ({ [MODEL]: [model], [ROUND]: [round], [SHOP]: shops }));
-  const sources = findSources(opened, both, findChosenSource(filters));
+export function readSides(opened, sides, filters) {
+  const kept = sides.map(({ model, round }) => ({ ...filters, [MODEL]: [model], [ROUND]: [round] }));
+  const sources = findSources(opened, kept, findChosenSource(filters));
   const ask = (/** @type {number | null} */ series) =>
-    both.map((side, index) => {
+    kept.map((side, index) => {
       const source = sources[index] === null ? [] : [sources[index]];
       // A view needs these three, and no question line changes with them.
       const drawn = { measure: opened.data.measures[0].key, along: ROUND, split_by: MODEL };
@@ -72,18 +71,19 @@ export function readSides(opened, order, shops, filters) {
 }
 
 /**
- * The source of each side: the one that the visitor chose, or that of the side after. A side that does not have it
- * keeps its own. In one round neither side is after the other, so the two models together give it.
+ * The source of each side: the one that the visitor chose, or that of the newest round, which all its models give
+ * together. A side that does not have it keeps its own.
  * @param {Opened} opened
- * @param {View["filters"][]} both
+ * @param {View["filters"][]} sides
  * @param {string | null} chosen
  */
-function findSources(opened, both, chosen) {
-  const [before, after] = both;
-  const isOneRound = before[ROUND][0] === after[ROUND][0];
-  const together = isOneRound ? { ...after, [MODEL]: [...before[MODEL], ...after[MODEL]] } : after;
-  const wanted = chosen ?? findSource(opened, together);
-  return both.map((side) => {
+function findSources(opened, sides, chosen) {
+  /** @type {View["filters"][]} */
+  const own = sides.map((side) => ({ ...side, [SOURCE]: [] }));
+  const newest = opened.data.rounds.findLast(({ key }) => own.some((side) => side[ROUND][0] === key));
+  const after = own.filter((side) => side[ROUND][0] === newest?.key);
+  const wanted = chosen ?? findSource(opened, { ...after[0], [MODEL]: after.flatMap((side) => side[MODEL]) });
+  return own.map((side) => {
     const hasWanted = wanted !== null && keepCells(opened, side).some(({ sources }) => sources.has(wanted));
     return hasWanted ? wanted : findSource(opened, side);
   });

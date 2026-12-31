@@ -151,7 +151,10 @@ export function findCommonQuestions(opened, cells, splitBy) {
   return (cell, question, answer) => common.get(readColumn(filter, cell, answer))?.has(question) ?? true;
 }
 
-/** @param {Set<number>[]} sets */
-function shareAll([first, ...others]) {
+/**
+ * What all the sets have.
+ * @param {Set<number>[]} sets at least one
+ */
+export function shareAll([first, ...others]) {
   return new Set([...first].filter((one) => others.every((other) => other.has(one))));
 }
