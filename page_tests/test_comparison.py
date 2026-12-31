@@ -197,12 +197,21 @@ def test_with_one_model_and_one_round_the_answers_say_what_a_comparison_needs(se
     expect(visitor.page.locator("#compare")).to_have_count(0)
 
 
-def test_nothing_worse_and_nothing_better_is_said_with_no_empty_group(open_comparison):
-    answers = [an_answer("Q1", **RIGHT), an_answer("Q2", **WRONG)]
-    visitor = open_comparison(make_file(a_round(1, *answers), a_round(2, *answers)))
-    expect(visitor.page.locator(".seen")).to_contain_text("Nothing worse and nothing better: 0 moved")
+@pytest.mark.parametrize(
+    ("newer", "moved", "groups"),
+    [
+        pytest.param(HALF, 0, [("2 the same", 2)], id="all the same"),
+        pytest.param(WRONG, 1, [("1 moved and still not right", 1), ("1 the same", 1)], id="one moved"),
+    ],
+)
+def test_nothing_worse_and_nothing_better_is_said_and_moved_has_its_meaning(open_comparison, newer, moved, groups):
+    same = an_answer("Q1", **RIGHT)
+    data = make_file(a_round(1, same, an_answer("Q2", **HALF)), a_round(2, same, an_answer("Q2", **newer)))
+    visitor = open_comparison(data)
+    expect(visitor.page.locator(".seen")).to_contain_text(f"Nothing worse and nothing better: {moved} moved")
     expect(visitor.page.locator(".test")).to_have_count(0)
-    assert read_groups(visitor) == [("2 the same", 2)]
+    expect(visitor.page.locator(".result .basis", has_text="Moved")).to_have_count(moved)
+    assert read_groups(visitor) == groups
 
 
 def test_a_try_that_nobody_graded_is_said_beside_what_the_other_one_has(open_comparison):
