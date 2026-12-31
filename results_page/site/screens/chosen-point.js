@@ -2,10 +2,10 @@
  * keyboard, and without the drawing, each figure that the chart shows.
  */
 
-import { isRepeatOfAnother } from "../calc/changes.js";
 import { isShare, writeFigure, writeRange } from "../calc/figure.js";
 import { findPoint } from "../calc/points.js";
-import { findLabel, findMeasure, KIND, ROUND } from "../calc/view.js";
+import { findRepeated } from "../calc/repeats.js";
+import { findLabel, findMeasure, isRepeat, KIND, ROUND } from "../calc/view.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
 import { drawMark } from "../parts/marks.js";
 import { drawPickList } from "../parts/pick-list.js";
@@ -57,22 +57,25 @@ export function drawPoint(opened, state, chartView, changes, show) {
       "div",
       { class: "actions" },
       ...(see === null ? [] : [el("a", { class: "action", id: "see-answers", href }, see)]),
-      ...(see === null || state.along !== ROUND ? [] : drawRoundOpening(data, answers, findChange(shown, changes))),
+      ...(see === null || state.along !== ROUND
+        ? []
+        : drawRoundOpening(data, answers, findChange(shown, changes)?.since)),
     ),
   );
 }
 
 /**
- * "Compare with round 7", for a point of the chart: the round before that has its line. Nothing for its first one,
- * nor for a repeat of an older round: its answers open that comparison.
+ * "Compare with round 7", for a point of the chart: the round before that has its line, or the one that a repeat asks
+ * again. Nothing for the first one.
  * @param {Data} data
  * @param {State} state that of the answers of the point
- * @param {LineChange | undefined} found since the round before
+ * @param {string | undefined} before the round before
  */
-function drawRoundOpening(data, state, found) {
+function drawRoundOpening(data, state, before) {
   const { model, round } = state;
-  if (model === null || round === null || !found || isRepeatOfAnother(data, found)) return [];
-  const { since } = found;
+  if (model === null || round === null) return [];
+  const since = isRepeat(data, round) ? findRepeated(data, round, [model]) : before;
+  if (!since) return [];
   const canCompare = listSides(data, { model, round }).some((side) => {
     return side.model === model && side.round === since && side.why === null;
   });

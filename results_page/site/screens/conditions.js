@@ -1,6 +1,7 @@
 /* The conditions of a side, or of two beside each other: all that can change a result, but for the model itself. */
 
-import { CONDITIONS, readCatalogue, readConditions, readGrader, SETTINGS, sortConditions } from "../calc/conditions.js";
+import { CONDITIONS, readCatalogue, readConditions, readGrader, sortConditions } from "../calc/conditions.js";
+import { SETTINGS } from "../calc/repeats.js";
 import { findFilter, findLabel, MODEL } from "../calc/view.js";
 import { breakAfterSlashes, el, loadInHead } from "../parts/dom.js";
 import { nameQuestions } from "../parts/question-set.js";

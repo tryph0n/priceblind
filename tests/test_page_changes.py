@@ -151,18 +151,6 @@ def test_a_repeat_is_compared_with_the_round_before_it_and_the_next_round_and_re
     assert found == [(later[0], first, ["graders"], 1), (later[1], first, [], 0), (later[2], first, ["program"], 0)]
 
 
-def test_a_repeat_is_of_an_older_round_when_the_one_before_it_is_of_another_program():
-    data = make_file(
-        a_round(1, an_answer(**final(2, graded_by="persons"))),
-        a_repeat(2, an_answer(**final(2, graded_by="graders"))),
-        a_round(3, an_answer()),
-        a_repeat(4, an_answer(), repeat=2),
-    )
-    changes = list_changes(data)
-    asked = [call("calc/changes.js", "isRepeatOfAnother", data, change) for change in changes]
-    assert run_page(asked) == [False, False, True]
-
-
 def test_a_grade_that_only_a_repeat_had_before_the_first_kept_round_is_no_change_when_the_rule_changes_later():
     data = make_file(
         a_round(1, an_answer()),
