@@ -4,7 +4,7 @@ import pytest
 from page_bridge import call, run_page
 from test_page_point import FULL, SMALL, WRONG, ask, ask_need, open_chart
 
-from results_page.invented.rows import a_round, an_answer, make_file
+from results_page.invented.rows import a_round, an_answer, final, make_file
 
 
 def list_numbers(*rounds, **choices):
@@ -39,15 +39,15 @@ def test_each_round_has_the_figure_of_each_model_or_why_the_chart_has_no_point()
 
 
 @pytest.mark.parametrize(
-    ("between", "changed"),
+    ("grade", "changed"),
     [
-        pytest.param([a_round(2, *ask(range(6), **FULL))], "since round 2: program", id="another program before it"),
-        pytest.param([], None, id="nothing changed since its round"),
+        pytest.param(final(2, graded_by="persons"), "since round 1: graders", id="graded by others"),
+        pytest.param(FULL, None, id="nothing changed since its round"),
     ],
 )
-def test_the_changes_of_a_repeat_name_the_round_before_it(between, changed):
-    again = a_round(3, *ask(range(6), **FULL), repeat=1, program_sha256="1" * 64)
-    rows = list_numbers(a_round(1, *ask(range(6), **FULL)), *between, again)
+def test_the_changes_of_a_repeat_name_the_round_that_it_asks_again(grade, changed):
+    again = a_round(3, *ask(range(6), **grade), repeat=1, program_sha256="1" * 64)
+    rows = list_numbers(*(a_round(day, *ask(range(6), **FULL)) for day in (1, 2)), again)
     assert rows["run3", SMALL][4] == changed
 
 

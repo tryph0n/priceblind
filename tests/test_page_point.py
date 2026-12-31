@@ -100,8 +100,20 @@ def test_a_share_is_said_with_its_count_its_range_and_what_changed():
         "The true share is likely between 58% and 92%.",
         "3 more without a grade.",
         "Asked on 7 Jan 2027.",
-        "Changed since round 1: program, 1 new.",
+        "Changed since round 1: program, 1 new question.",
     ]
+
+
+@pytest.mark.parametrize(
+    ("before", "now", "said"),
+    [
+        pytest.param(range(6), range(1, 8), "2 new questions, 1 question removed", id="several new, one removed"),
+        pytest.param(range(8), range(2, 9), "1 new question, 2 questions removed", id="one new, several removed"),
+    ],
+)
+def test_the_questions_that_came_and_went_are_counted_apart(before, now, said):
+    _, _, more, _ = describe(a_round(1, *ask(before, **FULL)), a_round(2, *ask(now, **FULL)), all_questions=True)
+    assert more[-1] == f"Changed since round 1: program, {said}."
 
 
 def test_the_box_of_a_shop_tells_the_changes_of_this_shop():
@@ -176,6 +188,37 @@ def test_along_the_kinds_the_box_opens_on_the_weakest_line_of_the_first_kind(mea
     )
     _, chart = open_chart(data, models=[SMALL, LARGE, last], along="kind", measure=measure)
     assert chart["shown"] == {"line": weakest, "at": "need"}
+
+
+# The last round asked the small model alone, with another effort or program. The one before had no grade.
+MISSED = make_file(
+    a_round(1, *ask(range(6), **FULL)),
+    ask_large(1, range(6), **FULL),
+    ask_large(2, range(6)),
+    a_round(3, *ask(range(6), **FULL)),
+)
+
+
+@pytest.mark.parametrize("along", ["kind", "shop"])
+@pytest.mark.parametrize(
+    ("models", "filters", "missed"),
+    [
+        pytest.param([SMALL, LARGE], {}, [{"round": "large1", "models": [LARGE]}], id="its last round with a figure"),
+        pytest.param([SMALL, LARGE], {"round": ["run3"]}, [], id="hidden by the filters"),
+        pytest.param([SMALL], {}, [], id="asked"),
+    ],
+)
+def test_a_chart_of_one_round_leads_to_the_round_of_each_model_that_it_did_not_ask(models, filters, missed, along):
+    _, chart = open_chart(MISSED, models=models, filters=filters, along=along)
+    assert chart["chart"]["round"] == "run3"
+    assert run_page([call("state/chart.js", "listMissed", chart, opened=True)], MISSED) == [missed]
+
+
+def test_the_box_of_a_model_that_the_one_round_of_a_chart_did_not_ask_names_this_round():
+    point = {"line": LARGE, "at": "INVENTED_tool_shop"}
+    state, chart = open_chart(MISSED, models=[SMALL, LARGE], along="shop", point=point)
+    [said] = run_page([call("screens/chosen-point.js", "describePoint", MISSED, state, chart, [])])
+    assert said["more"] == ["No point in INVENTED tool shop (not asked in round 3)."]
 
 
 def test_along_the_kinds_the_box_opens_on_the_weakest_one_and_says_when_its_questions_are_too_few():

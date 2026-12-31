@@ -58,3 +58,24 @@ def test_axe_finds_no_fault_in_a_view_that_is_drawn_in_its_theme(site, visit, op
         warnings.warn(f"axe cannot decide {rule}, a person must look: {reason}", stacklevel=1)
     assert [drawn, theme] in found["read"]  # else axe read an empty page, or another theme
     assert found["faults"] == []
+
+
+@pytest.mark.parametrize(
+    "window",
+    [(1280, 720), (320, 256)],
+    ids=["a desk", "a small phone"],
+)
+def test_the_skip_link_is_the_first_stop_and_brings_the_title_of_the_tab_into_the_window(site, visit, window):
+    visitor = visit(site)
+    visitor.page.set_viewport_size(dict(zip(("width", "height"), window, strict=True)))
+    visitor.open("#answers")
+    address = visitor.read_address()
+    skip = visitor.page.get_by_role("link", name="Skip to the content")
+
+    visitor.tab_until(skip, limit=1)
+    visitor.page.keyboard.press("Enter")
+
+    seen = visitor.read_focus()
+    assert seen["name"] == "H1 Answers"  # the title of the tab, for a screen reader
+    assert not seen["outside"]
+    assert visitor.read_address() == address

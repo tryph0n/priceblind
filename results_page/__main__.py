@@ -32,7 +32,7 @@ def main():
         return
     try:
         if given.command == "see":
-            make_site.see(given.tables, given.port)
+            make_site.see(given.tables, given.port, given.invented)
         elif given.command == "charts":
             charts.write_charts(charts.COMMITTED)
         else:
@@ -45,7 +45,14 @@ def read_command():
     parser = argparse.ArgumentParser(prog="python -m results_page", description=__doc__.partition("\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
     see = commands.add_parser("see", help="show the page, with invented rounds or with the tables of this machine")
-    see.add_argument("--tables", type=whole_path, help="the folder of runs.parquet and answers.parquet, to show them")
+    shown = see.add_mutually_exclusive_group()
+    shown.add_argument("--tables", type=whole_path, help="the folder of runs.parquet and answers.parquet, to show them")
+    shown.add_argument(
+        "--invented",
+        choices=make_site.INVENTED,
+        default="rounds",
+        help="which invented rounds: all the ordinary cases, a repeat, or the efforts of one model",
+    )
     see.add_argument("--port", type=int, default=0, help="the port on this machine; by default, one that is free")
     build = commands.add_parser("build", help="write the site for the server, after the check. It sends nothing")
     build.add_argument("--tables", type=whole_path, required=True, help="the folder of the public tables")

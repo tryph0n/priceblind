@@ -13,6 +13,7 @@ import { describeRow } from "./answer-words.js";
 import { drawSummary } from "./comparison-summary.js";
 import { drawGroups, LIST } from "./comparison-table.js";
 import { describeFilters, drawLink, drawMissed, drawNothing } from "./list-notes.js";
+import { tellEffort } from "./rounds.js";
 import { drawTab } from "./tab-content.js";
 import { nameSide } from "./view-name.js";
 
@@ -98,7 +99,7 @@ function drawTitle(data, state, { first, against }, show) {
     const choices = listSides(data, other);
     const options = choices.map(({ why, ...side }, index) => ({
       value: String(index),
-      name: nameSide(data, side),
+      name: [nameSide(data, side), ...tellEffort(data, side.round, [side.model])].join(", "),
       why: why === null ? null : say(words, `comparison.why_${why}`),
     }));
     const chosen = choices.findIndex(({ model, round }) => model === own.model && round === own.round);

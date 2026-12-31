@@ -12,6 +12,7 @@ import { drawTable } from "./answer-table.js";
 import { describeLanguages, describeResult } from "./answer-words.js";
 import { describeBasis, drawBasis } from "./basis.js";
 import { drawOpening } from "./compare-link.js";
+import { describeRoundEffort } from "./effort.js";
 import { describeFilters, drawLink, drawMissed, drawNothing, drawPhrase } from "./list-notes.js";
 import { explainRepeat, findDay, sayFewerTries } from "./rounds.js";
 import { drawTab } from "./tab-content.js";
@@ -61,7 +62,11 @@ export function draw(opened, state, show) {
   if (listed.lines.length > 0) prepareAnswer();
   const { phrases, notes } = describeResult(opened, all);
   const model = [String(state.model)];
-  const repeat = [...explainRepeat(data, round, model), ...sayFewerTries(data, round, model)];
+  const run = [
+    ...describeRoundEffort(data, model[0], round),
+    ...explainRepeat(data, round, model),
+    ...sayFewerTries(data, round, model),
+  ];
   const basis = describeBasis(opened, state);
   const isEmpty = basis.isNoneCompared && all.lines.length === 0; // the basis says why, with its link
   const language = describeLanguages(data, all.lines);
@@ -69,14 +74,14 @@ export function draw(opened, state, show) {
     title,
     ...(isMissed ? [drawMissed(data, state)] : []),
     ...(phrases.length > 0 ? [el("p", { class: "seen" }, ...phrases.flatMap(drawPhrase))] : []),
-    ...(repeat.length > 0 ? [el("p", { class: "basis" }, repeat.join(" "))] : []),
+    ...(run.length > 0 ? [el("p", { class: "basis" }, run.join(" "))] : []),
     ...(notes.length > 0 ? [el("p", { class: "basis" }, notes.join(" "))] : []),
     el("p", { class: "basis" }, ...drawBasis(data, state, basis)),
     el(
       "p",
       { class: "ways" },
       drawLink(data, goToTab(data, state, "explore"), "answers.back"),
-      drawOpening(data, state),
+      drawOpening(opened, state),
     ),
     el("p", { class: "count" }, [...(language === null ? [] : [language]), say(words, "answers.warning")].join(" ")),
     ...filters,

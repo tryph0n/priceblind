@@ -61,6 +61,32 @@ def test_a_repeat_does_not_join_the_round_of_another_program_between_it_and_its_
     assert [[one["run_id"] for one in a_round] for a_round in found] == [["old"], ["between"], ["again"]]
 
 
+def ask_with(effort, day, name, **changes):
+    options = {} if effort is None else {"model_options": f'{{"output_config":{{"effort":"{effort}"}}}}'}
+    return run(f"{effort}-{name}{day}", day, **options | changes)
+
+
+def test_each_effort_of_a_model_has_one_round_with_its_shops_and_series_also_when_they_are_asked_in_turn():
+    def series(effort, day):
+        flowers = ask_with(effort, day, "flowers", shop_id="INVENTED_flower_shop", series="all in one")
+        return [ask_with(effort, day, "tools", series="all in one"), flowers]
+
+    asked = [one for day in (1, 2) for effort in (None, "medium", "high") for one in series(effort, day)]
+    assert [{one["run_id"] for one in a_round} for a_round in make_rounds(asked)] == [
+        {f"{effort}-{shop}{day}" for shop in ("tools", "flowers") for day in (1, 2)}
+        for effort in ("None", "high", "medium")
+    ]
+
+
+def test_another_model_stays_in_one_round_when_the_effort_of_the_first_one_changes():
+    asked = [ask_with(effort, day, "small") for day, effort in ((1, "medium"), (2, "high"))]
+    large = [ask_with("medium", day, "large", model_id="INVENTED/large") for day in (1, 2)]
+    assert [[one["run_id"] for one in a_round] for a_round in make_rounds([*asked, *large])] == [
+        ["medium-large1", "medium-small1", "medium-large2"],
+        ["high-small2"],
+    ]
+
+
 NO_GRADE = {"final_answered": None}
 
 
@@ -108,7 +134,8 @@ def shown(number, shop="tools", model="small", **changes):
         "model_id": model,
         "shop_id": shop,
         "program_sha256": "a" * 64,
-        "model_options": '{"max_tokens":4000}',
+        "api": "openai",
+        "other_options": '{"max_tokens":4000}',
         "timeout": None,
         "serving": None,
         "provider": "maker",
@@ -134,9 +161,10 @@ def changed_in(number, *runs):
     ("word", "now", "before", "after"),
     [
         pytest.param("program", {"program_sha256": "c" * 64}, "a" * 64, "c" * 64, id="program"),
+        pytest.param("api", {"api": "anthropic"}, "openai", "anthropic", id="the way of asking"),
         pytest.param(
             "options",
-            {"model_options": '{"max_tokens":2000}'},
+            {"other_options": '{"max_tokens":2000}'},
             '{"max_tokens":4000}',
             '{"max_tokens":2000}',
             id="options",
@@ -175,7 +203,7 @@ def test_each_word_gives_its_two_values_when_it_changed_from_the_round_before(wo
         pytest.param([shown(0, served=["small-2"]), shown(1, served=[])], id="a provider that names no model"),
         pytest.param([shown(0, sources=[0]), shown(1, sources=[]), shown(2, sources=[0])], id="no grade between two"),
         pytest.param([shown(0), shown(0, "flowers"), shown(1)], id="a shop that is not asked again"),
-        pytest.param([shown(0), shown(1), shown(1, "flowers", model_options="{}")], id="a shop that is new"),
+        pytest.param([shown(0), shown(1), shown(1, "flowers", other_options="{}")], id="a shop that is new"),
     ],
 )
 def test_no_change_when_there_is_no_earlier_value_to_differ_from(runs):
@@ -211,17 +239,17 @@ def test_a_model_that_skipped_a_round_is_compared_with_the_last_one_that_asked_i
     ("second", "changed"),
     [
         pytest.param(
-            [shown(1, model_options="{}"), shown(1, "flowers")],
+            [shown(1, other_options="{}"), shown(1, "flowers")],
             [("options", "tools", '{"max_tokens":4000}', "{}")],
             id="one shop of two",
         ),
         pytest.param(
-            [shown(1, model_options="{}"), shown(1, "flowers", model_options="{}")],
+            [shown(1, other_options="{}"), shown(1, "flowers", other_options="{}")],
             [("options", None, '{"max_tokens":4000}', "{}")],
             id="the same in each shop",
         ),
         pytest.param(
-            [shown(1, model_options="{}"), shown(1, "flowers", model_options='{"x":1}')],
+            [shown(1, other_options="{}"), shown(1, "flowers", other_options='{"x":1}')],
             [
                 ("options", "flowers", '{"max_tokens":4000}', '{"x":1}'),
                 ("options", "tools", '{"max_tokens":4000}', "{}"),

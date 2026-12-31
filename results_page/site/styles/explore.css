@@ -4,6 +4,12 @@
   h1 {
     text-wrap: pretty;
   }
+  .meaning {
+    max-width: 68ch;
+    margin: 0 0 0.75rem;
+    font-size: 1.125rem;
+    line-height: 1.4;
+  }
 
   .under-title {
     display: flex;
@@ -66,6 +72,9 @@
     color: var(--quiet);
     font-size: 0.9375rem;
   }
+  .under-title + .aside {
+    margin-top: 0.4rem;
+  }
 
   .point {
     --ground: var(--shown);
@@ -86,6 +95,10 @@
   }
   .point p {
     margin: 0;
+  }
+  /* What holds the place of the tables, or says that they did not come. */
+  .point + :is(.loading, [role="alert"]) {
+    margin-top: 1.25rem;
   }
   .point :focus-visible {
     outline-color: var(--ink);
@@ -180,10 +193,11 @@
     text-decoration: underline;
   }
 
-  /* The column of the choices is beside the box, which has no more place for the actions next to its sentence. */
+  /* The column of the choices is beside the box, which has no more place for the actions next to its sentence, and the
+   * name of the model takes the width of the box, so that it is not on four lines beside the figure. */
   @media (min-width: 48rem) and (max-width: 74.99rem) {
     .point {
-      grid-template: "figure of" auto "figure said" auto "actions actions" auto / auto minmax(0, 1fr);
+      grid-template: "of of" auto "figure said" auto "actions actions" auto / auto minmax(0, 1fr);
     }
   }
   @media (max-width: 74.99rem) {

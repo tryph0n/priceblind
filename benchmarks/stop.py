@@ -91,8 +91,15 @@ def alone(path, message):
     """
     import fcntl  # not on Windows, where the commands that spend nothing must start
 
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a") as file:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        opened = path.open("a")
+    except OSError as error:
+        raise Stop(
+            f"{path.parent} cannot be made or written in ({type(error).__name__}). If it, or a folder above it, is a"
+            " file, move this file away. A command with --data also takes another folder there"
+        ) from None
+    with opened as file:
         try:
             fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:

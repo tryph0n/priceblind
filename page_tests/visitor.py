@@ -44,6 +44,7 @@ READ_FOCUS = """() => {
         ring,
         covered: !shown.contains(top_most) && !top_most?.contains(shown),
         outside: top < -1 || bottom > innerHeight + 1,
+        height: bottom - top,
     };
 }"""
 
@@ -150,7 +151,7 @@ class Visitor:
         return self.page.get_by_role("alert").inner_text()
 
     def read_focus(self):
-        """The element with the focus: its name, whether a ring is on it, whether it is covered or out of the window."""
+        """The element with the focus: its name, a ring, covered or outside the window, and its height."""
         return self.page.evaluate(READ_FOCUS)
 
     def tab_until(self, found, key="Tab", limit=80):

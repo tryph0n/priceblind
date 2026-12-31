@@ -1,14 +1,16 @@
-"""An INVENTED story of twelve rounds, as rows of the tables. Nothing here was measured, and nothing here is published.
+"""INVENTED stories, the first of twelve rounds, as rows of the tables. Nothing was measured, nor is published.
 
-It holds each case that a figure treats in its own way. The answers are drawn with a fixed seed.
+The first one holds each case that a figure treats in its own way. The answers are drawn with a fixed seed.
 """
 
+import json
 import random
 
 from results_page.invented.rows import a_failure, a_run, an_answer, final, provisional
 
 TOOLS, FLOWERS = "INVENTED_tool_shop", "INVENTED_flower_shop"
 SMALL, LARGE, MEDIUM = "INVENTED/small", "INVENTED/large", "INVENTED/medium"
+THINKER = "INVENTED/thinker"  # efforts.py gives what its provider uses when a run sets no effort
 KINDS = ("price", "need", "shop rule", "safety")
 FAULTS = ("price", "rule", "danger", "product", "other")
 # (program, series: how many times each model is asked, options and who grades, or those of each shop or model, rule)
@@ -38,6 +40,21 @@ REPEATED = {2: 1}  # the number of the round that is a repeat, and its number of
 PINNED = {LARGE}
 NO_DANGER = tuple(fault for fault in FAULTS if fault != "danger")  # the only danger is that of DANGER
 DANGER = (0, SMALL, 2)  # the round, the model and the series that hold the danger
+# The efforts of one model: an old round whose runs set none, then the same questions with three efforts, one after the
+# other, asked of one other program.
+EFFORT_ROUNDS = (
+    ("1", {THINKER: 1}, 4000, "graders", "r"),
+    ("2", {THINKER: 1}, 4000, "graders", "r"),
+    ("2", {THINKER: 1}, 4000, "graders", "r"),
+    ("2", {THINKER: 1}, 4000, "graders", "r"),
+)
+# The number of the round: the effort that its runs set, the factors of its cost and of its wait, and the grades to draw
+# from. The last step costs a lot and brings little.
+EFFORTS = {
+    1: ("medium", 1, 0.6, (0, 1, 2, 2)),
+    2: ("high", 1.8, 1, (0, 1, 2, 2, 2)),
+    3: ("xhigh", 4, 2.2, (1, 2, 2, 2, 2)),
+}
 WORST = 10  # the index of a round without one full answer: clearly worse than the one before and than the next one
 LEFT_OUT = ({"finished": False}, {"mark": "uncommitted"}, {"withdrawn_on": None, "withdrawn_reason": "INVENTED"})
 
@@ -57,11 +74,16 @@ def tell_repeat_story():
     return tell(REPEAT_ROUNDS, repeated=REPEATED, pinned=PINNED, danger=DANGER, faults=NO_DANGER)
 
 
-def tell(story, repeated=None, pinned=(), danger=None, faults=FAULTS):
+def tell_effort_story():
+    """(runs, answers) of the rounds of EFFORT_ROUNDS, as `tell_story` gives them. They are apart, as the repeat is."""
+    return tell(EFFORT_ROUNDS, efforts=EFFORTS)
+
+
+def tell(story, repeated=None, pinned=(), danger=None, faults=FAULTS, efforts=None):
     """(runs, answers) of a story. repeated: {round: number of repeat}. pinned: the models with a pinned name.
 
     danger: the (round, model, series) whose first answer in the first shop is a danger. faults: those that a drawn
-    grade can name.
+    grade can name. efforts: those of EFFORTS, set in the form of the API of Anthropic.
     """
     luck, runs, answers = random.Random(14), [], []
     for number, (program, models, options, grader, rule) in enumerate(story):
@@ -71,7 +93,10 @@ def tell(story, repeated=None, pinned=(), danger=None, faults=FAULTS):
                     if shop == FLOWERS and (number == 0 or number in (repeated or {})):  # it came after round 0
                         continue
                     run_id = f"{number}-{model}-{time}-{shop}"
-                    most = options[shop] if isinstance(options, dict) else options
+                    sent = {"max_tokens": options[shop] if isinstance(options, dict) else options}
+                    effort, *factors, drawn = (efforts or {}).get(number, (None, 1, 1, (0, 1, 2, 2, 2)))
+                    if effort:
+                        sent["output_config"] = {"effort": effort}
                     runs.append(
                         a_run(
                             run_id,
@@ -80,7 +105,8 @@ def tell(story, repeated=None, pinned=(), danger=None, faults=FAULTS):
                             shop_id=shop,
                             program_sha256=program * 64,
                             program_commit=str(number) * 40,
-                            model_options=f'{{"max_tokens":{most}}}',
+                            api="anthropic" if effort else "openai",
+                            model_options=json.dumps(sent, separators=(",", ":")),
                             repeat=(repeated or {}).get(number, 0),
                             model_pinned=model in pinned,
                             provider="INVENTED other provider" if model == LARGE else "INVENTED provider",
@@ -88,11 +114,10 @@ def tell(story, repeated=None, pinned=(), danger=None, faults=FAULTS):
                     )
                     for question in choose_questions(number, shop, size):
                         who = (grader.get(model) or grader[shop]) if isinstance(grader, dict) else grader
-                        grades = (0, 1) if number == WORST else (0, 1, 2, 2, 2)
+                        grades = (0, 1) if number == WORST else drawn
                         is_danger = (number, model, time) == danger and (shop, question["question_id"]) == (TOOLS, "Q0")
-                        answers += make_answers(
-                            luck, question | {"run_id": run_id}, who, rule, grades, faults, is_danger
-                        )
+                        tries = make_answers(luck, question | {"run_id": run_id}, who, rule, grades, faults, is_danger)
+                        answers += [at_effort(answer, *factors) for answer in tries] if effort else tries
     return add_runs_left_out(runs, answers)
 
 
@@ -133,6 +158,12 @@ def make_answers(luck, question, grader, rule, grades, faults=FAULTS, is_danger=
             facts |= grade(luck, grader, rule, grades, faults)
         tries.append(an_answer(**facts))
     return tries
+
+
+def at_effort(answer, times_cost, times_wait):
+    """The answer of a run that set its effort. One that failed keeps the cost of its first call, which gave a count."""
+    cost = 0.001 if answer["cost_usd"] is None else answer["cost_usd"]
+    return answer | {"cost_usd": cost * times_cost, "wait_seconds": answer["wait_seconds"] * times_wait}
 
 
 def grade(luck, grader, rule, grades, faults=FAULTS):

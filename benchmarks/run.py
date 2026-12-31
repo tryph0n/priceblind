@@ -144,7 +144,12 @@ def prepare(given):
             facts |= {"way": way, "way_sha256": ways.hash_way(way), "repeat": given.repeat}
             run, answers = before.get((name, shop.id), (None, []))
             if run and run["run_id"] in withdrawn:
-                raise Stop(f"{name} in {shop.id}: the run of this series is withdrawn. Give another name of series")
+                raise Stop(
+                    f"{name} in {shop.id}: the run of this series is withdrawn. To ask another one in its place, give"
+                    " another name of series, then name it with benchmarks.history --withdraw and --replaced-by. To"
+                    f" take the withdrawal back, delete {withdrawals.locate(folder.parent, run['run_id'])}, then type"
+                    " this command again"
+                )
             if given.repeat:
                 refuse_repeat(facts, everyone, withdrawn)
             tried = [*others, (run, answers)] if answers else others
@@ -216,18 +221,23 @@ def refuse_repeat(facts, everyone, withdrawn):
         last, changed = max(
             zip(counted, changes, strict=True), key=lambda found: (found[0]["started_at"], found[0]["log_file"])
         )
-        machine = basis.SAME_TEST["deployment"]
-        put_back, commit = [], last["program_commit"] or "none: the run is marked"
-        if machine in changed:
-            put_back.append(f"use the machine and the --country of {before}")
-        if rest := [words for words in changed if words != machine]:
-            put_back.append(f"put {', '.join(rest)} back: the commit of {before} is {commit}")
         new = f", a new test ({basis.NEW_TEST})" if number == 1 else ""
         raise Stop(
             f"{who}: {', '.join(changed)} changed since {before}, in {last['series']}: with a change, a difference"
-            f" would not show a drift. {'; '.join(put_back).capitalize()}. Or ask {before} again with the present"
+            f" would not show a drift. {say_put_back(changed, last, before)}. Or ask {before} again with the present"
             f" program and settings, in another series{new}"
         )
+
+
+def say_put_back(changed, run, before):
+    """What to do to ask as this run did. changed: from `find_changes` of basis.py. before: what this run is called."""
+    machine = basis.SAME_TEST["deployment"]
+    put_back, commit = [], run["program_commit"] or "none: the run is marked"
+    if machine in changed:
+        put_back.append(f"use the machine and the --country of {before}")
+    if rest := [words for words in changed if words != machine]:
+        put_back.append(f"put {', '.join(rest)} back: the commit of {before} is {commit}")
+    return "; ".join(put_back).capitalize()
 
 
 def refuse_second_try(facts, questions, tried, most):
@@ -248,7 +258,8 @@ def refuse_second_try(facts, questions, tried, most):
     if len({run["run_id"] for run in begun}) > most:
         raise Stop(
             f"{who}: this program began all the runs of the test already, in {series}. No model goes on after one more:"
-            f" finish one of these if it stopped. {choice}"
+            " finish one of these if it stopped, or, if the conditions of one were wrong, withdraw it with"
+            f" benchmarks.history --withdraw. {choice}"
         )
     if apart:
         print(basis.recall(who, basis.name_series(apart)))
@@ -259,7 +270,8 @@ def go_on(run, facts):
     if changed := basis.find_changes(run, facts):
         raise Stop(
             f"{facts['model']} in {facts['shop_id']}: {', '.join(changed)} changed since this series began, so old and"
-            " new answers cannot be counted together. Give another name of series"
+            f" new answers cannot be counted together. {say_put_back(changed, run, 'this series')}. Then type this"
+            " command again. Or give another name of series, which asks all the questions again"
         )
     first = {name: value for name, value in run.items() if name in facts}
     return facts | first | {"changed_files": sorted({*run["changed_files"], *facts["changed_files"]})}
@@ -319,6 +331,7 @@ def describe_model(name, block, settings):
         "label": block["label"],
         "model_id": block["model_id"],
         "model_asked": block["name"],
+        "api": models.find_api(block),
         "model_options": block["options"],
         "model_pinned": block.get("pinned", False),
         "timeout": block.get("timeout"),

@@ -500,3 +500,10 @@ def test_the_tab_of_the_answers_leaves_out_chosen_rounds_that_did_not_ask_the_mo
 
 def test_the_answers_come_back_as_they_were_after_the_page_of_the_data():
     assert go_to_tab(go_to_tab(READING, "data"), "answers") == READING
+
+
+def test_the_address_of_the_skip_link_is_no_address():
+    # "#main" is where the link goes when the script has not run yet, or when it opens in a new tab.
+    [skipped, opened] = read("#main", "")
+    assert skipped == opened
+    assert skipped["problems"] == []

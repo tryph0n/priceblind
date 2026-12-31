@@ -72,13 +72,13 @@ def test_tables_older_than_the_page_stop_with_the_missing_columns(tmp_path):
         tables.load(tmp_path)
 
 
-def test_tables_made_before_the_repeat_and_the_pinned_name_still_make_the_data(folder, tmp_path):
+def test_tables_made_before_some_columns_of_the_runs_still_make_the_data(folder, tmp_path):
     tables_folder = folder([a_run(), a_run("run2", 1)], [an_answer(**final(2))])
     older = tmp_path / "older"
     older.mkdir()
     for name in ("runs", "answers", "grades"):
         duckdb.sql(f"SELECT * FROM '{tables_folder / name}.parquet'").write_parquet(str(older / f"{name}.parquet"))
-    duckdb.sql(f"SELECT * EXCLUDE (repeat, model_pinned) FROM '{tables_folder}/runs.parquet'").write_parquet(
+    duckdb.sql(f"SELECT * EXCLUDE (repeat, model_pinned, api) FROM '{tables_folder}/runs.parquet'").write_parquet(
         str(older / "runs.parquet")
     )
     assert "repeat" not in duckdb.sql(f"SELECT * FROM '{older}/runs.parquet'").columns
@@ -197,6 +197,7 @@ def test_the_form_of_data_json_changes_with_the_fields_that_describe_it():
         7: "2435e3f9beca2163bf36ba413f5e7052bff9ccdfb069992c7f2acdc6d968cc58",
         8: "23e77d0fbec0810aa7a4cdb65a2357ff8725110dacd2617dc44b71e410f3da00",
         9: "8dc1583aa3cb53ab5c760228ed6c18aaf066c5df9aa62fcb2b1bffcaae460931",
+        10: "767b085765e9365571a609c958d1e953d9b4503196a21ceb139fcd1e22e963f0",
     }
     shape = {where: {name: field["type"] for name, field in fields.items()} for where, fields in fields.FIELDS.items()}
     made = hashlib.sha256(json.dumps(shape, sort_keys=True).encode()).hexdigest()

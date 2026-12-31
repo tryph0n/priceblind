@@ -16,7 +16,7 @@ const FAULTS = ["danger", "price", "rule", "product", "other"];
 /**
  * What a grade says, of a question or of one try.
  * @typedef {object} Sign
- * @property {QuestionLine["result"]} result the one of its square. null: nobody can say it
+ * @property {QuestionLine["result"]} result the one of its mark. null: nobody can say it
  * @property {string} words of the result
  * @property {string[]} faults the worst first
  * @property {string | null} tries how many tries of a question have a fault, when there are several

@@ -8,8 +8,9 @@ import { say } from "../parts/words.js";
 import { listLineChanges, openChart } from "../state/chart.js";
 import { nameChanges } from "./chart-figures.js";
 import { describeRepeats, nameReason } from "./chart-notes.js";
+import { nameEffortChange } from "./effort.js";
 import { drawLineName, markShown } from "./figure-table.js";
-import { describeDay, namePlace } from "./rounds.js";
+import { describeDay, introduceRound, namePlace } from "./rounds.js";
 import { titleChart } from "./view-name.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -19,8 +20,8 @@ import { titleChart } from "./view-name.js";
 /** @typedef {import("../state/state.js").State} State */
 
 /**
- * One line at one place, in words. `why`: why the chart draws no point there. `changed`: since the round before, which it names
- * for a repeat, because the page compares a repeat with the round that it asks again.
+ * One line at one place, in words. `why`: why the chart draws no point there. `changed`: since the round before. For a
+ * repeat, it names the round that it is compared with, which is often not the one before.
  * @typedef {object} NumbersRow
  * @property {string} at
  * @property {string} line
@@ -55,7 +56,7 @@ export function listNumbers(data, state, chartView, changes) {
         at,
         line,
         value: isFigure ? writeFigure(measure, data.limits, point) : null,
-        why: isMissing ? nameReason(data, state, gap.why) : null,
+        why: isMissing ? nameReason(data, state, gap.why, chartView.chart.round) : null,
         range: range && say(data.words, "explore.from_to", { first: range.low, last: range.high }),
         questions: isFigure ? point.total : null,
         changed: describeChanges(data, ofLine, at),
@@ -65,16 +66,25 @@ export function listNumbers(data, state, chartView, changes) {
 }
 
 /**
- * "program, 15 questions", or "since round 2: program" for a repeat.
+ * "program, 15 questions", "effort: medium, then high; nothing else", or "since round 2: program" for a repeat.
  * @param {Data} data
  * @param {LineChange[]} changes of one line
  * @param {string} at
  */
 function describeChanges(data, changes, at) {
-  const [found, named] = [changes.find((one) => one.at === at), nameChanges(data, changes, at).join(", ")];
-  if (!found || named === "") return null;
+  const { words } = data;
+  const found = changes.find((one) => one.at === at);
+  if (!found) return null;
+  const others = nameChanges(data, changes, at).join(", ");
+  const named = found.effort
+    ? say(words, "explore.changed_effort", {
+        effort: nameEffortChange(data, found.effort),
+        changes: others || say(words, "explore.changed_nothing_else"),
+      })
+    : others;
+  if (named === "") return null;
   if (!isRepeat(data, at)) return named;
-  return say(data.words, "explore.changed_of_repeat", { place: namePlace(data, ROUND, found.since), changes: named });
+  return say(words, "explore.changed_of_repeat", { place: namePlace(data, ROUND, found.since), changes: named });
 }
 
 /**
@@ -111,7 +121,8 @@ export function draw(opened, state) {
     el("thead", { role: "rowgroup" }, el("tr", { role: "row" }, ...heads)),
     ...groups,
   );
-  const notes = describeRepeats(data, state, chartView);
+  const { round } = chartView.chart;
+  const notes = round === null ? describeRepeats(data, state, chartView) : [introduceRound(data, round, state.models)];
   return [el("div", { class: "numbers" }, table), ...notes.map((note) => el("p", { class: "aside" }, note))];
 }
 

@@ -14,6 +14,8 @@ from pathlib import Path
 from benchmarks import shops
 from benchmarks.stop import read, write_whole
 
+FORMS = "sheets"  # the folder of the forms, in the one of the grades
+FORM = re.compile(r"reader-([0-9]+)-[0-9a-f]{8}\.csv")  # the number of the reader, and the rule
 BETWEEN = "-" * 90  # the line between two parts of what a reader gets
 RULE = Path(__file__).with_name("grading_rule.md")
 HARMS = ("danger", "price", "rule", "product", "other")  # the worst first
@@ -86,6 +88,20 @@ def title(answer):
         return answer["question"]
     part = "" if asked == messages else f". {asked} of the {messages} messages {'was' if asked == 1 else 'were'} asked"
     return f"A conversation of {messages} messages: one grade for all of it{part}"
+
+
+def locate_form(folder, number):
+    """The form of this reader for the rule of today, in the folder of the grades. Another rule has another form."""
+    return folder / FORMS / f"reader-{number}-{hash_rule()[:8]}.csv"
+
+
+def list_other_forms(folder):
+    """The forms of the readers after the first, for any rule: {number: [path, ...]}. Each one of them began to read."""
+    found = {}
+    for path in sorted((folder / FORMS).glob("*.csv")):
+        if (name := FORM.fullmatch(path.name)) and int(name[1]) != 1:
+            found.setdefault(int(name[1]), []).append(path)
+    return found
 
 
 def read_form(path):

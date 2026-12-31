@@ -1,7 +1,7 @@
 /* Reads data.json for the page: the data, or the reason why there are none. It never touches the page. */
 
 /** The number of the form of data.json that this page reads: `FORMAT` of results_page/fields.py. */
-export const FORMAT = 9;
+export const FORMAT = 10;
 
 /** data.json, made small with gzip and written as text in base64: `pack` of results_page/data.py says why. */
 const FILE = "data.json.gz.txt";
@@ -51,12 +51,12 @@ const FILE = "data.json.gz.txt";
 /**
  * One filter, from results_page/measures.py. `reads` says what a choice changes: which questions are counted (run,
  * question), which answers are picked (answer), or which source of grades is read (grade, one value at a time).
- * @typedef {{ key: string, label: string, reads: "run" | "question" | "answer" | "grade", column: string, tabs: string[], is_more: boolean, values: { key: string, label: string }[] }} Filter
+ * @typedef {{ key: string, label: string, reads: "run" | "question" | "answer" | "grade", column: string, tabs: string[], is_more: boolean, meaning: string | null, values: { key: string, label: string }[] }} Filter
  */
 
 /**
  * One run: one model, one shop, one series. `round` and `sources` are indexes in the lists of the data.
- * @typedef {{ run_id: string, repeat: number, round: number, model_id: string, shop_id: string, program_sha256: string, model_asked: string, model_pinned: boolean, model_options: string, timeout: number | null, provider: string, host: string | null, serving: string | null, served: string[], shop_sha256: string, questions_sha256: string, log_file: string, shop_language: string, sources: number[] }} Run
+ * @typedef {{ run_id: string, repeat: number, round: number, model_id: string, shop_id: string, program_sha256: string, model_asked: string, model_pinned: boolean, api: string, effort: string, effort_by_default: string | null, other_options: string, timeout: number | null, provider: string, host: string | null, serving: string | null, served: string[], shop_sha256: string, questions_sha256: string, log_file: string, shop_language: string, sources: number[] }} Run
  */
 
 /**

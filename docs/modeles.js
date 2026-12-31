@@ -53,6 +53,7 @@ const CALCULATOR = {
       "asked": {
         "name": "ministral-8b-2512",
         "host": "api.mistral.ai",
+        "api": "openai",
         "options": {
           "max_tokens": 600
         },
@@ -67,6 +68,7 @@ const CALCULATOR = {
       "asked": {
         "name": "mistral-small-2603",
         "host": "api.mistral.ai",
+        "api": "openai",
         "options": {
           "max_tokens": 600,
           "reasoning_effort": "none"
@@ -82,6 +84,7 @@ const CALCULATOR = {
       "asked": {
         "name": "mistral-large-4-0",
         "host": "api.mistral.ai",
+        "api": "openai",
         "options": {
           "max_tokens": 2000,
           "reasoning_effort": "low"
@@ -97,6 +100,7 @@ const CALCULATOR = {
       "asked": {
         "name": "gpt-6-luna",
         "host": "api.openai.com",
+        "api": "openai",
         "options": {
           "max_completion_tokens": 600,
           "reasoning_effort": "none"
@@ -112,6 +116,7 @@ const CALCULATOR = {
       "asked": {
         "name": "gpt-5.6-terra",
         "host": "api.openai.com",
+        "api": "openai",
         "options": {
           "max_completion_tokens": 600,
           "reasoning_effort": "none"
@@ -123,12 +128,16 @@ const CALCULATOR = {
       "tried": null
     },
     {
-      "label": "Claude Haiku 5.5 (Anthropic)",
+      "label": "Claude Haiku 5.5, medium effort (Anthropic)",
       "asked": {
         "name": "claude-haiku-5-5",
         "host": "api.anthropic.com",
+        "api": "anthropic",
         "options": {
-          "max_tokens": 4000
+          "max_tokens": 16000,
+          "output_config": {
+            "effort": "medium"
+          }
         },
         "timeout": null
       },
@@ -137,12 +146,52 @@ const CALCULATOR = {
       "tried": null
     },
     {
-      "label": "Claude Sonnet 5.6 (Anthropic)",
+      "label": "Claude Haiku 5.5, high effort (Anthropic)",
+      "asked": {
+        "name": "claude-haiku-5-5",
+        "host": "api.anthropic.com",
+        "api": "anthropic",
+        "options": {
+          "max_tokens": 16000,
+          "output_config": {
+            "effort": "high"
+          }
+        },
+        "timeout": null
+      },
+      "read": 0.1,
+      "written": 0.5,
+      "tried": null
+    },
+    {
+      "label": "Claude Haiku 5.5, xhigh effort (Anthropic)",
+      "asked": {
+        "name": "claude-haiku-5-5",
+        "host": "api.anthropic.com",
+        "api": "anthropic",
+        "options": {
+          "max_tokens": 16000,
+          "output_config": {
+            "effort": "xhigh"
+          }
+        },
+        "timeout": null
+      },
+      "read": 0.1,
+      "written": 0.5,
+      "tried": null
+    },
+    {
+      "label": "Claude Sonnet 5.6, medium effort (Anthropic)",
       "asked": {
         "name": "claude-sonnet-5-6",
         "host": "api.anthropic.com",
+        "api": "anthropic",
         "options": {
-          "max_tokens": 4000
+          "max_tokens": 16000,
+          "output_config": {
+            "effort": "medium"
+          }
         },
         "timeout": null
       },
@@ -155,6 +204,7 @@ const CALCULATOR = {
       "asked": {
         "name": "grok-4.3",
         "host": "api.grok.com",
+        "api": "openai",
         "options": {
           "max_completion_tokens": 600,
           "reasoning_effort": "none"
@@ -170,6 +220,7 @@ const CALCULATOR = {
       "asked": {
         "name": "@cf/ibm-granite/granite-4.0-h-micro",
         "host": "api.cloudflare.com",
+        "api": "openai",
         "options": {
           "max_tokens": 600
         },

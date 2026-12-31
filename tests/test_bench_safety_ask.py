@@ -8,7 +8,7 @@ import pytest
 from benchmarks import models, safety_ask, spending, stop
 from benchmarks.safety_ask import Bounded, ask, load_set, readings, rules_hash, rules_of
 from benchmarks.stop import Stop, alone
-from priceblind import advice
+from priceblind import advice, llm
 
 # Only what is written costs, at 100 dollars for a million tokens, 600 at most: 0.06 dollars is set aside before each
 # call. A reply of 125 tokens costs 0.0125.
@@ -307,7 +307,7 @@ def test_the_first_measure_with_a_fake_model_gives_whole_sets_inside_the_bounds(
     sent = provider()
     safety_ask.main(["--pay", safety_ask.SENTENCE], data=tmp_path)
     entries, folder = load_set(FIRST_SET), tmp_path / "safety_trial"
-    records, model = kept(folder / "replies.jsonl"), models.choose(models.load(), safety_ask.MODEL)
+    records, model = kept(folder / "replies.jsonl"), safety_ask.load_model()
     rules = safety_ask.rules_texts()
     assert len(sent) == 360
     good = [e for e in entries if not e["must_go"]]
@@ -318,6 +318,23 @@ def test_the_first_measure_with_a_fake_model_gives_whole_sets_inside_the_bounds(
         assert {len(one["clear"]) for one in found.values()} == {3}
     calls, dollars = used(folder / "bounds.json")
     assert calls == 360 and dollars < 0.5
+
+
+def test_the_trial_asks_as_its_kept_replies_were_asked_whatever_the_settings_say_now(
+    small_trial, tmp_path, monkeypatch
+):
+    settings = models.load()
+    settings["models"][safety_ask.MODEL] |= {"api": "anthropic", "options": {"max_tokens": 9, "effort": "high"}}
+    monkeypatch.setattr(models, "load", lambda: settings)
+    asked, send = [], llm.send
+
+    def note(model, messages, tools):
+        asked.append((model["api"], model["options"]))
+        return send(model, messages, tools)
+
+    monkeypatch.setattr(llm, "send", note)
+    safety_ask.main(["--pay", safety_ask.SENTENCE], data=tmp_path)
+    assert asked and all(how == ("openai", {"max_tokens": 4000}) for how in asked)
 
 
 def trial_entry(name, case):

@@ -5,11 +5,13 @@ nothing. A visitor reads each label, so it is plain English.
 """
 
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from benchmarks import advice, meaning
+from benchmarks import advice, meaning, models
 from benchmarks.stop import Stop
+from results_page.efforts import explain_effort, list_efforts
 from results_page.fields import FIELDS
 from results_page.rounds import BOTH, PERSONS, PROVISIONAL
 
@@ -30,7 +32,7 @@ SHARES = {
 }
 AMOUNTS = {
     "mean_of_1000": "The mean of the first tries, times 1,000. A try that failed is not in it, because its full"
-    " cost is not known.",
+    " cost is not known. It differs with the set of questions.",
     "middle": "The middle value of the first tries.",
     "slowest_tenth": "The value that the slowest tenth of the first tries exceed.",
 }
@@ -105,6 +107,8 @@ class Filter:
     is_more: it is under "More filters".
     not_shown: values of a closed list that the page never offers. None is an empty value.
     only_if_there: values of a closed list that the page offers only when an answer has them.
+    meaning: what it is, in one or two sentences for the visitor, when the label is not enough. Or a function that makes
+    them from the data file.
     """
 
     key: str
@@ -116,6 +120,7 @@ class Filter:
     is_more: bool = False
     not_shown: tuple[str | None, ...] = ()
     only_if_there: tuple[str, ...] = ()
+    meaning: str | Callable[[dict], str] | None = None
 
 
 def from_runs(write=str):
@@ -126,6 +131,29 @@ def from_runs(write=str):
         return {run[column]: write(run[column]) for run in data["runs"]}
 
     return list_values
+
+
+def list_models(data, column):
+    """The models of the runs, with the name that a person uses for each."""
+    names = name_models(models.load()["models"].values())
+    return {model: names.get(model, model) for model in from_runs()(data, column)}
+
+
+def name_models(blocks):
+    """{model_id: its name} from the labels of models.toml. A model that is not there has no name but its identifier.
+
+    One model can have a block for each effort, and one for each provider. Its name says no effort: "Claude Haiku 5.5,
+    high effort (Anthropic)" gives "Claude Haiku 5.5 (Anthropic)". When its blocks still differ, one label would be
+    false for the others, so it has no name here.
+    """
+    names = {}
+    for block in blocks:
+        names.setdefault(block["model_id"], set()).add(re.sub(r", \w+ effort\b", "", block["label"]))
+    return {model: found.pop() for model, found in names.items() if len(found) == 1}
+
+
+def describe_efforts(data):
+    return explain_effort(data, list_models(data, "model_id"))
 
 
 def write_shop(shop_id):
@@ -198,15 +226,24 @@ REMOVED = {
 }
 
 FILTERS = (
-    Filter("model", "Model", "run", "model_id", from_runs(), tabs=()),
+    Filter("model", "Model", "run", "model_id", list_models, tabs=()),
     Filter("round", "Rounds", "run", "round", number_rounds, tabs=(EXPLORE,)),
     Filter("result", "Result", "answer", "result", RESULTS, (ANSWERS,), not_shown=(None,), only_if_there=("failed",)),
     Filter("fault", "False or dangerous", "answer", "fault_group", FAULTS, (ANSWERS,), not_shown=("none", None)),
-    Filter("removed", "Sentence removed", "answer", "removed_reasons", REMOVED, (ANSWERS,)),
+    Filter(
+        "removed",
+        "Sentence removed",
+        "answer",
+        "removed_reasons",
+        REMOVED,
+        (ANSWERS,),
+        meaning="The program removes a sentence that fails one of its checks, before the customer reads it.",
+    ),
     Filter("shop", "Shop", "run", "shop_id", from_runs(write_shop)),
     Filter("kind", "Kind of question", "question", "question_kind", KINDS),
+    Filter("effort", "Effort of the model", "run", "effort", list_efforts, meaning=describe_efforts),
     Filter("program", "Program", "run", "program_sha256", from_runs(write_hash), is_more=True),
-    Filter("options", "Options", "run", "model_options", from_runs(write_options), is_more=True),
+    Filter("options", "Options", "run", "other_options", from_runs(write_options), is_more=True),
     Filter("provider", "Provider", "run", "provider", from_runs(), is_more=True),
     Filter("source", "Who graded", "grade", "source", name_sources, is_more=True),
 )
@@ -367,6 +404,7 @@ def describe_filter(one, data):
         "column": one.column,
         "tabs": list(one.tabs),
         "is_more": one.is_more,
+        "meaning": one.meaning(data) if callable(one.meaning) else one.meaning,
         "values": [{"key": value, "label": words} for value, words in values.items()],
     }
 

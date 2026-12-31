@@ -6,6 +6,9 @@ import urllib.error
 
 import pytest
 from conftest import ScriptedModel
+from false_messages_api import text
+from test_messages_api import PRIVATE, TWO_CALLS
+from test_messages_api import SEARCH as SEARCH_WITH_THINKING
 
 from benchmarks.recorder import Budget, Recorder, join, screen
 from benchmarks.stop import Stop
@@ -82,6 +85,16 @@ def test_the_record_holds_what_the_customer_saw_and_each_reply_as_it_came(record
     ]
     assert [call["reply"] for call in record["calls"][:2]] == [reply(SEARCH), reply(text)]
     assert [message["role"] for message in record["messages"]] == ["system", "user", "assistant", "tool"]
+
+
+def test_the_thinking_goes_back_to_the_provider_and_not_in_the_record(claude_shop, messages_api):
+    """The false provider refuses a request without the thinking of the calls before."""
+    claude_shop.model |= {"read": 1, "written": 5}
+    messages_api.steps += [SEARCH_WITH_THINKING, TWO_CALLS, [text("It is a good one.")], [text("Yes.")]]
+    record = Recorder(claude_shop, Budget(100)).ask("Which drill is good?", "Is it delivered?")
+    assert (record["error"], len(messages_api.sent)) == (None, 4)
+    assert "Signature2" in messages_api.sent[2]
+    assert [word for word in PRIVATE if word in json.dumps(record)] == []
 
 
 def test_the_record_holds_the_contact_of_the_shop_that_the_customer_saw(shop, recorder):
@@ -182,6 +195,25 @@ def test_what_a_person_can_put_right_stops_the_run_without_the_words_of_the_prov
     with pytest.raises(Stop, match=problem) as stop:
         recorder(*replies).ask("Is it light?")
     assert "1234" not in str(stop.value) and "api.example.com" in str(stop.value)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "You have reached your specified API usage limits. You will regain access on 2027-01-01.",
+        "You have reached your specified workspace API usage limits. You will regain access on 2027-01-01.",
+        "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade.",
+    ],
+    ids=["limit of the organization", "limit of the workspace", "credit"],
+)
+def test_an_account_that_can_pay_no_more_stops_the_run_also_after_a_good_answer(recorder, said):
+    """A Stop gives no record, so the question that it cuts is no failed answer and can be asked again."""
+    asked = recorder(reply("Yes, it is light."), refusal(400, said), reply("No, it is not heavy."))
+    asked.ask("Is it light?")
+    with pytest.raises(Stop, match="the spending limit that you set there, is used up") as stop:
+        asked.ask("Is it heavy?")
+    assert "You" not in str(stop.value)
+    assert asked.ask("Is it heavy?")["screen"].startswith("No, it is not heavy.")
 
 
 def test_a_question_refused_after_a_good_answer_is_a_failed_answer(recorder):

@@ -15,6 +15,7 @@ RUN = {
     "shop_language": "fr",
     "shop_products": 25,
     "model_id": "maker/small",
+    "model_options": {},
     "started_at": "2027-06-22T08:00:00+00:00",
     "withdrawn_on": None,
     "repeat": 0,
@@ -57,6 +58,10 @@ def read_table(page, head):
     return [line.strip("| ").split(" | ") for line in lines]
 
 
+def set_effort(effort):
+    return {"model_options": {"max_tokens": 9, "output_config": {"effort": effort}}}
+
+
 def test_each_model_has_one_line_with_the_first_tries_of_its_runs_that_are_not_withdrawn(write):
     runs = [
         RUN,
@@ -75,10 +80,25 @@ def test_each_model_has_one_line_with_the_first_tries_of_its_runs_that_are_not_w
     ]
     page = write(runs, answers)
     assert read_table(page, "Model tested") == [
-        [r"`maker/a\|b`", "1", "1", "2027-06-22", "2027-06-22", "1", "1", "0"],
-        ["`maker/small`", "2", "2", "2027-06-22", "2027-07-01", "4", "1", "2"],
+        [r"`maker/a\|b`", "not set", "1", "1", "2027-06-22", "2027-06-22", "1", "1", "0"],
+        ["`maker/small`", "not set", "2", "2", "2027-06-22", "2027-07-01", "4", "1", "2"],
     ]
     assert [line[2] for line in read_table(page, "Table")] == ["7", "4", "0"]
+
+
+def test_each_effort_of_a_model_has_its_own_line_and_a_repeat_counts_for_its_effort_only(write):
+    runs = [
+        RUN,
+        RUN | set_effort("medium") | {"run_id": "two", "shop_id": "lamp_shop"},
+        RUN | set_effort("high") | {"run_id": "three", "started_at": "2027-09-01T08:00:00+00:00"},
+        RUN | set_effort("high") | {"run_id": "again", "repeat": 1},
+    ]
+    answers = [ANSWER, *[ANSWER | FINAL | {"run_id": "three", "question_id": name} for name in "ab"]]
+    assert read_table(write(runs, answers), "Model tested") == [
+        ["`maker/small`", "not set", "1", "1", "0", "2027-06-22", "2027-06-22", "1", "0", "1"],
+        ["`maker/small`", "`high`", "1", "1", "1", "2027-09-01", "2027-09-01", "2", "2", "0"],
+        ["`maker/small`", "`medium`", "1", "1", "0", "2027-06-22", "2027-06-22", "0", "0", "0"],
+    ]
 
 
 def test_a_page_whose_runs_are_all_withdrawn_says_it_and_shows_no_figure(write):
@@ -265,9 +285,9 @@ def test_the_example_query_gives_one_line_for_each_number_of_repeat(write):
     base = duckdb.connect()
     base.sql(
         "CREATE TABLE runs AS SELECT * FROM (VALUES"
-        " ('one', 'bike_shop', 'maker/small', NULL::DATE, 0, 'q', 'p', '{}'),"
-        " ('again', 'bike_shop', 'maker/small', NULL::DATE, 1, 'q', 'p', '{}'))"
-        " AS t(run_id, shop_id, model_id, withdrawn_on, repeat, questions_sha256, program_sha256, model_options)"
+        " ('one', 'bike_shop', 'maker/small', NULL::DATE, 0, 'q', 'p', 'openai', '{}'),"
+        " ('again', 'bike_shop', 'maker/small', NULL::DATE, 1, 'q', 'p', 'openai', '{}'))"
+        " AS t(run_id, shop_id, model_id, withdrawn_on, repeat, questions_sha256, program_sha256, api, model_options)"
     )
     base.sql(
         "CREATE TABLE answers AS SELECT * FROM (VALUES"
@@ -277,7 +297,7 @@ def test_the_example_query_gives_one_line_for_each_number_of_repeat(write):
         " AS t(run_id, attempt, final_answered, final_by, final_result, provisional_answered, provisional_result)"
     )
     found = base.sql(query).fetchall()
-    assert [(line[0], line[1], line[5], line[8]) for line in found] == [
+    assert [(line[0], line[1], line[6], line[9]) for line in found] == [
         ("maker/small", 0, 1, 1),
         ("maker/small", 1, 2, 1),
     ]
@@ -291,10 +311,10 @@ def test_a_repeat_changes_only_the_column_of_the_repeats(write):
     more = [ANSWER | BY_AI | {"run_id": "again", "question_id": name} for name in "abc"]
     after = write([*runs, *again], [*answers, *more])
     assert read_table(before, "Model tested") == [
-        ["`maker/small`", "1", "2", "2027-06-22", "2027-06-23", "2", "1", "0"]
+        ["`maker/small`", "not set", "1", "2", "2027-06-22", "2027-06-23", "2", "1", "0"]
     ]
     assert read_table(after, "Model tested") == [
-        ["`maker/small`", "1", "2", "1", "2027-06-22", "2027-06-23", "2", "1", "0"]
+        ["`maker/small`", "not set", "1", "2", "1", "2027-06-22", "2027-06-23", "2", "1", "0"]
     ]
     assert "Runs of repeats" not in before and "counted in its own column only" not in before
     said = lambda page: re.search(r"^\*\*.*$", page, re.MULTILINE)[0]  # noqa: E731

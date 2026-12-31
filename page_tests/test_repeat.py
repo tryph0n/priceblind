@@ -73,7 +73,7 @@ def test_the_list_of_rounds_names_the_round_that_the_repeat_of_the_chosen_model_
 def test_the_changes_of_a_repeat_in_numbers_cut_no_word_of_the_name_of_the_model(visit, repeat_site):
     visitor = visit(repeat_site)
     visitor.open("#explore?models=INVENTED%2Fsmall&numbers=yes")
-    expect(visitor.page.get_by_role("cell", name="since round 2: program, graders")).to_be_visible()
+    expect(visitor.page.get_by_role("cell", name="since round 1: graders")).to_be_visible()
     lines_of_each_part = visitor.page.locator(".numbers th .of-line").evaluate_all(
         """names => names.flatMap(name => [...name.childNodes]).filter(node => node.nodeType === Node.TEXT_NODE)
         .map(part => {

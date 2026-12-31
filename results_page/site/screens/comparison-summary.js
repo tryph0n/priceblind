@@ -2,6 +2,7 @@
  * same between the two sides. For two models, a small table of their figures comes first.
  */
 
+import { measureCosts } from "../calc/costs.js";
 import { measureLines, writeFigure } from "../calc/figure.js";
 import { findFilter, findLabel, findMeasure, MODEL, SOURCE } from "../calc/view.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
@@ -25,7 +26,7 @@ import { drawPhrase } from "./list-notes.js";
 const MEASURES = ["right", "cost", "wait"];
 
 /** The filters that keep some runs of the first side, and say nothing of the other one. */
-const OF_FIRST = ["program", "options", "provider"];
+const OF_FIRST = ["effort", "program", "options", "provider"];
 
 /**
  * @param {Opened} opened
@@ -46,10 +47,10 @@ export function drawSummary(opened, state, found, sides) {
   ];
   const isTwoModels = first.model !== against.model && found.both.length > 0;
   return [
-    ...(isTwoModels ? [drawModels(opened, state, found, sides)] : []),
+    ...(isTwoModels ? drawModels(opened, state, found, sides) : []),
     ...(found.counts === null
       ? [el("p", { class: "not-counted" }, explainNotCounted(opened, state, found, sides))]
-      : [drawCounts(words, found, sides), ...drawTest(words, found, sides), ...defineGroups(words, found)]),
+      : [drawCounts(words, found, sides), ...drawTest(words, found), ...defineGroups(words, found)]),
     ...quiet([...nameGraders(opened, sides), ...describeFirstOnly(opened, state, sides)]),
     ...quiet([describeDifference(opened, compared)]),
     drawConditions(opened, compared),
@@ -57,8 +58,9 @@ export function drawSummary(opened, state, found, sides) {
 }
 
 /**
- * "19 worse, 11 better, 7 moved and still not right, 60 the same, of 97 questions.", then the new faults in red. Between
- * two models, the side that is worse or better is named first: neither is what the other became.
+ * "19 worse, 11 better, 7 moved and still not right, 60 the same, of 97 questions.", then the new faults in red. The side
+ * that is worse or better is named first: the newer one for a model in two rounds, and for two models the one that
+ * the table places last, since neither is what the other became.
  * @param {Opened["data"]["words"]} words
  * @param {Comparison} found one that is counted
  * @param {Sides} sides
@@ -71,11 +73,12 @@ function drawCounts(words, { counts, new_faults }, sides) {
     drawPhrase(say(words, `comparison.${name}`, { number, questions: nameQuestions(words, total) }));
   const isStill = worse === 0 && better === 0;
   const after = sides.first.place === "after" ? sides.first : sides.against;
-  const isNamed = !isStill && sides.first.model !== sides.against.model;
+  const isOneModel = sides.first.model === sides.against.model;
+  const named = say(words, isOneModel ? "comparison.for_newer" : "comparison.for_side", { side: after.name });
   return el(
     "p",
     { class: "seen" },
-    ...(isNamed ? [`${say(words, "comparison.for_side", { side: after.name })} `] : []),
+    ...(isStill ? [] : [`${named} `]),
     ...(isStill
       ? [`${say(words, "comparison.none_moved")} `]
       : [...phrase("count_worse", worse), ...phrase("count_better", better)]),
@@ -92,19 +95,14 @@ function drawCounts(words, { counts, new_faults }, sides) {
  * is then nothing to test.
  * @param {Opened["data"]["words"]} words
  * @param {Comparison} found one that is counted
- * @param {Sides} sides
  */
-function drawTest(words, { sign_test, counts }, { first, against }) {
+function drawTest(words, { sign_test, counts }) {
   if (sign_test === null || counts === null || counts.better + counts.worse === 0) return [];
   const { better, worse } = counts;
   const p = sign_test.p < 0.001 ? "<\u00a00.001" : `=\u00a0${sign_test.p.toFixed(3)}`;
-  // Then the words are not about the side that is read. Between two models, the line of the counts names it.
-  const isOlderFirst = first.model === against.model && first.place === "before";
-  const numbers = say(words, "comparison.test", { better, worse, p });
-  const after = isOlderFirst ? [say(words, "comparison.of_after", { after: against.name })] : [];
   return [
     el("p", { class: "test" }, say(words, `comparison.test_${sign_test.result.replaceAll(" ", "_")}`)),
-    el("p", { class: "basis" }, [numbers, ...after].join(" ")),
+    el("p", { class: "basis" }, say(words, "comparison.test", { better, worse, p })),
   ];
 }
 
@@ -168,14 +166,16 @@ function describeFirstOnly({ data }, { filters }, { first, against }) {
 
 /**
  * The figures of two models on the questions that both were asked in the same words. Without grades to count together,
- * the row of the right answers is not there.
+ * the row of the right answers is not there. The costs leave out the same questions on both sides, and a sentence under
+ * the table says it.
  * @param {Opened} opened
  * @param {State} state
  * @param {Comparison} found
  * @param {Sides} sides
  */
-function drawModels({ data, answers }, state, { both, counts }, { first, against }) {
-  const { words, limits } = data;
+function drawModels(opened, state, { both, counts }, { first, against }) {
+  const { data, answers } = opened;
+  const { words } = data;
   const columns = [against, first];
   const marks = giveMarks(
     state.marks,
@@ -185,33 +185,53 @@ function drawModels({ data, answers }, state, { both, counts }, { first, against
   const heads = columns.map(({ model, name }) => {
     return el("th", { scope: "col" }, drawMark(marks[model]), " ", ...breakAfterSlashes(name));
   });
+  const lines = columns.map(({ place }) => both.map((row) => /** @type {QuestionLine} */ (row[place])));
   const measures = MEASURES.filter((key) => counts !== null || !findMeasure(data, key).needs_grade);
+  const costs = measureCosts(opened, lines);
+  const isLeftOut = costs.hasCost.every(Boolean) && costs.compared < both.length;
   const rows = measures.map((key) => {
     const measure = findMeasure(data, key);
-    const cells = columns.map(({ place }) => {
-      const lines = both.map((row) => /** @type {QuestionLine} */ (row[place]));
-      return el("td", {}, writeCell(words, measureLines(measure, lines, answers), measure, limits));
-    });
-    return el("tr", {}, el("th", { scope: "row" }, measure.label), ...cells);
+    const cells =
+      key === "cost"
+        ? writeCosts(data, measure, costs, both.length)
+        : lines.map((some) => writeCell(data, measureLines(measure, some, answers), measure));
+    return el("tr", {}, el("th", { scope: "row" }, measure.label), ...cells.map((cell) => el("td", {}, cell)));
   });
   const caption = say(words, "comparison.models_on", { questions: nameQuestions(words, both.length) });
-  return el(
+  const table = el(
     "table",
     { class: "two-models" },
     el("caption", {}, caption),
     el("thead", {}, el("tr", {}, el("td"), ...heads)),
     el("tbody", {}, ...rows),
   );
+  return [table, ...(isLeftOut ? [el("p", { class: "basis" }, say(words, "comparison.on_same_costs"))] : [])];
+}
+
+/**
+ * "$2.40, on 19 of the 20" when a cost is missing on one side, or the amount alone.
+ * @param {Opened["data"]} data
+ * @param {import("../data/load.js").Measure} measure
+ * @param {ReturnType<typeof measureCosts>} known
+ * @param {number} questions
+ */
+function writeCosts(data, measure, { compared, hasCost, costs }, questions) {
+  const { words } = data;
+  return costs.map((figure, index) => {
+    if (hasCost[index] && compared === 0) return say(words, "comparison.no_common_cost");
+    const written = writeCell(data, figure, measure);
+    if (!hasCost[index] || compared === questions) return written;
+    return `${written}, ${say(words, "costs.of_questions", { total: compared, questions })}`;
+  });
 }
 
 /**
  * "83 of 97, 86%" for a share, or the amount alone.
- * @param {Opened["data"]["words"]} words
+ * @param {Opened["data"]} data
  * @param {import("../calc/figure.js").Figure} figure
  * @param {import("../data/load.js").Measure} measure
- * @param {import("../data/load.js").Limits} limits
  */
-function writeCell(words, figure, measure, limits) {
+function writeCell({ words, limits }, figure, measure) {
   const written = writeFigure(measure, limits, figure);
   if (written === null) return say(words, "comparison.no_figure");
   const { seen, total } = figure;

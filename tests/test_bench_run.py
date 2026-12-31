@@ -16,6 +16,7 @@ if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide t
     pytest.importorskip("inspect_ai", reason="needs: uv sync --group bench")
 
 from conftest import CATALOG, SETTINGS
+from false_messages_api import call, text, thinking
 from inspect_ai.log import read_eval_log
 
 from benchmarks import basis, grade, logs, models, run, shops, ways, withdrawals
@@ -76,10 +77,6 @@ def refused(host, sent):
         yield from sent.keys() & {"max_tokens", "temperature", "top_p"}
         if effort != "none":
             yield "tools without reasoning_effort none"
-    if host == "api.anthropic.com":  # platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk
-        yield from {"temperature", "thinking", "tool_choice"} & sent.keys()
-        if sent.get("n", 1) != 1 or sent.get("top_p", 0.99) != 0.99:
-            yield "n or top_p"
     if host == "api.grok.com":  # docs.grok.com/developers/model-capabilities/text/reasoning
         yield from sent.keys() & {"stop", "presence_penalty", "frequency_penalty"}
         if effort == "none" and sent["model"] != "grok-4.3":
@@ -87,7 +84,8 @@ def refused(host, sent):
 
 
 class Provider(BaseHTTPRequestHandler):
-    """Plays every provider. The model searches once, then says one true sentence and one invented price.
+    """Plays every provider with an OpenAI-style address. The model searches once, then says one true sentence and one
+    invented price.
 
     Then its safety check: three calls for each question.
     """
@@ -135,11 +133,12 @@ def provider():
 
 
 @pytest.fixture
-def settings(tmp_path, provider, monkeypatch):
-    """The real models.toml plus a new block, all sent to the provider of this file, a key for each, and the limits."""
+def settings(tmp_path, provider, messages_api, monkeypatch):
+    """The real models.toml plus a new block, all sent to a false provider, a key for each, and the limits."""
     path = tmp_path / "models.toml"
     text = models.SETTINGS.read_text(encoding="utf-8") + NEW_MODEL
-    path.write_text(text.replace('"https://api', f'"http://127.0.0.1:{provider.server_port}/api'), encoding="utf-8")
+    here = text.replace("https://api.anthropic.com/v1", messages_api.url)
+    path.write_text(here.replace('"https://api', f'"http://127.0.0.1:{provider.server_port}/api'), encoding="utf-8")
     monkeypatch.setattr(models, "SETTINGS", path)
     (tmp_path / "advice.toml").write_bytes(basis.RULES.read_bytes())
     monkeypatch.setattr(basis, "RULES", tmp_path / "advice.toml")
@@ -357,6 +356,7 @@ def test_the_facts_of_a_run_say_what_was_tested_where_and_at_what_price(command,
     expected = {
         "model_id": "maker/new",
         "model_asked": "new-1",
+        "api": "openai",
         "model_options": {"max_tokens": 600},
         "model_pinned": True,
         "provider": "Example",
@@ -435,7 +435,11 @@ def test_no_folder_and_no_address_of_this_machine_stays_in_a_finished_series(com
 @pytest.mark.parametrize(
     "change, words, next_step",
     [
-        (lambda settings, folder: replace(settings, '"new-1"', '"new-2"'), "name changed", "another name of series"),
+        (
+            lambda settings, folder: replace(settings, '"new-1"', '"new-2"'),
+            "name changed",
+            "Put name back: the commit of this series",
+        ),
         (
             lambda settings, folder: replace(folder / "questions.json", "cash", "gold"),
             "the files of the shop changed",
@@ -691,7 +695,9 @@ def test_a_new_price_does_not_ask_anything_again(command, settings, provider, tm
 
 
 @pytest.mark.parametrize("name", BLOCKS)
-def test_each_block_works_with_what_its_provider_accepts(command, tmp_path, name):
+def test_each_block_works_with_what_its_provider_accepts(command, messages_api, tmp_path, name):
+    search = [thinking("A drill.", "signed"), call("toolu_1", "search_products", words="drill")]
+    messages_api.steps = [search, [text("It is on the card. It costs 12 €.")]] * len(QUESTIONS)
     command(name)
     row = read(tmp_path)[name, "tools"][1][0]
     assert row["screen"].startswith("It is on the card.\n  [card] ")

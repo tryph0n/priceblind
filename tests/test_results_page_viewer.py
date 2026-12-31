@@ -11,7 +11,7 @@ if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide t
 
 import test_bench_grade as grading
 
-from benchmarks import logs
+from benchmarks import logs, private
 from benchmarks.stop import Stop
 from results_page import viewer
 
@@ -43,6 +43,16 @@ def test_the_page_links_to_each_try_of_a_log_of_the_viewer(folder, answered):
     (policy,) = viewer.HEADER.findall(first)
     rules = dict(rule.split(" ", 1) for rule in policy.split("; "))
     assert rules["font-src"] == "'self' https://*.hf.co" and rules["connect-src"] == "'self'"
+
+
+def test_the_viewer_does_not_describe_the_machine_when_the_log_that_it_is_made_from_does(folder, answered):
+    answered("morning", "small", "Yes.", deployment={"system": "Linux", "country": "NZ"})
+    ((run, _),) = logs.read_series(folder / "runs/morning")
+    viewer.make_viewer(folder / "runs", [run["log_file"]], folder / "viewer")
+    text = (folder / "viewer/logs" / run["log_file"]).with_suffix(".json").read_text(encoding="utf-8")
+    assert run["deployment"]["country"] == "NZ" and not private.names_machine(text)
+    # The clock of the machine since it was switched on: from the start of the question, less than a minute.
+    assert all(event["working_start"] < 60 for sample in json.loads(text)["samples"] for event in sample["events"])
 
 
 def test_the_same_logs_give_the_same_list_in_whatever_order_inspect_writes_it(tmp_path, monkeypatch):

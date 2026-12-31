@@ -1,5 +1,6 @@
 /* The rounds: their strip, where Answers chooses one and Explore filters, and their words. */
 
+import { hasSeveralEfforts } from "../calc/efforts.js";
 import { listRepeated } from "../calc/repeats.js";
 import { formatDay } from "../calc/summary.js";
 import { findFilter, findLabel, isRepeat, MODEL, ROUND } from "../calc/view.js";
@@ -7,13 +8,15 @@ import { el } from "../parts/dom.js";
 import { makeCell } from "../parts/options.js";
 import { joinWords, say } from "../parts/words.js";
 import { countSeries } from "../state/settle.js";
+import { nameEfforts } from "./effort.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 
 /**
- * One cell for each round of the data, with its key. A cell is too small for more than a number, so a sentence under the
- * strip says which ones are repeats. `nameRepeats` writes both for the models that the page shows: a repeat can ask
- * another round again for another model.
+ * One cell for each round of the data, with its key. A cell is too small for more than a number, so the words under the
+ * strip say which ones are repeats and, when the data have several efforts, which effort each one asked for. `nameRounds`
+ * writes them and the names of the cells for the models that the page shows: a repeat can ask another round again for
+ * another model.
  * @param {Data} data
  * @param {import("../parts/options.js").Type} type
  * @param {string} list the name of the list
@@ -22,17 +25,51 @@ export function makeStrip(data, type, list) {
   const cells = findFilter(data, ROUND).values.map(({ key, label: number }) => {
     return { key, label: say(data.words, "choices.round_number", { number }), ...makeCell(type, list, number) };
   });
-  const repeats = el("p", { class: "only" });
-  const nameRepeats = (/** @type {string[]} */ models) => {
+  const said = el("p", { class: "only" });
+  const nameRounds = (/** @type {string[]} */ models) => {
     for (const { key, name } of cells) {
       const day = describeDay(data, key, models);
-      name.textContent = say(data.words, "choices.round_day", { number: findLabel(data, ROUND, key), day });
+      const named = say(data.words, "choices.round_day", { number: findLabel(data, ROUND, key), day });
+      name.textContent = [named, ...tellEffort(data, key, models)].join(", ");
     }
-    repeats.textContent = cells.flatMap(({ key }) => sayRepeat(data, key, models)).join(" ");
+    const repeats = cells.flatMap(({ key }) => sayRepeat(data, key, models));
+    said.textContent = [...repeats, ...sayEfforts(data, models)].join(" ");
+    said.hidden = said.textContent === "";
   };
-  const hasRepeat = cells.some(({ key }) => isRepeat(data, key));
   const strip = el("div", { class: "strip" }, ...cells.map(({ node }) => node));
-  return { nodes: [strip, ...(hasRepeat ? [repeats] : [])], cells, nameRepeats };
+  return { nodes: [strip, said], cells, nameRounds };
+}
+
+/**
+ * "effort: medium", where a list names a round. Nothing when all the rounds have the same effort: it tells none apart.
+ * @param {Data} data
+ * @param {string} key
+ * @param {string[]} models those that the page shows there
+ */
+export function tellEffort(data, key, models) {
+  const effort = hasSeveralEfforts(data) ? nameEfforts(data, key, models) : null;
+  return effort === null ? [] : [say(data.words, "explore.now_effort", { effort })];
+}
+
+/**
+ * "Effort: medium in rounds 2 and 4; high in round 3.": the efforts of the models, where the data have several.
+ * @param {Data} data
+ * @param {string[]} models
+ */
+function sayEfforts(data, models) {
+  if (!hasSeveralEfforts(data)) return [];
+  const all = findFilter(data, ROUND).values.map(({ key }) => key);
+  /** @type {Map<string, string[]>} */
+  const found = new Map();
+  for (const key of all) {
+    const efforts = nameEfforts(data, key, models);
+    if (efforts !== null) found.set(efforts, [...(found.get(efforts) ?? []), key]);
+  }
+  if (found.size === 0) return [];
+  const parts = [...found].map(([effort, keys]) =>
+    say(data.words, "effort.in_places", { effort, places: namePlaces(data, ROUND, all, keys) }),
+  );
+  return [say(data.words, "effort.of_round", { efforts: parts.join("; ") })];
 }
 
 /**
@@ -120,14 +157,20 @@ export function sayFewerTries(data, key, models, series = null) {
 }
 
 /**
- * The round of a view that shows one alone: "Round 8.", or what a repeat is.
+ * The round of a view that shows one alone, with the effort of its models: "Round 8. Effort: high.". For a repeat, what
+ * it is.
  * @param {Data} data
  * @param {string} key
  * @param {string[]} models
  */
 export function introduceRound(data, key, models) {
-  if (isRepeat(data, key)) return explainRepeat(data, key, models).join(" ");
-  return say(data.words, "explore.one_round_of", { round: findLabel(data, ROUND, key) });
+  const efforts = nameEfforts(data, key, models);
+  return [
+    ...(isRepeat(data, key)
+      ? explainRepeat(data, key, models)
+      : [say(data.words, "explore.one_round_of", { round: findLabel(data, ROUND, key) })]),
+    ...(efforts === null ? [] : [say(data.words, "effort.of_round", { efforts })]),
+  ].join(" ");
 }
 
 /**
@@ -151,4 +194,27 @@ function nameRepeat(data, key, models) {
 export function namePlace(data, along, at) {
   const label = findLabel(data, along, at);
   return along === ROUND ? say(data.words, "choices.round_number", { number: label }) : label;
+}
+
+/**
+ * "round 3", or "rounds 1 to 5 and 8": three rounds that follow each other are written with the first and the last. The
+ * shops have no order to follow, so each has its name.
+ * @param {Data} data
+ * @param {string} along
+ * @param {string[]} all the places of the chart
+ * @param {string[]} some
+ */
+export function namePlaces(data, along, all, some) {
+  if (some.length === 1) return namePlace(data, along, some[0]);
+  const names = some.map((at) => findLabel(data, along, at));
+  if (along !== ROUND) return joinWords(names);
+  const starts = some.flatMap((at, index) =>
+    index > 0 && all.indexOf(at) === all.indexOf(some[index - 1]) + 1 ? [] : [index],
+  );
+  const parts = starts.flatMap((start, index) => {
+    const part = names.slice(start, starts[index + 1]);
+    if (part.length < 3) return part;
+    return [say(data.words, "explore.from_to", { first: part[0], last: part[part.length - 1] })];
+  });
+  return say(data.words, "explore.rounds", { rounds: joinWords(parts) });
 }

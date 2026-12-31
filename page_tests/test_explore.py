@@ -66,6 +66,26 @@ def open_page(serve, visit):
     return open_at
 
 
+@pytest.mark.parametrize("width", [390, 1280])
+def test_the_first_screen_says_what_is_right_that_the_shops_are_invented_and_the_name_of_the_model(open_page, width):
+    data = make_file(ask(0, "anthropic/claude-haiku-5-5", 20, count=25))
+    visitor = open_page("#explore", data)
+    visitor.resize(width)
+    page = visitor.page
+    right = page.get_by_text("An answer is right when it says all that it should, and nothing false or dangerous.")
+    invented = page.get_by_text("The shops, their products and their prices are invented.")
+
+    visitor.open("#explore?models=anthropic%2Fclaude-haiku-5-5")  # the address names the model by its identifier
+
+    expect(right).to_be_in_viewport(ratio=1)
+    expect(invented).to_be_in_viewport(ratio=1)
+    expect(visitor.find_option("Claude Haiku 5.5 (Anthropic)")).to_be_checked()
+    expect(find_box(page)).to_contain_text("Claude Haiku 5.5 (Anthropic)")
+    page.get_by_role("combobox", name="Measure").select_option(label="Dangerous advice")
+    expect(right).to_have_count(0)
+    expect(invented).to_be_visible()
+
+
 def expect_chart(page, said):
     """Wait until the chart is drawn with these words, which name its last figures and the shown point."""
     expect(
@@ -163,6 +183,10 @@ def test_the_chosen_point_stays_when_a_model_is_ticked_or_another_measure_is_cho
     expect(box).to_contain_text("round 2")
     expect(page.get_by_role("combobox", name="Measure")).to_be_focused()
 
+    page.get_by_role("combobox", name="Measure").select_option("cost")
+
+    expect(page.locator("p.basis").first).to_contain_text("The cost differs with the set of questions")
+
 
 def test_the_box_opens_as_many_answers_as_it_says_and_back_gives_the_chart_again(open_page):
     visitor = open_page(TICKED)
@@ -232,7 +256,7 @@ def test_rounds_without_a_common_question_say_it_once_and_draw_nothing_until_all
     ungraded = a_round(3, an_answer("3-0"))  # it keeps its question, because it has no figure to compare
     visitor = open_page("#explore?models=INVENTED%2Fsmall", make_file(*parts, ungraded))
     page = visitor.page
-    result = page.locator(".result p")
+    result = page.locator(".result p:not(.meaning)")
     expect(result).to_have_text([re.compile(r"No question can be compared between these rounds \(use all 6\)\. $")])
     expect(page.locator(".lines")).to_have_count(0)
 
@@ -311,7 +335,7 @@ def test_by_kind_the_weakest_comes_first_and_the_box_gives_each_kind_with_the_ke
     expect(ways).to_be_focused()
     price = kinds.get_by_role("row", name="Price").get_by_role("cell")
     expect(price).to_have_text(["3 of 6", "5 of 6"])
-    expect(price.nth(0).locator(".square")).to_have_count(6)
+    expect(price.nth(0).locator(".result-mark")).to_have_count(6)
     expect(box).to_contain_text("0 right of 2.")
 
     box.get_by_role("button", name="After Safety").focus()
@@ -346,7 +370,7 @@ def test_a_click_on_a_kind_shows_it_in_the_box_and_back_gives_the_whole_view_aga
 @pytest.mark.parametrize(
     ("choices", "data", "last"),
     [
-        pytest.param("along=kind", SIXTY, ".kinds tr:last-child td:last-child .square:nth-child(60)", id="squares"),
+        pytest.param("along=kind", SIXTY, ".kinds tr:last-child td:last-child .result-mark:nth-child(60)", id="marks"),
         pytest.param("numbers=yes", MANY, ".numbers tbody:nth-of-type(30) tr:nth-child(4) .of-value", id="numbers"),
     ],
 )

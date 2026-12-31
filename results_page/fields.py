@@ -9,11 +9,11 @@ from results_page import rounds
 
 # The number of the form of data.json. A test fails when the names or the types of FIELDS change and this number does
 # not. Change it with them: a page that reads another form says so.
-FORMAT = 9
+FORMAT = 10
 # Of a run, what the page shows as the tables give it. A value in JSON stays a text: a query can then look for it.
 OF_A_RUN = (
     *("run_id", "series", "repeat", "started_at", "log_file", "model_id", "model_asked", "model_pinned"),
-    *("model_options", "timeout"),
+    *("api", "model_options", "timeout"),
     *("provider", "host", "serving", "program_commit", "program_sha256"),
     *("input_usd_per_mtok", "output_usd_per_mtok", "cache_read_usd_per_mtok", "cache_write_usd_per_mtok"),
     *("shop_id", "shop_sha256", "shop_type", "shop_language", "shop_products", "questions", "questions_sha256"),
@@ -145,6 +145,7 @@ FIELDS = {
             "VARCHAR[]", "Where it is a filter: explore, answers. An empty list: the model, which each tab asks first"
         ),
         "is_more": describe_field("BOOLEAN", 'Whether it is under "More filters"'),
+        "meaning": describe_field("VARCHAR", "What it is, in plain words above its values", "its title says it"),
         "values": describe_field("STRUCT[]", "What a visitor can choose, in the order of the page"),
     },
     "filters.values": {
@@ -171,8 +172,9 @@ FIELDS = {
             "STRUCT[]",
             "What changed, for each word: its value now, against the last earlier value that this model had in the same"
             " shop, but for those of the repeats. A model with no earlier value in a shop has no change there. The"
-            " words hold all that begins a new round, but the questions, which the page counts, and also the prices,"
-            " the rule and who graded. An empty list: nothing, or no earlier round",
+            " words hold all that begins a new round, but the questions, which the page counts, and the effort, which"
+            " `runs` gives. They also hold the prices, the rule and who graded. An empty list: nothing, or no earlier"
+            " round",
         ),
     },
     "changes.changed": {
@@ -203,6 +205,17 @@ FIELDS = {
         "served": describe_field(
             "VARCHAR[]", "The models that the provider named in its replies. An empty list: it named none"
         ),
+        "effort": describe_field(
+            "VARCHAR",
+            "How much the model was asked to work on each answer, from `model_options`: the word of the provider, or"
+            " not_set when the run did not set it",
+        ),
+        "effort_by_default": describe_field(
+            "VARCHAR",
+            "The effort that the provider uses when a run sets none, from its documentation",
+            "the run set its effort, or the default of its model is not known",
+        ),
+        "other_options": describe_field("VARCHAR", "`model_options` without the effort, as JSON"),
         "round": describe_field("BIGINT", "The index of its round in `rounds`"),
         "sources": describe_field(
             "BIGINT[]", "The indexes in `sources` of the grades of its answers. An empty list: none has a grade"

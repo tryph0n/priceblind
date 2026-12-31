@@ -199,13 +199,14 @@ def find_unknown(held, known, location=""):
 
 
 def compare_with_public(run):
-    """Refuse a run whose options, serving or limits were never in the files that the server holds.
+    """Refuse a run whose api, options, serving or limits were never in the files that the server holds.
 
     Their names are free, so only the whole value is a proof. A run keeps those of its first day: each version counts.
     """
     blocks = [block for rules in read_versions("models.toml") for block in rules["models"].values()]
-    if (run["model_options"], run["serving"]) not in [(block["options"], block.get("serving")) for block in blocks]:
-        raise backup.Refusal("no version of benchmarks/models.toml on the server has the options of its model")
+    asked = [(models.find_api(block), block["options"], block.get("serving")) for block in blocks]
+    if (run["api"], run["model_options"], run["serving"]) not in asked:
+        raise backup.Refusal("no version of benchmarks/models.toml on the server has the api and options of its model")
     if run["limits"] not in [basis.describe_limits(rules["first_test"]) for rules in read_versions("advice.toml")]:
         raise backup.Refusal("no version of benchmarks/advice.toml on the server has its limits")
 

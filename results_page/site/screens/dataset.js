@@ -4,7 +4,7 @@ import { PROVISIONAL } from "../calc/cells.js";
 import { describeLastRound } from "../calc/last-round.js";
 import { formatDay } from "../calc/summary.js";
 import { DATASET } from "../data/load.js";
-import { breakAfterSlashes, el } from "../parts/dom.js";
+import { breakAfterSlashes, el, makeScrollable } from "../parts/dom.js";
 import { joinWords, say } from "../parts/words.js";
 import { describeSize } from "./frame.js";
 
@@ -179,7 +179,7 @@ function drawTable(label, heads, lines, look = "") {
       ),
     ),
   );
-  return el("div", { class: `wide ${look}`, role: "region", "aria-label": label, tabindex: "0" }, table);
+  return makeScrollable(el("div", { class: `wide ${look}`, role: "region", "aria-label": label }, table));
 }
 
 /**
@@ -208,7 +208,7 @@ function drawExample({ words, example, dataset_commit: commit }) {
       "load",
       el("p", {}, say(words, commit ? "dataset.needs" : "dataset.folder")),
       el("fieldset", {}, el("legend", {}, say(words, "dataset.language")), ...choices),
-      el("pre", { class: "wide", role: "region", "aria-label": say(words, "dataset.load"), tabindex: "0" }, code),
+      makeScrollable(el("pre", { class: "wide", role: "region", "aria-label": say(words, "dataset.load") }, code)),
     ),
     section(
       words,

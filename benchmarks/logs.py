@@ -154,11 +154,13 @@ def forget_this_machine(path):
     write_whole(path, lambda draft: write_eval_log(log, str(draft), format="eval"))
 
 
-def without_machine(content):
+def without_machine(content, form="eval"):
     """The same log for a copy that everybody can read: it does not say on which machine of the person it was made, when
-    this machine was switched on, nor its time zone.
+    this machine was switched on, nor its time zone. Each public log comes from here, whatever its form.
 
     Written by Inspect and not by hand, because it keeps these facts in more than one place of a log.
+
+    form: of the copy, `eval` for an archive or `json` for a text.
     """
     log = read_eval_log(io.BytesIO(content), format="eval")
     log.eval.metadata = (log.eval.metadata or {}) | {"deployment": None}
@@ -167,10 +169,17 @@ def without_machine(content):
             # Inspect counts from the start of the question. What it writes before has the clock of the machine.
             if event.timestamp <= datetime.fromisoformat(sample.started_at):
                 event.working_start = 0
+    log.recompute_tags_and_metadata()  # Inspect copied them to the top of the log when it read it
+    written = to_bytes(log, form)
+    return without_dates(written) if form == "eval" else written
+
+
+def to_bytes(log, form):
+    """What Inspect AI writes in a file for this log. It hides nothing: see `without_machine`."""
     with tempfile.TemporaryDirectory(prefix="log-") as folder:
-        path = Path(folder) / "public.eval"
-        write_eval_log(log, str(path), format="eval")
-        return without_dates(path.read_bytes())
+        path = Path(folder, f"log.{form}")
+        write_eval_log(log, str(path), format=form)
+        return path.read_bytes()
 
 
 def without_dates(archive):
@@ -315,6 +324,7 @@ def read_run(path, content=None):
         "way_sha256": None,
         "repeat": 0,  # nor does it say this: no run was a declared repeat before this option
         "questions_sha256": hash_questions(held) if is_whole else None,  # nor does an old log say this
+        "api": models.DEFAULT_API,  # nor this: the program knew no other one
         **facts,
         "run_id": log.eval.task_id,
         "series": path.parent.name,

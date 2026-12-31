@@ -36,9 +36,10 @@ uv run --group page playwright install --with-deps chromium
 
 Then these three. `see` shows the page with invented rounds, at the address that it prints. It keeps the files as they
 were when it started: after a change, press Ctrl-C and start it again. With `--tables FOLDER/tables`, it shows the real
-rounds of a copy of the dataset (see the end of this page). `charts` writes the forms of the charts after a change of
-`charts.py`, to commit them. `check` runs what the CI runs for this folder, but for the browser WebKit; the CI also runs
-the tests of the whole project.
+rounds of a copy of the dataset (see the end of this page). With `--invented repeat` or `--invented efforts`, it shows
+the invented rounds of a repeat, or of three efforts of one model. `charts` writes the forms of the charts after a
+change of `charts.py`, to commit them. `check` runs what the CI runs for this folder, but for the browser WebKit; the CI
+also runs the tests of the whole project.
 
 ```bash
 uv run --group page python -m results_page see
@@ -58,6 +59,7 @@ for you to look at. The CI keeps those of each run.
 | [charts.py](charts.py) | The look of the two charts, in Python with Altair |
 | [tables.py](tables.py), [rounds.py](rounds.py), [data.py](data.py) | Read the tables, group the runs in rounds, write the data file |
 | [fields.py](fields.py) | Each field of the data file: its type, its sense, and what empty means |
+| [efforts.py](efforts.py) | The effort of each run, its words, and what a provider uses when a run sets none |
 | [example.py](example.py) | The code to copy that the tab Data shows |
 | [weights.py](weights.py) | The limits of weight of the page |
 | [\_\_main\_\_.py](__main__.py), [make_site.py](make_site.py) | The commands, and the folder of the site that `see` and `build` make |
@@ -66,7 +68,7 @@ for you to look at. The CI keeps those of each run.
 | [viewer.py](viewer.py) | The viewer of Inspect AI, which shows the full record of an answer |
 | [package.json](package.json), [package-lock.json](package-lock.json) | The versions of the two tools that check the JavaScript |
 | [biome.json](biome.json), [jsconfig.json](jsconfig.json), [ruff.toml](ruff.toml) | Their rules, and those of ruff for this folder |
-| [invented/](invented/story.py) | The invented rounds of `see` and of the tests, an invented repeat apart from them, and a page with only the charts |
+| [invented/](invented/story.py) | The invented rounds of `see` and of the tests, an invented repeat and invented efforts apart from them, and a page with only the charts |
 | [site/index.html](site/index.html), [site/early.js](site/early.js), [site/main.js](site/main.js) | What the browser opens first, and the header with its texts |
 | [site/README.md](site/README.md) | The card of the site on Hugging Face |
 | [site/data/](site/data/load.js) | Loads the data file, and describes it for the JavaScript |
@@ -84,6 +86,9 @@ The first lines of each script and style of `site/` say what it does. The tests 
 ## The words of the code
 
 - **Run**: one model asked in one shop. **Round**: the runs of one version of the program, asked in the same way.
+- **Effort**: how much a run asked its model to work on each answer. Each effort of a model has a round of its own, so
+  that no figure adds two of them up. Each provider writes it in another form: only `split_effort` of
+  [benchmarks/models.py](../benchmarks/models.py) knows them, and the page reads it through [efforts.py](efforts.py).
 - **Repeat**: an older round asked again on purpose, with the same program and settings, to see if the answers change.
   It is a round of its own on the page, with the next number and a sentence that names the round that it asks again. The
   page never puts a repeat in the place of a round by itself. Its runs have `repeat` above 0, and no field names the

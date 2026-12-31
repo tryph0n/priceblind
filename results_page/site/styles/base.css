@@ -183,6 +183,7 @@ main:has(> :is(.choosing, .dataset)) > [role="alert"] {
 h1 {
   margin: 0 0 0.75rem;
   font: 700 2.5rem / 1.05 var(--signs);
+  scroll-margin-top: 0.5rem; /* its focus ring stays in the window */
 }
 .lead {
   max-width: 40ch;
@@ -217,7 +218,7 @@ h1 {
   }
 }
 
-@media (max-width: 63.99rem) {
+@media (max-width: 73.99rem) {
   .top {
     grid-template-areas: "brand about about" ". tabs tabs";
   }
@@ -246,4 +247,18 @@ h1 {
   .lead {
     font-size: 1.25rem;
   }
+}
+
+.skip {
+  position: absolute;
+  z-index: 1;
+  top: 0.5rem;
+  left: var(--edge);
+  padding: 0.5rem 1rem;
+  color: var(--text);
+  background: var(--page);
+  transform: translateY(-300%);
+}
+.skip:focus {
+  transform: none;
 }

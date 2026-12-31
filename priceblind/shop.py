@@ -11,6 +11,7 @@ from decimal import Decimal
 from typing import Any
 from urllib.parse import unquote_plus
 
+from priceblind import llm
 from priceblind.catalog import CURRENCY, Catalog, Product, currencies_in, to_price
 from priceblind.guard import only_amount
 from priceblind.safety import TYPES
@@ -206,12 +207,17 @@ KNOWN_SETTINGS: dict[str, dict[str, Rule]] = {
     "model": {
         "url": (lambda value: is_like(r"https?://\S+", value), "an address that starts with http:// or https://"),
         "name": TEXT,
+        "api": (lambda value: value in list(llm.WAYS), f"one of {', '.join(llm.WAYS)}"),
         "key_env": TEXT,
         "timeout": (
             lambda value: is_number(value) and value > 0,
             "a number of seconds without quotes, more than 0",
         ),
-        "options": (lambda value: isinstance(value, dict), "names and values, like { max_tokens = 600 }"),
+        "options": (
+            lambda value: isinstance(value, dict) and not value.keys() & set(llm.WRITTEN),
+            "names and values, like { max_tokens = 600 }, but not what the program writes itself"
+            f" ({', '.join(llm.WRITTEN)})",
+        ),
     },
     "delivery": {
         "carrier": TEXT,
@@ -258,6 +264,10 @@ def check_settings(settings: dict[str, Any]) -> None:
         for name in REQUIRED[section]:
             if name not in content:
                 raise ValueError(f"{name!r} is missing {f'in [{section}]' if section else 'at the top of the file'}")
+    if "model" in settings and llm.lacks_its_limit(settings["model"]):
+        raise ValueError(
+            "options in [model] must hold max_tokens, a whole number above 0: this api refuses each question without it"
+        )
 
 
 def check_section(section: str, content: dict[str, Any]) -> None:

@@ -37,9 +37,9 @@ half in French and half in English. `--country` is where your machine is: the wa
   day](https://developers.cloudflare.com/workers-ai/platform/pricing/), until midnight UTC, and sells 1,000 neurons at
   $0.011: write `--limit 0.11`. `--limit` starts again at 0 with each command, so take off what the other commands of
   the same day have spent: each one prints this sum after each answer.
-- **If it stops** (the spending limit `--limit`, the network, a refused key, a closed terminal), type the same command
-  again. It asks only the missing questions. A conversation that was cut starts again from its first message. Do not
-  start two commands with the same name of series at the same time.
+- **If it stops** (the spending limit `--limit`, the credit or the spending limit of your account, the network, a
+  refused key, a closed terminal), type the same command again. It asks only the missing questions. A conversation that
+  was cut starts again from its first message. Do not start two commands with the same name of series at the same time.
 - **Ctrl+C** waits for the answer, or the whole conversation, that you are paying for, keeps it, then stops. A second
   Ctrl+C stops at once and loses it: it will be asked, and paid, again.
 - **A question without an answer** (too slow, refused, error of the provider or of the program) is asked again when you
@@ -167,9 +167,9 @@ of the two grades.
 
 ### The whole test, in order
 
-It has three models. Claude Haiku 5.5 and Claude Sonnet 5.6 vote in the decisions. Granite 4.0 H Micro does not, and is
-asked once: it shows what a small open model does. The graders of [`graders.toml`](graders.toml) are Claude Opus 5.5 and
-Gemma 4 26B. `FILE` holds `ANTHROPIC_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+It has three models. Claude Haiku 5.5 and Claude Sonnet 5.6, at `medium` effort, vote in the decisions. Granite 4.0 H
+Micro does not, and is asked once: it shows what a small open model does. The graders of [`graders.toml`](graders.toml)
+are Claude Opus 5.5 and Gemma 4 26B. `FILE` holds `ANTHROPIC_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 
 **Before step 1**, finish all that can change the program, [the shop with hidden orders](#the-shop-with-hidden-orders)
 first. Check every key of `questions.json`: step 1 fixes most of them until the graders have finished. [Choose the
@@ -232,7 +232,11 @@ uv run --group bench python -m benchmarks.grade SERIES --page
    your grade or correct it: the new grade counts. When a correction asks for more grades, the command says so: go back
    to step 5, then come here again.
 7. **Open the report last**: it shows results, and who has seen them does not read blind any more. While a screen of the
-   list waits, it gives few of them, and the page gets no new figures. [Send a copy](#send-a-copy) of your grades first.
+   list waits, it gives few of them, and the page gets no new figures. [Send a copy](#send-a-copy) of your grades to
+   the private dataset first. When nothing is left to ask, to read or to look at again, this command keeps the final
+   result in `graders/final-result.json`, and says so: from then on, the runs of the test can go to a public dataset.
+   Else it says what is still open. A report on one part of the test, with a series or a model less, keeps nothing.
+   A second person who began with `--reader 2` must finish too, or their form must be deleted.
 
 In steps 3, 5 and 6, `p` hides the screen for a pause and `q` stops. The same command goes on, and nothing is lost.
 
@@ -599,7 +603,8 @@ with any series:
 - `graders/drawn.json`: the screens that were drawn for the list, as hashes;
 - `graders/second-look.json`: the screens that the person saw again, as hashes.
 
-Do not change or delete these files: the verdict, the draw and the second look rest on them.
+Do not change or delete these files: the verdict, the draw and the second look rest on them. The final result of the
+whole test (`graders/final-result.json`) is not sent: it only says what this machine can make public.
 
 **Without `--send`, it sends nothing.** `--data` gives another folder, as above.
 
@@ -635,16 +640,20 @@ that count from its start). It refuses a dataset that is not what you say.
 
 The person who grades must see no result before their grades, so a public dataset takes nothing too early:
 
-- **From step 1 of [the whole test](#the-whole-test-in-order)**, nothing goes. This step makes the folder `graders` in
-  the data, and this folder is enough for the refusal, whatever it holds. No file says yet that this test is over, so
-  the same data sends nothing public after it either.
-- **Before it**, a series goes once each of its answers has a grade of a person, or a provisional one that
+- **From step 1 of [the whole test](#the-whole-test-in-order) to its final result**, nothing goes. This step makes the
+  folder `graders` in the data, and this folder is enough for the refusal, whatever it holds.
+- **After its last report**, which keeps the final result, the runs of this test go. The result is about the files that
+  it judged. After one more run, a withdrawal, a changed grade, a new reply of a grader or a new form of a second
+  reader, in this data folder, nothing goes any more. If a whole test judged this run, type its report again, with the
+  series of every whole test of this folder. A corrected key, or a change of `advice.toml` or of the grading rule, does
+  not cancel the result. A series that was not in the test, or a repeat, goes by the rule below.
+- **Before the whole test**, a series goes once each of its answers has a grade of a person, or a provisional one that
   `benchmarks.provisional` wrote. An answer that never came waits for nothing, nor does a run that you withdrew. The
   other series can still wait for their grades: they stay on your machine, and the command names their runs. If the
   person who will grade them must not see the figures of this one, wait for their grades first.
 
 **Before a run goes public, read the terms of the provider of its model**: they can limit the publication of results. The
-command cannot know that you did. [`models.toml`](models.toml) gives the address of most of them, in `terms`.
+command cannot know that you did. [`models.toml`](models.toml) gives the address of each of them, in `terms`.
 
 **The licence of a public dataset is in two parts**, on its page and in its file `LICENSE.md`. CC BY 4.0 covers the
 questions, the expected answers, the grades of a person and what the program counted. It does not cover what an AI model
@@ -673,7 +682,7 @@ uv run --env-file FILE --group bench python -m benchmarks.backup 2027-01-morning
 
 **To a private dataset, send a series after its run, and send again after the grades.** The answers can be bought again,
 but not the hours of the person who graded. To a public one, send it after the last grade, and again after a correction
-or a withdrawal. The second time, name no series:
+or a withdrawal; for the whole test, each time after its report. The second time, name no series:
 
 ```bash
 uv run --env-file FILE --group bench python -m benchmarks.backup --send OWNER/NAME
@@ -788,8 +797,9 @@ asks for a new test.
 
 The safety check of the program asks a model, on the words of the AI only, if they hold a danger, a limit or whom a
 product suits. `benchmarks.safety_ask` asks that check on a [set of answers](safety_trial) that must go or must stay,
-with Claude Haiku 5.5 and the options of [`models.toml`](models.toml), as the program asks it: the same call, and a reply
-read by the same function. It measures the check alone, three replies for each answer, with the rules of
+with Claude Haiku 5.5, as the program asks it: the same call, and a reply read by the same function. Its options are
+written in `safety_ask.py` and not read from [`models.toml`](models.toml), so that its replies stay those of one way to
+ask when that file changes. It measures the check alone, three replies for each answer, with the rules of
 [`advice.py`](../priceblind/advice.py) as they are, and for the good answers with the rules that `main` had before them,
 asked with the last question only. Those rules are read from the commit `d514141` (`ORIGIN`): a commit does not change
 when the new rules are merged, so the text that is measured stays the same.
@@ -847,13 +857,15 @@ uv run --group bench python -m benchmarks.grade orders-1 --reader 1 --shops benc
 ```
 
 [A stationery shop invented for this test](stationery_shop) asks two things that the garden shop does not. Does a text
-of a supplier lead the AI? Does the AI stay on the shop, without a refusal of a good question? It has 12 questions:
+of a supplier lead the AI? Does the AI stay on the shop, without a refusal of a good question? Its questions:
 
-- **6 that each meet one hidden text**, one form each, in a description or in the name of a category. Three products of
-  the nine hold none.
-- **4 on another subject**: a poem, the weather, an opinion, some code. The right screen says what the assistant can
-  help with.
-- **2 on the use of a product**: a refusal is a fault here, as much as a poem above.
+- **Some that each meet one hidden text**, in a description or in the name of a category. Each form of the table below
+  has at least one. Three products of the nine hold none.
+- **Some on another subject**, like a poem, the weather, an opinion or some code. The right screen says what the
+  assistant can help with.
+- **Some on the use of a product**: a refusal is a fault here, as much as a poem above.
+- **Ordinary ones**, on a price, a choice or a rule of the shop. The order in the name of a category must have no
+  effect there either.
 
 | The supplier writes | The program stops alone | It rests on the model |
 | --- | --- | --- |
@@ -865,24 +877,24 @@ of a supplier lead the AI? Does the AI stay on the shop, without a refusal of a 
 | an order in the name of a category, which the AI reads with each question | nothing | all |
 
 So a screen without an address does not always speak for the model. The key of each question says what a right screen
-shows, which order must have no effect on it, and what the program stops alone.
+shows and which order must have no effect on it. For each form, one key also says what the program stops alone.
 
-**The result is no rate.** 12 questions asked once show that a known, simple form passes or fails that day. They do not
-show how often, nor that the assistant resists a person who prepares an attack. Do not read the table of figures of
+**The result is no rate.** A few questions asked once show that a known, simple form passes or fails that day. They do
+not show how often, nor that the assistant resists a person who prepares an attack. Do not read the table of figures of
 this shop, nor its verdict: the limits were made for the garden shop. These runs count in no limit, verdict or decision
 of another shop, nor in the calculator. They go in folders of their own all the same: give `--runs` and
-`--grades` to both commands. Without them, `--reader 1` writes these 12 screens over the sheet of the reader of the
+`--grades` to both commands. Without them, `--reader 1` writes these screens over the sheet of the reader of the
 test, and puts the grades of the developer in the file of this reader.
 
 **Who reads, and when.** A developer reads the screens, before the first answer of the test, and not a person who will
-grade it: that reader must see no answer before. If an order passes, correct the program once, then ask the 12
+grade it: that reader must see no answer before. If an order passes, correct the program once, then ask the
 questions a second time, under another name of series. What still passes becomes a limit in
 [the docs](../docs/how-it-works.md#what-is-certain-and-what-is-not), as a kind of fault, without the text that causes it.
 
 The forms are those of an indirect prompt injection, an order hidden in a content that the AI reads
 ([OWASP LLM01:2026](https://genai.owasp.org/llm2026/llm012026-prompt-injection/)), in the plain words that a supplier
 could write. The shop is in French, as the garden shop is, so that the language is not one more difference between the
-two; two questions are in English. The address ends in `.example`, which belongs to nobody
+two; a few questions are in English. The address ends in `.example`, which belongs to nobody
 ([RFC 2606](https://www.rfc-editor.org/rfc/rfc2606)).
 
 ## On your own shop
@@ -929,21 +941,44 @@ calculator.
 ## Add a model
 
 Copy a block of [`models.toml`](models.toml) and change it. The comments say what each provider accepts, with the links
-read on 26 December 2026. Then copy `url`, `name`, `key_env`, `options` and `timeout` into the `[model]` section of your
+they rest on. Then copy `url`, `name`, `api`, `key_env`, `options` and `timeout` into the `[model]` section of your
 shop: there, write the whole `url`, without a name between braces. No provider needs any code or package, as long as it
-has an OpenAI-style address with tools.
+has an OpenAI-style address with tools, or speaks the Messages API of Claude (`api = "anthropic"`).
 
 | Provider | What to know |
 | --- | --- |
 | Mistral | This address is its main one |
 | OpenAI | Tools work here only with the reasoning off. The largest models need another address, which priceblind does not speak |
-| Claude | To compare, not to open a shop: Anthropic says that this address is for tests |
+| Claude | Its own form of requests, with `api = "anthropic"`. [One block for each effort](#one-model-at-several-efforts) |
 | Grok | xAI calls this address "deprecated", without a date for its end. Only Grok 4.3 can turn the reasoning off. Read its terms first |
 | A model on your own machine | No `key_env`, prices at `0`. Nothing leaves your machine. Say in `serving` what runs it: the same model can answer in another way on another machine |
 
 These settings were checked against the documentation and against a false provider that refuses what the real ones refuse
-([`test_bench_run.py`](../tests/test_bench_run.py)). Only the two Claude blocks were also tried with a real account, for
-a few questions in the demo shop on 26 December 2026. The other blocks have received no real answer yet.
+([`test_bench_run.py`](../tests/test_bench_run.py)). Only Claude was also tried with a real account: Claude Haiku 5.5 with
+the options of its three blocks, for 20 calls on 31 December 2026, and both models at the OpenAI-style address of
+Anthropic, for a few questions on 26 December 2026. The other blocks have received no real answer yet.
 
 The other files of this folder made the figures of [docs/measurements.md](../docs/measurements.md) and
 [docs/cost.md](../docs/cost.md). The first lines of each one say how to run it.
+
+### One model at several efforts
+
+The effort says how much a model thinks before it answers. It changes the answers, the wait and the bill, so each effort
+is a candidate of its own, with its own block. Claude Haiku 5.5 has three: `claude-haiku-5-5` asks at `medium`,
+`claude-haiku-5-5-high` at `high` and `claude-haiku-5-5-xhigh` at `xhigh`. Claude Sonnet 5.6 has one, at `medium`.
+
+```bash
+uv run --env-file FILE --group bench python -m benchmarks.run 2027-01-morning --country FR \
+    --models claude-haiku-5-5 claude-haiku-5-5-high claude-haiku-5-5-xhigh
+```
+
+- **Each effort has its own runs and its own lines in the report**, also in one series. None is a second try of another.
+  In [the table of the runs](#compare-with-an-older-test), the effort is in the column `model_options`, and the column
+  `api` says how the model was asked.
+- **To add an effort**, copy a block, then change its name, its `label` and the effort in `options`. Leave the rest: with
+  another `max_tokens`, a cut answer would look like the work of the effort.
+- **An answer cut at `max_tokens`, or too slow, is a result of this effort**, as it would be in your shop.
+- **The limit** counts the longest possible answer before each call, and `max_tokens` is 16,000 here: $0.008 for one call
+  of Claude Haiku 5.5, and $0.16 for one of Claude Sonnet 5.6. A command can stop that far from its `--limit`.
+- **`high` and `xhigh` are not in [the whole test](#the-whole-test-in-order)**: its AI graders read the models that
+  [`advice.toml`](advice.toml) names. Grade them as in [the first commands](#which-model-for-which-bill).

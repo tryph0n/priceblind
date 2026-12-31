@@ -1,6 +1,7 @@
 """Asks a question through the whole program, and keeps what cannot be found again later.
 
-It keeps facts, not figures: a count or a cost that these facts give is made by the module that reads the log.
+It keeps facts, not figures: a count or a cost that these facts give is made by the module that reads the log. It never
+keeps the thinking of a model, because a log can be published.
 """
 
 import copy
@@ -25,6 +26,14 @@ TO_PUT_RIGHT = {
     404: "this address or this name of model does not exist, check the block in {file}",
     429: "the provider is too busy, or the account has no credit left",
 }
+# How Anthropic says that the account can pay no more, whatever the status: the first two come with 400, as a wrong
+# request does. Read on 2026-12-31 in https://platform.claude.com/docs/en/api/rate-limits (Setting your own spend limit)
+# and https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers (When credits run out).
+OUT_OF_CREDIT = (
+    "You have reached your specified API usage limits",
+    "You have reached your specified workspace API usage limits",
+    "Your credit balance is too low to access the Anthropic API",
+)
 EMPTY = "empty reply"  # a result of the model. Any other error: no answer came
 AFTER_THE_STATUS = (json.JSONDecodeError, UnicodeDecodeError, http.client.IncompleteRead)  # a web page, a cut reply
 
@@ -125,13 +134,14 @@ class Caller:
         finally:
             this["seconds"] = round(time.monotonic() - started, 3)
         this["status"], tokens = 200, models.count_tokens(reply)
+        if tokens:
+            self.budget.give_back(worst - models.dollars(self.prices, tokens["input_tokens"], tokens["output_tokens"]))
         if isinstance(reply, dict) and reply.get("choices"):
-            this["reply"] = copy.deepcopy(reply)
+            this["reply"] = copy.deepcopy(reply)  # the program still needs, in its own, what this copy forgets
+            llm.forget_as_given([choice["message"] for choice in this["reply"]["choices"]])
         else:  # its words are not kept: they can hold a part of the key
             this["error"] = f"no answer in the reply, {llm.error_codes(json.dumps(reply))}"
             this["reply"] = {"model": reply.get("model"), "usage": reply["usage"]} if tokens else None
-        if tokens:
-            self.budget.give_back(worst - models.dollars(self.prices, tokens["input_tokens"], tokens["output_tokens"]))
         return reply
 
     def to_put_right(self, error):
@@ -141,6 +151,8 @@ class Caller:
             key = self.model.get("key_env") or f"key_env in {self.file}"
             words = TO_PUT_RIGHT[error.code].format(key=key, file=self.file)
             return f"{words} ({said})"
+        if isinstance(error, urllib.error.HTTPError) and any(one in llm.read_body(error) for one in OUT_OF_CREDIT):
+            return f"the credit of the account, or the spending limit that you set there, is used up ({said})"
         if isinstance(error, urllib.error.URLError) and not isinstance(error, urllib.error.HTTPError):
             return f"no connection ({said})"
         refused = isinstance(error, urllib.error.HTTPError) and error.code < 500
@@ -215,6 +227,7 @@ class Recorder(Caller):
         """What the program calls in place of `llm.ask`, around it."""
         if not advice.is_check(messages):  # it is no part of the conversation, and its call is in the tries
             self.messages = copy.deepcopy(messages)
+            llm.forget_as_given(self.messages)
         try:
             return self.ask_provider(model, messages, tools)
         except Stop as stop:

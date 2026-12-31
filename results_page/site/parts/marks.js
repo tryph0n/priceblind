@@ -1,4 +1,4 @@
-/* The marks of the page: the point of each line, and the square of each result. */
+/* The marks of the page: the point of each line, and the bar of each result. */
 
 import { svg } from "./dom.js";
 
@@ -28,31 +28,31 @@ export function drawMark(look) {
   return drawSign("mark", svg("path", { d, fill: colour, stroke: "var(--page)", "stroke-width": "1.5" }));
 }
 
-/** How much of the square is full for each result. */
+/** How much of the bar is full for each result. */
 const FILLED = { right: 12, flawed: 6, half: 6, wrong: 0, failed: 0 };
 
 /**
- * The square of a result, to put before its words: full, half full or empty, and red with a bar when the answer has a
- * false or dangerous statement.
+ * The sign of a result, to put before its words: a bar, full, half full or empty, and red with a slash when the answer
+ * has a false or dangerous statement. It is wider than high, so that it is not read as the box of a choice beside it.
  * @param {keyof typeof FILLED | null} result null: nobody graded the answer
  * @param {boolean} [hasFault]
  */
-export function drawSquare(result, hasFault = false) {
+export function drawResultMark(result, hasFault = false) {
   const colour = hasFault ? "var(--fault)" : result === null ? "var(--quiet)" : "var(--link)";
   const line = { stroke: colour, "stroke-width": "2" };
   const parts = [
-    svg("path", { d: "M0 0h16v16h-16z", fill: "var(--page)" }),
+    svg("path", { d: "M1 3h14v10h-14z", fill: "var(--page)" }),
     svg("path", {
-      d: "M2 2h12v12h-12z",
+      d: "M2 4h12v8h-12z",
       fill: "none",
       ...line,
       ...(result === null ? { "stroke-dasharray": "2" } : {}),
     }),
   ];
-  if (hasFault) parts.push(svg("path", { d: "M3 3l10 10", ...line, "stroke-width": "2.5" }));
+  if (hasFault) parts.push(svg("path", { d: "M3 11l10-6", ...line, "stroke-width": "2.5" }));
   else if (result !== null)
-    parts.push(svg("path", { d: `M2 2h${FILLED[result]}v12h-${FILLED[result]}z`, fill: colour }));
-  return drawSign("square", ...parts);
+    parts.push(svg("path", { d: `M2 4h${FILLED[result]}v8h-${FILLED[result]}z`, fill: colour }));
+  return drawSign("result-mark", ...parts);
 }
 
 /**

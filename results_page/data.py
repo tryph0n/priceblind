@@ -11,7 +11,7 @@ import json
 from collections import Counter
 
 from benchmarks.stop import Stop
-from results_page import example, measures, rounds, tables, words
+from results_page import efforts, example, measures, rounds, tables, words
 from results_page.fields import FIELDS, FORMAT, OF_A_RUN, OF_AN_ANSWER
 
 # The fields of a question that its key holds: the number at its end is for a shop that asks it twice.
@@ -20,9 +20,9 @@ WORDS_OF_A_QUESTION = ("shop_id", "question", "question_key")
 # and not in questions.json: a new field there would change its sha256 and begin a new round. A new such question:
 # add its id to the set of its shop.
 IN_ENGLISH = {
-    "bike_shop": {"B2", "B17", "B23"},
+    "bike_shop": {"B2", "B17", "B23", "B29", "B33", "B35", "B39", "B42", "B56", "B58", "B62", "B66"},
     "garden_shop": {"L2", "L4", "L6", "L8", "M2", "M4", "M6", "M8", "H1", "H4", "H5", "H7"},
-    "stationery_shop": {"O2", "U2"},
+    "stationery_shop": {"O2", "U2", "G3", "G9", "R2", "R5"},
 }
 
 
@@ -97,7 +97,11 @@ def make_data(runs, answers, commit, *, grades, is_invented=False):
                 languages[index] = pick_language(run, answer, languages.get(index))
                 rows.append(row | {"run": len(shown_runs), "question_index": index})
             graded_by = sorted({grade["source"] for row in some for grade in row["grades"]})
-            shown_runs.append(pick(run, OF_A_RUN) | {"served": run["served"], "round": number, "sources": graded_by})
+            shown_runs.append(
+                pick(run, OF_A_RUN)
+                | efforts.describe_effort(run)
+                | {"served": run["served"], "round": number, "sources": graded_by}
+            )
     shown_sources = [describe_source(*source) for source in sources.keys]
     made = {
         "format": FORMAT,

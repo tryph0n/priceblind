@@ -4,6 +4,7 @@ import pytest
 from page_bridge import call, run_page
 
 from benchmarks.stop import Stop
+from priceblind import llm
 from results_page import rounds, words
 from results_page.invented.rows import a_round, an_answer, make_file
 
@@ -47,6 +48,10 @@ def test_a_hole_with_no_value_is_an_error_that_names_the_word_and_the_hole(value
 def test_a_text_that_would_show_its_braces_or_nothing_stops_and_is_named(text):
     with pytest.raises(Stop, match=r"The word answers\.count is empty or has a hole"):
         words.check_text("answers.count", text)
+
+
+def test_each_way_of_asking_a_provider_has_its_words_in_the_conditions():
+    assert {f"conditions.api_{way}" for way in llm.WAYS} <= {word["key"] for word in words.load()}
 
 
 def test_each_change_between_two_rounds_and_each_share_has_its_words_in_explore():

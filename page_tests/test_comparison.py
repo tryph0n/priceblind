@@ -5,7 +5,7 @@ from urllib.parse import quote
 import pytest
 from playwright.sync_api import expect
 
-from results_page.invented.rows import a_round, an_answer, final, make_file
+from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file
 from results_page.invented.story import FLOWERS, LARGE, SMALL
 
 RIGHT, HALF, WRONG = final(2), final(1), final(0)
@@ -17,6 +17,7 @@ OF_LARGE = {
     "provider": "INVENTED other provider",
     "model_options": '{"max_tokens":2000}',
 }
+MEDIUM_EFFORT = '{"output_config":{"effort":"medium"}}'
 # Each question of the two rounds: its name, then its grade in the older and in the newer one.
 ASKED = [
     *[(f"worse-{number}", RIGHT, WRONG) for number in range(5)],
@@ -95,7 +96,8 @@ def test_from_the_chart_two_rounds_are_compared_and_each_count_is_the_number_of_
     visitor.page.get_by_role("link", name="Compare with round 1").click()
 
     expect(visitor.page.locator(".seen")).to_have_text(
-        "7 worse, 1 better, 2 moved and still not right, 3 the same, of 13 questions."
+        f"For {SMALL}, round 2, the newer of the two: 7 worse, 1 better, 2 moved and still not right, 3 the same,"
+        " of 13 questions."
         " 3 with a new false or dangerous statement. "
     )
     expect(visitor.page.locator(".test")).to_have_text("Cannot tell: chance alone can give this.")
@@ -112,10 +114,11 @@ def test_from_the_chart_two_rounds_are_compared_and_each_count_is_the_number_of_
     ]
 
 
-def test_when_the_older_round_is_read_the_page_names_the_side_that_is_worse_or_better(open_comparison):
+def test_the_page_names_the_side_that_is_worse_or_better_when_the_older_round_is_read(open_comparison):
     visitor = open_comparison(TWO_ROUNDS, first=(SMALL, 1), against=(SMALL, 2))
-    expect(visitor.page.locator(".seen")).to_contain_text("7 worse, 1 better")
-    expect(visitor.page.locator(".result")).to_contain_text(f"speak of {SMALL}, round 2, the newer of the two.")
+    expect(visitor.page.locator(".seen")).to_contain_text(
+        f"For {SMALL}, round 2, the newer of the two: 7 worse, 1 better"
+    )
 
 
 def test_from_the_answers_two_models_of_one_round_are_compared_each_name_on_its_side(serve, visit):
@@ -134,6 +137,32 @@ def test_from_the_answers_two_models_of_one_round_are_compared_each_name_on_its_
     expect(row.get_by_role("cell").nth(3)).to_contain_text("dangerous advice")
     expect(row.get_by_role("cell").nth(4)).to_contain_text("Right")
     assert read_groups(visitor)[-1] == (f"1 not compared: only {SMALL}, round 1, was asked", 1)
+
+
+@pytest.mark.parametrize(
+    ("of_small", "of_large", "said", "is_left_out"),
+    [
+        pytest.param([0.002], [0.0024], "$2.00$2.40", False, id="all known"),
+        pytest.param([0.002, 0.05], [0.0024, None], "$2.00, on 1 of the 2$2.40, on 1 of the 2", True, id="one missing"),
+        pytest.param([0.002, None], [None, None], "$2.00, on 1 of the 2no figure", False, id="none on one side"),
+        pytest.param([0.002, None], [None, 0.05], "no figure to compare" * 2, True, id="none in common"),
+    ],
+)
+def test_the_costs_of_two_models_are_read_on_the_same_questions(open_comparison, of_small, of_large, said, is_left_out):
+    """In the second case the large model costs more for each question, and its one dear question failed."""
+    small, large = [
+        [
+            an_answer(f"Q{place}", **(a_failure() if cost is None else {"cost_usd": cost}))
+            for place, cost in enumerate(some)
+        ]
+        for some in (of_small, of_large)
+    ]
+    data = make_file(a_round(1, *small), a_round(1, *large, run_id="run-large", **OF_LARGE))
+    visitor = open_comparison(data, first=(LARGE, 1), against=(SMALL, 1))
+    row = visitor.page.locator(".two-models tr").filter(has_text="Cost of 1,000 questions")
+    expect(row).to_have_text(f"Cost of 1,000 questions{said}")
+    why = visitor.page.get_by_text("The cost counts only the questions whose cost is known for both models.")
+    expect(why).to_have_count(int(is_left_out))
 
 
 @pytest.mark.parametrize(
@@ -315,6 +344,35 @@ def test_the_same_settings_are_said_to_be_the_same_and_never_that_nothing_change
     expect(row.get_by_role("cell")).to_have_text(behind)
 
 
+@pytest.mark.parametrize(
+    ("older", "said", "asked"),
+    [
+        pytest.param(
+            {"api": "anthropic", "model_options": MEDIUM_EFFORT},
+            "medium for round 1 and high for round 2. Nothing else is different on our side.",
+            "in the format of Anthropic",
+            id="only the effort",
+        ),
+        pytest.param(
+            {"api": "openai", "model_options": "{}"},
+            "not set by the run for round 1 and high for round 2. Also not the same: way of asking.",
+            "in the format of OpenAI",
+            id="the way of asking too",
+        ),
+    ],
+)
+def test_two_efforts_are_named_with_what_else_is_not_the_same_or_that_nothing_is(open_comparison, older, said, asked):
+    newer = {"api": "anthropic", "model_options": MEDIUM_EFFORT.replace("medium", "high")}
+    same = {"program_sha256": "a" * 64}
+    visitor = open_comparison(
+        make_file(a_round(1, an_answer(**RIGHT), **older | same), a_round(2, an_answer(**RIGHT), **newer | same))
+    )
+    expect(visitor.page.locator(".result")).to_contain_text(f"The effort of the model is not the same: {said}")
+    visitor.page.get_by_text("All the conditions", exact=True).click()
+    way = visitor.page.get_by_role("row", name="Way of asking").get_by_role("cell")
+    expect(way.first).to_contain_text(asked)
+
+
 def test_the_conditions_that_differ_come_first_and_an_answer_gives_those_of_its_round(open_comparison):
     visitor = open_comparison(TWO_MODELS, first=(LARGE, 1), against=(SMALL, 1))
     visitor.page.get_by_text("All the conditions", exact=True).click()
@@ -349,7 +407,7 @@ def test_a_shop_that_is_not_compared_is_not_in_the_conditions(open_comparison):
     )
     visitor = open_comparison(data)
     differ = visitor.page.locator(".basis").filter(has_text="The provider can change")
-    expect(differ).to_contain_text("Not the same: shops and their catalogues and questions.")
+    expect(differ).to_contain_text("Not the same: shop catalogues and questions.")
     visitor.pick("INVENTED tool shop")
     expect(differ).to_be_visible()
     expect(differ).not_to_contain_text("Not the same")

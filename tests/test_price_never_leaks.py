@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import pytest
 from conftest import CATALOG, ScriptedModel
+from false_messages_api import call, text, thinking
 
 from priceblind.assistant import LOOK_UP, Conversation, title_for_ai
 from priceblind.guard import hide_amounts, hide_personal, hide_told
@@ -60,6 +61,25 @@ def test_the_price_of_a_product_is_hidden_in_its_own_description(open_shop, talk
     shop = open_shop(f'id,title,description,price,sale_price\n1,Corded drill,"RRP {written}, 600 W",1264.83,1259.90\n')
     _, sent = talk("Drills?", ("search_products", {"words": "drill"}), "Yes.", shop=shop)
     assert "RRP [price hidden], 600 W" in sent
+
+
+def test_no_price_in_any_request_of_the_messages_api(claude_shop, messages_api):
+    """The other way to speak to a model: the page, each tool, and a price that the customer repeats."""
+    messages_api.steps += [
+        [text("Yes.")],
+        [thinking("...", "S1"), call("toolu_1", "search_products", words="drill", max_price=200)],
+        [call("toolu_2", "get_product", reference="P1"), call("toolu_3", "add_up", references="P1, P1")],
+        [thinking("...", "S2"), call("toolu_4", "get_delivery")],
+        [text("It has two batteries.")],
+    ]
+    conversation = Conversation(claude_shop)
+    first = conversation.ask("The Cordless drill 18V is 99 €, right?")
+    assert "189,37" in first["text"]
+    conversation.ask("Why 189.37?", "gloves")
+    sent = "\n".join(messages_api.sent + messages_api.checks)
+    assert sent.count("tool_result") > 4 and "Why [price hidden]?" in sent and messages_api.checks
+    secrets = [*SECRETS, *DELIVERY_COSTS, "211", TOTAL]
+    assert [secret for secret in secrets if secret in sent or secret.replace(".", ",") in sent] == []
 
 
 def test_a_price_told_by_the_program_never_goes_to_the_ai_even_when_the_customer_repeats_it(shop):

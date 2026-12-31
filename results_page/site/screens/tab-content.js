@@ -11,9 +11,9 @@ import { say } from "../parts/words.js";
 /** @typedef {import("../state/store.js").Show} Show */
 
 /**
- * A tab, the numbers, which Explore shows in place of its chart, the comparison, which Answers shows in place of its list,
- * or what a reader takes away, under each view.
- * @typedef {Tab | "numbers" | "comparison" | "take_away"} Name
+ * A tab, the tables, which Explore shows under its chart, the numbers, which it shows in place of its chart, the
+ * comparison, which Answers shows in place of its list, or what a reader takes away, under each view.
+ * @typedef {Tab | "tables" | "numbers" | "comparison" | "take_away"} Name
  */
 
 /**
@@ -35,10 +35,10 @@ const LATER = {
       "../styles/explore.css",
       "../styles/pick-list.css",
       "../styles/figure-table.css",
-      "../styles/measures.css",
       "../styles/kinds.css",
     ],
   },
+  tables: { code: () => import("./tables.js"), styles: ["../styles/costs.css", "../styles/measures.css"] },
   numbers: { code: () => import("./numbers.js"), styles: ["../styles/numbers.css"] },
   answers: {
     code: () => import("./answers.js"),

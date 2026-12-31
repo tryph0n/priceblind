@@ -86,7 +86,7 @@ export function buildReading(data, { choose }) {
   const rounds = makeGroup(el("h2", {}, say(words, "choices.round")), ...strip.nodes);
   const update = (/** @type {State} */ { model, round }) => {
     list.update(model === null ? [] : [model]);
-    strip.nameRepeats(model === null ? [] : [model]);
+    strip.nameRounds(model === null ? [] : [model]);
     const asked = model === null ? null : listAsked(data, model);
     for (const { key, input, note } of strip.cells) {
       input.checked = key === round;
@@ -107,6 +107,7 @@ export function buildReading(data, { choose }) {
 function buildModels(data, type, title, pick) {
   const options = findFilter(data, MODEL).values.map(({ key, label }) => {
     const option = { key, label, ...makeRow(type, `${type}-model`, ...breakAfterSlashes(label)) };
+    option.node.classList.add("of-model");
     option.note.textContent = countThese(data, listAsked(data, key));
     option.input.addEventListener("change", () => pick(option));
     return option;

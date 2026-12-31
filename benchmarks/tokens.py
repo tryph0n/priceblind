@@ -1,6 +1,7 @@
 """How many tokens does a conversation use? Whole conversations, in three shops: coffee, furniture and bikes.
 
 Usage: uv run python -m benchmarks.tokens MODEL_URL MODEL_NAME WANDS/dataset results.csv
+MODEL_URL is an OpenAI-style address.
 """
 
 import csv

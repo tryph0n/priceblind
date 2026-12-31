@@ -69,9 +69,10 @@ export function drawMeasureTable(opened, state, chartView) {
  * @param {ChartView} chartView
  * @param {Measured} measured
  */
-function drawHead(data, state, { gaps }, { line, rounds }) {
+function drawHead(data, state, { chart, gaps }, { line, rounds }) {
   const [first, last] = rounds.map((round) => findLabel(data, ROUND, round));
-  const why = [...new Set(gaps.filter((gap) => gap.line === line).map((gap) => nameReason(data, state, gap.why)))];
+  const ofLine = gaps.filter((gap) => gap.line === line);
+  const why = [...new Set(ofLine.map((gap) => nameReason(data, state, gap.why, chart.round)))];
   const said = () => {
     if (first === undefined) return joinWords(why);
     const words =

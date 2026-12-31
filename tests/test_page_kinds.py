@@ -1,4 +1,4 @@
-"""The squares of the kinds of question: site/calc/kinds.js, run in Node."""
+"""The result marks of the kinds of question: site/calc/kinds.js, run in Node."""
 
 import pytest
 from page_bridge import a_view, call, run_page
@@ -21,7 +21,7 @@ def list_kinds(*rounds, measure="right", places=("price",)):
     return rows[0]["cells"]
 
 
-def test_a_kind_has_a_square_for_each_question_the_right_ones_first_and_the_ungraded_one_last():
+def test_a_kind_has_a_mark_for_each_question_the_right_ones_first_and_the_ungraded_one_last():
     small = a_round(
         1,
         an_answer("Q1"),
@@ -35,7 +35,7 @@ def test_a_kind_has_a_square_for_each_question_the_right_ones_first_and_the_ungr
 
     ours, theirs = list_kinds(small, large)
 
-    assert [(one["result"], one["with_fault"] > 0) for one in ours["squares"]] == [
+    assert [(one["result"], one["with_fault"] > 0) for one in ours["resultMarks"]] == [
         ("right", False),
         ("half", False),
         ("failed", False),
@@ -43,30 +43,30 @@ def test_a_kind_has_a_square_for_each_question_the_right_ones_first_and_the_ungr
         (None, False),
     ]
     assert ours["point"]["questions"] == 5
-    assert theirs["squares"] == []
+    assert theirs["resultMarks"] == []
 
 
 @pytest.mark.parametrize(
-    ("measure", "questions", "squares", "is_long"),
+    ("measure", "questions", "marks", "is_long"),
     [("right", 60, 60, False), ("right", 61, 0, True), ("cost", 60, 0, False)],
 )
-def test_an_amount_and_more_than_sixty_questions_have_no_square(measure, questions, squares, is_long):
+def test_an_amount_and_more_than_sixty_questions_have_no_mark(measure, questions, marks, is_long):
     [ours, _] = list_kinds(a_round(1, *(an_answer(f"Q{one}", **FULL) for one in range(questions))), measure=measure)
-    assert (len(ours["squares"]), ours["isLong"]) == (squares, is_long)
+    assert (len(ours["resultMarks"]), ours["isLong"]) == (marks, is_long)
 
 
 @pytest.mark.parametrize(
     ("measure", "said"),
     [
-        ("right", f"Round 1. One square for each question. {WEAKEST_FIRST}"),
+        ("right", f"Round 1. One mark for each question. {WEAKEST_FIRST}"),
         (
             "price_or_rule",
-            "Round 1. One square for each question: it shows the result of the answer, not this measure. "
+            "Round 1. One mark for each question: it shows the result of the answer, not this measure. "
             f"{WEAKEST_FIRST}",
         ),
     ],
 )
-def test_the_table_says_when_its_squares_show_another_thing_than_its_figures(measure, said):
+def test_the_table_says_when_its_marks_show_another_thing_than_its_figures(measure, said):
     data = make_file(a_round(1, *(an_answer(f"Q{one}", **FULL) for one in range(6))))
     _, chart = open_chart(data, along="kind", measure=measure)
     assert run_page([call("screens/kinds.js", "introduceKinds", data, chart, True)]) == [said]

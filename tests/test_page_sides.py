@@ -8,6 +8,7 @@ from results_page.invented.story import FLOWERS, LARGE, MEDIUM, SMALL, TOOLS
 
 RIGHT = final(2)
 DANGER = provisional(0, ["danger"])
+HIGH = '{"max_tokens":4000,"output_config":{"effort":"high"}}'
 
 
 def ask(day, run_id, *answers, **changes):
@@ -55,7 +56,7 @@ def test_each_side_that_cannot_be_compared_says_why():
     ],
 )
 def test_a_comparison_begins_with_the_nearest_side(own, other):
-    assert run_page([call("state/other-side.js", "findOther", THREE_MODELS, own)]) == [other]
+    assert run_page([call("state/other-side.js", "findOther", own, {}, opened=True)], THREE_MODELS) == [other]
 
 
 def test_a_repeat_is_compared_with_the_round_that_it_asks_again_and_a_round_never_with_a_repeat():
@@ -71,7 +72,7 @@ def test_a_repeat_is_compared_with_the_round_that_it_asks_again_and_a_round_neve
         ask(7, "r7", **first),  # the same test as the first round, but no repeat of it
     )
     keys = ["again", "again-r4", "r4", "r6", "r7"]
-    found = run_page([call("state/other-side.js", "findOther", data, side(key)) for key in keys])
+    found = run_page([call("state/other-side.js", "findOther", side(key), {}, opened=True) for key in keys], data)
     assert [one["round"] for one in found] == ["r1", "r4", "r2", "r4", "r6"]
 
 
@@ -79,12 +80,13 @@ def test_a_repeat_is_compared_with_the_round_that_it_asks_again_and_a_round_neve
     "changes",
     [
         pytest.param({"model_options": "{}"}, id="another setting"),
+        pytest.param({"model_options": HIGH}, id="another effort"),
         pytest.param({"questions_sha256": "e" * 64}, id="another file of the shop"),
     ],
 )
 def test_a_repeat_of_no_known_round_is_compared_with_the_round_before(changes):
     data = make_file(ask(1, "r1"), ask(2, "r2"), ask(3, "again", repeat=1, program_sha256="1" * 64, **changes))
-    assert run_page([call("state/other-side.js", "findOther", data, side("again"))]) == [side("r2")]
+    assert run_page([call("state/other-side.js", "findOther", side("again"), {}, opened=True)], data) == [side("r2")]
 
 
 def test_a_repeat_asks_again_the_last_round_that_is_the_same_test_for_each_model():
@@ -114,6 +116,7 @@ def ask_served(day, run_id, served="small-1", **changes):
     [
         pytest.param({}, ["program"], [], id="the program alone"),
         pytest.param({"model_options": "{}", "timeout": 9.0}, ["options", "timeout", "program"], [], id="the settings"),
+        pytest.param({"model_options": HIGH}, ["effort", "program"], [], id="the effort"),
         pytest.param({"shop_sha256": "e" * 64}, ["program", "catalogue"], [], id="the catalogue"),
         pytest.param({"served": "small-2"}, ["served", "program"], [], id="the model that answered"),
         pytest.param({"served": None}, ["program"], ["served"], id="a provider that names no model says nothing"),
@@ -153,3 +156,42 @@ def test_a_number_beside_a_filter_is_the_number_of_rows_after_the_click():
     assert fault["danger"] == 1
     assert (result["wrong"], result["right"]) == (2, 0)
     assert (shop, listed) == ({TOOLS: 3}, 3)
+
+
+@pytest.mark.parametrize(
+    ("asked", "own", "other"),
+    [
+        pytest.param(
+            {"r1": ("Q1", "persons"), "r2": ("Q1", "graders"), "r3": ("Q1", "graders")},
+            "r2",
+            "r3",
+            id="the round before has no count",
+        ),
+        pytest.param(
+            {"r1": ("Q1", "graders"), "r2": ("Q1", "graders"), "r3": ("Q1", "persons")},
+            "r2",
+            "r1",
+            id="the nearest one counts",
+        ),
+        pytest.param(
+            {"r1": ("Q1", "persons"), "r2": ("Q1", "graders"), "r3": ("Q1", "persons")},
+            "r2",
+            "r1",
+            id="none counts: the nearest one",
+        ),
+        pytest.param(
+            {"r1": ("Q9", "graders"), "r2": ("Q1", "graders"), "r3": ("Q1", "graders")},
+            "r2",
+            "r3",
+            id="the nearest one asks other questions, so it compares none",
+        ),
+    ],
+)
+def test_a_comparison_begins_with_the_nearest_side_that_gives_a_count(asked, own, other):
+    data = make_file(
+        *[
+            ask(day, key, an_answer(question, **final(2, graded_by=who)))
+            for day, (key, (question, who)) in enumerate(asked.items(), 1)
+        ]
+    )
+    assert run_page([call("state/other-side.js", "findOther", side(own), {}, opened=True)], data) == [side(other)]

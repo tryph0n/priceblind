@@ -273,6 +273,7 @@ class Conversation:
         """The only way into the messages for the AI: it reads nothing that a person cannot see.
 
         An amount or an e-mail is hidden before, in a text that is already visible: here, it would be too late.
+        Only `llm.AS_GIVEN` does not come through here: the own words of the AI, which its provider wants unchanged.
         """
         self.messages.append(json.loads(visible(json.dumps(message, ensure_ascii=False))))
 
@@ -313,12 +314,15 @@ class Conversation:
                 text = without_thoughts(message)
                 break
             self.add({"role": "assistant", "content": message.get("content") or "", "tool_calls": calls})
+            if llm.AS_GIVEN in message:
+                self.messages[-1][llm.AS_GIVEN] = message[llm.AS_GIVEN]
             for call in calls:
                 llm.time_left(turn.end)  # stops a model that asks for searches without end
                 result = self.run_tool(call["function"], turn)
                 self.add(
                     {"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result, ensure_ascii=False)}
                 )
+        llm.forget_as_given(self.messages)
         if not visible(text).strip():
             log.warning("The model wrote no answer")
         answer = self.finish(text, turn)
@@ -421,7 +425,7 @@ class Conversation:
             place = traceback.extract_tb(error.__traceback__)[-1]
             file = os.path.basename(place.filename)
             log.warning("A tool failed: %s in %s (%s:%s)", type(error).__name__, place.name, file, place.lineno)
-            return f"error: {type(error).__name__} {error}"
+            return f"{llm.FAILED}{type(error).__name__} {error}"
 
     def search(
         self,
@@ -871,7 +875,7 @@ class Conversation:
         return [
             message["content"]
             for message in self.messages
-            if message["role"] == "tool" and not message["content"].startswith('"error')
+            if message["role"] == "tool" and not message["content"].startswith(f'"{llm.FAILED}')
         ]
 
     def subjects_of_question(self, turn: Turn) -> set[str]:

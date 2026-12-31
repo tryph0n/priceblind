@@ -5,7 +5,7 @@ import { findLabel, findMeasure, isRepeat, MODEL, ROUND } from "../calc/view.js"
 import { el } from "../parts/dom.js";
 import { joinWords, say } from "../parts/words.js";
 import { leadToFilter } from "./filters.js";
-import { explainRepeat, namePlace, sayFewerTries } from "./rounds.js";
+import { explainRepeat, namePlaces, sayFewerTries } from "./rounds.js";
 
 /** @typedef {import("../calc/gaps.js").Reason} Reason */
 /** @typedef {import("../data/load.js").Data} Data */
@@ -45,7 +45,7 @@ export function listNotes(data, state, { chart, gaps, lines, places }, top) {
     ...(state.along === ROUND && data.rounds.length === 1 ? [say(words, "explore.first_round")] : []),
     ...(top === null ? [] : [say(words, "explore.cut_axis", { top })]),
     ...(breaks ? [say(words, "explore.breaks")] : []),
-    ...listGapsOf(data, state, gaps, lines, places),
+    ...listGapsOf(data, state, { chart, gaps, lines, places }),
     ...describeRepeats(data, state, { chart, places }),
   ];
 }
@@ -84,12 +84,15 @@ export function warnOfFewerTries(data, measure, at, models, series) {
 }
 
 /**
- * The words of a reason, as they come in brackets.
+ * The words of a reason, as they come in brackets. A chart of one round names it: another round can have asked the line.
  * @param {Data} data
  * @param {Pick<State, "measure" | "along">} state
  * @param {Reason} why
+ * @param {string | null} [round] the one of the chart
  */
-export function nameReason(data, { measure, along }, why) {
+export function nameReason(data, { measure, along }, why, round = null) {
+  if (why === "not asked" && round !== null)
+    return say(data.words, "explore.why_not_asked_in", { round: findLabel(data, ROUND, round) });
   const isFewGraded = why === "few" && findMeasure(data, measure).needs_grade;
   return say(data.words, `explore.why_${isFewGraded ? "few_graded" : why.replaceAll(" ", "_")}`, {
     fewest: findFewest(data.limits, along),
@@ -101,11 +104,9 @@ export function nameReason(data, { measure, along }, why) {
  * When these are all the lines, it does not name them.
  * @param {Data} data
  * @param {State} state
- * @param {ChartView["gaps"]} gaps
- * @param {string[]} lines
- * @param {string[]} places
+ * @param {Pick<ChartView, "chart" | "gaps" | "lines" | "places">} chartView
  */
-function listGapsOf(data, state, gaps, lines, places) {
+function listGapsOf(data, state, { chart, gaps, lines, places }) {
   const { along, split_by } = state;
   /** @type {Map<string, string[]>} */
   const said = new Map();
@@ -113,7 +114,8 @@ function listGapsOf(data, state, gaps, lines, places) {
     const missing = gaps.filter((gap) => gap.line === line);
     const holes = [...new Set(missing.map(({ why }) => why))].map((why) => {
       const at = missing.filter((gap) => gap.why === why).map((gap) => gap.at);
-      const values = { places: namePlaces(data, along, places, at), why: nameReason(data, state, why) };
+      const reason = nameReason(data, state, why, chart.round);
+      const values = { places: namePlaces(data, along, places, at), why: reason };
       return say(data.words, "explore.hole", values);
     });
     const text = joinWords(holes);
@@ -124,27 +126,4 @@ function listGapsOf(data, state, gaps, lines, places) {
       ? say(data.words, "explore.gap", { holes })
       : say(data.words, "explore.gap_of", { holes, names: joinWords(names) }),
   );
-}
-
-/**
- * "round 3", or "rounds 1 to 5 and 8": three rounds that follow each other are written with the first and the last. The
- * shops have no order to follow, so each has its name.
- * @param {Data} data
- * @param {string} along
- * @param {string[]} all the places of the chart
- * @param {string[]} some
- */
-function namePlaces(data, along, all, some) {
-  if (some.length === 1) return namePlace(data, along, some[0]);
-  const names = some.map((at) => findLabel(data, along, at));
-  if (along !== ROUND) return joinWords(names);
-  const starts = some.flatMap((at, index) =>
-    index > 0 && all.indexOf(at) === all.indexOf(some[index - 1]) + 1 ? [] : [index],
-  );
-  const parts = starts.flatMap((start, index) => {
-    const part = names.slice(start, starts[index + 1]);
-    if (part.length < 3) return part;
-    return [say(data.words, "explore.from_to", { first: part[0], last: part[part.length - 1] })];
-  });
-  return say(data.words, "explore.rounds", { rounds: joinWords(parts) });
 }

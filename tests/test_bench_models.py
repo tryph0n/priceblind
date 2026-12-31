@@ -22,10 +22,13 @@ BLOCK = {
         ({"model_id": None}, "needs: model_id"),
         ({"cache_reads": 0.1}, "names that mean nothing here: cache_reads"),
         ({"read": "0.10"}, "read must be a number"),
+        ({"api": "claude"}, "api must be one of openai, anthropic"),
         ({"timeout": 0}, "timeout must be a number of seconds without quotes, more than 0"),
+        ({"options": {"max_tokens": 600, "messages": []}}, "options must be"),
         ({"options": {}}, "options must hold max_tokens"),
         ({"options": {"max_tokens": "600"}}, "a whole number above 0 without quotes"),
         ({"options": {"max_completion_tokens": -1}}, "a whole number above 0"),
+        ({"api": "anthropic", "options": {"max_completion_tokens": 600}}, "options must hold max_tokens, a whole"),
         ({"url": "api.example.com/v1"}, "url must start with"),
         ({"url": "https://api.example.com/{account}/v1"}, "braces hold the name of a variable"),
         ({"url": "https://{ACCOUNT}.example.com/v1"}, "the name of a machine"),
@@ -36,10 +39,13 @@ BLOCK = {
         "missing",
         "unknown",
         "price as text",
+        "a form of requests that nobody knows",
         "no time to answer",
+        "an option that replaces the conversation",
         "no limit",
         "limit as text",
         "a limit that lowers the cost set aside",
+        "a limit that this form of requests does not know",
         "no scheme",
         "not a variable",
         "variable in the name of the machine",
@@ -93,6 +99,15 @@ def test_the_tokens_of_a_reply(usage, counts):
     assert (tuple(found.values()) if found else None) == counts
 
 
+def test_the_blocks_of_haiku_differ_by_their_written_effort_and_nothing_else():
+    """Else a cut answer, a price or a time limit would look like the work of the effort."""
+    blocks = [block for block in models.load()["models"].values() if block["model_id"] == "anthropic/claude-haiku-5-5"]
+    labels = {block.pop("label") for block in blocks}
+    efforts = [block["options"].pop("output_config") for block in blocks]
+    assert efforts == [{"effort": "medium"}, {"effort": "high"}, {"effort": "xhigh"}] and len(labels) == 3
+    assert blocks == [blocks[0]] * 3
+
+
 def test_the_cost_with_and_without_the_cache():
     prices = models.prices(BLOCK | {"cache_read": 0.1, "cache_write": 1.25})
     # 600 kept at 0.1, 300 written to the cache at 1.25, 100 new at 1, 50 written at 4
@@ -113,3 +128,26 @@ def test_the_day_of_the_prices_must_be_a_date(tmp_path, monkeypatch, day):
     models.SETTINGS.write_text(f"prices_read = {day}\ndollars_for_a_euro = 1.25\n[models]\n", encoding="utf-8")
     with pytest.raises(Stop, match="prices_read must be a date without quotes"):
         models.load()
+
+
+@pytest.mark.parametrize(
+    ("options", "effort", "others"),
+    [
+        pytest.param(
+            {"max_tokens": 9, "output_config": {"effort": "high"}},
+            "high",
+            {"max_tokens": 9},
+            id="the form of Anthropic",
+        ),
+        pytest.param(
+            {"output_config": {"effort": "low", "x": 1}},
+            "low",
+            {"output_config": {"x": 1}},
+            id="beside another setting",
+        ),
+        pytest.param({"reasoning_effort": "none"}, "none", {}, id="the form of OpenAI, none is a value"),
+        pytest.param({"max_tokens": 9}, None, {"max_tokens": 9}, id="not set"),
+    ],
+)
+def test_the_effort_of_a_run_is_told_from_its_other_options_in_the_form_of_each_provider(options, effort, others):
+    assert models.split_effort(options) == (effort, others)
