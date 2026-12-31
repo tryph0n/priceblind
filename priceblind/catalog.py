@@ -121,6 +121,11 @@ class Product:
         return self.sale_price is not None and (self.regular_price is None or self.sale_price > self.regular_price)
 
     @property
+    def has_web_link(self) -> bool:
+        """The chat box makes a link of it, as `isWeb` of chat.js says: not of "shop.example/p1"."""
+        return self.link.startswith(("https://", "http://", "//"))
+
+    @property
     def sellable(self) -> bool:
         """Can be delivered now: an empty availability counts as in stock."""
         return self.availability in ("in_stock", "")

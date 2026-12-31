@@ -631,7 +631,7 @@ class Conversation:
                 "availability": p.availability or "unknown",
                 **({"price": "on request"} if p.price is None else {}),
                 # Else the AI sends the customer to a page that does not exist. One that he opened exists.
-                **({} if p.link or p.id in self.pages else {"page": "none"}),
+                **({} if p.has_web_link or p.id in self.pages else {"page": "none"}),
                 **({"safety_text": "the website shows it under the product"} if p.safety_texts else {}),
                 **({"other_versions": "see get_product"} if self.shop.catalog.group_sizes[p.group] > 1 else {}),
             }

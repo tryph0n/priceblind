@@ -294,11 +294,13 @@ def test_the_ai_can_give_the_name_that_it_got_for_a_title_with_a_price(open_shop
 
 def test_the_ai_learns_which_product_has_no_page(open_shop):
     """It sends a question on a limit to the page of the product, or to the shop."""
-    header, linked, *others = CATALOG.splitlines()
-    links = [f"{header},link", f"{linked},https://shop.example/a1", *(f"{line}," for line in others)]
-    shop = open_shop("\n".join([*links, ""]))
-    seen = Conversation(shop).for_ai([shop.catalog.products[i] for i in ("A1", "A2")], 300)
-    assert [product.get("page") for product in seen] == [None, "none"]
+    shop = open_shop("""id,title,price,link
+1,Kettle,20.00,https://shop.example/1
+2,Teapot,15.00,
+3,Mug,5.00,shop.example/3
+""")
+    seen = Conversation(shop).for_ai(list(shop.catalog.products.values()), 300)
+    assert [product.get("page") for product in seen] == [None, "none", "none"]  # the box makes no link of the last one
 
 
 def test_the_ai_knows_that_other_versions_exist(talk):

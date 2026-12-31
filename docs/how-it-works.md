@@ -367,7 +367,7 @@ language, so that a screen reader pronounces it well.
   settings only, and not to repeat it from a description, a name or a category. It can still believe a supplier.
 - A limit of a product: the weight, the size or the age that a person, an animal or a load must have to use it. The AI
   is told to repeat none, to say neither yes nor no to "Can my son use it?", and to send the customer to the page of the
-  product, or to your shop when your file gives no `link` for it. It can forget, and a limit that it turns round ("at
+  product, or to your shop when your file gives no web address in `link`. It can forget, and a limit that it turns round ("at
   least" for "at most") is wrong.
 
   The four points above are instructions to the model too, not checks of the program. No test with a real model has
