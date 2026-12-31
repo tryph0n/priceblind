@@ -323,11 +323,6 @@ def list_without_two_grades(data, screens, graders):
     return found
 
 
-def list_real(data, series, folder, models):
-    """All the screens of these models in this shop, for each way to give the prices, by code."""
-    return sheet.list_screens(sample.find_runs(data, series, folder, models))
-
-
 def main():
     given = read_command()
     try:
@@ -344,7 +339,8 @@ def follow_the_order(given):
     folder, planted = list_planted()
     graders = hire(load(), folder, given.data, given.limit)
     drawn = sample.load(given.data, given.series, folder, plan) if given.series else {}
-    real = list_real(given.data, given.series, folder, plan["graders"]["models"]) if given.series else {}
+    found = sample.find_runs(given.data, given.series, folder, plan["graders"]["models"]) if given.series else []
+    real = sheet.list_screens(found)  # all the screens of these models, for each way to give the prices
     first_grades = sample.load_first_grades(given.data, drawn)
     today = rounds.describe(graders, folder.facts["shop_sha256"], planted)
     kept = rounds.Rounds(given.data, today, plan["graders"])
@@ -385,10 +381,13 @@ def follow_the_order(given):
     screens = planted | drawn | rest
     print(f"All is asked. Screens without two grades: {len(list_without_two_grades(given.data, screens, graders))}")
     if verdict["refused"]:
-        print(
+        text = (
             f"Not trusted for: {', '.join(verdict['refused'])}. A person reads these screens of the voting models,"
             " and no grade counts for those of another model"
         )
+        if any(sample.is_repeat(run) for run, _ in found):
+            text += ", nor for a repeat unless a person asks to read it: benchmarks.waiting --read-repeats"
+        print(text)
 
 
 def reach(data, planted, graders, reasons, kept):
