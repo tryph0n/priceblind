@@ -63,12 +63,12 @@ def test_a_link_gives_the_open_answer_to_somebody_else_and_one_back_closes_it_af
         expect(panel).to_contain_text(place)
 
     expect(panel.get_by_role("definition").first).to_have_text("1, 5 Jan 2027")
-    address, view = visitor.read_address(), visitor.read_view()
+    address, view = visitor.read_address(), visitor.read_view(can_share=False)
     with browser.new_context(viewport={"width": 1280, "height": 800}) as context:
         other = Visitor(context.new_page(), serve(MANY))
         other.open(address)
         expect(find_panel(other).get_by_role("definition").first).to_be_visible()
-        assert other.read_view() == view
+        assert other.read_view(can_share=False) == view
         assert other.faults == []
     visitor.go_back()
     expect(panel).to_have_count(0)
