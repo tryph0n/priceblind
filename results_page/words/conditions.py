@@ -28,7 +28,10 @@ WORDS = {
     "no_rule": "none",
     "behind": "What the provider runs behind this name",
     "behind_unknown": "We cannot see it. It can change with no notice.",
+    "behind_pinned": "We cannot see it. The provider writes that this name always gives the same version.",
     "what_differs": "Not the same: {conditions}.",
     "same_settings": "The program, the name of the model and its settings are the same. The provider can change what is"
     " behind the name.",
+    "same_settings_pinned": "The program, the name of the model and its settings are the same. The provider writes that"
+    " this name always gives the same version.",
 }
