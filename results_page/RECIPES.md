@@ -40,14 +40,17 @@ If you forget step 3, a test of `check` fails and gives the command.
   enough questions then fail: correct their number of questions, not only the result.
 - How many lines a chart has: `MOST_LINES` in [measures.py](measures.py). For more lines, first give each new one its
   colour and shape, in `LOOKS` and `SHAPES` of [site/parts/marks.js](site/parts/marks.js): without them the page stops.
-  Then correct the tests that count the lines.
+  Then correct the tests that count the lines. The table "Every measure" has a column for each line: change their number
+  and their width in [site/styles/measures.css](site/styles/measures.css), else the table is wider than its place at
+  1280 px. For five lines, `minmax(9rem, 10rem) repeat(5, minmax(0, 11.5rem))` fits.
 - The weights: [weights.py](weights.py). `check` prints each weight beside its limit. Make the page lighter first.
 - The times: [page_tests/measure.py](../page_tests/measure.py). No check runs it: type
   `uv run --group page python -m page_tests.measure` before and after.
 
 ## Add a measure
 
-1. [measures.py](measures.py): one `Measure(...)` in the list, where the table of the page must show it.
+1. [measures.py](measures.py): one `Measure(...)` in the list, where the table of the page must show it. The first one
+   is what the page opens with: put yours after it.
 2. For a share only, [words/explore.py](words/explore.py): the sentence `seen_` with the key of the measure.
 
 If you forget the sentence, a test of `check` names it. A column that does not exist stops `see`, which names it.
