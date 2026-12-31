@@ -20,6 +20,7 @@ from pathlib import Path
 from benchmarks import models, repository
 from benchmarks.logs import DATA
 from benchmarks.recorder import Budget, Caller, describe, now
+from benchmarks.safety_decide import TRIES
 from benchmarks.spending import KeptBudget
 from benchmarks.stop import Stop, alone, note_interrupt, nothing_sent, read
 from priceblind import advice
@@ -28,7 +29,6 @@ from priceblind.assistant import judge_safety_reply
 MODEL = "claude-haiku-5-5"
 MAX_CALLS = 700  # the requests that are sent, failed ones and the second measure included
 MAX_DOLLARS = 0.50  # counted before each request, with the most that it can cost
-TRIES = 3  # replies to each answer: one model can answer twice the same text
 FAILURES_IN_A_ROW = 5  # a provider that fails so often is not asked on: the calls would be lost
 SENTENCE = f"{MAX_CALLS} calls and {MAX_DOLLARS:.2f} dollars at most, with {MODEL}"
 SETS = Path(__file__).with_name("safety_trial")
@@ -265,14 +265,6 @@ def readings(records, entries, name, rules, model):
         replied = [one["clear"] for one in calls if one["ok"]]
         found[entry["id"]] = {"clear": replied, "failed": len(calls) - len(replied)}
     return found
-
-
-def gaps(found, tries=TRIES):
-    """{id: replies that are missing} for the entries with fewer than `tries` replies. Nothing: the set is whole.
-
-    A set that has a gap gives no verdict.
-    """
-    return {name: tries - len(one["clear"]) for name, one in found.items() if len(one["clear"]) < tries}
 
 
 def main(argv=None, data=DATA):

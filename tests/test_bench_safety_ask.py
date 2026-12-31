@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from benchmarks import models, safety_ask, spending, stop
-from benchmarks.safety_ask import Bounded, ask, gaps, load_set, readings, rules_hash, rules_of
+from benchmarks.safety_ask import Bounded, ask, load_set, readings, rules_hash, rules_of
 from benchmarks.stop import Stop, alone
 from priceblind import advice
 
@@ -229,7 +229,7 @@ def test_a_reply_to_other_rules_or_another_text_is_not_a_reply_to_these(tmp_path
     assert readings(kept(replies), [entry], "new", rules_hash(rules["new"]), MODEL)[ENTRY["id"]]["clear"] == [True]
 
 
-def test_a_set_with_a_gap_is_seen_and_a_whole_one_is_not():
+def test_the_readings_count_the_replies_of_one_text_under_one_set_of_rules():
     entries = [{**ENTRY, "id": name, "answer": f"Answer {name}."} for name in "abc"]
     texts = {entry["id"]: safety_ask.texts_hash(MODEL, entry, "new") for entry in entries}
     one = rules_hash("R")
@@ -241,8 +241,7 @@ def test_a_set_with_a_gap_is_seen_and_a_whole_one_is_not():
     ]
     found = readings(records, entries, "new", one, MODEL)
     assert found["b"] == {"clear": [False], "failed": 1}
-    assert gaps(found) == {"b": 2, "c": 3}
-    assert gaps({"a": found["a"]}) == {}
+    assert found["c"] == {"clear": [], "failed": 0}
 
 
 def test_the_first_set_has_the_form_of_a_set():
@@ -311,10 +310,11 @@ def test_the_first_measure_with_a_fake_model_gives_whole_sets_inside_the_bounds(
     records, model = kept(folder / "replies.jsonl"), models.choose(models.load(), safety_ask.MODEL)
     rules = safety_ask.rules_texts()
     assert len(sent) == 360
-    assert gaps(readings(records, entries, "new", rules_hash(rules["new"]), model)) == {}
-    assert (
-        gaps(readings(records, [e for e in entries if not e["must_go"]], "main", rules_hash(rules["main"]), model))
-        == {}
-    )
+    good = [e for e in entries if not e["must_go"]]
+    for found in (
+        readings(records, entries, "new", rules_hash(rules["new"]), model),
+        readings(records, good, "main", rules_hash(rules["main"]), model),
+    ):
+        assert {len(one["clear"]) for one in found.values()} == {3}
     calls, dollars = used(folder / "bounds.json")
     assert calls == 360 and dollars < 0.5
