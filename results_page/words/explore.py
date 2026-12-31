@@ -8,6 +8,7 @@ WORDS = {
     "measure": "Measure",
     "higher": "{unit}, higher is better.",
     "lower": "{unit}, lower is better.",
+    "cost_set": "The cost differs with the set of questions: compare it only between figures of the same questions.",
     # Why there is no chart at all.
     "one_model": "Choose one model: two models cannot be added in one line.",
     "many_shop": "{number} shops.",

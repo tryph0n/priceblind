@@ -46,7 +46,8 @@ export function draw(opened, state, show) {
   const measure = findMeasure(data, state.measure);
   const chartView = openChart(opened, state);
   const title = titleChart(data, state);
-  const unit = say(words, `explore.${measure.better}`, { unit: measure.unit });
+  const sayUnit = say(words, `explore.${measure.better}`, { unit: measure.unit });
+  const unit = measure.calculation === "mean_of_1000" ? `${sayUnit} ${say(words, "explore.cost_set")}` : sayUnit;
   const heading = drawTitle(data, state, show);
   const { reason } = chartView.chart;
   const why = reason && el("p", { class: "aside" }, ...explainNoChart(data, state, chartView));

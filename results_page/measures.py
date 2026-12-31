@@ -30,7 +30,7 @@ SHARES = {
 }
 AMOUNTS = {
     "mean_of_1000": "The mean of the first tries, times 1,000. A try that failed is not in it, because its full"
-    " cost is not known.",
+    " cost is not known. It differs with the set of questions.",
     "middle": "The middle value of the first tries.",
     "slowest_tenth": "The value that the slowest tenth of the first tries exceed.",
 }

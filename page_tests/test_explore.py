@@ -163,6 +163,10 @@ def test_the_chosen_point_stays_when_a_model_is_ticked_or_another_measure_is_cho
     expect(box).to_contain_text("round 2")
     expect(page.get_by_role("combobox", name="Measure")).to_be_focused()
 
+    page.get_by_role("combobox", name="Measure").select_option("cost")
+
+    expect(page.locator("p.basis").first).to_contain_text("The cost differs with the set of questions")
+
 
 def test_the_box_opens_as_many_answers_as_it_says_and_back_gives_the_chart_again(open_page):
     visitor = open_page(TICKED)
