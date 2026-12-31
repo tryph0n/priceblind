@@ -74,7 +74,7 @@ for you to look at. The CI keeps those of each run.
 | [site/index.html](site/index.html), [site/early.js](site/early.js), [site/main.js](site/main.js) | What the browser opens first, and the header with its texts |
 | [site/README.md](site/README.md) | The card of the site on Hugging Face |
 | [site/data/](site/data/load.js) | Loads the data files, and describes them for the JavaScript |
-| [site/calc/](site/calc/lines.js) | The counts, with no page: a test runs them in Node.js |
+| [site/calc/](site/calc/lines.js) | The counts, and [what a grade given by hand needs](site/calc/grade.js), with no page: a test runs them in Node.js |
 | [site/state/](site/state/state.js) | What the visitor chose, and the address that holds it |
 | [site/screens/](site/screens/tab-content.js) | What each tab shows |
 | [site/parts/](site/parts/dom.js) | The pieces that several screens use: a chart, a list, a mark |
@@ -83,7 +83,8 @@ for you to look at. The CI keeps those of each run.
 | [site/vendor/](site/vendor/libraries.json) | The library that draws the charts, with its versions and licences |
 
 The first lines of each script and style of `site/` say what it does. The tests are in `tests/`:
-`test_results_page_*.py` for the Python and `test_page_*.py` for the counts. Those in a browser are in `page_tests/`.
+`test_results_page_*.py` for the Python and `test_page_*.py` for `site/calc/` and `site/state/`. Those in a browser are
+in `page_tests/`.
 
 ## The words of the code
 

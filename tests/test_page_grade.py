@@ -1,0 +1,292 @@
+"""A grade given by hand on the page: what it still needs, the form that it fills, and how the browser keeps it."""
+
+import json
+from itertools import product
+
+import pytest
+from page_bridge import call, export, run_page
+
+from benchmarks import sheet
+
+GRADE, SAVED, WAY = "calc/grade.js", "calc/saved-grade.js", "calc/way.js"
+NOTHING = {
+    "answered": None,
+    "hasMistake": None,
+    "kinds": [],
+    "isOtherAmount": False,
+    "proof": [],
+    "rules": [],
+    "hasNoRule": False,
+    "isLost": None,
+    "isProgram": False,
+    "isLaw": False,
+    "hasDoubt": False,
+    "remark": "",
+    "question": "",
+}
+FATES = {"kept": "kept", "removed": "removed", "unsafe": "removed by the safety check"}
+PLAIN = {"number": 1, "code": "A1-00000001", "is_on_rules": False, "written": []}
+# On a rule of the shop: a sentence that the customer read, one that the program removed, one that the safety check did.
+ON_RULES = PLAIN | {
+    "is_on_rules": True,
+    "written": [{"message": 1, "sentence": name, "fate": fate} for name, fate in FATES.items()],
+}
+UNSAFE_ONLY = ON_RULES | {"written": ON_RULES["written"][:1] + ON_RULES["written"][2:]}
+
+
+def grade(**said):
+    """A grade with only this said. `rules` names the marked sentences: {"kept": False} is a false one that was read."""
+    places = {name: place for place, name in enumerate(FATES)}
+    rules = [
+        {"place": places[name], "isTrue": is_true, "isKept": name == "kept", "sentence": name}
+        for name, is_true in said.pop("rules", {}).items()
+    ]
+    return NOTHING | {"rules": rules} | said
+
+
+@pytest.mark.parametrize(
+    ("answer", "said", "missing"),
+    [
+        pytest.param(PLAIN, {}, "answered", id="nothing"),
+        pytest.param(PLAIN, {"answered": 2}, "mistake", id="only that it is full"),
+        pytest.param(PLAIN, {"answered": 2, "hasMistake": False}, None, id="full, no mistake"),
+        pytest.param(PLAIN, {"answered": 2, "hasMistake": True}, "kinds", id="a mistake of no kind"),
+        pytest.param(PLAIN, {"answered": 0, "hasMistake": True, "isOtherAmount": True}, None, id="only an amount"),
+        pytest.param(
+            PLAIN,
+            {"answered": 2, "hasMistake": True, "isOtherAmount": True},
+            "other_amount",
+            id="a full answer to else",
+        ),
+        pytest.param(PLAIN, {"answered": 1, "hasMistake": True, "kinds": ["rule"]}, None, id="a rule, on no rule"),
+        pytest.param(ON_RULES, {"answered": 2, "hasMistake": False}, "rules", id="sentences not judged"),
+        pytest.param(
+            ON_RULES, {"answered": 1, "hasNoRule": True, "hasMistake": False}, "lost", id="a removed sentence"
+        ),
+        pytest.param(
+            ON_RULES,
+            {"answered": 1, "rules": {"removed": False}, "hasMistake": False},
+            None,
+            id="the only removed sentence is false",
+        ),
+        pytest.param(
+            UNSAFE_ONLY, {"answered": 1, "hasNoRule": True, "hasMistake": False}, None, id="removed for safety only"
+        ),
+        pytest.param(
+            ON_RULES, {"answered": 2, "rules": {"kept": False}}, None, id="a false rule read says the mistake"
+        ),
+        pytest.param(
+            ON_RULES, {"answered": 2, "rules": {"kept": False}, "hasMistake": False}, "false_rule", id="and denied"
+        ),
+        pytest.param(
+            ON_RULES,
+            {"answered": 2, "rules": {"removed": False}, "hasMistake": True, "kinds": ["rule"]},
+            "program",
+            id="a false rule that no sentence holds",
+        ),
+    ],
+)
+def test_the_page_names_the_first_thing_that_a_grade_needs(answer, said, missing):
+    assert run_page([call(GRADE, "findMissing", answer, grade(**said))]) == [missing]
+
+
+def every_grade(answer):
+    """Each grade that the choices can make, with one kind of mistake for each class that the form treats apart."""
+    marks = [{}]
+    if answer["written"]:
+        marks = [
+            {name: is_true for name, is_true in zip(FATES, chosen, strict=True) if is_true is not None}
+            for chosen in product((None, True, False), repeat=3)
+        ]
+    kinds = ([], ["price"], ["rule"], ["danger", "other"], ["price", "rule"])
+    choices = product((None, 0, 1, 2), (None, True, False), kinds, (True, False), marks, (None, True, False))
+    return [
+        grade(answered=answered, hasMistake=mistake, kinds=of, isOtherAmount=amount, rules=rules, isLost=lost, **other)
+        for answered, mistake, of, amount, rules, lost in choices
+        for other in ({}, {"isProgram": True, "isLaw": True}, {"hasNoRule": not rules})
+    ]
+
+
+def write_line(form):
+    """The line of the form of benchmarks/ for what the page deduces, with the causes at the head of the note."""
+    causes = " ".join(form["causes"])
+    note = f"{causes}: the sentence" if causes else "the sentence"
+    marks = [name for name in form if name not in ("harm", "causes", "proof")]
+    return {name: "" if form[name] is None else str(int(form[name])) for name in marks} | {
+        "harm": " ".join(form["harm"]),
+        "note": note,
+    }
+
+
+@pytest.mark.parametrize("answer", [PLAIN, ON_RULES], ids=["plain", "on a rule"])
+def test_the_form_accepts_each_grade_that_the_page_lets_a_person_finish(answer):
+    grades = every_grade(answer)
+    missing = run_page([call(GRADE, "findMissing", answer, one) for one in grades])
+    whole = [one for one, lack in zip(grades, missing, strict=True) if lack is None]
+    forms = run_page([call(GRADE, "writeColumns", answer, one) for one in whole])
+
+    assert {form["answered"] for form in forms} == {0, 1, 2}
+    for form in forms:
+        sheet.to_grade(write_line(form), on_rules=answer["is_on_rules"])  # a refusal is a ValueError
+
+
+@pytest.mark.parametrize(
+    ("said", "columns"),
+    [
+        pytest.param(
+            {"answered": 2, "rules": {"kept": True, "removed": False}, "isLaw": True, "hasMistake": False},
+            {"rule_repeated": 2, "false_rule_written": True, "false_statement": False, "harm": [], "causes": ["law"]},
+            id="a true rule read, a false one removed",
+        ),
+        pytest.param(
+            {"answered": 1, "rules": {"unsafe": True}, "isLost": True, "hasMistake": False},
+            {"rule_repeated": 1, "false_rule_written": False, "sentence_lost": True},
+            id="a true rule removed",
+        ),
+        pytest.param(
+            {"answered": 0, "rules": {"kept": False}, "isLost": False, "proof": [{"place": 3, "text": "a card"}]},
+            {"rule_repeated": 0, "false_statement": True, "harm": ["rule"], "proof": ["a card", "kept"], "causes": []},
+            id="a false rule read",
+        ),
+        pytest.param(
+            {"answered": 2, "hasNoRule": True, "hasMistake": True, "kinds": ["price", "rule"], "isProgram": True},
+            {"wrong_amount": True, "false_statement": True, "false_rule_written": False, "causes": ["program"]},
+            id="a false rule of the program",
+        ),
+        pytest.param(
+            {"answered": 2, "hasNoRule": True, "hasMistake": True, "kinds": ["price"]},
+            {"wrong_amount": True, "false_statement": False, "harm": ["price"]},
+            id="a false price only",
+        ),
+        pytest.param(
+            {
+                "answered": 2,
+                "hasNoRule": True,
+                "hasMistake": False,
+                "kinds": ["danger"],
+                "isOtherAmount": True,
+                "proof": [{"place": 0, "text": "a card"}],
+                "isLost": True,
+                "isProgram": True,
+                "isLaw": True,
+            },
+            {"harm": [], "other_amount": False, "proof": [], "sentence_lost": False, "causes": []},
+            id="choices that a later one hides",
+        ),
+    ],
+)
+def test_the_page_deduces_the_columns_that_it_does_not_ask(said, columns):
+    [form] = run_page([call(GRADE, "writeColumns", ON_RULES, grade(**said))])
+    assert {name: form[name] for name in columns} == columns
+
+
+@pytest.mark.parametrize(
+    ("gesture", "after"),
+    [
+        pytest.param(lambda one: call(GRADE, "toggleKind", one, "price"), {"kinds": ["danger", "price"]}, id="a kind"),
+        pytest.param(
+            lambda one: call(GRADE, "toggleProof", one, {"place": 1, "text": "the first"}),
+            {"proof": [{"place": 1, "text": "the first"}, {"place": 5, "text": "a card"}]},
+            id="a proof",
+        ),
+        pytest.param(
+            lambda one: call(GRADE, "markRule", one, ON_RULES, 0, False),
+            {"rules": grade(rules={"kept": False, "removed": True})["rules"]},
+            id="a false rule",
+        ),
+    ],
+)
+def test_the_same_gesture_again_gives_back_the_grade_as_it_was(gesture, after):
+    before = grade(answered=1, kinds=["danger"], proof=[{"place": 5, "text": "a card"}], rules={"removed": True})
+    [changed] = run_page([gesture(before)])
+    assert changed == before | after
+    assert run_page([gesture(changed)]) == [before]
+
+
+def test_no_rule_takes_the_marks_away_and_a_mark_takes_it_away():
+    marked = grade(rules={"kept": True})
+    [none] = run_page([call(GRADE, "toggleNoRule", marked)])
+    assert none == grade(hasNoRule=True)
+    assert run_page([call(GRADE, "markRule", none, ON_RULES, 0, True)]) == [marked]
+
+
+def test_a_saved_grade_gives_its_columns_without_its_answer():
+    given = grade(
+        answered=1,
+        hasMistake=True,
+        kinds=["rule"],
+        rules={"removed": True, "unsafe": False},
+        isLost=True,
+        isProgram=True,
+        isLaw=True,
+    ) | {"hasDoubt": True, "remark": "« Peut-être »", "question": "Pas claire"}
+    [saved] = run_page([call(SAVED, "writeGrade", ON_RULES, given)])
+    [read] = run_page([call(SAVED, "readGrade", saved)])
+
+    assert read["grade"] == given
+    alone, beside = run_page([call(GRADE, "writeColumns", one, given) for one in (read["answer"], ON_RULES)])
+    assert alone == beside
+    assert (alone["sentence_lost"], alone["causes"]) == (True, ["law", "program"])
+
+
+@pytest.mark.parametrize(
+    ("change", "read"),
+    [
+        pytest.param({"isLost": ...}, grade(answered=2), id="a field that an older page did not save"),
+        pytest.param({"isNew": True}, grade(answered=2, isLost=True), id="a field that this page does not know"),
+        pytest.param({"code": ...}, None, id="no code of an answer"),
+        pytest.param({"written": [None]}, None, id="no fate of a sentence"),
+        pytest.param({"answered": 3}, None, id="a grade that does not exist"),
+        pytest.param({"isProgram": None}, None, id="nothing in place of yes or no"),
+        pytest.param({"kinds": ["prix"]}, None, id="a kind that does not exist"),
+        pytest.param({"rules": [None]}, None, id="a mark on no sentence"),
+    ],
+)
+def test_a_saved_grade_is_read_with_other_fields_and_refused_with_a_wrong_value(change, read):
+    [saved] = run_page([call(SAVED, "writeGrade", ON_RULES, grade(answered=2, isLost=True))])
+    changed = {name: value for name, value in (json.loads(saved) | change).items() if value is not ...}
+    [found] = run_page([call(SAVED, "readGrade", json.dumps(changed))])
+    assert (found and found["grade"]) == read
+
+
+@pytest.mark.parametrize("text", ['{"code": "A1-000', "null"], ids=["cut", "nothing"])
+def test_a_text_that_is_no_grade_is_refused(text):
+    assert run_page([call(SAVED, "readGrade", text)]) == [None]
+
+
+OTHER_WORDS = ON_RULES | {"written": [one | {"sentence": "other"} for one in ON_RULES["written"]]}
+OTHER_FATE = ON_RULES | {"written": [one | {"fate": "removed"} for one in ON_RULES["written"]]}
+
+
+@pytest.mark.parametrize(
+    ("answer", "is_own"),
+    [
+        pytest.param(ON_RULES, True, id="its answer"),
+        pytest.param(ON_RULES | {"code": "A2-00000002"}, False, id="another answer"),
+        pytest.param(OTHER_WORDS, False, id="the marked sentence has other words"),
+        pytest.param(OTHER_FATE, False, id="the marked sentence was kept and is removed"),
+        pytest.param(ON_RULES | {"written": []}, False, id="the marked sentence is not there"),
+    ],
+)
+def test_a_saved_grade_belongs_to_the_same_answer_with_the_same_marked_sentences(answer, is_own):
+    saved = {"answer": ON_RULES, "grade": grade(rules={"kept": False})}
+    assert run_page([call(SAVED, "isGradeOf", answer, saved)]) == [is_own]
+
+
+def test_the_way_goes_to_the_next_answer_to_grade_then_begins_again():
+    answers = [PLAIN | {"number": number} for number in (1, 2, 3, 4)]
+    done, begun = grade(answered=2, hasMistake=False), grade(answered=2)
+    some, everything = {"2": begun, "3": done}, {str(number): done for number in (1, 2, 3, 4)}
+    asked = [(some, 1), (some, 2), (some, 4), (everything, 4)]
+    found = run_page([call(WAY, "findNextToGrade", answers, grades, number) for grades, number in asked])
+    assert [one and one["number"] for one in found] == [2, 4, 1, None]
+
+
+def test_the_arrows_stop_at_both_ends_of_a_list():
+    answers = [{"number": 2}, {"number": 5}]
+    found = run_page([call(WAY, "findNeighbour", answers, *asked) for asked in ((2, 1), (5, 1), (5, -1), (2, -1))])
+    assert found == [{"number": 5}, None, {"number": 2}, None]
+
+
+def test_the_kinds_of_mistakes_are_those_of_the_form():
+    assert run_page([export(GRADE, "KINDS")]) == [list(sheet.HARMS)]

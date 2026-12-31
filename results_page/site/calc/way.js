@@ -1,0 +1,53 @@
+/* The way through the answers to grade: which one is next, and how many are left. */
+
+import { findMissing } from "./grade.js";
+
+/** @typedef {import("../data/to-grade.js").Answer} Answer */
+
+/**
+ * The grades that the person began, by the number of their answer.
+ * @typedef {Readonly<Record<number, import("./grade.js").Grade>>} Grades
+ */
+
+/**
+ * @param {Answer} answer
+ * @param {Grades} grades
+ */
+export function isGraded(answer, grades) {
+  const grade = grades[answer.number];
+  return grade !== undefined && findMissing(answer, grade) === null;
+}
+
+/**
+ * The answers still to grade, in their order.
+ * @param {Answer[]} answers
+ * @param {Grades} grades
+ */
+export function listLeft(answers, grades) {
+  return answers.filter((answer) => !isGraded(answer, grades));
+}
+
+/**
+ * The first answer of a list after this number, or before it, or null at the end. Any list in the order of the numbers
+ * will do: all the answers, or only some of them.
+ * @param {Answer[]} answers
+ * @param {number} from
+ * @param {1 | -1} way
+ */
+export function findNeighbour(answers, from, way) {
+  const found =
+    way === 1 ? answers.find(({ number }) => number > from) : answers.findLast(({ number }) => number < from);
+  return found ?? null;
+}
+
+/**
+ * The next answer to grade after this number. After the last one it begins again from the first, and null says that none is
+ * left.
+ * @param {Answer[]} answers
+ * @param {Grades} grades
+ * @param {number} from
+ */
+export function findNextToGrade(answers, grades, from) {
+  const left = listLeft(answers, grades);
+  return findNeighbour(left, from, 1) ?? left[0] ?? null;
+}
