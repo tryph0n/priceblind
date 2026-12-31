@@ -11,7 +11,7 @@ from results_page.invented.rows import a_round, an_answer, final, make_file
 SMALL, LARGE = "INVENTED/small", "INVENTED/large"
 LONG = [f"INVENTED-maker/Model-{index}-Large-Mixture-4-1T-A52B-Instruct-2703" for index in range(4)]
 BLUE, GREEN = "var(--line-1)var(--page)", "var(--line-2)var(--page)"
-KINDS = "Right answers by kind of question, one column for each model"
+KINDS = "Right answers by kind of question, one result for each model"
 # Notes if the lines leave the screen, even between two drawings.
 WATCH_LINES = """() => {
     window.isGone = false;

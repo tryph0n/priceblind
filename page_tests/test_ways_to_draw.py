@@ -198,7 +198,7 @@ def test_the_chart_of_the_shops_fits_and_no_name_covers_another(open_page, width
 def test_the_last_two_pairs_of_the_lists_give_a_chart_or_say_why_there_is_none(open_page):
     visitor = open_page(f"{SMALL_TICKED}&along=kind&split_by=shop")
     page = visitor.page
-    kinds = page.get_by_role("table", name="Right answers by kind of question, one column for each shop")
+    kinds = page.get_by_role("table", name="Right answers by kind of question, one result for each shop")
     expect(kinds.get_by_role("columnheader")).to_have_count(5)
     expect(kinds.get_by_role("columnheader", name=TOOLS)).to_be_visible()
 

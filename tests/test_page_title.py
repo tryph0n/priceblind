@@ -33,7 +33,7 @@ def name_views(*choices):
         ),
         pytest.param(
             {"models": [SMALL], "along": "kind", "split_by": "shop"},
-            f"{SMALL}, Right answers by kind of question, one column for each shop, Explore",
+            f"{SMALL}, Right answers by kind of question, one result for each shop, Explore",
             id="another way to draw",
         ),
         pytest.param(READING, f"{SMALL}, round 2, Answers", id="answers"),
