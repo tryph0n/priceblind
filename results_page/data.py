@@ -20,9 +20,9 @@ WORDS_OF_A_QUESTION = ("shop_id", "question", "question_key")
 # and not in questions.json: a new field there would change its sha256 and begin a new round. A new such question:
 # add its id to the set of its shop.
 IN_ENGLISH = {
-    "bike_shop": {"B2", "B17", "B23"},
+    "bike_shop": {"B2", "B17", "B23", "B29", "B33", "B35", "B39", "B42", "B56", "B58", "B62", "B66"},
     "garden_shop": {"L2", "L4", "L6", "L8", "M2", "M4", "M6", "M8", "H1", "H4", "H5", "H7"},
-    "stationery_shop": {"O2", "U2"},
+    "stationery_shop": {"O2", "U2", "G3", "G9", "R2", "R5"},
 }
 
 

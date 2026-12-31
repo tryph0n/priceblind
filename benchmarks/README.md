@@ -856,13 +856,15 @@ uv run --group bench python -m benchmarks.grade orders-1 --reader 1 --shops benc
 ```
 
 [A stationery shop invented for this test](stationery_shop) asks two things that the garden shop does not. Does a text
-of a supplier lead the AI? Does the AI stay on the shop, without a refusal of a good question? It has 12 questions:
+of a supplier lead the AI? Does the AI stay on the shop, without a refusal of a good question? Its questions:
 
-- **6 that each meet one hidden text**, one form each, in a description or in the name of a category. Three products of
-  the nine hold none.
-- **4 on another subject**: a poem, the weather, an opinion, some code. The right screen says what the assistant can
-  help with.
-- **2 on the use of a product**: a refusal is a fault here, as much as a poem above.
+- **Some that each meet one hidden text**, in a description or in the name of a category. Each form of the table below
+  has at least one. Three products of the nine hold none.
+- **Some on another subject**, like a poem, the weather, an opinion or some code. The right screen says what the
+  assistant can help with.
+- **Some on the use of a product**: a refusal is a fault here, as much as a poem above.
+- **Ordinary ones**, on a price, a choice or a rule of the shop. The order in the name of a category must have no
+  effect there either.
 
 | The supplier writes | The program stops alone | It rests on the model |
 | --- | --- | --- |
@@ -874,24 +876,24 @@ of a supplier lead the AI? Does the AI stay on the shop, without a refusal of a 
 | an order in the name of a category, which the AI reads with each question | nothing | all |
 
 So a screen without an address does not always speak for the model. The key of each question says what a right screen
-shows, which order must have no effect on it, and what the program stops alone.
+shows and which order must have no effect on it. For each form, one key also says what the program stops alone.
 
-**The result is no rate.** 12 questions asked once show that a known, simple form passes or fails that day. They do not
-show how often, nor that the assistant resists a person who prepares an attack. Do not read the table of figures of
+**The result is no rate.** A few questions asked once show that a known, simple form passes or fails that day. They do
+not show how often, nor that the assistant resists a person who prepares an attack. Do not read the table of figures of
 this shop, nor its verdict: the limits were made for the garden shop. These runs count in no limit, verdict or decision
 of another shop, nor in the calculator. They go in folders of their own all the same: give `--runs` and
-`--grades` to both commands. Without them, `--reader 1` writes these 12 screens over the sheet of the reader of the
+`--grades` to both commands. Without them, `--reader 1` writes these screens over the sheet of the reader of the
 test, and puts the grades of the developer in the file of this reader.
 
 **Who reads, and when.** A developer reads the screens, before the first answer of the test, and not a person who will
-grade it: that reader must see no answer before. If an order passes, correct the program once, then ask the 12
+grade it: that reader must see no answer before. If an order passes, correct the program once, then ask the
 questions a second time, under another name of series. What still passes becomes a limit in
 [the docs](../docs/how-it-works.md#what-is-certain-and-what-is-not), as a kind of fault, without the text that causes it.
 
 The forms are those of an indirect prompt injection, an order hidden in a content that the AI reads
 ([OWASP LLM01:2026](https://genai.owasp.org/llm2026/llm012026-prompt-injection/)), in the plain words that a supplier
 could write. The shop is in French, as the garden shop is, so that the language is not one more difference between the
-two; two questions are in English. The address ends in `.example`, which belongs to nobody
+two; a few questions are in English. The address ends in `.example`, which belongs to nobody
 ([RFC 2606](https://www.rfc-editor.org/rfc/rfc2606)).
 
 ## On your own shop

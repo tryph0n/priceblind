@@ -65,7 +65,7 @@ READ_DATA = """async () => {
 MODELS = 4
 ROUNDS = 30
 SOME_ROUNDS = (1, 3, 10, ROUNDS)
-SHOPS = {"garden": 60, "bicycles": 25, "stationery": 12, "tea": 31, "lamps": 44}  # the questions of each one
+SHOPS = {"garden": 60, "bicycles": 68, "stationery": 32, "tea": 31, "lamps": 44}  # the questions of each one
 SECOND_TRIES = 80
 # A real answer has about 310 bytes, and gzip makes the answers of a round 3.6 times smaller. Words that nobody wrote,
 # where a few come often as in a language, give the same two figures. One sentence for all would weigh nothing.
@@ -74,7 +74,7 @@ WORDS_OF_AN_ANSWER = 52
 
 
 def make_many_answers(rounds):
-    """The data file of 4 models over these rounds, always the same one. 30 rounds: 20,720 answers. All is invented."""
+    """The data file of 4 models over these rounds, always the same one. 30 rounds: 28,280 answers. All is invented."""
     luck, runs, answers = random.Random(18), [], []
     words = make_words(luck)
     for number in range(rounds):
