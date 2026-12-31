@@ -258,6 +258,7 @@ def test_the_page_of_a_private_dataset_promises_nothing_that_is_true_of_a_public
 
 
 def test_each_link_to_the_results_page_opens_a_view_and_not_a_page_that_waits_for_a_choice(write):
-    readme = Path(__file__).parent.parent.joinpath("README.md").read_text(encoding="utf-8")
-    links = [re.findall(rf"\({re.escape(credit.ADDRESS)}[^)]*\)", text) for text in (readme, write())]
-    assert links == [[f"({credit.VIEW})"]] * 2
+    root = Path(__file__).parent.parent
+    guides = [(root / name).read_text(encoding="utf-8") for name in ("README.md", "results_page/README.md")]
+    links = [re.findall(rf"\({re.escape(credit.ADDRESS)}[^)]*\)", text) for text in (*guides, write())]
+    assert links == [[f"({credit.VIEW})"]] * 3

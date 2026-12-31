@@ -171,4 +171,6 @@ To work on the code: clone the repository, then `uv run pytest`. It is a small p
 search, the checks and the prices use the standard library only; FastAPI and uvicorn serve the chat box. We
 would like it to stay that small.
 
+To change the page of the test results: [how it works, with a recipe for each change](results_page/README.md).
+
 [MIT licence](LICENSE)
