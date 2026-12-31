@@ -37,9 +37,27 @@
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  margin: 0;
+  max-width: 100%;
   padding: 0.3rem var(--edge) 0.45rem;
+  color: inherit;
+  background: none;
+  border: 0;
   line-height: 1.2;
+  text-align: left;
+}
+.where::after {
+  content: "";
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin: -0.3rem 0.3rem 0;
+  border: solid;
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
+.place > .of-where :focus-visible {
+  outline-color: var(--on-top);
+  outline-offset: -3px;
 }
 .number {
   display: grid;

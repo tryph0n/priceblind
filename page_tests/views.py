@@ -40,8 +40,22 @@ def open_compared_answer(visitor):
 
 
 def open_to_grade(visitor):
-    """The page to grade, with an answer that has a line of each kind under its products."""
-    Grader(visitor.page, visitor.base).open("#5")
+    """The page to grade, with an answer that has a line of each kind under its products, and the place of a remark."""
+    grader = Grader(visitor.page, visitor.base)
+    grader.open("#5")
+    grader.open_remarks()
+
+
+def open_numbers(visitor):
+    """The page to grade on a phone, with the list of the numbers over it and an answer of each state in it."""
+    grader = Grader(visitor.page, visitor.base)
+    grader.resize(390)
+    grader.open("#2")
+    grader.press("Complète")
+    grader.press("Aucune erreur")
+    grader.open("#4")
+    grader.press("Partielle")
+    grader.show_numbers()
 
 
 def open_mistake(visitor):

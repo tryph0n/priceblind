@@ -1,6 +1,6 @@
 /* The way through the answers to grade: which one is next, and how many are left. */
 
-import { findMissing } from "./grade.js";
+import { findMissing, saysMore } from "./grade.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
 
@@ -16,6 +16,18 @@ import { findMissing } from "./grade.js";
 export function isGraded(answer, grades) {
   const grade = grades[answer.number];
   return grade !== undefined && findMissing(answer, grade) === null;
+}
+
+/**
+ * Is an answer graded, begun or left? A doubt or a remark begins no grade.
+ * @param {Answer} answer
+ * @param {Grades} grades
+ */
+export function findState(answer, grades) {
+  if (isGraded(answer, grades)) return "graded";
+  const grade = grades[answer.number];
+  const isBegun = grade && (grade.answered !== null || grade.hasMistake !== null || saysMore(grade));
+  return isBegun ? "begun" : "left";
 }
 
 /**

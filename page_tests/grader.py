@@ -7,7 +7,7 @@ from playwright.sync_api import expect
 from page_tests.visitor import Visitor
 
 READ_GRADE = """main => ({
-    on: [...main.querySelectorAll("[aria-pressed=true], input:checked")].map(one => one.id),
+    on: [...main.querySelectorAll(".open-answer :is([aria-pressed=true], input:checked)")].map(one => one.id),
     touched: [...main.querySelectorAll(".quotes li")].map(one => one.textContent),
 })"""
 
@@ -31,6 +31,21 @@ class Grader(Visitor):
     def judge(self, sentence, name):
         """Say what a sentence of the AI is: "Règle vraie" or "Règle fausse"."""
         self.page.get_by_role("group", name=sentence).get_by_role("button", name=name).click()
+
+    def expect_left(self, text):
+        """Wait until the page says how many answers are left, in its bar or in its column."""
+        expect(self.page.get_by_text(text).filter(visible=True)).to_have_count(1)
+
+    def show_numbers(self):
+        """Open the list of the numbers, which a wide window always shows."""
+        if not self.page.locator(".hundred").is_visible():
+            self.page.get_by_role("button", name="Voir les numéros").click()
+
+    def read_numbers(self):
+        """What the list of the numbers says of each answer, and the number of the one on the screen."""
+        found = self.page.locator(".hundred button")
+        names = [one.get_attribute("aria-label") for one in found.all()]
+        return names, self.page.locator(".hundred [aria-current=true]").all_inner_texts()
 
     def open_remarks(self):
         """Open the place of the doubt and the remarks."""

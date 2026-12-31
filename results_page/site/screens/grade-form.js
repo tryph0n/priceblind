@@ -2,7 +2,7 @@
  * answer. On a phone they stay at the bottom, under the thumb, and never move.
  */
 
-import { describeMistake, findMissing } from "../calc/grade.js";
+import { describeMistake, findMissing, saysMore } from "../calc/grade.js";
 import { findNeighbour } from "../calc/way.js";
 import { el } from "../parts/dom.js";
 import { drawResultMark } from "../parts/marks.js";
@@ -83,9 +83,8 @@ export function drawGrades(grade, { change }) {
  * @param {Gestures} gestures
  */
 export function drawPass(answer, grade, isLastOne, { pass, help }) {
-  const hasMore = grade.hasNoRule || [grade.rules, grade.proof, grade.kinds].some((said) => said.length > 0);
   const isBegun = grade.answered === null || describeMistake(grade).isOn === null;
-  if (isBegun && !hasMore) return [];
+  if (isBegun && !saysMore(grade)) return [];
   const missing = findMissing(answer, grade);
   const name = missing ? MISSING[missing] : isLastOne ? FORM.end : FORM.pass;
   const button = el("button", { type: "button", class: missing ? "pass is-waiting" : "pass", id: "pass" }, name);

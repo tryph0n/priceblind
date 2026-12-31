@@ -30,7 +30,8 @@ export function drawAsked(answer) {
     ? el("h1", {}, writeConversation(answer))
     : el("h1", { class: "is-asked" }, el("span", { lang: answer.language }, answer.messages[0]));
   title.prepend(el("span", { class: "unseen" }, writeNumber(answer.number)));
-  return el("div", { class: "asked" }, el("p", { class: "shop" }, nameShop(answer.shop)), title);
+  const number = el("b", { class: "number", "aria-hidden": "true" }, String(answer.number)); // the title says it too
+  return el("div", { class: "asked" }, number, el("p", { class: "shop" }, nameShop(answer.shop)), title);
 }
 
 /** @param {number} total */

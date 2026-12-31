@@ -64,6 +64,11 @@ export const FORM = {
   lost: "Oui, elle manque",
 };
 
+export const NUMBERS = { see: "Voir les numéros", close: "Fermer", go_to: "Aller au numéro", go: "Aller" };
+
+/** What the list of the numbers says of an answer: `findState` of calc/way.js. */
+export const STATES = { graded: "notée", begun: "à finir", left: "à noter" };
+
 /** The doubt and the two remarks: their names are those of the fields of a grade. */
 export const REMARKS = {
   title: "Un doute, une remarque",
@@ -159,6 +164,19 @@ export function writeTitle(number, total) {
 /** @param {number} total */
 export function writeEnd(total) {
   return `Les ${total} réponses sont notées`;
+}
+
+/** @param {number} total */
+export function writeAll(total) {
+  return `Les ${total} réponses`;
+}
+
+/**
+ * @param {number} first
+ * @param {number} last
+ */
+export function writeRange(first, last) {
+  return `Un numéro de ${first} à ${last}.`;
 }
 
 /** @param {number} total */

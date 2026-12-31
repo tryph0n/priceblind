@@ -64,6 +64,14 @@ export const NOTHING = {
 };
 
 /**
+ * Did the person say more than the two gestures that each answer needs?
+ * @param {Grade} grade
+ */
+export function saysMore({ hasNoRule, rules, proof, kinds }) {
+  return hasNoRule || [rules, proof, kinds].some((said) => said.length > 0);
+}
+
+/**
  * Did the person leave a doubt or a remark? It says nothing of the grade, which can be whole or not begun.
  * @param {Grade} grade
  */

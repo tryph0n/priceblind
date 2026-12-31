@@ -240,7 +240,7 @@ def test_two_tabs_keep_the_grades_of_each_other(grader, site, context):
     grade_right(grader)
     grader.expect_at(3, QUESTIONS[2])
 
-    expect(other.page.get_by_text("8 à noter")).to_be_visible()
+    other.expect_left("8 à noter")
     grader.press("Réponse suivante")
     grader.expect_at(4, QUESTIONS[3])
     assert grader.read_grade() == {"on": ["answered-0"], "touched": []}
@@ -256,7 +256,7 @@ def test_a_remark_is_kept_as_it_is_typed_and_grades_nothing(grader, page):
     page.reload()  # with no gesture between the last letter and the end of the page
 
     assert grader.read_remarks() == [False, "acb", ""]
-    expect(page.get_by_text("9 à noter")).to_be_visible()
+    grader.expect_left("9 à noter")
     grader.press("Complète")
     page.get_by_label("Sur la question").fill("Pas claire")
     grader.tick("J’ai un doute")
@@ -282,12 +282,53 @@ def test_another_tab_that_grades_leaves_the_field_to_the_person_who_types(grader
     other.open("#4")
     grade_right(other)
 
-    expect(page.get_by_text("8 à noter")).to_be_visible()
+    grader.expect_left("8 à noter")
     page.keyboard.type("c")
     assert grader.read_remarks() == [False, "acb", ""]
     other.open("#2")
     other.page.get_by_label("Sur la réponse").fill("De l’autre page")
     expect(page.get_by_label("Sur la réponse")).to_have_value("De l’autre page")
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_the_list_says_what_is_left_and_no_grade_and_opens_any_number(grader, page, width):
+    grader.resize(width)
+    grader.open("#2")
+    grader.press("Ratée")
+    grader.press("Aucune erreur")
+    grader.expect_at(3, QUESTIONS[2])
+    grader.press("Complète")
+    grader.show_numbers()
+
+    states = ["à noter", "notée", "à finir", *["à noter"] * 6]
+    assert grader.read_numbers() == ([f"{at}, {state}" for at, state in enumerate(states, 1)], ["3"])
+    grader.press("9, à noter")
+    grader.expect_at(9, QUESTIONS[8])
+
+    grader.show_numbers()
+    field = page.get_by_label("Aller au numéro")
+    field.fill("12")
+    field.press("Enter")
+    expect(page.get_by_text("Un numéro de 1 à 9.")).to_be_visible()
+    field.fill("2")
+    field.press("Enter")
+    grader.expect_at(2, QUESTIONS[1])
+    assert grader.read_grade() == {"on": ["answered-0", "mistake-no"], "touched": []}
+
+
+def test_a_window_that_changes_leaves_the_field_to_the_person_who_types(grader, page):
+    grader.resize(390)
+    grader.open("#2")
+    grader.open_remarks()
+    page.get_by_label("Sur la réponse").click()
+    page.keyboard.type("ab")
+
+    for width in (800, 1280, 390):
+        grader.resize(width)
+        page.evaluate("new Promise(requestAnimationFrame)")
+        page.keyboard.type("c")
+
+    assert grader.read_remarks() == [False, "abccc", ""]
 
 
 def test_a_damaged_grade_is_said_and_graded_again(grader, page):

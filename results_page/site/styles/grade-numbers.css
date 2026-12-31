@@ -1,0 +1,214 @@
+/* The list of the numbers of the page to grade: over the page in a sheet, and from 76rem in a column at the left. */
+
+.sheet {
+  width: 100%;
+  max-width: 34rem;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 auto 0 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--text);
+  background: var(--page);
+  border: 0;
+}
+.sheet::backdrop {
+  background: rgb(11 16 29 / 0.6);
+}
+html:has(.sheet[open]) {
+  overflow: hidden; /* the page behind does not scroll */
+}
+.sheet > header {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem var(--edge);
+  background: var(--page);
+  border-bottom: 1px solid var(--rule);
+}
+:is(.sheet > header, .index) h2 {
+  margin-block: 0;
+  font: 700 1.375rem / 1.15 var(--signs);
+}
+.sheet .link {
+  min-height: 2.75rem;
+  padding: 0;
+  color: var(--link);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.index {
+  --end: var(--edge);
+  --row: 0.7rem;
+  padding-block: 1rem 2rem;
+}
+.sheet .numbers > :is(h2, .quiet) {
+  display: none; /* the title of the sheet, and the bar behind it, say them */
+}
+.numbers > :not(fieldset) {
+  margin-inline: calc(var(--edge) + 1px) calc(var(--end) + 1px);
+}
+.numbers > .quiet {
+  margin-block: 0.2rem 0;
+}
+
+/* Ten in a line, or fewer when the text is made bigger. The cells share their line. */
+.hundred {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(10% - 1px, 1.5rem), 1fr));
+  gap: 1px;
+  margin-block: 0;
+  padding: 0;
+  list-style: none;
+}
+.hundred button {
+  position: relative;
+  display: grid;
+  place-content: center;
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0;
+  background: var(--page);
+  border: 0;
+  outline: 1px solid var(--quiet);
+  font-weight: 600;
+}
+.hundred button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+/* A graded answer has a whole line at its bottom, and one that is begun has half of it: the colour is not alone. */
+:is(.hundred button, .legend i).is-graded {
+  background: var(--shown);
+  font-weight: 400;
+}
+:is(.hundred button, .legend i):is(.is-graded, .is-begun)::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-bottom: 3px solid var(--quiet);
+}
+:is(.hundred button, .legend i).is-begun::after {
+  right: 50%;
+}
+.hundred button[aria-current="true"] {
+  color: var(--on-chosen);
+  background: var(--chosen);
+  font-weight: 700;
+}
+.hundred button[aria-current="true"]:is(.is-graded, .is-begun)::after {
+  border-color: var(--on-chosen);
+}
+.hundred button:focus-visible {
+  z-index: 1;
+  outline: 3px solid var(--text);
+  outline-offset: 0;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.1rem;
+  margin-block: 0.7rem 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.legend i {
+  position: relative;
+  width: 1.3rem;
+  height: 1.1rem;
+  background: var(--page);
+  outline: 1px solid var(--quiet);
+}
+
+.go-to {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-block: 1rem;
+}
+.go-to :is(input, button) {
+  min-height: 2.75rem;
+  color: inherit;
+  background: var(--page);
+  border: 1.5px solid var(--quiet);
+  border-radius: 0;
+  font: inherit;
+  font-weight: 600;
+}
+.go-to input {
+  width: 4.2rem;
+  padding: 0.3rem 0.5rem;
+}
+.go-to [type="submit"] {
+  padding: 0 0.9rem;
+  border-color: var(--text);
+}
+.go-to [aria-invalid="true"] {
+  border-color: var(--fault);
+}
+.go-to p {
+  width: 100%;
+  margin: 0;
+}
+.go-to p:empty {
+  display: none;
+}
+
+@media (min-width: 76rem) {
+  main:has(> .side) {
+    display: grid;
+    grid-template-columns: var(--side) minmax(0, 1fr);
+  }
+  .place {
+    display: none; /* the list and the big number say all that the bar says */
+  }
+  .side {
+    border-right: 1px solid var(--rule);
+  }
+  .index {
+    --end: 1.25rem;
+    --row: 0.4rem;
+    position: sticky;
+    top: 0;
+    max-height: calc(100dvh - 5.2rem); /* its end is in the window with the header above too */
+    padding-block: 1.75rem 1.5rem;
+    overflow-y: auto;
+  }
+  .hundred {
+    margin-top: 0.75rem;
+  }
+  .hundred button {
+    min-height: 1.75rem;
+    font-size: 0.875rem;
+  }
+  .go-to {
+    gap: 0.4rem;
+    margin-block: 0.75rem;
+  }
+  .go-to :is(input, button) {
+    min-height: 2.2rem;
+  }
+  .go-to input {
+    width: 3.4rem;
+  }
+}
+@media (forced-colors: active) {
+  .hundred [aria-current="true"] {
+    outline: 3px solid Highlight;
+  }
+}

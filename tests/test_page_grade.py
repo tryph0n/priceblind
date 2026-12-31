@@ -353,6 +353,22 @@ def test_the_way_goes_to_the_next_answer_to_grade_then_begins_again():
     assert [one and one["number"] for one in found] == [2, 4, 1, None]
 
 
+@pytest.mark.parametrize(
+    ("said", "state"),
+    [
+        pytest.param({"hasDoubt": True, "remark": "why?", "question": "odd"}, "left", id="only a doubt and remarks"),
+        pytest.param({"answered": 0}, "begun", id="only that it failed"),
+        pytest.param({"hasMistake": False}, "begun", id="only no mistake"),
+        pytest.param({"hasNoRule": True}, "begun", id="only its rules"),
+        pytest.param({"answered": 0, "hasMistake": False}, "graded", id="whole"),
+        pytest.param({"answered": 0, "hasMistake": True}, "begun", id="a mistake of no kind"),
+    ],
+)
+def test_the_list_says_if_an_answer_is_graded_begun_or_left(said, state):
+    answer = {"number": 7, "is_on_rules": False, "written": []}
+    assert run_page([call(WAY, "findState", answer, {"7": grade(**said)})]) == [state]
+
+
 def test_the_arrows_stop_at_both_ends_of_a_list():
     answers = [{"number": 2}, {"number": 5}]
     found = run_page([call(WAY, "findNeighbour", answers, *asked) for asked in ((2, 1), (5, 1), (5, -1), (2, -1))])

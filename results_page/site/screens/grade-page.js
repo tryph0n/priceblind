@@ -3,23 +3,24 @@
 import { findMissing, NOTHING } from "../calc/grade.js";
 import { findNextToGrade, isGraded } from "../calc/way.js";
 import { byId, el, focusTitle } from "../parts/dom.js";
+import { makeSheet } from "../parts/sheet.js";
 import { putAddress, readAddress } from "../state/grade-address.js";
 import { followTabs, openNotebook } from "../state/notebook.js";
 import { drawGrades, drawPass, drawTurns } from "./grade-form.js";
 import { drawKinds } from "./grade-kinds.js";
+import { arrange, DESK, makeParts, WIDE } from "./grade-layout.js";
 import { drawNotices, tellDone } from "./grade-notices.js";
+import { makeNumbers } from "./grade-numbers.js";
 import { closePeek, drawPeek } from "./grade-peek.js";
 import { drawPlace } from "./grade-place.js";
 import { drawAsked, drawEnd, drawExpected, drawScreen } from "./grade-read.js";
 import { drawRemarks, followRemarks } from "./grade-remarks.js";
-import { FORM, MISSING, NOTICES, writeEnd, writeOpened, writeTitle } from "./grade-words.js";
+import { FORM, MISSING, NOTICES, NUMBERS, writeAll, writeEnd, writeOpened, writeTitle } from "./grade-words.js";
 import { drawWritten } from "./grade-written.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
 /** @typedef {import("../calc/grade.js").Grade} Grade */
 
-/** From this width the grades are beside the answer, and the expected answer is with them: `48rem` of grade-read.css. */
-const WIDE = matchMedia("(min-width: 48rem)");
 /** The address of the end, once every answer is graded. */
 const END = "fin";
 /** How long a new answer takes no touch, in ms: the second tap of a double tap would grade it before it is read. */
@@ -37,24 +38,6 @@ const PLACES = {
 };
 
 /**
- * The parts of the page, from the top. A gesture draws again those that can change with it, and never the expected
- * answer, which can be open or scrolled, nor the remarks, where the person can be typing.
- */
-const PARTS = /** @type {const} */ ([
-  "where",
-  "peek",
-  "notices",
-  "asked",
-  "key",
-  "screen",
-  "written",
-  "kinds",
-  "remarks",
-  "pass",
-  "form",
-]);
-
-/**
  * `answer`: the one on the screen, or null at the end. `done`: the one that the person just graded. `isOut`: the address
  * named an answer that is not in the set. `isNew`: nothing was graded when this answer opened.
  * @typedef {object} Page
@@ -65,7 +48,9 @@ const PARTS = /** @type {const} */ ([
  * @property {boolean} isOut
  * @property {boolean} isNew
  * @property {boolean} isCorrection its grade was whole when it opened
- * @property {Record<typeof PARTS[number], HTMLElement>} parts
+ * @property {import("./grade-layout.js").Parts} parts
+ * @property {ReturnType<typeof makeNumbers>} numbers the list of them
+ * @property {HTMLDialogElement} sheet where the list is while the window has no room for it
  * @property {HTMLElement} main
  * @property {HTMLElement} heard
  */
@@ -76,11 +61,13 @@ const PARTS = /** @type {const} */ ([
  * @param {HTMLElement} heard where a screen reader is told what changed
  */
 export function openPage(data, main, heard) {
-  const parts = /** @type {Page["parts"]} */ (
-    Object.fromEntries(PARTS.map((name) => [name, el("div", { class: `of-${name}` })]))
-  );
   const { answers } = data;
   const notebook = openNotebook(data);
+  const sheet = makeSheet(writeAll(answers.length), NUMBERS.close);
+  const numbers = makeNumbers(answers, (answer) => {
+    move(page, answer);
+    ignoreDoubleTap(main); // its second tap would be on what the sheet covered
+  });
   /** @type {Page} */
   const page = {
     answers,
@@ -90,18 +77,29 @@ export function openPage(data, main, heard) {
     isOut: false,
     isNew: true,
     isCorrection: false,
-    parts,
+    parts: makeParts(),
+    numbers,
+    sheet,
     main,
     heard,
   };
   history.scrollRestoration = "manual";
   follow(page);
-  arrange(page);
-  open(page);
-  WIDE.addEventListener("change", () => {
-    arrange(page);
-    drawForm(page);
+  main.after(sheet);
+  sheet.addEventListener("close", () => {
+    // The browser gives the focus back to the button that opened the sheet, which may have been drawn again since.
+    if (document.activeElement === document.body) document.getElementById("where")?.focus();
   });
+  const index = el("div", { class: "index" }, numbers.node);
+  const place = () => arrange(main, page.parts, index, sheet);
+  place();
+  open(page);
+  for (const width of [WIDE, DESK]) {
+    width.addEventListener("change", () => {
+      place();
+      drawForm(page);
+    });
+  }
   addEventListener("hashchange", () => {
     page.done = null;
     follow(page);
@@ -134,22 +132,6 @@ function nameIt({ answer }) {
 }
 
 /**
- * Put the parts in the order of the screen, which the keyboard follows too.
- * @param {Page} page
- */
-function arrange({ main, parts }) {
-  const { where, peek, notices, asked, key, screen, written, kinds, remarks, pass, form } = parts;
-  const read = WIDE.matches
-    ? [notices, asked, screen, written]
-    : [notices, asked, key, screen, written, kinds, remarks];
-  const judge = WIDE.matches ? [key, form, kinds, remarks, pass] : [pass, form];
-  main.replaceChildren(
-    el("div", { class: "place" }, where, peek),
-    el("div", { class: "open-answer" }, el("div", { class: "read" }, ...read), el("div", { class: "judge" }, ...judge)),
-  );
-}
-
-/**
  * Go to an answer, or to the end, as one step of Back.
  * @param {Page} page
  * @param {Answer | null} answer
@@ -164,6 +146,7 @@ function move(page, answer, done = null) {
 /** @param {Page} page */
 function show(page) {
   const { main, parts, heard, done, answer, answers, notebook } = page;
+  page.sheet.close(); // Back can lead here too
   open(page);
   // The next answer begins where this one did, under the bar, and a header that is out of the window stays out.
   scrollTo(0, Math.min(scrollY, main.offsetTop));
@@ -199,7 +182,8 @@ function open(page) {
 function update(page) {
   const { answer, answers, notebook, parts } = page;
   const held = document.activeElement?.id;
-  parts.where.replaceChildren(...drawPlace(answers, answer?.number ?? null, notebook));
+  parts.where.replaceChildren(...drawPlace(answers, answer?.number ?? null, notebook, () => page.sheet.showModal()));
+  page.numbers.follow(answer?.number ?? null, notebook);
   parts.notices.replaceChildren(...drawNotices(notebook, page, (one) => move(page, one)));
   const [grade, gestures] = [readGrade(page), makeGestures(page)];
   parts.screen.replaceChildren(...(answer ? [drawScreen(answer, grade, gestures)] : []));
