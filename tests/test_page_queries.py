@@ -120,6 +120,20 @@ def test_the_query_gives_the_rows_of_the_page_in_their_order(story, monkeypatch,
     assert run_query(query) == (table["columns"], table["rows"])
 
 
+def test_the_query_takes_no_question_away_for_a_repeat_as_the_page(tmp_path, monkeypatch):
+    runs = [a_run("round"), a_run("next", 1, program_sha256="2" * 64), a_run("again", 2, repeat=1)]
+    asked = {"round": ("Q1", "Q2", "Q3"), "next": ("Q1", "Q2", "Q4"), "again": ("Q1", "Q4")}
+    answers = [an_answer(name, run_id, **final(2)) for run_id, names in asked.items() for name in names]
+    data = publish(tmp_path, runs, answers)
+    monkeypatch.chdir(tmp_path)
+
+    table, query = take(data, "#explore?measure=right&models=INVENTED/small")
+
+    # The rounds have Q1 and Q2 in common, and the repeat asked only Q1 of them.
+    assert [row[table["columns"].index("questions")] for row in table["rows"]] == [2, 2, 1]
+    assert run_query(query) == (table["columns"], table["rows"])
+
+
 def test_two_questions_with_the_same_words_keep_their_pairs_in_a_comparison(tmp_path, monkeypatch):
     twins = {"question": "Is it safe?", "question_key": "Yes"}
     older = [

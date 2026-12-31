@@ -4,7 +4,7 @@
  */
 
 import { DATASET } from "../data/load.js";
-import { keepCells } from "./cells.js";
+import { keepCells, leaveRepeated } from "./cells.js";
 import { GROUPS } from "./compare.js";
 import { isShare } from "./figure.js";
 import {
@@ -174,7 +174,15 @@ function findRuns(opened, view, { source, series, round }) {
   const isShown = (/** @type {Cell} */ { run }) => round === null || run.round === round;
   const cells = keepCells(opened, view.filters).filter((cell) => isShown(cell) || (hasCommon && isCounted(cell)));
   const line = findFilter(data, view.split_by).column;
-  const rounds = `count(DISTINCT round)${needs_grade ? " FILTER (WHERE graded)" : ""} OVER`;
+  // Nor does a repeat.
+  const counted = cells.filter(isCounted);
+  const own = new Set(leaveRepeated(opened, counted));
+  const repeats = new Set(counted.filter((cell) => !own.has(cell)).map(({ run }) => nameRound(data, run.round)));
+  const giving = [
+    ...(needs_grade ? ["graded"] : []),
+    ...(repeats.size > 0 ? [`round NOT IN (${[...repeats].join(", ")})`] : []),
+  ];
+  const rounds = `count(DISTINCT round)${giving.length > 0 ? ` FILTER (WHERE ${giving.join(" AND ")})` : ""} OVER`;
   const isCommon = `${rounds} (PARTITION BY ${line}, ${QUESTION}) = ${rounds} (PARTITION BY ${line})`;
   return {
     by: "round",

@@ -3,7 +3,7 @@
 import { measureLines } from "./figure.js";
 import { listGaps } from "./gaps.js";
 import { groupBy, isCountable } from "./lines.js";
-import { findFilter, findMeasure, ROUND } from "./view.js";
+import { findFilter, findMeasure, leaveRepeats, ROUND } from "./view.js";
 
 /** @typedef {import("../data/load.js").Measure} Measure */
 /** @typedef {import("../data/opened.js").Opened} Opened */
@@ -13,8 +13,8 @@ import { findFilter, findMeasure, ROUND } from "./view.js";
 
 /** @typedef {import("./figure.js").Figure & { why: import("./gaps.js").Reason | null }} Told a figure, or why there is none */
 /**
- * One line of a chart: its first round and its last one, or its one round, or none when it has no figure. `figures`:
- * those of each measure, by its key, in the order of these rounds.
+ * One line of a chart: its first round and its last one, but for the repeats, or its one round, or none when it has no
+ * figure. `figures`: those of each measure, by its key, in the order of these rounds.
  * @typedef {{ line: string, rounds: string[], figures: Record<string, Told[]> }} Measured
  */
 
@@ -35,7 +35,8 @@ export function measureAll(opened, view, chart, lines) {
   const ofLines = groupBy(counted, column);
   return lines.map((line) => {
     const atRounds = groupBy(ofLines.get(line) ?? [], findFilter(data, ROUND).column);
-    const all = data.rounds.map(({ key }) => key).filter((key) => atRounds.has(key));
+    const asked = data.rounds.map(({ key }) => key).filter((key) => atRounds.has(key));
+    const all = leaveRepeats(data, asked, (key) => key);
     const rounds = all.length > 1 ? [all[0], all[all.length - 1]] : all;
     const figures = data.measures.map((measure) => [
       measure.key,

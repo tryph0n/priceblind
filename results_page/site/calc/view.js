@@ -122,6 +122,21 @@ export function listChosen(data, filters, reads) {
 }
 
 /**
+ * What the page chooses from by itself: these without those of the repeats. A repeat asks a round again, often fewer
+ * times, for fewer models or read by other graders, so it never takes the place of its round. When there are only
+ * repeats, the visitor chose them, and all stay.
+ * @template T
+ * @param {Pick<Data, "rounds">} data
+ * @param {T[]} some
+ * @param {(one: T) => string} findRound the key of its round
+ */
+export function leaveRepeats({ rounds }, some, findRound) {
+  const repeats = new Set(rounds.filter(({ repeat }) => repeat > 0).map(({ key }) => key));
+  const own = some.filter((one) => !repeats.has(findRound(one)));
+  return own.length > 0 ? own : some;
+}
+
+/**
  * The source of the grades that the visitor chose, or null.
  * @param {View["filters"]} filters
  */
