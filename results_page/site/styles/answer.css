@@ -28,15 +28,17 @@
   .answer-list tbody tr {
     cursor: pointer;
   }
+  /* A question opens its answer. It is a text to read, so it has the ink of a text over the line of a link. */
   .answer-list td a {
     color: inherit;
-    text-decoration: none;
+    text-decoration: underline 1px var(--link);
   }
   .answer-list tbody tr:hover a {
-    text-decoration: underline;
+    text-decoration-thickness: 2px;
   }
   .answer-list tr:has([aria-current]) {
     --rule: transparent;
+    --link: currentcolor;
     margin-inline: -0.75rem;
     padding-inline: 0.75rem;
     color: var(--on-chosen);
