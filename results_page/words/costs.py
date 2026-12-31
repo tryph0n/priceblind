@@ -1,0 +1,54 @@
+"""What each round cost and gave for this price, side by side: the table of Explore under the box of the point."""
+
+WORDS = {
+    "title": "What each round cost, side by side",
+    "title_efforts": "What each effort costs, side by side",
+    # What the figures count, before the table.
+    "same_questions": "On the {questions} that all these rounds asked in the same words, so the figures here can differ"
+    " from those of the chart.",
+    "same_question": "On the only question that all these rounds asked in the same words, so the figures here can"
+    " differ from those of the chart.",
+    "no_question": "These rounds have no question in common: choose others with the filter Round.",
+    "few": "So few questions decide nothing: one answer more or less can change the order.",
+    "first_time": "Where a round asked them several times, only the first time counts.",
+    "first_times": "Where a round asked them several times, only the first {series} times count.",
+    "second_tries": "The cost of these questions counts every try, and the other figures the first one only.",
+    "left_out_one": "1 older round is not here. The filter Round can bring it back.",
+    "left_out": "{number} older rounds are not here. The filter Round can bring them back.",
+    "other_graders": "Not all were graded in the same way, so not all the right answers can be compared.",
+    # The heads. Those of the figures are the names of their measures.
+    "effort": "Effort",
+    "of_round": "Round",
+    "bill": "Cost of these questions",
+    "against": "Next to the cheapest",
+    # Under the name of a row.
+    "name_round": "Round {number}",
+    "place": "{place}, {day}",
+    "same_effort": "effort: {effort}",
+    # The cost of the round.
+    "not_known": "not known",
+    "at_least": "at least {cost}",
+    "unknown_one": "1 try has no known cost",
+    "unknown": "{number} tries have no known cost",
+    "partial_one": "1 failed try can have cost more",
+    "partial": "{number} failed tries can have cost more",
+    # Under the other figures.
+    "of_questions": "on {total} of the {questions}",
+    "not_graded": "{number} not graded",
+    "none_graded": "not graded",
+    "failed": "{number} failed, so wrong",
+    "graded_by": "who graded: {source}",
+    # Next to the cheapest one.
+    "cheapest": "The cheapest",
+    "times": "{times} times the cost",
+    "same_cost": "About the same cost",
+    "dearer": "More than the cheapest, which is free",
+    # {number} of the {graded} questions with a grade on both sides. The rule: `weigh` of site/calc/compare.js.
+    "better": "{number} more right of {graded}: chance alone would rarely give this",
+    "worse": "{number} fewer right of {graded}: chance alone would rarely give this",
+    "better_by_chance": "{number} more right of {graded}: chance alone can give this",
+    "worse_by_chance": "{number} fewer right of {graded}: chance alone can give this",
+    "as_many": "as many right, of {graded}",
+    "none_on_both": "no question graded on both sides",
+    "other_way": "right answers not compared: graded in another way",
+}
