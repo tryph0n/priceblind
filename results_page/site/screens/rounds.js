@@ -2,10 +2,11 @@
 
 import { findRepeated } from "../calc/repeats.js";
 import { formatDay } from "../calc/summary.js";
-import { findFilter, findLabel, isRepeat, ROUND } from "../calc/view.js";
+import { findFilter, findLabel, isRepeat, MODEL, ROUND } from "../calc/view.js";
 import { el } from "../parts/dom.js";
 import { makeCell } from "../parts/options.js";
-import { say } from "../parts/words.js";
+import { joinWords, say } from "../parts/words.js";
+import { countSeries } from "../state/settle.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 
@@ -74,6 +75,26 @@ export function sayRepeat(data, key, models) {
 export function explainRepeat(data, key, models) {
   const why = findRepeated(data, key, models) === null ? [] : [say(data.words, "choices.why_repeat")];
   return [...sayRepeat(data, key, models), ...why];
+}
+
+/**
+ * That a repeat asked some of these models fewer times than its round did: a fault of one try in three is then missed
+ * more often, and the lower share looks like an improvement.
+ * @param {Data} data
+ * @param {string} key
+ * @param {string[]} models
+ * @param {number | null} [series] how many series count in the round. null: all of them
+ */
+export function sayFewerTries(data, key, models, series = null) {
+  const again = findRepeated(data, key, models);
+  if (again === null) return [];
+  const fewer = models.filter((model) => {
+    const [asked, before] = [key, again].map((round) => countSeries(data, { model, round }));
+    return asked > 0 && asked < Math.min(before, series ?? before);
+  });
+  if (fewer.length === 0) return [];
+  const names = joinWords(fewer.map((model) => findLabel(data, MODEL, model)));
+  return [say(data.words, "choices.fewer_tries", { models: names, round: findLabel(data, ROUND, again) })];
 }
 
 /**

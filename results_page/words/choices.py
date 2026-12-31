@@ -10,6 +10,7 @@ WORDS = {
     "repeat": "a repeat of an older round",  # which is not in the data
     "is_repeat": "Round {number} is {repeat}.",
     "why_repeat": "It asks the same questions with the same program and settings, to see if the answers change.",
+    "fewer_tries": "{models} had fewer tries of each question than in round {round}, so fewer faults can show.",
     "side": "{model}, round\u00a0{round}",
     "of_side": "{filter}, {side}",
     "against": "against {side}",

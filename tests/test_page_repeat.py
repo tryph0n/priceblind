@@ -189,3 +189,24 @@ def test_the_box_and_the_notes_of_the_chart_name_the_round_that_a_repeat_asks_ag
     assert (box["figure"] is None) is (graded_by == "graders")
     assert box["more"][-2] == named and box["more"][-1].startswith("Changed since round 2: program")
     assert notes[-1].startswith(named)
+
+
+THRICE = [a_series(3, name, repeat=1, program_sha256="1" * 64) for name in ("again", "again two", "again three")]
+
+
+@pytest.mark.parametrize(
+    ("measure", "runs", "is_fewer"),
+    [
+        pytest.param("danger", [*ROUND, a_repeat()], True, id="faults over fewer tries"),
+        pytest.param("danger", [*ROUND, *THRICE], False, id="as many tries as the round"),
+        pytest.param("danger", [*ROUND[:4], a_repeat()], False, id="a round read with as few, as its other model"),
+        pytest.param("right", [*ROUND, a_repeat()], False, id="a share of the first tries"),
+    ],
+)
+def test_the_chart_says_that_a_repeat_has_fewer_tries_only_where_its_share_is_lower_for_it(measure, runs, is_fewer):
+    data = make_file(*runs)
+    [opening] = run_page([call("state/state.js", "openPage", data)])
+    state = opening | {"models": [LARGE, SMALL], "measure": measure}
+    [opened] = run_page([call("state/chart.js", "openChart", state, opened=True)], data)
+    [[note]] = run_page([call("screens/chart-notes.js", "describeRepeats", data, state, opened)])
+    assert (f"{SMALL} had fewer tries of each question than in round 1" in note) is is_fewer

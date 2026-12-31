@@ -97,7 +97,7 @@ export function draw(opened, state) {
     el("thead", { role: "rowgroup" }, el("tr", { role: "row" }, ...heads)),
     ...groups,
   );
-  const notes = describeRepeats(data, state, chartView.places);
+  const notes = describeRepeats(data, state, chartView);
   return [el("div", { class: "numbers" }, table), ...notes.map((note) => el("p", { class: "aside" }, note))];
 }
 
