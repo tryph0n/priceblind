@@ -3,7 +3,7 @@
 import pytest
 from page_bridge import a_view, call, run_page
 
-from results_page.invented.rows import a_round, an_answer, final, make_file
+from results_page.invented.rows import a_round, an_answer, final, make_file, provisional
 
 SMALL, LARGE = "INVENTED/small", "INVENTED/large"
 ONE, AGAIN = f"{SMALL} one", f"{SMALL} again"  # the round and its repeat, by their first run
@@ -92,6 +92,36 @@ def test_the_words_the_table_and_the_tab_data_read_the_last_round_and_not_its_re
     assert (basis["lines"][0]["round"], basis["lines"][0]["total"]) == ("1", 6)
     assert small["rounds"] == [ONE]
     assert last["questions"] == 6
+
+
+@pytest.mark.parametrize(
+    ("graded", "found"),
+    [
+        pytest.param(0, AGAIN, id="only the repeat has a figure"),
+        pytest.param(2, ONE, id="the round has too few questions for a point"),
+    ],
+)
+def test_with_the_grader_of_the_repeat_the_box_the_sentence_and_the_table_say_the_same_round(graded, found):
+    """An AI graded the six answers of the repeat, and this many of the round, whose answers persons read too."""
+    of_persons, of_ai = final(2, graded_by="persons"), provisional(2)
+    answers = [an_answer(f"Q{at}", **of_persons | (of_ai if at < graded else {})) for at in range(6)]
+    again = [an_answer(f"Q{at}", **of_ai) for at in range(6)]
+    data = make_file(
+        a_round(1, *answers, run_id=ONE), a_round(3, *again, run_id=AGAIN, repeat=1, program_sha256="1" * 64)
+    )
+    [source] = [one["key"] for one in data["sources"] if one["graded_by"] == "provisional"]
+    [opening] = run_page([call("state/state.js", "openPage", data)])
+    state = opening | {"models": [SMALL], "filters": {"source": [source]}, "all_questions": True}
+    [opened] = run_page([call("state/chart.js", "openChart", state, opened=True)], data)
+    basis, [table] = run_page(
+        [
+            call("calc/basis.js", "countPoints", opened["view"], opened=True),
+            call("calc/measures.js", "measureAll", opened["view"], opened["chart"], [SMALL], opened=True),
+        ],
+        data,
+    )
+    names = {"1": ONE, "2": AGAIN}
+    assert (opened["shown"]["at"], names[basis["lines"][0]["round"]], table["rounds"]) == (found, found, [found])
 
 
 def test_a_repeat_opens_against_its_round_with_the_counts_of_the_series_that_both_have():
