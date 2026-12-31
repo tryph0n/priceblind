@@ -5,7 +5,7 @@ from urllib.parse import quote
 
 import pytest
 
-from tests.diagrams import FOLDER, INDEX, Entry, find_problems, find_touched
+from tests.diagrams import FOLDER, INDEX, ROOT, Entry, find_problems, find_touched
 
 SOURCE = b"<mxGraphModel><root/></mxGraphModel>"
 ENTRY = """### `map`
@@ -38,6 +38,11 @@ def root(tmp_path):
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / path).write_bytes(content)
     return tmp_path
+
+
+def test_the_diagrams_of_this_repository_agree_with_their_index_and_with_the_pages():
+    assert list((ROOT / FOLDER).glob("*.drawio"))
+    assert find_problems(ROOT) == []
 
 
 @pytest.mark.parametrize(
