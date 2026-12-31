@@ -215,7 +215,7 @@ def test_a_tiny_cost_gives_no_decimals_to_a_large_one_in_its_column(costs, writt
 
 LEFT_OUT = (
     "The cost of 1,000 questions here counts only those whose cost is known in every row that has one."
-    " The chart leaves a question out only of the round where its cost is missing."
+    " The chart can count more questions, so its cost can differ."
 )
 
 

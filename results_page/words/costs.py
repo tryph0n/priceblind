@@ -17,7 +17,7 @@ WORDS = {
     "second_tries": "The cost of these questions also counts the second tries, which the other figures leave out.",
     # Why the chart can give another cost for the same questions.
     "on_same_costs": "The cost of 1,000 questions here counts only those whose cost is known in every row that has one."
-    " The chart leaves a question out only of the round where its cost is missing.",
+    " The chart can count more questions, so its cost can differ.",
     # A ticked model that some of the rounds in the table did not ask, or not with what the filters keep.
     "no_row": "{model} has no answer here in {places}.",
     "left_out_one": "1 older round is not here. The filter Round can bring it back.",
