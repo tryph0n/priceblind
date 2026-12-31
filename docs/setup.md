@@ -40,7 +40,7 @@ This copy holds the settings of the demo shop. Go through all of it before you s
 - `name`, `catalog`, `price_example`, `delivers_to`, `info`: yours.
 - `contact`: off in the demo. Turn it on, with your own phone, address or link.
 - `language`: `"en"` or `"fr"`, the language of your shop. The program writes the words of the box in it. In an
-  answer, [its lines follow the question](how-it-works.md#the-language-of-the-answer).
+  answer, [its lines follow the question](how-it-works-details.md#the-language-of-the-answer).
 - `[[delivery]]`: customers see these costs as they are. Replace the three blocks of the demo, or delete them.
 - `max_age_hours`: off in the demo. [Turn it on](#keep-it-fresh).
 
@@ -178,7 +178,7 @@ line break, otherwise it is refused, because the export may have been cut. If yo
 | `sale_price`, `sale_price_effective_date` | no | `79.00`, `2026-12-26T00:00+0100/2027-01-31T23:59+0100`. Without `+0100`, the time is read as UTC, [as Google does](https://support.google.com/merchants/answer/6324460). A sale price must be below the `price`, [as Google asks](https://support.google.com/merchants/answer/6324471): a sale price above it is ignored, and one with no `price` shows "price on request". `check` and `serve` count them |
 | `availability` | advised | `in_stock`, `out_of_stock`, `preorder`, `backorder`. Empty counts as in stock, any other word does not |
 | `link`, `image_link` | advised | web addresses |
-| `item_group_id` | for variants | the same value for all sizes and colours of one product. Under one that is sold out, the customer reads [which others are in stock](how-it-works.md#a-version-that-is-sold-out) |
+| `item_group_id` | for variants | the same value for all sizes and colours of one product. Under one that is sold out, the customer reads [which others are in stock](how-it-works-details.md#a-version-that-is-sold-out) |
 | `gtin` | no | `4006381333931`. The barcode (EAN, UPC, ISBN-13): 8, 12, 13 or 14 digits with a right check digit ([GS1 General Specifications](https://www.gs1.org/standards/barcodes-epcrfid-id-keys/gs1-general-specifications), sections 2.1 and 7.9). A customer who types it, with spaces, hyphens or zeros at the front, gets this product, and the number reaches the model. An ISBN of 10 characters is not read. An empty `gtin` is ignored. One that is not a number or has no right check digit is ignored too, with a warning in the log. Each version can have its own; two products with the same one are both found |
 | `price_is_from` | no | `yes` if `price` is the lowest of several |
 | `consumer_notice` | for a product with a warning | `safety_warning:"Flammable. Keep away from heat."`, or the text alone. Several columns can have this name: see [Warnings and safety information](#warnings-and-safety-information) |
@@ -291,7 +291,7 @@ contact = "Call 04 65 71 00 12, Tuesday to Saturday, 10:00 to 19:00."
 
 The program shows this line word for word, at the end of the answer, when a customer asks how to reach you, when the
 assistant has no answer or sends the customer to you, and when it is not available. The AI does not read it. [When
-it is shown, and what gets through](how-it-works.md#when-the-assistant-has-no-answer).
+it is shown, and what gets through](how-it-works-details.md#when-the-assistant-has-no-answer).
 
 - It is plain text: a customer cannot click a link in it, so keep the link short.
 - Write your phone and your e-mail here, not in `info`. The same sentence in both is shown once, but a number inside

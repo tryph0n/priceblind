@@ -9,6 +9,15 @@ works](how-it-works.md) gives the principle and explains the names used here.
 - [Delivery, and a question that goes on](#delivery-and-a-question-that-goes-on)
 - [The page of a product](#the-page-of-a-product)
 - [Searching without a vector database](#searching-without-a-vector-database)
+- [Web and e-mail addresses in an answer](#web-and-e-mail-addresses-in-an-answer)
+- [Which product a sentence is about](#which-product-a-sentence-is-about)
+- [The price beside the amount of a question](#the-price-beside-the-amount-of-a-question)
+- ["See below" without a known subject](#see-below-without-a-known-subject)
+- [A version that is sold out](#a-version-that-is-sold-out)
+- [The safety check in detail](#the-safety-check-in-detail)
+- [When the assistant has no answer](#when-the-assistant-has-no-answer)
+- [The language of the answer](#the-language-of-the-answer)
+- [A supplier who hides instructions](#a-supplier-who-hides-instructions)
 
 ## The texts of your catalogue
 
@@ -25,11 +34,10 @@ and the brand, colour, size, material and `mpn` that join the description (a bra
 
 ## The words of the customer
 
-The words of the customer go to the AI, with the amounts in them. One is blanked out in the next questions: the price
-that the program [gave in a sentence](how-it-works.md#the-program-reads-the-answer-before-the-customer-does). It is
-hidden in figures: "149 €", "149.00", "still 149?". It is not hidden in words ("a hundred and forty-nine"), before a
-unit of size ("149 cm"), or without a currency when its cents are missing ("still 189?" for 189.37 €, "still 5?" for
-5.00 €).
+The words of the customer go to the AI, with the amounts in them. One is blanked out in the next questions: the
+price that the program [gave in a sentence](#the-price-beside-the-amount-of-a-question). It is hidden in
+figures: "149 €", "149.00", "still 149?". It is not hidden in words ("a hundred and forty-nine"), before a unit of size
+("149 cm"), or without a currency when its cents are missing ("still 189?" for 189.37 €, "still 5?" for 5.00 €).
 
 So the AI does not get a budget equal to that price ("a grinder for 149 €?"), and cannot search with it. Any other
 amount works. A price that the customer read only on a product card goes to the AI if a question repeats it.
@@ -135,3 +143,210 @@ Four problems mattered more than the engine:
   knows these words only: after "I can’t eat nuts, a chocolate?", it still says that the products match.
 - **When the customer names a product, the program looks it up itself** and gives it to the AI with the
   question. The answer is faster, and a small model cannot forget to search.
+
+## Web and e-mail addresses in an answer
+
+The filter removes a web or e-mail address that the AI did not read from you: `http://`, `https://` or `www.` with any
+ending, a name, `@` and a domain, or a name that ends in .com, .net, .org, .fr, .eu, .shop, .store, .io or .co. An
+address with a less usual ending ("shop.de"), or written in words, gets through. A capital in the ending of a name
+("after use.Store"), or a capital then small letters in that of an e-mail address ("Info@Maker.Com"), counts as a new
+sentence after a missing space: in a description it is no address, in an answer it is one.
+
+An address stays when it is in the settings that a customer reads (`name`, `info`, `contact`, the carriers) or in the
+title of a product that the AI got or of another version of it, and is the same whole address: "my-shop.com" does not
+allow "shop.com", and the e-mail address "me@mail.com" does not allow "mail.com". Capitals, `http://` or `https://`,
+`www.` and a final `/` do not count. In your text any ending counts ("my-shop.be", "my-shop.co.uk"). The site alone
+passes when you wrote one of its pages. A full stop, a comma, a bracket, a quotation mark, a star, a bar or a dash
+after the address is not a part of it.
+
+## Which product a sentence is about
+
+The customer never sees a reference such as `[P2]`, only a name, above the card of the product. So the
+program compares the two, and a sentence with the name of one product and the reference of another is removed.
+
+- **The product** of a sentence is the one of its reference. A sentence with no reference that starts with a pronoun
+  ("It", "This", "Elle"...) goes on about the product before it. "Il y a" is no such pronoun.
+- **A name** is the full title of a product that the AI got, in two words or more. When a title holds another one, the
+  longest counts. When two products have the same title, the reference of each is right.
+- **The two are compared** when the reference comes just after the name, or when the sentence has one name and one
+  reference, and starts or ends with this reference. The sentence that goes on ("It is light.") is removed too,
+  also when it starts with "Il y a".
+- **A short name at the end** is not compared: "The Steel Mill hand grinder is sold out, but we have the Pocket Mill
+  [P1]." After the name in full, the sentence must start a new part (a comma, a colon, "but"...). This part must hold a
+  word of the title of P1, other than a small one ("for", "with"), that the title of the first product does not have,
+  and no word that denies ("no", "without", "ne"...).
+- **"The cheapest"** gets through when the product that the program found to be so is the one of the sentence, and one
+  of those that the sentence names, if it names any. A name in the next clause does not count: "It is the cheapest, but
+  the Steel Mill hand grinder is finer."
+
+A name proves nothing: it never lets a sentence through. What this does not see, and what it costs:
+
+- A shortened or changed name is not recognised: "The Steel Mill [P1]" gets through when P1 is another grinder. The card
+  shows the real name.
+- A sentence that gives one product a quality of another gets through when this quality is a word of the other title, in
+  a new part of the sentence: "The Moka pot 3 cups is small, but it works on induction [P2]", when P2 is the "Moka pot 6
+  cups, induction". So does a denial with a word that the program does not know: "and has neither nuts nor milk [P2]",
+  or before the new part: "contains no nuts, and is a good bar [P2]".
+- A reference in the middle, not just after the name, is not compared.
+- A right sentence with one name in full and the reference of another product at the end is removed when no new part
+  comes between the two ("The French press 350 ml also exists in 1 L [P2]"), when the short name has no word of its own,
+  or when its part denies ("the Quiet One is not [P2]"). A denial after the first new part is enough, even in an earlier
+  part than the short name: "is small, but does not work on induction, so take the 6 cups one [P2]". So is one that
+  starts with the reference of another product ("[P1] is smaller than the Steel Mill hand grinder"), and one whose short
+  name is the title of another product: "The steel French press 1 L" for "Insulated steel French press 1 L", when the
+  shop also sells a "French press 1 L".
+- A right sentence on the cheapest product is removed when it names another one in full before it says so ("The Steel
+  Mill hand grinder is finer, but the cheapest is the Blade Runner [P1]"), or a longer name with no "but" or like word
+  before it ("and", "while", "so", a comma): "It is the cheapest, and the Steel Mill hand grinder is finer." So is "Il
+  est le moins cher." after a sentence that starts with "Il y a". "It is light; the cheapest, however, is the Steel Mill
+  hand grinder" gets through, because "however" starts a new clause for the program.
+- The AI gets the other versions of a product with no reference: "Gloves, size L" with the reference of the size S is
+  not seen, and the card shows the size S.
+
+## The price beside the amount of a question
+
+When the question holds one amount and the answer shows one product, the program writes the real price after the text
+of the AI, just above the product card: *The price of “Quiet One electric grinder” is 149.00 €, more than the 99.00 €
+of your question.* It says neither yes nor no, because 99 € may be a budget. The AI does not read this sentence, not
+even with the next question. The program writes nothing when it is not sure of the comparison:
+
+- several amounts, no currency or another one, an amount without VAT or for a unit ("99 €/kg", "99 € a month");
+- another number, which may be a quantity ("3 of them for 300 €"). A size ("40 mm") and a figure of the product
+  from 10 do not count;
+- a question on delivery, returns, warranty or a discount ("10 € off");
+- a total, or a price that is "from", on request, or hidden because the file is too old.
+
+A product shown only because of the [safety check](how-it-works.md#the-ai-gives-no-safety-advice) does not count here.
+The one of the page gets this sentence when nothing else was looked for.
+
+## "See below" without a known subject
+
+The AI answers "See below." to a question on your rules, and the program shows the line. But it does not recognise
+each question: "The handle came off after a year, who pays?" names no warranty. When nothing else is shown, the
+program then shows your lines of `info` on returns, delivery and warranty, in your order, and your line `contact`. It
+leaves out a line with an amount: under "How much is it?", "Delivery is free from 60 €" would read as the price.
+Some of them do not matter for the question, but they are true, and the customer sees the one that does.
+
+Above your lines and your carriers, the customer never reads "See below.", also when the program knows the subject:
+"Here is what I found." takes its place when no other sentence is left. "It's covered below." has the same form, and
+"Warranty: 5 years." would seem to confirm it for a frame of 6 years. The program knows this form only, with two words
+at most before "below": "It's covered.", "No problem." and "It is covered, see below." stay above your line. "It's
+covered below." itself stays above a product or your line `contact` alone. Under a first question that is in no clear
+language, "Here is what I found." is in the language of your shop, even when the AI wrote "Voir ci-dessous."
+
+Without a known subject, your lines are not shown when:
+
+- the [safety check](how-it-works.md#the-ai-gives-no-safety-advice) removed the words of the AI: a line on returns
+  would read as the answer to a danger;
+- another sentence of the AI stays beside it, such as "I give no safety advice. See below.";
+- the question names a subject on which you have no line;
+- the message is a thank-you, or a question on the assistant itself;
+- the product of the page has a safety text: this text is shown instead;
+- the sentence says more than "See below", such as "Our drills are shown below.", or speaks of a price.
+
+## A version that is sold out
+
+Under a product that is `out_of_stock`, the program writes which versions are `in_stock`: *In stock in another version:
+“L”, “XL”*. The versions are the products with the same `item_group_id`. The AI does not write this line and does not
+read it. The program does not put another version in the place of the product: the customer may need this very size.
+
+- A version has its title, without the parts that all of them share before a comma: “L” for "Work gloves, L" under
+  "Work gloves, S", but “Red gloves” under "Blue gloves".
+- After about 160 characters, the line ends with "and 12 more". The versions nearest to the product come first: the same
+  size or the same colour.
+- An empty or unknown stock is not written as in stock. The line gives no price: the other version can have another one.
+
+## The safety check in detail
+
+[What this check asks, what it costs and what it can miss](how-it-works.md#the-ai-gives-no-safety-advice) is on the
+main page.
+
+The question before only helps to understand the last one, because one question can come in two messages: "My dog weighs
+30 kg.", then "Which one, then?". "How much is it?" after "Is it safe?" is a question on the price.
+
+When the check removes the words of the AI, the customer first reads "This assistant gives no safety advice...". The
+program then adds the sentences that fit what the answer shows, in this order:
+
+| The answer shows | The program adds |
+| --- | --- |
+| only the safety text of the [product of the page](#the-page-of-a-product) | The safety text of the shop for the product of this page is below. |
+| another safety text | The safety text of the shop is below, under its product. |
+| a product with a web address in `link` | Please read the product page. |
+| a product without one, and your line `contact` | You can ask the shop: its contact details are below. |
+| no product | Name a product to see it here. |
+| without a product page, the first products of a search, or several that share words with the question, and the AI named none | If your product is not below, name it. |
+
+When a product has no safety text, no sentence says so: it would read as "no danger", and your page can hold a warning
+that your file does not give. The line `contact` of your settings follows in each case. The AI does not read its removed
+words again with the next question. The check gets both questions without the phone numbers that the program
+recognises, and with the prices that the program already told hidden, as for the AI. It gets none of the sentences that
+the program adds, so no price of your catalogue comes with them, and no text of your catalogue but what the AI repeats:
+a supplier could write orders to the check there.
+
+The check does not read the label above the first product of a price ranking. So this label never repeats the words of
+the search, which the AI chooses: "Cheapest nut-free bar" above a nut bar would be dangerous. It gives the number of
+products and the limits that the program applied: "Cheapest of the 4 products compared (up to 10.00 €, in stock)". Under
+the stock of this product, the customer reads which ones: *Compared with: “Nut bar”, “Oat bar”, “Fig bar”*. These are
+the names of your catalogue, the nearest price first. After about 160 characters, the line ends with "and 12 more". The
+AI does not read it.
+
+## When the assistant has no answer
+
+A customer without an answer must find a person. The program then writes the line `contact` of your settings, word for
+word, at the end of the answer. It does so when:
+
+- the AI calls `get_contact`: the customer asks how to reach you or asks for a person, or the AI sends the customer to
+  you. The AI does not read the line: it only learns that the customer sees it;
+- the customer reads that the assistant does not know, cannot help, or has no information from the shop: "I can't help
+  with that.", "The description does not specify it.", "I give no safety advice.";
+- the [safety check](how-it-works.md#the-ai-gives-no-safety-advice) removed the words of the AI;
+- the AI says "See below" and the program [does not know the subject](#see-below-without-a-known-subject);
+- a search, or a look at your delivery options, leaves nothing to show;
+- no product, rule or carrier is shown, and a sentence of the AI tells the customer to contact, ask or call you: "Ask
+  the shop.", "Contactez-nous." Not after a thank-you: "You are welcome, call us again.";
+- the assistant is not available.
+
+An answer that shows a product or a rule has no such line, but in these cases: the customer also reads something like "I
+do not know", the AI calls its tool, the safety check removed its words, or your rules are shown under a "See below"
+without a known subject. This is not perfect:
+
+- "I do not know", "I can't help with that." and "Ask the shop." are recognised in their usual words, in English and
+  French. For the last one, the program looks for a verb (contact, ask, call, write to, "demander"...), then for you, at
+  most three words later: "the shop", "our team", "the seller", "us", "la boutique", "nous"... "Give us a call.",
+  "Please ask them.", "Contact our support.", the name of your shop and "I have no idea." are not recognised: without a
+  call to its tool, the customer gets no line.
+- Under a product or a rule, "Contact us for a quote." gives the line only if the AI calls its tool.
+- The line can come under a good answer: when the AI calls its tool for nothing, or writes "No need to call the shop."
+  or "Customers often ask us that." and nothing else is shown. "Our customers often choose this one." does not give it.
+- When the program answers on the amount of a question, "Is the 99 € grinder quiet?", it takes "I cannot confirm that."
+  and "I cannot confirm that it is quiet." for the price, and the customer gets no line. "I do not know its noise
+  level." gives it.
+
+## The language of the answer
+
+The program writes a part of each answer: the stock, "Cheapest of the 3 products compared", the delays, the
+headings. These lines are in the language of the question, English or French. The program counts the usual words of
+each language in the question, without the names of your products: "Is the Moulin des Alpes quiet?" is in English. A
+French word that Italian, Spanish or another close language uses too, such as "le" or "sur", does not count. Nor does
+a word that the other language borrows, such as "the" ("thé" without its accent), "to go" or "sous vide". An English
+word with a hyphen, such as "i-Size", does not count either.
+
+When a question does not tell ("OK?", "Quel délai ?", only the name of a product), the answer stays in the language of
+the question before. For a first question, it is `language` in your settings. After a question in another language, the
+AI answers in English. These lines are then in English too, or they keep the language of the question before or of your
+settings.
+
+Your own words are never translated: your rules, `contact`, `delivers_to`, the names of your carriers and products,
+and your safety texts. The form of the prices does not change either. The fixed words of the box (its notice, its
+buttons) and the message when the assistant is not available keep `language`. In the page, each part says its
+language, so that a screen reader pronounces it well.
+
+## A supplier who hides instructions
+
+A supplier can hide instructions in a description. The worst case is a false sentence, or a discount code or phone
+number copied from that description. The AI reads no web or e-mail address of a description or a category: the program
+takes them out by their form first, and one with a less usual ending still gets through. "6W@4000K.Dimmable" is kept,
+but "4K@120Hz.HDMI" loses its figures, because a sign "at" with no space looks like an e-mail address. A subject whose
+name looks like an address ("a book on ASP.NET") loses its sentence when the name is in a description only: the card
+still shows the product. A sentence that repeats an address that the customer wrote is removed too: the program knows
+nothing of this site. The AI has no access to orders, customers or prices.
