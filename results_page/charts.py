@@ -1,4 +1,4 @@
-"""The two forms of the charts of the page, in Python with Altair, written as the JSON that Vega-Lite draws.
+"""The two forms of the charts of the page, in Python with Altair, written as the JSON that Vega draws.
 
 - lines: a measure over the rounds, one line for each model.
 - shops: one round, one row for each shop, with the point and the range of each model.
@@ -11,6 +11,9 @@ them each time that it draws, with the width of the chart (site/parts/chart.js),
 - The parameters without a value: the colours of the theme, and what an axis shows.
 - The parameters with a value are the sizes that the page needs to work out these places. It reads them in the form, so
   they are changed here only.
+
+Altair describes a form for Vega-Lite, which makes from it the form that Vega draws. This is done here, once, and not in
+the page: the result is always the same, and with Vega-Lite in the page the first chart came 0.2 s later.
 
 After a change, `python -m results_page see` shows it, and `python -m results_page charts` writes the JSON to commit.
 """
@@ -147,7 +150,7 @@ FORMS = {"lines": describe_lines, "shops": describe_shops}
 def write_form(name):
     """The JSON of a form, as it is committed."""
     form = FORMS[name]().properties(width=600, height=260, autosize="none", background="transparent")
-    return form.configure(aria=False).configure_view(stroke=None).to_json() + "\n"
+    return form.configure(aria=False).configure_view(stroke=None).to_json(format="vega") + "\n"
 
 
 def write_charts(folder):
