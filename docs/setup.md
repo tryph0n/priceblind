@@ -660,7 +660,7 @@ On the page of a product, add the id of this product, so that "Is this one quiet
   address, title or text of the page. The browser adds its own headers, as to any request: the box asks it to give the
   address of your site there, and not the one of the page.
 
-[What the assistant does with it](how-it-works.md#the-page-of-a-product).
+[What the assistant does with it](how-it-works-details.md#the-page-of-a-product).
 
 ### Colours, font and height
 
