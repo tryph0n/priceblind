@@ -653,7 +653,7 @@ The person who grades must see no result before their grades, so a public datase
   person who will grade them must not see the figures of this one, wait for their grades first.
 
 **Before a run goes public, read the terms of the provider of its model**: they can limit the publication of results. The
-command cannot know that you did. [`models.toml`](models.toml) gives the address of most of them, in `terms`.
+command cannot know that you did. [`models.toml`](models.toml) gives the address of each of them, in `terms`.
 
 **The licence of a public dataset is in two parts**, on its page and in its file `LICENSE.md`. CC BY 4.0 covers the
 questions, the expected answers, the grades of a person and what the program counted. It does not cover what an AI model
