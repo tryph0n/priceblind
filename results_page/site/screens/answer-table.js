@@ -126,10 +126,12 @@ export function followRow(node, link) {
  * @param {Record<string, Element>} parts
  */
 export function keepHeights(node, parts) {
-  const observer = new ResizeObserver(() => {
+  const writeHeights = () => {
     for (const [name, part] of Object.entries(parts)) {
       node.style.setProperty(name, `${part.getBoundingClientRect().height}px`);
     }
-  });
+  };
+  // A height moves what is under it. Written in the notice itself, it is an error of the page in WebKit.
+  const observer = new ResizeObserver(() => requestAnimationFrame(writeHeights));
   for (const part of Object.values(parts)) observer.observe(part);
 }
