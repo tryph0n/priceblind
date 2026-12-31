@@ -55,6 +55,12 @@ The program does not read the customer's town, postcode or country: the list is 
 where the shop delivers (`delivers_to`), or to ask the shop first for a delivery abroad. Under a question only on a
 return or a warranty, it shows no carrier, so that no delivery time reads as the time to return a product.
 
+Under a question on something else, the carriers and your lines on delivery come only when a sentence of the AI names a
+delivery with a time, a place or a person: "We deliver it in 10 days." The program removes "It is in stock and can be
+shipped." and "The lead time is 15 days." too, but shows no carrier for them: its days would read as the time to make
+the product. So "Can I have it by Friday?" shows no carrier when the AI answers with a period only and does not call its
+delivery tool.
+
 A question that names no subject ("And to Corsica?") goes on with the one before it: delivery, returns, warranty or
 discounts. The program shows the carriers or your lines again, and removes what the AI says, unless it copies you, says
 that it does not know, asks a question, names a product with its reference, or only sends the customer to you or to what

@@ -491,17 +491,28 @@ def shop_lines(shop_text: str) -> list[str]:
     return lines
 
 
-def subjects(text: str, before: Set[str] = frozenset()) -> set[str]:
-    """The rules of the shop that this text speaks of: {"delivery", "returns"}. Many people type without the accents.
-
-    before: what the talk was about, for a text that names a period and not its subject.
-    """
+def with_and_without_accents(text: str) -> str:
+    """Many people type without the accents: a pattern then finds a word in one of the two copies."""
     letters = unicodedata.normalize("NFD", text)
-    text = f"{text} {''.join(letter for letter in letters if not unicodedata.combining(letter))}"
+    return f"{text} {''.join(letter for letter in letters if not unicodedata.combining(letter))}"
+
+
+def named_subjects(text: str) -> set[str]:
+    """The rules of the shop that this text names: {"delivery", "returns"}. "Quel délai ?" names none."""
+    text = with_and_without_accents(text)
     found = {subject for subject, words in SUBJECTS.items() if words.search(text)}
     if PARCEL.search(text) and not found & AFTER_THE_SALE:
         found.add("delivery")
-    if not found and PERIOD.search(text):
+    return found
+
+
+def subjects(text: str, before: Set[str] = frozenset()) -> set[str]:
+    """The rules of the shop that this text speaks of, also when it only names a period.
+
+    before: what the talk was about, for a text that names a period and not its subject.
+    """
+    found = named_subjects(text)
+    if not found and PERIOD.search(with_and_without_accents(text)):
         return set(before) or {"delivery"}
     return found
 
@@ -526,6 +537,12 @@ def rules_in(sentence: str, asked: Set[str]) -> set[str]:
     if not TIME.search(sentence) and not PLACE_OR_PERSON.search(sentence):
         sentence = OF_A_PRODUCT.sub("", sentence)
     return subjects(sentence, asked)
+
+
+def states_a_delivery(sentence: str) -> bool:
+    """ "We deliver it in 10 days.", not "It is in stock and can be delivered." nor "The period is 15 days."."""
+    is_for_a_place = PLACE_OR_PERSON.search(sentence) or re.search(POSTCODE, sentence, re.IGNORECASE)
+    return bool(TIME.search(sentence) or is_for_a_place) and "delivery" in named_subjects(sentence)
 
 
 def is_within_budget(part: str) -> bool:

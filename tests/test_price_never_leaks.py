@@ -232,7 +232,6 @@ def test_a_figure_from_the_error_of_a_tool_is_not_a_source(shop):
         ("A tent?", "Donnez-moi votre code postal et je regarde.", "Delivery in 3 days."),
         ("A tent?", "What's your ZIP?", "Delivery in 3 days."),
         ("Une tente ?", "On livre partout en France.", "Delivery in 3 days."),
-        ("Une tente ?", "Comptez un délai de trois jours.", "Delivery in 3 days."),
     ],
     ids=[
         "in French",
@@ -243,7 +242,6 @@ def test_a_figure_from_the_error_of_a_tool_is_not_a_source(shop):
         "a request for a postcode",
         "the same in a question",
         "a verb that is also a book in French",
-        "a period with its time",
     ],
 )
 def test_the_ai_states_no_rule_and_the_shop_does(shop, talk, question, stated, line):

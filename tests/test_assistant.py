@@ -388,6 +388,7 @@ ALL = ["Courier (postcodes that start with 75)", "Post"]
     [
         ("Do you deliver order 48213 to Paris?", ["What is your postcode?"], ALL),
         ("Lyon?", ["We ship on Monday."], ALL),
+        ("A drill?", ["You receive it on Monday."], ALL),
         ("Lyon?", [("get_delivery", {}), "It is a town."], ALL),
         ("A parcel to Lyon?", ["I do not know."], ALL),
         ("Quel délai ?", ["Je ne sais pas."], ALL),
@@ -399,6 +400,7 @@ ALL = ["Courier (postcodes that start with 75)", "Post"]
     ids=[
         "in the question, with a number like a postcode",
         "in a sentence that is removed",
+        "in a removed sentence that only speaks of its arrival",
         "delivery tool",
         "a parcel to receive",
         "a period and no subject",
@@ -410,6 +412,21 @@ ALL = ["Courier (postcodes that start with 75)", "Post"]
 )
 def test_all_the_carriers_are_shown_with_their_areas_for_a_question_on_delivery(talk, question, steps, carriers):
     assert [option["carrier"] for option in talk(question, *steps)[0]["delivery"]] == carriers
+
+
+@pytest.mark.parametrize(
+    "question, said",
+    [
+        ("Quelle est sa taille ?", "Il est en stock et livrable."),
+        ("Combien de temps pour le fabriquer ?", "Le délai est de 15 jours."),
+    ],
+    ids=["a delivery with no time, place or person", "a period that names no delivery"],
+)
+def test_a_removed_sentence_that_states_no_delivery_brings_no_line_on_it(shop, talk, question, said):
+    shop.info = "Delivery in 3 days."
+    answer, _ = talk(question, said)
+    assert said not in answer["text"]
+    assert (answer["delivery"], answer["info"]) == ([], [])
 
 
 CORSICA = ("search_products", {"words": "Corsica"})
