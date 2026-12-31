@@ -1,0 +1,183 @@
+/* The page to grade: what is read, and the place of the grades. A phone first: one column, and
+ * the grades stay at the bottom under the thumb. From 48rem, the grades are at the right, after a yellow rule. */
+
+html {
+  scroll-padding: 8rem 0 12rem; /* the bar and the line under it, then the grades */
+}
+[hidden] {
+  display: none;
+}
+button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+main:has(> .place) {
+  flex: 1;
+  width: 100%;
+  max-width: none;
+  padding: 0;
+}
+
+.open-answer {
+  padding: 1rem var(--edge) 13rem;
+}
+.notice {
+  margin: 0 0 1rem;
+  padding: 0.7rem 0.9rem;
+  background: var(--column);
+}
+.shop {
+  margin: 0 0 0.3rem;
+  color: var(--quiet);
+}
+.open-answer h1 {
+  font-size: 1.75rem;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.open-answer h1:focus {
+  outline: none; /* a place to read from, and no control */
+}
+.is-asked {
+  white-space: pre-line;
+}
+.open-answer h2 {
+  margin: 0 0 0.5rem;
+  font: 700 1.3rem / 1.15 var(--signs);
+}
+.open-answer .part {
+  margin-top: 1.5rem;
+}
+.open-answer .expected {
+  margin: 0;
+}
+.expected b {
+  font-weight: 600;
+}
+.quiet {
+  color: var(--quiet);
+}
+.open-answer .screen {
+  margin-bottom: 0;
+}
+.screen p {
+  margin-block: 0 0.6rem;
+}
+.delivery_title {
+  font-weight: 600;
+}
+
+.keys {
+  position: fixed;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template: "back next" 2.75rem / 1fr 1fr;
+  gap: 0.5rem;
+  padding: 0.6rem var(--edge) calc(0.6rem + env(safe-area-inset-bottom));
+  background: var(--page);
+  border-top: 2px solid var(--text);
+}
+.turn {
+  padding: 0;
+  background: var(--column);
+  border: 0;
+}
+.turn::before {
+  content: "";
+  display: block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin: auto;
+  border: solid var(--text);
+  border-width: 0 0 2.5px 2.5px;
+  transform: translateX(0.15rem) rotate(45deg);
+}
+.turn.is-next::before {
+  transform: translateX(-0.15rem) rotate(225deg);
+}
+.turn[aria-disabled] {
+  background: none;
+  cursor: auto;
+}
+.turn[aria-disabled]::before {
+  border-color: var(--rule);
+}
+
+@media (max-width: 22rem) {
+  .open-answer .screen {
+    padding-inline: 0.8rem;
+  }
+}
+
+@media (min-width: 48rem) {
+  html {
+    scroll-padding: 5rem 0 1rem;
+  }
+  .open-answer {
+    display: grid;
+    grid-template-columns: minmax(0, 52rem) 20.5rem;
+    min-height: calc(100dvh - 7rem);
+    padding: 0;
+  }
+  .read {
+    padding: 1.5rem 1.5rem 4rem var(--edge);
+    border-right: 0.4rem solid var(--chosen);
+  }
+  .open-answer h1 {
+    font-size: 2rem;
+  }
+  .judge {
+    position: sticky;
+    top: 3.9rem;
+    align-self: start;
+    max-height: calc(100dvh - 3.9rem);
+    padding: 1.5rem 1.25rem 1.5rem;
+    overflow-y: auto;
+  }
+  .open-answer .judge .part:first-child {
+    margin-top: 0;
+  }
+  .judge .expected {
+    max-height: 40dvh;
+    overflow-y: auto;
+  }
+  .keys {
+    position: static;
+    margin-top: 1.5rem;
+    padding: 0;
+    border: 0;
+  }
+}
+@media (min-width: 76rem) {
+  .open-answer {
+    grid-template-columns: minmax(0, 52rem) 24rem;
+  }
+  .read {
+    padding: 1.75rem 2rem 4rem var(--edge);
+  }
+  .judge {
+    padding: 1.75rem var(--edge) 1.5rem 1.5rem;
+  }
+}
+
+/* A low window, a phone on its side or a page made four times bigger: nothing stays in front of the text. */
+@media (max-height: 30rem) {
+  html {
+    scroll-padding: 0;
+  }
+  .keys,
+  .judge {
+    position: static;
+  }
+  .judge {
+    max-height: none;
+  }
+  .open-answer {
+    padding-bottom: 2rem;
+  }
+}

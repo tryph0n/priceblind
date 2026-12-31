@@ -6,16 +6,19 @@ import pytest
 
 from page_tests.visitor import Visitor
 from results_page import make_site
+from results_page.invented.answers import tell_answers
 
 
 @pytest.fixture(scope="session")
 def serve(tmp_path_factory):
-    """A function that makes the site of this data file, serves it on a free port, and gives its address."""
+    """A function that makes the site of this data file, serves it on a free port, and gives its address.
+
+    to_grade: the answers that a person grades on the page noter.html, or none."""
     servers = []
 
-    def serve_site(data):
+    def serve_site(data, to_grade=None):
         site = tmp_path_factory.mktemp("site") / "site"
-        make_site.make_site(site, data)
+        make_site.make_site(site, data, to_grade=to_grade)
         make_site.add_charts_page(site)
         server = make_site.serve(site, 0)
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -30,8 +33,8 @@ def serve(tmp_path_factory):
 
 @pytest.fixture(scope="session")
 def site(serve):
-    """The address of the site with the invented rounds."""
-    return serve(make_site.invented_data())
+    """The address of the site with the invented rounds, and the invented answers to grade."""
+    return serve(make_site.invented_data(), to_grade=tell_answers())
 
 
 @pytest.fixture

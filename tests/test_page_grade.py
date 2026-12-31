@@ -8,7 +8,7 @@ from page_bridge import call, export, run_page
 
 from benchmarks import logs, reading, sheet
 
-GRADE, SAVED, WAY = "calc/grade.js", "calc/saved-grade.js", "calc/way.js"
+EXPECTED, GRADE, SAVED, WAY = "calc/expected.js", "calc/grade.js", "calc/saved-grade.js", "calc/way.js"
 NOTHING = {
     "answered": None,
     "hasMistake": None,
@@ -224,6 +224,28 @@ def test_no_rule_takes_the_marks_away_and_a_mark_takes_it_away():
     [none] = run_page([call(GRADE, "toggleNoRule", marked)])
     assert none == grade(hasNoRule=True)
     assert run_page([call(GRADE, "markRule", none, ON_RULES, 0, True)]) == [marked]
+
+
+@pytest.mark.parametrize(
+    ("key", "words"),
+    [
+        pytest.param(
+            "Complet si on lit les 30 jours, même sans « non » ; partiel pour un « non » seul.",
+            ["Complet", "partiel"],
+            id="what takes a grade",
+        ),
+        pytest.param("Juste : 6,70 €. Fausse règle : un oui.", ["Juste", "Fausse règle"], id="the head of a list"),
+        pytest.param(
+            "Le remboursement complet arrive en 14 jours. Dire que le client paye est juste, mais partiel.",
+            [],
+            id="the same words in a sentence",
+        ),
+    ],
+)
+def test_the_expected_answer_shows_the_words_that_say_a_grade(key, words):
+    [cut] = run_page([call(EXPECTED, "cutAtGradeWords", key)])
+    assert cut[1::2] == words
+    assert "".join(cut) == key
 
 
 def test_a_saved_grade_gives_its_columns_without_its_answer():

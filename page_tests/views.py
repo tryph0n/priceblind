@@ -2,6 +2,8 @@
 
 from playwright.sync_api import expect
 
+from page_tests.grader import Grader
+
 
 def open_chart(visitor):
     """Explore, with two models."""
@@ -35,6 +37,11 @@ def open_compared_answer(visitor):
     open_comparison(visitor)
     visitor.page.locator(".compared tbody a").first.click()
     expect(visitor.page.locator("#open-answer")).to_be_visible()
+
+
+def open_to_grade(visitor):
+    """The page to grade, with an answer that has a line of each kind under its products."""
+    Grader(visitor.page, visitor.base).open("#5")
 
 
 def open_data(visitor):

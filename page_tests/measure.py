@@ -23,6 +23,7 @@ from playwright.sync_api import expect, sync_playwright
 from page_tests.visitor import ChartsVisitor, Visitor
 from results_page import check_site, make_site
 from results_page.data import make_data
+from results_page.invented.answers import tell_answers
 from results_page.invented.rows import a_run, an_answer
 from results_page.invented.story import grade
 
@@ -35,6 +36,7 @@ WINDOW = {"width": 1280, "height": 900}
 # 200 ms: 120 for the drawing and 80 for the counts. For a phone, only the limit of the two together is given.
 OPENING_LIMIT = 1000
 FIRST_CHART_LIMIT = 1500
+TO_GRADE_LIMIT = 500  # from the weight that results_page/weights.py gives the page to grade
 DRAWING_LIMITS = {DESK: 120, PHONE: 500}
 TICK_LIMITS = {DESK: 100, PHONE: 500}  # from "Explore: the chart and the chosen point" in issue 19
 FIRST_CHART = ("#explore?models=INVENTED%2F0", '.lines [aria-label*="Shown: INVENTED/0"]')
@@ -64,6 +66,7 @@ READ_DATA = """async () => {
 
 MODELS = 4
 ROUNDS = 30
+TO_GRADE = 100  # the answers of a set that a person grades
 SOME_ROUNDS = (1, 3, 10, ROUNDS)
 SHOPS = {"garden": 60, "bicycles": 68, "stationery": 32, "tea": 31, "lamps": 44}  # the questions of each one
 SECOND_TRIES = 80
@@ -106,12 +109,19 @@ def answer_question(luck, words, question_id, run_id):
     return an_answer(question_id, run_id, **facts, **grade(luck, "both", "r", (0, 1, 2, 2, 2)))
 
 
+def make_many_to_grade():
+    """The file of a whole set to grade: the invented answers, again and again."""
+    told = tell_answers()
+    answers = [told["answers"][index % len(told["answers"])] | {"number": index + 1} for index in range(TO_GRADE)]
+    return told | {"answers": answers}
+
+
 @contextmanager
-def serve_site(data):
+def serve_site(data, to_grade=None):
     """The address of the site of this data file, with the small page of the charts, and the bytes of the file."""
     with tempfile.TemporaryDirectory(prefix="results-page-measure-") as folder:
         site = Path(folder, "site")
-        make_site.make_site(site, data)
+        make_site.make_site(site, data, to_grade=to_grade)
         make_site.add_charts_page(site)
         with make_site.serve(site, 0) as server:
             threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -188,10 +198,12 @@ def main():
                     times.append(measure(page, *given))
             return times
 
-        with serve_site(make_site.invented_data()) as (base, _):
+        with serve_site(make_site.invented_data(), make_many_to_grade()) as (base, _):
             for name, slower in DEVICES.items():
                 drawing = repeat(slower, None, time_drawing, base)
                 show(f"The drawing after a change, on a {name}", DRAWING_LIMITS[slower], drawing)
+                grading = repeat(slower, LINE, time_opening, base, "noter.html", "main h1")
+                show(f"The opening of the page to grade, on a {name}", TO_GRADE_LIMIT, grading)
         for rounds in SOME_ROUNDS:
             data = make_many_answers(rounds)
             with serve_site(data) as (base, size):

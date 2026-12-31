@@ -22,6 +22,7 @@
   --top: light-dark(#16213e, #0b101d);
   --on-top: #fff;
   --on-top-quiet: light-dark(#ccd7ec, #b9c4dc);
+  --tick: light-dark(#5b6a93, #55638a); /* an answer to grade, on the rail of the page to grade */
 
   --body: "Barlow", system-ui, sans-serif;
   --signs: "Barlow Condensed", "Arial Narrow", sans-serif;

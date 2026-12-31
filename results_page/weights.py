@@ -1,16 +1,10 @@
 """The limits of weight of the page, from the sizes of its files. No browser is needed.
 
 The opening is what the page loads before its first choice: index.html, the files that it names, the modules that they
-import, and the fonts. It leaves out the data file, which index.html names too but which grows with the rounds (`build`
-warns about it), and what a module asks for later with `import()` or `fetch`: what each tab shows, the chart library,
-the JSON and the layouts of the charts. A kB is 1000 bytes.
-
-A tab adds what it loads when it opens, with what a module of it asks for later, such as the open answer. Without a
-limit on it, a weight could leave the opening and still make the visitor wait. No part counts the layouts of the charts,
-`lines.json` and `shops.json` of site/charts/: Explore asks for them with `fetch`, which `LATER` does not find.
-
-`weigh` gives the weights of the code, whose limits `check` refuses to pass. `weigh_data` gives the one of the data
-file, for `build`: more rounds are no fault, so it warns and still writes the site.
+import, and the fonts. The page to grade, noter.html, has its own opening, counted in the same way. An opening leaves
+out the data file, which its page names too but which grows with the rounds (`build` warns about it), and what a module
+asks for later with `import()` or `fetch`: what each tab shows, the chart library, the JSON and the layouts of the
+charts. A kB is 1000 bytes.
 """
 
 import re
@@ -19,12 +13,17 @@ from typing import NamedTuple
 from results_page import check_site
 
 OPENING_LIMIT = 300_000
+# A person opens this page on a phone, away from a good line, and must not wait. On the line of page_tests/measure.py,
+# with 100 invented answers to grade (nine, repeated), a phone opened it in 0.43 s with 293 kB and in 0.54 s with
+# 393 kB, and a desk in 0.37 s and 0.47 s: with this weight, both open it within half a second.
+TO_GRADE_LIMIT = 300_000
 TAB_LIMIT = 150_000  # an eighth of a second on the line of page_tests/measure.py
 LIBRARY_LIMIT = 650_000
 # The page reads its data before it draws. On the line of page_tests/measure.py, a phone opened it in 0.86 s with 290 kB
 # and in 1.52 s with 910 kB, and a desk in 0.72 s and 1.25 s: with this weight, both open it within a second.
 DATA_LIMIT = 420_000
-# The files that index.html names, and the modules that a module imports at once. The addresses of another site have a
+TO_GRADE_PAGE = "noter.html"
+# The files that a page names, and the modules that a module imports at once. The addresses of another site have a
 # colon.
 NAMED = re.compile(r'<(?:link|script)\b[^>]*\b(?:href|src)="([^":]+)"')
 IMPORTED = re.compile(r'^(?:import|export)\b[^"();]*"(\.[^"]+)"', re.MULTILINE)
@@ -82,10 +81,10 @@ def list_later(module, text):
     return [module.parent / (code or style) for code, style in LATER.findall(text)]
 
 
-def list_opening(site):
-    """The files of the opening, but the fonts: the styles name them, and all of them are counted."""
-    first = site / "index.html"
-    named = set(NAMED.findall(first.read_text(encoding="utf-8"))) - {str(check_site.DATA)}
+def list_opening(site, page="index.html"):
+    """The files of the opening of a page, but the fonts: the styles name them, and all of them are counted."""
+    first = site / page
+    named = set(NAMED.findall(first.read_text(encoding="utf-8"))) - {str(check_site.DATA), str(check_site.TO_GRADE)}
     return follow([first, *(site / name for name in named)], list_imports)
 
 
@@ -106,10 +105,12 @@ def list_tabs(site):
 def weigh(site, fonts):
     """Each part of the page with its bytes, its limit and its biggest file. fonts: the folder docs/fonts."""
     site = site.resolve()
-    opening = list_opening(site)
+    opening, to_grade = list_opening(site), list_opening(site, TO_GRADE_PAGE)
+    fonts = list(fonts.glob("*.woff2"))
     library = [file for file in (site / "vendor").rglob("*") if file.is_file()]
     parts = [
-        ("The opening", [*opening, *fonts.glob("*.woff2")], OPENING_LIMIT, opening),
+        ("The opening", [*opening, *fonts], OPENING_LIMIT, opening),
+        ("The page to grade", [*to_grade, *fonts], TO_GRADE_LIMIT, to_grade),
         *((f"The tab {name}", files, TAB_LIMIT, files) for name, files in list_tabs(site).items()),
         ("The chart library", library, LIBRARY_LIMIT, library),
     ]

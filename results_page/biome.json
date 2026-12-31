@@ -40,8 +40,8 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/calc/**", "**/state/**", "**/screens/**", "**/parts/**", "**/main.js"],
-                    "message": "the order is data, calc, state, screens: data imports none of the others, nor parts or main.js"
+                    "group": ["**/calc/**", "**/state/**", "**/screens/**", "**/parts/**", "**/main.js", "**/noter.js"],
+                    "message": "the order is data, calc, state, screens: data imports none of the others, nor parts or the start of a page"
                   }
                 ]
               }
@@ -60,8 +60,8 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/state/**", "**/screens/**", "**/parts/**", "**/main.js"],
-                    "message": "the order is data, calc, state, screens: calc imports neither state nor screens (and not parts or main.js)"
+                    "group": ["**/state/**", "**/screens/**", "**/parts/**", "**/main.js", "**/noter.js"],
+                    "message": "the order is data, calc, state, screens: calc imports neither state nor screens (and not parts or the start of a page)"
                   }
                 ]
               }
