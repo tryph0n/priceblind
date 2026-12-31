@@ -71,9 +71,14 @@ def find_first_runs(place, series, plan, present):
     mine = {run["run_id"] for run, _ in asked}
     given = [found for found in counted if found[0]["run_id"] in mine and found[0]["shop_id"] in present]
     others = [found for found in counted if found[0]["run_id"] not in mine]
+    # The sample comes from the round: a repeat neither changes it nor stops it.
+    repeated = {found[0]["model"] for found in given if is_repeat(found[0])}
+    given = [found for found in given if not is_repeat(found[0])]
     firsts = []
     for model in plan["graders"]["models"]:
         same = [found for found in given if found[0]["model"] == model]
+        if not same and model in repeated:
+            raise Stop(f"A repeat of {model} gives no sample: give the series of its round, with its first run")
         if not same:
             raise Stop(f"The sample needs the first run of {model}: give its series too")
         run, answers = min(same, key=logs.by_start)
@@ -109,7 +114,12 @@ def find_runs(data, series, folder, models):
 
 def find_changes(run, firsts):
     """What makes this run another test than the first one of the list."""
-    return [what for name, what in basis.SAME_TEST.items() for one, _ in firsts[:1] if run.get(name) != one.get(name)]
+    return basis.find_changes(run, firsts[0][0], basis.SAME_TEST) if firsts else []
+
+
+def is_repeat(run):
+    """Is this run a round asked again on purpose?"""
+    return run["repeat"] > 0
 
 
 def draw(number, models, questions, shown):
