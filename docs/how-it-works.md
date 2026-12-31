@@ -124,7 +124,7 @@ and removed if it contains:
 | a web or e-mail address that the AI did not read from you: `http://`, `https://` or `www.` with any ending, a name, `@` and a domain, or a name that ends in .com, .net, .org, .fr, .eu, .shop, .store, .io or .co. An address with a less usual ending ("shop.de"), or written in words, gets through. A capital in the ending of a name ("after use.Store"), or a capital then small letters in that of an e-mail address ("Info@Maker.Com"), counts as a new sentence after a missing space: in a description it is no address, in an answer it is one | it is in the settings that a customer reads (`name`, `info`, `contact`, the carriers) or in the title of a product that the AI got or of another version of it, and is the same whole address: "my-shop.com" does not allow "shop.com", and the e-mail address "me@mail.com" does not allow "mail.com". Capitals, `http://` or `https://`, `www.` and a final `/` do not count. In your text any ending counts ("my-shop.be", "my-shop.co.uk"). The site alone passes when you wrote one of its pages. A full stop, a comma, a bracket, a quotation mark, a star, a bar or a dash after the address is not a part of it |
 | a discount, something free, even when the AI refuses it | it repeats a sentence of your own text word for word |
 | a rule on delivery, returns or warranty, or a request for a postcode | it repeats a sentence of your own text word for word: the program shows your lines on the subject itself |
-| "see below", when nothing is below | the program can show your lines on returns, delivery and warranty, [see below](#see-below-without-a-known-subject) |
+| "see below", when nothing is below | never. The program can show your lines on returns, delivery and warranty in its place, [see there](#see-below-without-a-known-subject) |
 | a sign that forces the direction of the text, or a Hangul filler (U+115F, U+1160, U+3164, U+FFA0), which some browsers show as a blank: the customer would read something else than the program | never |
 | a price comparison | it is about the product that the program itself found to be the cheapest or the most expensive of those it compared. "The cheapest of the shop" about this product gets through: the card says how many products were compared, and which ones |
 | "within your budget" | the program checked it with the real prices |
@@ -198,7 +198,9 @@ even with the next question. The program writes nothing when it is not sure of t
 The AI answers "See below." to a question on your rules, and the program shows the line. But it does not recognise
 each question: "The handle came off after a year, who pays?" names no warranty. When nothing else is shown, the
 program then shows all your lines of `info` on returns, delivery and warranty, in your order, and your line `contact`.
-Some of them do not matter for the question, but they are true, and the customer sees the one that does.
+Some of them do not matter for the question, but they are true, and the customer sees the one that does. Above them, the
+customer reads "Here is what I found." and not the sentence of the AI: the lines would seem to confirm "It's covered
+below."
 
 It does not do so when:
 

@@ -548,7 +548,10 @@ def states_a_delivery(sentence: str) -> bool:
 
 
 def only_points_below(sentence: str) -> bool:
-    """ "See below." or "Please see below.", which can point to any line. Not "Our drills are below.", nor a price."""
+    """ "See below." or "Please see below.", which can point to any line. Not "Our drills are below.", nor a price.
+
+    Not a proof that the sentence says nothing else: "It's covered below." is one too.
+    """
     return bool(ONLY_BELOW.fullmatch(sentence)) and not PRICE.search(sentence)
 
 

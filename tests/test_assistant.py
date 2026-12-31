@@ -438,14 +438,16 @@ WHO_PAYS = "The handle came off after a year, who pays?"
         [(WHO_PAYS, "See below.")],
         [("La poignée est tombée au bout d’un an, qui paie ?", "Voir ci-dessous.")],
         [("A drill?", DRILL, "Take the Corded drill [P1]."), (WHO_PAYS, "See below.")],
+        [(WHO_PAYS, "It's covered below.")],
+        [(WHO_PAYS, "C’est couvert ci-dessous.")],
     ],
-    ids=["English", "French", "after an answer on a product"],
+    ids=["English", "French", "after an answer on a product", "a verdict", "a verdict in French"],
 )
 def test_see_below_brings_the_rules_and_the_contact_when_the_subject_is_not_recognised(shop, turns):
     shop.info, shop.contact = "Open on Monday.\nWarranty: 2 years.\nReturns: 30 days.", CONTACT
     conversation = Conversation(shop, ScriptedModel(*[step for _, *steps in turns for step in steps]))
     answer = [conversation.ask(question) for question, *_ in turns][-1]
-    assert answer["text"] == turns[-1][-1]
+    assert answer["text"] == shop.labels_in(answer["language"])["found"]  # no word of the AI
     assert (answer["info"], answer["contact"]) == (["Warranty: 2 years.", "Returns: 30 days."], CONTACT)
 
 

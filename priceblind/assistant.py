@@ -700,18 +700,15 @@ class Conversation:
         # The products are shown even if the sentence about them is removed: the card says the price.
         ids = [*turn.order, *totalled, *cited] or [product.id for product in turn.products][:3]
         # The product of the page has its own answer to "See below.", with its safety text: see `page_to_read`.
-        nothing_is_shown = not (info or delivery or ids or turn.contact or (turn.page and turn.page.safety_texts))
+        rule_is_shown = bool(info or delivery)
+        nothing_is_shown = not (rule_is_shown or ids or turn.contact or (turn.page and turn.page.safety_texts))
         below = self.lines_below(checked) if no_subject and nothing_is_shown else []
         info += below
         written = [said for said, why in checked if not why] + info
         contact = "" if is_written(self.shop.contact, written) else self.shop.contact
         other_is_shown = bool(ids or (turn.contact and contact))
-        rule_is_shown = bool(info or delivery) and not below
         self.checked = checked = [
-            (said, why)
-            if why or (below and only_points_below(said))
-            else (said, self.points_to_nothing(said, rule_is_shown, other_is_shown))
-            for said, why in checked
+            (said, why or self.points_to_nothing(said, rule_is_shown, other_is_shown)) for said, why in checked
         ]
         kept = [said for said, why in checked if not why]
         # A guard can write in the sentence that it gives back (benchmarks/ways.py): the customer then reads this one.
@@ -910,6 +907,9 @@ class Conversation:
 
         "The handle came off after a year, who pays?": the customer finds the line that matters. Never when this
         sentence was removed, by the safety check too: a line on returns would read as the answer to a danger.
+
+        The sentence itself does not stay: "It's covered below." has the same form, and the lines would seem to confirm
+        it. The program's own sentence stands above them.
         """
         if not any(only_points_below(said) for said, why in checked if not why):
             return []
