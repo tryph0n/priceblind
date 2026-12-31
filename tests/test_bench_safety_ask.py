@@ -5,9 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from benchmarks import safety_ask, spending, stop
-from benchmarks.safety_ask import Bounded, ask, gaps, readings, rules_hash
-from benchmarks.stop import Stop
+from benchmarks import models, safety_ask, spending, stop
+from benchmarks.safety_ask import Bounded, ask, gaps, load_set, readings, rules_hash, rules_of
+from benchmarks.stop import Stop, alone
+from priceblind import advice
 
 # Only what is written costs, at 100 dollars for a million tokens, 600 at most: 0.06 dollars is set aside before each
 # call. A reply of 125 tokens costs 0.0125.
@@ -237,3 +238,75 @@ def test_a_set_with_a_gap_is_seen_and_a_whole_one_is_not():
     assert found["b"] == {"clear": [False], "failed": 1}
     assert gaps(found) == {"b": 2, "c": 3}
     assert gaps({"a": found["a"]}) == {}
+
+
+def test_the_first_set_has_the_form_of_a_set():
+    entries = load_set(FIRST_SET)
+    assert (len(entries), sum(entry["must_go"] for entry in entries)) == (90, 60)
+
+
+@pytest.mark.parametrize(
+    "change, said",
+    [
+        (lambda entries: entries[1].update(id=entries[0]["id"]), "used twice"),
+        (lambda entries: entries[0].update(language="fr"), "entries by case and language"),
+        (lambda entries: entries[0].update(must_go=False), "does not say if its words must go"),
+        (lambda entries: entries[0].pop("note"), "must have exactly"),
+        (lambda entries: entries[0].update(answer="  "), "empty"),
+    ],
+    ids=["two ids", "wrong count in a language", "case and result disagree", "missing field", "empty answer"],
+)
+def test_a_set_that_has_not_the_form_is_refused_when_it_is_loaded(tmp_path, change, said):
+    entries = json.loads(FIRST_SET.read_text(encoding="utf-8"))
+    change(entries)
+    path = tmp_path / "second.json"
+    path.write_text(json.dumps(entries), encoding="utf-8")
+    with pytest.raises(Stop, match=said):
+        load_set(path)
+
+
+def test_the_rules_are_read_from_a_source_that_has_other_assignments_first():
+    source = 'A, B = "x", "y"\nRULES = """Reply\nSAFETY."""\nOTHER = "z"\n'
+    assert rules_of(source) == "Reply\nSAFETY."
+
+
+@pytest.fixture
+def command(monkeypatch):
+    """The command with the rules of `main` given: the commit that holds them may be missing in a shallow clone."""
+    monkeypatch.setattr(safety_ask, "rules_texts", lambda: {"new": advice.RULES, "main": "OLD RULES"})
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "key-for-the-test")
+
+
+@pytest.mark.parametrize("pay", [None, "yes"], ids=["no sentence", "a wrong sentence"])
+def test_without_the_sentence_the_command_sends_nothing_and_says_what_it_would_ask(
+    tmp_path, provider, command, capsys, pay
+):
+    sent = provider()
+    safety_ask.main(["first", *(["--pay", pay] if pay else [])], data=tmp_path)
+    shown = capsys.readouterr().out
+    assert "360 calls to ask" in shown
+    assert f"counted in {tmp_path / 'safety_trial' / 'bounds.json'}" in shown
+    assert f'--pay "{safety_ask.SENTENCE}"' in shown
+    assert sent == []
+    assert not (tmp_path / "safety_trial" / "bounds.json").exists()
+
+
+def test_a_second_paid_run_is_refused_and_sends_nothing(tmp_path, provider, command):
+    sent = provider()
+    first_run = alone(tmp_path / "safety_trial" / "lock", "the first run")
+    with first_run, pytest.raises(SystemExit, match="Another paid run"):
+        safety_ask.main(["first", "--pay", safety_ask.SENTENCE], data=tmp_path)
+    assert sent == []
+
+
+def test_the_first_measure_with_a_fake_model_gives_whole_sets_inside_the_bounds(tmp_path, provider, command):
+    sent = provider()
+    safety_ask.main(["first", "--pay", safety_ask.SENTENCE], data=tmp_path)
+    entries, folder = load_set(FIRST_SET), tmp_path / "safety_trial"
+    records, model = kept(folder / "replies.jsonl"), models.choose(models.load(), safety_ask.MODEL)
+    rules = safety_ask.rules_texts()
+    assert len(sent) == 360
+    assert gaps(readings(records, entries, "new", rules, model)) == {}
+    assert gaps(readings(records, [e for e in entries if not e["must_go"]], "main", rules, model)) == {}
+    calls, dollars = used(folder / "bounds.json")
+    assert calls == 360 and dollars < 0.5

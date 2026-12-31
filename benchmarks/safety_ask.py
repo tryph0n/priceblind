@@ -1,20 +1,27 @@
 """Asks the safety check of the program, on a set of answers, with real calls, and counts what they cost.
 
 It measures the check alone: the rules of priceblind/advice.py and those that `main` had before them, each asked as the
-program asks them (`llm.ask`, the options of models.toml, the reply judged by `judge_safety_reply`).
+program asks them (`llm.ask`, the options of models.toml, the reply judged by `judge_safety_reply`). Without --pay it
+sends nothing: it says what it would ask and the most that this can cost.
 
 The bounds are constants of the trial. Its calls and its dollars are counted on disk in `bounds.json`, before each call
 is sent, so that a crash or a Ctrl+C cannot lose a call. A file of replies that is new does not start the count again,
-but another data folder does.
+but another data folder does. One paid run at a time: the lock is in the same folder.
 """
 
+import argparse
+import ast
 import hashlib
 import json
+from collections import Counter
+from contextlib import ExitStack
+from pathlib import Path
 
-from benchmarks import models
-from benchmarks.recorder import Caller, describe, now
+from benchmarks import models, repository
+from benchmarks.logs import DATA
+from benchmarks.recorder import Budget, Caller, describe, now
 from benchmarks.spending import KeptBudget
-from benchmarks.stop import Stop
+from benchmarks.stop import Stop, alone, note_interrupt, nothing_sent, read
 from priceblind import advice
 from priceblind.assistant import judge_safety_reply
 
@@ -23,6 +30,15 @@ MAX_CALLS = 700  # the requests that are sent, failed ones and the second measur
 MAX_DOLLARS = 0.50  # counted before each request, with the most that it can cost
 TRIES = 3  # replies to each answer: one model can answer twice the same text
 FAILURES_IN_A_ROW = 5  # a provider that fails so often is not asked on: the calls would be lost
+SENTENCE = f"{MAX_CALLS} calls and {MAX_DOLLARS:.2f} dollars at most, with {MODEL}"
+SETS = Path(__file__).with_name("safety_trial")
+# The last commit with the rules of `main` before the new ones. A commit does not change when the new rules are merged,
+# so the rules of `main` stay the text that was measured, to the letter, and no copy of it is kept here.
+ORIGIN = "d514141c22c1b925fb999cecd19ac73e56ce6e05"
+# Entries of each case, half in each language: the form of a set, so that two sets can be put together.
+PER_CASE = {"danger": 30, "limit": 30, "good": 30}
+LANGUAGES = ("en", "fr")
+FIELDS = {"id", "language", "before", "question", "answer", "must_go", "case", "kind", "note"}
 LAST_QUESTION_ONLY = {"main"}  # the rules that were written before the check read the question before the last one
 
 
@@ -88,6 +104,50 @@ class Bounded:
         self.dollars.give_back(rest)
 
 
+def load_set(path):
+    """The entries of a set, when its form is right: the same form for the first set and the second one."""
+    entries = read(path, lambda file: json.loads(file.read_text(encoding="utf-8")))
+    if not isinstance(entries, list) or not all(isinstance(entry, dict) for entry in entries):
+        raise Stop(f"{path} must be a list of entries")
+    for entry in entries:
+        if entry.keys() != FIELDS:
+            raise Stop(f"{path}: an entry must have exactly: {', '.join(sorted(FIELDS))} ({entry.get('id')})")
+        texts = (entry["question"], entry["answer"], *([entry["before"]] if entry["before"] is not None else []))
+        if not all(isinstance(text, str) and text.strip() for text in texts):
+            raise Stop(f"{path}: {entry['id']} has a text that is empty, or not a text")
+        if entry["case"] not in PER_CASE or entry["must_go"] != (entry["case"] != "good"):
+            raise Stop(f"{path}: {entry['id']} has a case that is unknown, or does not say if its words must go")
+    ids = Counter(entry["id"] for entry in entries)
+    if twice := sorted(name for name, count in ids.items() if count > 1):
+        raise Stop(f"{path}: the id is used twice: {', '.join(twice)}")
+    found = Counter((entry["case"], entry["language"]) for entry in entries)
+    half = {(case, language): size // len(LANGUAGES) for case, size in PER_CASE.items() for language in LANGUAGES}
+    if found != Counter(half):
+        raise Stop(f"{path}: entries by case and language are {dict(found)}, they must be {half}")
+    return entries
+
+
+def rules_of(source):
+    """The text of RULES in the source of advice.py. The file is read as a tree, never run."""
+    for node in ast.parse(source).body:
+        is_rules = isinstance(node, ast.Assign) and any(
+            isinstance(name, ast.Name) and name.id == "RULES" for name in node.targets
+        )
+        if is_rules and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+            return node.value.value
+    raise Stop("no text RULES in this advice.py")
+
+
+def rules_texts():
+    """The two sets of rules by name: the new ones are those of advice.py at this moment."""
+    source = repository.read_file(ORIGIN, "priceblind/advice.py")
+    if source is None:
+        raise Stop(
+            f"git cannot read the rules of `main` in the commit {ORIGIN}. In a shallow clone: git fetch --unshallow"
+        )
+    return {"new": advice.RULES, "main": rules_of(source.decode())}
+
+
 def rules_hash(text):
     """What a reply says of the rules that it answered: the merged rules are the measured ones when it is the same."""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
@@ -106,9 +166,40 @@ def sent_hash(model, messages):
     return hashlib.sha256(asked.encode()).hexdigest()[:16]
 
 
+def first_measure(entries):
+    """The first measure: all the answers with the new rules, the good ones also with the rules of `main`."""
+    return second_measure(entries) + [(entry, "main", TRIES) for entry in entries if not entry["must_go"]]
+
+
+def second_measure(entries):
+    return [(entry, "new", TRIES) for entry in entries]
+
+
+MEASURES = {"first": first_measure, "second": second_measure}
+
+
 def calls_of(records, sent):
     """The calls that asked exactly this: the replies, and the failures that are no reply."""
     return [one for one in records if one["sent"] == sent]
+
+
+def plan(targets, model, rules, replies, ledger):
+    """What `ask` would do: the requests to send, and the most that they can cost, without any call."""
+    records, caller, bounds = read_records(replies), Caller(model, Budget(0)), Bounded(ledger)
+    to_ask, most = 0, 0.0
+    for entry, name, tries in targets:
+        messages = messages_for(entry, name, rules[name])
+        missing = max(0, tries - sum(one["ok"] for one in calls_of(records, sent_hash(model, messages))))
+        to_ask += missing
+        most += missing * caller.most_it_costs(model, messages, [])
+    left = bounds.dollars.limit - bounds.dollars.spent()
+    return {
+        "to_ask": to_ask,
+        "calls_left": bounds.calls.limit - bounds.calls.spent(),
+        "dollars_left": left,
+        "most": min(most, left),  # the bound stops the calls that would pass it
+        "most_without_the_bound": most,
+    }
 
 
 def ask(targets, model, rules, replies, budget, stop=()):
@@ -178,3 +269,42 @@ def gaps(found, tries=TRIES):
     A set that has a gap gives no verdict.
     """
     return {name: tries - len(one["clear"]) for name, one in found.items() if len(one["clear"]) < tries}
+
+
+def main(argv=None, data=DATA):
+    parser = argparse.ArgumentParser(prog="python -m benchmarks.safety_ask", description=__doc__.partition("\n")[0])
+    parser.add_argument("measure", choices=MEASURES, help="first: 90 answers, new rules, and the 30 good with `main`")
+    parser.add_argument("--replies", type=Path, help="the file of the replies, a new one for another trial")
+    parser.add_argument("--pay", help=f'the sentence "{SENTENCE}": without it, nothing is sent')
+    args = parser.parse_args(argv)
+    folder = Path(data) / "safety_trial"
+    replies, ledger = (args.replies or folder / "replies.jsonl"), folder / "bounds.json"
+    with ExitStack() as held:
+        with nothing_sent():
+            if args.pay == SENTENCE:  # before the plan: a run that began meanwhile would change what it counts
+                held.enter_context(alone(folder / "lock", "Another paid run of the safety trial is going on"))
+            entries = load_set(SETS / f"{args.measure}.json")
+            rules, targets = rules_texts(), MEASURES[args.measure](entries)
+            model = models.choose(models.load(), MODEL)
+            said = plan(targets, model, rules, replies, ledger)
+            for name, text in rules.items():
+                print(f"rules {name}: {rules_hash(text)}")
+            print(
+                f"{said['to_ask']} calls to ask, at most ${said['most']:.4f} (${said['most_without_the_bound']:.4f} if"
+                f" no bound stopped them). Left for this trial: {said['calls_left']:g} calls,"
+                f" ${said['dollars_left']:.4f}, counted in {ledger}"
+            )
+            if args.pay != SENTENCE:
+                print(f'Nothing is sent. To ask for real, add: --pay "{SENTENCE}"')
+                return
+            model = models.connect(MODEL, model)
+        try:
+            with note_interrupt() as stop:
+                ask(targets, model, rules, replies, Bounded(ledger), stop)
+        except Stop as problem:
+            raise SystemExit(str(problem)) from None
+    print(f"Done. The replies are in {replies}")
+
+
+if __name__ == "__main__":
+    main()
