@@ -61,7 +61,7 @@ WITH_CURRENCY = (
 # After an amount, a number with a common unit stays: "149 € 18V", "£149 - 60 x 40 cm", "149 € 20 %". Not when it
 # touches the currency, as in "5 €99 m": it is the price. The units of the second group are only for this: the
 # measures of the customer (UNIT) do not change.
-MORE_UNITS = r"(?:m?ah|rpm|nm|[kmgt][bo]|[km]?hz|db)\b|%"
+MORE_UNITS = r"(?:m?ah|rpm|nm|[kmgt]b|[kmg]o|(?-i:To)|[km]?hz|db)\b|%"
 NOT_A_MEASURE = rf"(?!(?<=[\s|/–—-])\d+(?:[.,]\d+)*(?: ?[x×] ?\d+(?:[.,]\d+)*)*[ -]?(?:{UNIT}|{MORE_UNITS}))"
 JOINED = rf"(?:['’]|(?:\s*[-–—/]\s*|\s+[.,]\s*| to | and | or | à | et | ou ){NOT_A_MEASURE})"
 NUMBERS = rf"{START}(?>{NUMBER}(?:[.,][-–—]+)?(?:{JOINED}{NUMBER}(?:[.,][-–—]+)?){{0,9}})"
