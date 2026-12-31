@@ -111,7 +111,7 @@ to conclude. A good model that is simply given the prices was wrong once in 30: 
 do not need this project.
 
 Other tests ask AI models what the customers of invented shops ask: [read each answer and its
-grade](https://sam-bot-priceblind-tests.static.hf.space/).
+grade](https://sam-bot-priceblind-tests.static.hf.space/#explore?models=anthropic%2Fclaude-haiku-5-5).
 
 [Measurements](docs/measurements.md) has the rest: the answers, the mistakes that did reach the customer,
 search quality on 43,000 real products (a public dataset, without prices), and exported prices compared with
@@ -170,5 +170,7 @@ stops at the limit in dollars that you give. Then a person grades the answers.
 To work on the code: clone the repository, then `uv run pytest`. It is a small program in plain Python. The
 search, the checks and the prices use the standard library only; FastAPI and uvicorn serve the chat box. We
 would like it to stay that small.
+
+To change the page of the test results: [how it works, with a recipe for each change](results_page/README.md).
 
 [MIT licence](LICENSE)
