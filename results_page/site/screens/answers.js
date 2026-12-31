@@ -76,7 +76,7 @@ export function draw(opened, state, show) {
       "p",
       { class: "ways" },
       drawLink(data, goToTab(data, state, "explore"), "answers.back"),
-      drawOpening(data, state),
+      drawOpening(opened, state),
     ),
     el("p", { class: "count" }, [...(language === null ? [] : [language]), say(words, "answers.warning")].join(" ")),
     ...filters,

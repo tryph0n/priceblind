@@ -144,7 +144,7 @@ def test_a_repeat_opens_against_its_round_with_the_counts_of_the_series_that_bot
         ]
     )
     first = {"model": SMALL, "round": "again"}
-    [against] = run_page([call("state/other-side.js", "findOther", data, first)])
+    [against] = run_page([call("state/other-side.js", "findOther", first, {}, opened=True)], data)
     chosen = {"first": first, "against": against, "filters": {}}
     [found] = run_page([call("calc/compare.js", "compare", chosen, opened=True)], data)
     assert against == {"model": SMALL, "round": "one"}
