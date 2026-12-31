@@ -25,6 +25,7 @@
   .two-models :is(th, td) {
     padding: 0.45rem 2rem 0.45rem 0;
     border-bottom: 1px solid var(--rule);
+    overflow-wrap: anywhere; /* the name of a model, which can have no space */
     text-align: left;
     vertical-align: baseline;
   }
@@ -34,6 +35,7 @@
   .two-models tbody th {
     color: var(--quiet);
     font-weight: 400;
+    overflow-wrap: normal;
   }
   .two-models tbody td {
     font-weight: 600;
@@ -62,6 +64,7 @@
   }
   .compared th.of-side {
     width: 22%;
+    overflow-wrap: anywhere;
   }
   .compared .wide th {
     position: static;
@@ -93,6 +96,7 @@
     margin-bottom: 0.9rem;
     padding-bottom: 0.6rem;
     border-bottom: 1px solid var(--rule);
+    overflow-wrap: anywhere;
   }
 
   /* A narrow list: the question, then each side on its own line, with its name before its result. */
@@ -140,10 +144,6 @@
     }
     .two-models :is(th, td) {
       padding-right: 0.75rem;
-      overflow-wrap: anywhere;
-    }
-    .two-models tbody th {
-      overflow-wrap: normal;
     }
     .two-models :is(th, td):last-child {
       padding-right: 0;

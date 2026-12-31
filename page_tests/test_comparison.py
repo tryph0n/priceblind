@@ -44,6 +44,12 @@ TWO_MODELS = make_file(
     a_round(1, *ask(1, an_answer("of-small", **RIGHT))),
     a_round(1, *[one | UNNAMED for one in ask(2)], run_id="run-large", **OF_LARGE),
 )
+# About 50 characters, and no place to cut the last 40.
+LONG_NAMES = [f"INVENTED/{model}_Large_Mixture_4_1T_A52B_Instruct_2703" for model in ("First", "Other")]
+TWO_LONG_NAMES = make_file(
+    a_round(1, *ask(1), model_id=LONG_NAMES[0]),
+    a_round(1, *ask(2), run_id="run-other", **OF_LARGE | {"model_id": LONG_NAMES[1]}),
+)
 
 
 def link(data, first, against, choices=""):
@@ -321,8 +327,9 @@ def test_a_shop_that_is_not_compared_is_not_in_the_conditions(open_comparison):
 
 @pytest.mark.webkit
 @pytest.mark.parametrize("width", [320, 375, 768, 1280])
-def test_on_a_phone_a_comparison_and_an_open_answer_do_not_scroll_to_the_side(open_comparison, width):
-    visitor = open_comparison(TWO_MODELS, first=(LARGE, 1), width=width)
+def test_with_long_names_a_comparison_and_an_open_answer_do_not_scroll_to_the_side(open_comparison, width):
+    first, against = [(name, 1) for name in LONG_NAMES]
+    visitor = open_comparison(TWO_LONG_NAMES, first, against, width=width)
     visitor.page.get_by_text("All the conditions", exact=True).click()
     assert visitor.sideways_scroll() == 0
     find_table(visitor).get_by_role("link", name="INVENTED question better", exact=True).click()
