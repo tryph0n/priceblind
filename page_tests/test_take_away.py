@@ -109,7 +109,8 @@ def test_the_downloaded_rows_are_those_of_the_view_with_a_warning_when_they_hold
 
     file = save(visitor.page, "Rows (CSV)", tmp_path)
 
-    assert file.name.startswith("INVENTED-small, ")  # the view, without the sign that a name of a file cannot have
+    # The view, without the sign that a name of a file cannot have. WebKit can write "_" for a space.
+    assert file.name.replace("_", " ").startswith("INVENTED-small, ")
     with file.open(encoding="utf-8-sig", newline="") as opened:
         assert [[row[name] for name in columns] for row in csv.DictReader(opened)] == rows
 

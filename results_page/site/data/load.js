@@ -90,10 +90,19 @@ async function unpack(response) {
 }
 
 /**
+ * Asks for a file of the site in the way of the preload of index.html, so that a browser takes the file that already
+ * comes. With the usual way of `fetch` and `crossorigin` on the preload, WebKit downloads it twice.
+ * @param {string} address
+ */
+function takePreloaded(address) {
+  return fetch(address, { mode: "no-cors", credentials: "include" });
+}
+
+/**
  * @param {(address: string) => Promise<Response>} fetchFile
  * @returns {Promise<{ data: Data, problem?: undefined } | { problem: keyof typeof PROBLEMS, data?: undefined }>}
  */
-export async function loadData(fetchFile = (address) => fetch(address)) {
+export async function loadData(fetchFile = takePreloaded) {
   let response;
   try {
     response = await fetchFile(FILE);
