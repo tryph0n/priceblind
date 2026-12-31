@@ -103,6 +103,7 @@ def test_the_downloaded_rows_are_those_of_the_view(open_view, tmp_path, address,
 
     file = save(visitor.page, "Rows (CSV)", tmp_path)
 
+    assert file.name.startswith("INVENTED-small, ")  # the view, without the sign that a name of a file cannot have
     with file.open(encoding="utf-8-sig", newline="") as opened:
         assert [[row[name] for name in columns] for row in csv.DictReader(opened)] == rows
 

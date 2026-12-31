@@ -27,7 +27,7 @@ export function draw(opened, state) {
     refused: say(words, "answer.copy_refused"),
   });
   const rows = drawButton(say(words, "take_away.rows"), () =>
-    download("priceblind.csv", "text/csv", writeCsv(takeView(opened, state).table)),
+    download("csv", "text/csv", writeCsv(takeView(opened, state).table)),
   );
   const hasChart = state.tab === "explore" && !state.numbers;
   return [
@@ -88,7 +88,7 @@ function drawChartButton({ words }) {
     const isWaiting = place?.querySelector(".loading, [role=alert]");
     const isDrawn = place instanceof HTMLElement && !isWaiting && place.querySelector("svg") !== null;
     said.replaceChildren(isDrawn ? "" : say(words, "take_away.chart_missing"));
-    if (isDrawn) download("priceblind.svg", "image/svg+xml", makePicture(place, document.title));
+    if (isDrawn) download("svg", "image/svg+xml", makePicture(place, document.title));
   });
   return el("p", {}, button, " ", said);
 }
@@ -104,12 +104,14 @@ function drawButton(name, act) {
 }
 
 /**
- * Gives a file that the page makes itself: no server has it.
- * @param {string} name
+ * Gives a file that the page makes itself: no server has it. Its name is the title of the window, which says the view,
+ * without the signs that a system refuses in a name, and short enough for each of them.
+ * @param {string} ending
  * @param {string} type
  * @param {string} text
  */
-function download(name, type, text) {
+function download(ending, type, text) {
+  const name = `${document.title.replace(/[\\/:*?"<>|]+/g, "-").slice(0, 150)}.${ending}`;
   const address = URL.createObjectURL(new Blob([text], { type }));
   el("a", { href: address, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(address), 60_000); // a browser can read it after the click
