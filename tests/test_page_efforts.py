@@ -28,6 +28,35 @@ def test_an_effort_that_a_run_did_not_set_is_never_said_as_its_choice(model, rou
     assert run_page([call("screens/effort.js", "nameEffort", EFFORTS, held)]) == [said]
 
 
+THINKER = "INVENTED/thinker"
+SEVERAL = make_file(
+    a_round(1, an_answer(), run_id="haiku", model_id=HAIKU, model_options='{"output_config":{"effort":"high"}}'),
+    a_round(1, an_answer(), run_id="thinker", model_id=THINKER),
+    a_round(1, an_answer(), run_id="small", model_id=SMALL),
+)
+
+
+@pytest.mark.parametrize(
+    ("models", "said"),
+    [
+        pytest.param([HAIKU, "INVENTED/large"], "Round 1. Effort: high.", id="one model that was asked"),
+        pytest.param(
+            [HAIKU, THINKER],
+            "Round 1. Effort: high for Claude Haiku 5.5 (Anthropic) and not set by the run (medium by default) for "
+            "INVENTED/thinker.",
+            id="two efforts",
+        ),
+        pytest.param(
+            [HAIKU, SMALL], "Round 1. Effort: high for Claude Haiku 5.5 (Anthropic).", id="one that nobody knows"
+        ),
+        pytest.param([SMALL], "Round 1.", id="none known"),
+    ],
+)
+def test_a_view_of_one_round_names_the_effort_of_its_models_when_it_is_known(models, said):
+    [key] = [one["key"] for one in SEVERAL["rounds"]]
+    assert run_page([call("screens/rounds.js", "introduceRound", SEVERAL, key, models)]) == [said]
+
+
 def an_effort(day, effort, model=HAIKU, **changes):
     """A round of a model with this effort, or of a run that set none."""
     options = "{}" if effort is None else f'{{"output_config":{{"effort":"{effort}"}}}}'

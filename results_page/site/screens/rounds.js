@@ -7,6 +7,7 @@ import { el } from "../parts/dom.js";
 import { makeCell } from "../parts/options.js";
 import { joinWords, say } from "../parts/words.js";
 import { countSeries } from "../state/settle.js";
+import { nameEfforts } from "./effort.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 
@@ -120,14 +121,20 @@ export function sayFewerTries(data, key, models, series = null) {
 }
 
 /**
- * The round of a view that shows one alone: "Round 8.", or what a repeat is.
+ * The round of a view that shows one alone, with the effort of its models: "Round 8. Effort: high.". For a repeat, what
+ * it is.
  * @param {Data} data
  * @param {string} key
  * @param {string[]} models
  */
 export function introduceRound(data, key, models) {
-  if (isRepeat(data, key)) return explainRepeat(data, key, models).join(" ");
-  return say(data.words, "explore.one_round_of", { round: findLabel(data, ROUND, key) });
+  const efforts = nameEfforts(data, key, models);
+  return [
+    ...(isRepeat(data, key)
+      ? explainRepeat(data, key, models)
+      : [say(data.words, "explore.one_round_of", { round: findLabel(data, ROUND, key) })]),
+    ...(efforts === null ? [] : [say(data.words, "effort.of_round", { efforts })]),
+  ].join(" ");
 }
 
 /**

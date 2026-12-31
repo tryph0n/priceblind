@@ -10,7 +10,7 @@ import { nameChanges } from "./chart-figures.js";
 import { describeRepeats, nameReason } from "./chart-notes.js";
 import { nameEffortChange } from "./effort.js";
 import { drawLineName, markShown } from "./figure-table.js";
-import { describeDay, namePlace } from "./rounds.js";
+import { describeDay, introduceRound, namePlace } from "./rounds.js";
 import { titleChart } from "./view-name.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -121,7 +121,8 @@ export function draw(opened, state) {
     el("thead", { role: "rowgroup" }, el("tr", { role: "row" }, ...heads)),
     ...groups,
   );
-  const notes = describeRepeats(data, state, chartView);
+  const { round } = chartView.chart;
+  const notes = round === null ? describeRepeats(data, state, chartView) : [introduceRound(data, round, state.models)];
   return [el("div", { class: "numbers" }, table), ...notes.map((note) => el("p", { class: "aside" }, note))];
 }
 
