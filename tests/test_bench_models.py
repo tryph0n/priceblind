@@ -99,6 +99,15 @@ def test_the_tokens_of_a_reply(usage, counts):
     assert (tuple(found.values()) if found else None) == counts
 
 
+def test_the_blocks_of_haiku_differ_by_their_written_effort_and_nothing_else():
+    """Else a cut answer, a price or a time limit would look like the work of the effort."""
+    blocks = [block for block in models.load()["models"].values() if block["model_id"] == "anthropic/claude-haiku-5-5"]
+    labels = {block.pop("label") for block in blocks}
+    efforts = [block["options"].pop("output_config") for block in blocks]
+    assert efforts == [{"effort": "medium"}, {"effort": "high"}, {"effort": "xhigh"}] and len(labels) == 3
+    assert blocks == [blocks[0]] * 3
+
+
 def test_the_cost_with_and_without_the_cache():
     prices = models.prices(BLOCK | {"cache_read": 0.1, "cache_write": 1.25})
     # 600 kept at 0.1, 300 written to the cache at 1.25, 100 new at 1, 50 written at 4

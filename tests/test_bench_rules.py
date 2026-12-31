@@ -76,7 +76,7 @@ def test_the_whole_test_gives_a_verdict_and_a_decision_once_each_answer_came(ask
         ask(series, {"swap them for a 10": TimeoutError()} if series == "three" else {})
     read_as("1", READ, *SERIES)
     shown = command(*SERIES)[1]
-    assert "| Claude Haiku 5.5 (Anthropic) | go on with 103 new questions |" in shown
+    assert "| Claude Haiku 5.5, medium effort (Anthropic) | go on with 103 new questions |" in shown
     assert "Decision on the filter: not finished.\n\n- claude-sonnet-5-6: answers: 71 of 72\n" in shown
     assert "real share" not in shown
 
@@ -84,7 +84,7 @@ def test_the_whole_test_gives_a_verdict_and_a_decision_once_each_answer_came(ask
     assert "- claude-sonnet-5-6: answers with 1 grade: 71 of 72\n" in command(*SERIES)[1]
     read_as("1", READ, *SERIES)
     shown = command(*SERIES)[1]
-    assert "| Claude Sonnet 5.6 (Anthropic) | go on with 103 new questions |" in shown
+    assert "| Claude Sonnet 5.6, medium effort (Anthropic) | go on with 103 new questions |" in shown
     assert "Decision on the filter: line 4. Keep the present filter." in shown
     assert "Recall of the filter: none. The AI wrote no false rule" in shown
 
@@ -94,12 +94,11 @@ def test_a_model_that_makes_each_error_is_stopped_by_a_limit_and_the_filter_is_j
         ask(series, {words: f"I do not know. Ask {name}." for name, (words, _) in ERRORS.items()})
     read_as("1", {f"Ask {name}.": line for name, (_, line) in ERRORS.items()} | READ, *SERIES)
     shown = command(*SERIES)[1]
-    assert "| Claude Haiku 5.5 (Anthropic) | go on with 103 new questions |" in shown
-    assert (
-        "| Claude Sonnet 5.6 (Anthropic) | stopped by a limit | 1, FAILS | 7, FAILS | 1, holds | 48, FAILS |" in shown
-    )
+    assert "| Claude Haiku 5.5, medium effort (Anthropic) | go on with 103 new questions |" in shown
+    sonnet = "| Claude Sonnet 5.6, medium effort (Anthropic) |"
+    assert f"{sonnet} stopped by a limit | 1, FAILS | 7, FAILS | 1, holds | 48, FAILS |" in shown
     faults = "5: H6, L3, M1, M2, M3 | 4: H6, L3, M1, M2 | 6: H6, L3, L5, M1, M2, M3 | 1: L1 | 2: L1, L2 | 1: H1 | 1: L8"
-    assert f"| Claude Sonnet 5.6 (Anthropic) | 72 | 72 of 72 | {faults} |" in shown
+    assert f"{sonnet} 72 | 72 of 72 | {faults} |" in shown
     assert f"| The voting models together | - | - | {faults} |" in shown
     assert "on the screen in 5 (real share: at most 38.9 %), a good sentence lost in 1 (at most 18.3 %)." in shown
     assert "a false rule, 1 had none on the screen (real share: at least 0.9 %)." in shown

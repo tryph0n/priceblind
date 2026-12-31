@@ -167,9 +167,9 @@ of the two grades.
 
 ### The whole test, in order
 
-It has three models. Claude Haiku 5.5 and Claude Sonnet 5.6 vote in the decisions. Granite 4.0 H Micro does not, and is
-asked once: it shows what a small open model does. The graders of [`graders.toml`](graders.toml) are Claude Opus 5.5 and
-Gemma 4 26B. `FILE` holds `ANTHROPIC_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+It has three models. Claude Haiku 5.5 and Claude Sonnet 5.6, at `medium` effort, vote in the decisions. Granite 4.0 H
+Micro does not, and is asked once: it shows what a small open model does. The graders of [`graders.toml`](graders.toml)
+are Claude Opus 5.5 and Gemma 4 26B. `FILE` holds `ANTHROPIC_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 
 **Before step 1**, finish all that can change the program, [the shop with hidden orders](#the-shop-with-hidden-orders)
 first. Check every key of `questions.json`: step 1 fixes most of them until the graders have finished. [Choose the
@@ -941,21 +941,44 @@ calculator.
 ## Add a model
 
 Copy a block of [`models.toml`](models.toml) and change it. The comments say what each provider accepts, with the links
-read on 26 December 2026. Then copy `url`, `name`, `key_env`, `options` and `timeout` into the `[model]` section of your
+they rest on. Then copy `url`, `name`, `api`, `key_env`, `options` and `timeout` into the `[model]` section of your
 shop: there, write the whole `url`, without a name between braces. No provider needs any code or package, as long as it
-has an OpenAI-style address with tools.
+has an OpenAI-style address with tools, or speaks the Messages API of Claude (`api = "anthropic"`).
 
 | Provider | What to know |
 | --- | --- |
 | Mistral | This address is its main one |
 | OpenAI | Tools work here only with the reasoning off. The largest models need another address, which priceblind does not speak |
-| Claude | To compare, not to open a shop: Anthropic says that this address is for tests |
+| Claude | Its own form of requests, with `api = "anthropic"`. [One block for each effort](#one-model-at-several-efforts) |
 | Grok | xAI calls this address "deprecated", without a date for its end. Only Grok 4.3 can turn the reasoning off. Read its terms first |
 | A model on your own machine | No `key_env`, prices at `0`. Nothing leaves your machine. Say in `serving` what runs it: the same model can answer in another way on another machine |
 
 These settings were checked against the documentation and against a false provider that refuses what the real ones refuse
-([`test_bench_run.py`](../tests/test_bench_run.py)). Only the two Claude blocks were also tried with a real account, for
-a few questions in the demo shop on 26 December 2026. The other blocks have received no real answer yet.
+([`test_bench_run.py`](../tests/test_bench_run.py)). Only Claude was also tried with a real account: Claude Haiku 5.5 with
+the options of its three blocks, for 20 calls on 31 December 2026, and both models at the OpenAI-style address of
+Anthropic, for a few questions on 26 December 2026. The other blocks have received no real answer yet.
 
 The other files of this folder made the figures of [docs/measurements.md](../docs/measurements.md) and
 [docs/cost.md](../docs/cost.md). The first lines of each one say how to run it.
+
+### One model at several efforts
+
+The effort says how much a model thinks before it answers. It changes the answers, the wait and the bill, so each effort
+is a candidate of its own, with its own block. Claude Haiku 5.5 has three: `claude-haiku-5-5` asks at `medium`,
+`claude-haiku-5-5-high` at `high` and `claude-haiku-5-5-xhigh` at `xhigh`. Claude Sonnet 5.6 has one, at `medium`.
+
+```bash
+uv run --env-file FILE --group bench python -m benchmarks.run 2027-01-morning --country FR \
+    --models claude-haiku-5-5 claude-haiku-5-5-high claude-haiku-5-5-xhigh
+```
+
+- **Each effort has its own runs and its own lines in the report**, also in one series. None is a second try of another.
+  In [the table of the runs](#compare-with-an-older-test), the effort is in the column `model_options`, and the column
+  `api` says how the model was asked.
+- **To add an effort**, copy a block, then change its name, its `label` and the effort in `options`. Leave the rest: with
+  another `max_tokens`, a cut answer would look like the work of the effort.
+- **An answer cut at `max_tokens`, or too slow, is a result of this effort**, as it would be in your shop.
+- **The limit** counts the longest possible answer before each call, and `max_tokens` is 16,000 here: $0.008 for one call
+  of Claude Haiku 5.5, and $0.16 for one of Claude Sonnet 5.6. A command can stop that far from its `--limit`.
+- **`high` and `xhigh` are not in [the whole test](#the-whole-test-in-order)**: its AI graders read the models that
+  [`advice.toml`](advice.toml) names. Grade them as in [the first commands](#which-model-for-which-bill).

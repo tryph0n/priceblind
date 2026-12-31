@@ -4,6 +4,7 @@
   blind  priceblind: the AI gets no price, the program writes them
 
 Usage: uv run python -m benchmarks.price_errors MODEL_URL MODEL_NAME results.json
+MODEL_URL is an OpenAI-style address.
 """
 
 import json

@@ -7,6 +7,8 @@
 #   url, name        the address of the provider and its own name for the model. NEVER the ID of your account in it: write
 #                    the name of an environment variable between braces, for example
 #                    https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1
+#   api              optional: how the provider speaks. "openai" if nothing is written, for an OpenAI-style address, or
+#                    "anthropic" for the Messages API of Claude
 #   key_env          the name of the environment variable that holds your key. NEVER the key itself: this file is public
 #   options          sent with each question. It must limit the length of an answer, or nothing limits its cost
 #   timeout          optional: seconds for one question, all its calls together, 90 if nothing is written
@@ -20,8 +22,9 @@
 #   serving          a model on a machine of yours: what runs it, for example
 #                    { engine = "vLLM 0.11", weights = "REVISION", precision = "FP8", hardware = "1 x L4" }
 #
-# url, name, key_env, options and timeout are the lines to copy into the [model] section of a shop.toml. There, write the
-# whole url: no variable is read in it.
+# url, name, api, key_env, options and timeout are the lines to copy into the [model] section of a shop.toml. There,
+# write the whole url: no variable is read in it.
+# The same model with two values of one option, such as two efforts, is two blocks.
 # A new price here gives new costs for the runs already made, without a call.
 
 prices_read = 2026-12-28     # the day when the prices and the rules below were read on the pages of the providers
@@ -108,35 +111,72 @@ written = 12.00
 terms = "https://openai.com/policies/services-agreement/ (2026-01-01)"
 
 # Claude: https://platform.claude.com/docs/en/about-claude/pricing
-# Good to try and compare, not to open a shop: Anthropic says that this address is for tests, "not considered a long-term
-# or production-ready solution" (https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk).
-# These models think first, and reasoning_effort is ignored here. The hidden words count in max_tokens: 600 would cut
-# answers. A temperature below 1 is refused. When you create the key, choose one workspace as its scope: a key for the
-# whole organization needs a header that priceblind does not send (https://platform.claude.com/docs/en/get-api-key).
+# These models think first. The effort sets how much, and what a question costs: one block for each effort. `medium` is
+# written although it is what they take without it (https://platform.claude.com/docs/en/build-with-claude/effort).
+# The hidden words count in max_tokens, for each call: 600 would cut answers. It is the same in each block, and large
+# enough for xhigh, so that the efforts differ by nothing else. At another effort than these, change `label` too.
+# No temperature, top_p or top_k: each request would be refused (https://platform.claude.com/docs/en/api/versioning).
+# No cache_write: Anthropic keeps a text only when it is asked, and priceblind does not ask
+# (https://platform.claude.com/docs/en/build-with-claude/prompt-caching).
+# When you create the key, choose one workspace as its scope: a key for the whole organization needs a header that
+# priceblind does not send (https://platform.claude.com/docs/en/get-api-key).
+# The prices of Haiku are for a request of 100,000 tokens at most: priceblind sends about 3,000.
 
-[models.claude-haiku-5-5]    # these prices are for a request of 100,000 tokens at most: priceblind sends about 3,000
-label = "Claude Haiku 5.5 (Anthropic)"
+[models.claude-haiku-5-5]
+label = "Claude Haiku 5.5, medium effort (Anthropic)"
 model_id = "anthropic/claude-haiku-5-5"
 provider = "Anthropic"
 url = "https://api.anthropic.com/v1"
+api = "anthropic"
 name = "claude-haiku-5-5"
 pinned = true  # https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
 key_env = "ANTHROPIC_API_KEY"
-options = { max_tokens = 4000 }
+options = { max_tokens = 16000, output_config = { effort = "medium" } }
+read = 0.10
+cache_read = 0.01
+written = 0.50
+terms = "https://www.anthropic.com/legal/commercial-terms (2025-06-17)"
+
+[models.claude-haiku-5-5-high]
+label = "Claude Haiku 5.5, high effort (Anthropic)"
+model_id = "anthropic/claude-haiku-5-5"
+provider = "Anthropic"
+url = "https://api.anthropic.com/v1"
+api = "anthropic"
+name = "claude-haiku-5-5"
+pinned = true  # https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+key_env = "ANTHROPIC_API_KEY"
+options = { max_tokens = 16000, output_config = { effort = "high" } }
+read = 0.10
+cache_read = 0.01
+written = 0.50
+terms = "https://www.anthropic.com/legal/commercial-terms (2025-06-17)"
+
+[models.claude-haiku-5-5-xhigh]
+label = "Claude Haiku 5.5, xhigh effort (Anthropic)"
+model_id = "anthropic/claude-haiku-5-5"
+provider = "Anthropic"
+url = "https://api.anthropic.com/v1"
+api = "anthropic"
+name = "claude-haiku-5-5"
+pinned = true  # https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+key_env = "ANTHROPIC_API_KEY"
+options = { max_tokens = 16000, output_config = { effort = "xhigh" } }
 read = 0.10
 cache_read = 0.01
 written = 0.50
 terms = "https://www.anthropic.com/legal/commercial-terms (2025-06-17)"
 
 [models.claude-sonnet-5-6]
-label = "Claude Sonnet 5.6 (Anthropic)"
+label = "Claude Sonnet 5.6, medium effort (Anthropic)"
 model_id = "anthropic/claude-sonnet-5-6"
 provider = "Anthropic"
 url = "https://api.anthropic.com/v1"
+api = "anthropic"
 name = "claude-sonnet-5-6"
 pinned = true  # https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
 key_env = "ANTHROPIC_API_KEY"
-options = { max_tokens = 4000 }
+options = { max_tokens = 16000, output_config = { effort = "medium" } }
 read = 2.00
 cache_read = 0.10
 written = 10.00
