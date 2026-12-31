@@ -5,7 +5,7 @@ import unicodedata
 
 # Usual words of a question to a shop. In doubt, a word is in neither list: "not clear" keeps the language of the shop.
 # English: no word that French uses often too ("on", "or", "me", "comment"), alone or in a borrowed phrase (made in
-# France, hi-fi, click and collect), nor "the", which is "thé" without its accent. A word that a third language has does
+# France, mug to go, best of), nor "the", which is "thé" without its accent. A word that a third language has does
 # no harm there, because the AI then answers in English.
 # French: no word that English product names use (aux cable, sous vide). No word that English, Italian, Spanish,
 # Portuguese, German, Dutch or Danish uses often, or French lines would come with an answer in English. So neither "le",
@@ -14,7 +14,7 @@ WORDS = {
     "en": set(
         "this that these those it its is are was do does did can could will would should have has be there "  # noqa: SIM905 (a list would take a hundred lines)
         "i you we they my your our what which who where when why how much many any some not than "
-        "at to by of for from with without under between want need show find looking cheap cheaper cheapest price "
+        "at from with without under between want need show find looking cheap cheaper cheapest price "
         "deliver delivery shipping please thanks thank yes help tell recommend choose more another something anything "
         "gift available warranty return returns refund".split()
     ),

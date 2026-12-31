@@ -311,7 +311,7 @@ The program writes a part of each answer: the stock, "Cheapest of the 3 products
 headings. These lines are in the language of the question, English or French. The program counts the usual words of
 each language in the question, without the names of your products: "Is the Moulin des Alpes quiet?" is in English. A
 French word that Italian, Spanish or another close language uses too, such as "le" or "sur", does not count. Nor does
-a word that the other language borrows, such as "the" ("thé" without its accent) or "sous vide", nor an English word with a hyphen, such as "i-Size" or
+a word that the other language borrows, such as "the" ("thé" without its accent), "to go" or "sous vide", nor an English word with a hyphen, such as "i-Size" or
 "must-have".
 
 When a question does not tell ("OK?", "Quel délai ?", only the name of a product), the answer stays in the language of
