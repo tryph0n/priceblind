@@ -5,12 +5,17 @@ import { findMissing, isMarked, saysMore } from "./grade.js";
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
 
 /**
+ * What the checks of a grade read of its answer, with its number.
+ * @typedef {import("./grade.js").Graded & { number: number }} Numbered
+ */
+
+/**
  * The grades that the person began, by the number of their answer.
  * @typedef {Readonly<Record<number, import("./grade.js").Grade>>} Grades
  */
 
 /**
- * @param {Answer} answer
+ * @param {Numbered} answer
  * @param {Grades} grades
  */
 export function isGraded(answer, grades) {
@@ -20,7 +25,7 @@ export function isGraded(answer, grades) {
 
 /**
  * Is an answer graded, begun or left? A doubt or a remark begins no grade.
- * @param {Answer} answer
+ * @param {Numbered} answer
  * @param {Grades} grades
  */
 export function findState(answer, grades) {

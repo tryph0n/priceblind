@@ -75,7 +75,7 @@ for you to look at. The CI keeps those of each run.
 | [site/noter.html](site/noter.html), [site/noter.js](site/noter.js) | The page where a person grades answers by hand, in French. It loads the answers to grade and never the results. [keys.js](site/calc/keys.js) says what each key of the keyboard does |
 | [site/README.md](site/README.md) | The card of the site on Hugging Face |
 | [site/data/](site/data/load.js) | Loads the data files, and describes them for the JavaScript |
-| [site/calc/](site/calc/lines.js) | The counts, and [what a grade given by hand needs](site/calc/grade.js), with no page: a test runs them in Node.js |
+| [site/calc/](site/calc/lines.js) | The counts, [what a grade given by hand needs](site/calc/grade.js), and [the text](site/calc/copied-text.js) that `benchmarks/fill_form.py` reads, with no page: a test runs them in Node.js |
 | [site/state/](site/state/state.js) | What the visitor chose, and the address that holds it. [notebook.js](site/state/notebook.js) keeps in the browser the grades given by hand, through [storage.js](site/state/storage.js) |
 | [site/screens/](site/screens/tab-content.js) | What each tab shows. The files `grade-*.js` draw the page to grade, with its French words: [those of a grade](site/screens/grade-form-words.js) and [the others](site/screens/grade-words.js) |
 | [site/parts/](site/parts/dom.js) | The pieces that several screens use: a chart, a list, a mark |
