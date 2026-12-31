@@ -125,9 +125,16 @@ def test_a_copied_link_gives_the_same_view_in_a_new_browser(open_view, browser, 
 
 
 @pytest.mark.webkit
-@pytest.mark.parametrize(("way", "place"), [("round", ".lines"), ("shop", ".shops"), ("kind", ".kinds")])
-def test_the_picture_opens_alone_with_the_shapes_the_names_and_the_colours_of_the_chart(
-    open_view, context, tmp_path, way, place
+@pytest.mark.parametrize(
+    ("way", "place", "days"),
+    [
+        ("round", ".lines", "6 Jan 2027 to 7 Jan 2027"),
+        ("shop", ".shops", "7 Jan 2027"),
+        ("kind", ".kinds", "7 Jan 2027"),
+    ],
+)
+def test_the_picture_opens_alone_with_the_shapes_the_names_the_colours_and_the_source_of_the_chart(
+    open_view, context, tmp_path, way, place, days
 ):
     visitor = open_view(f"{CHART}&along={way}")
     chart = visitor.page.locator(".result").locator(place)
@@ -142,6 +149,8 @@ def test_the_picture_opens_alone_with_the_shapes_the_names_and_the_colours_of_th
     assert drawn == chart.evaluate(READ_SHAPES)
     texts = "".join(ElementTree.parse(file).getroot().itertext())
     assert min(texts.count(name) for name in (SMALL, LARGE)) >= 2  # in the title, and beside the marks
+    assert f"Asked: {days}. {visitor.base}" in texts
+    assert "priceblind tests" not in texts  # the name of the window, which says nothing on a picture
     assert "var(--" not in file.read_text(encoding="utf-8")
 
 

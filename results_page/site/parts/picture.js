@@ -1,9 +1,10 @@
-/* A chart of the page as a picture that opens alone: an SVG file with its colours, its title and the names that stand
- * around the drawing. The file names its font and does not hold it: with another font, each text keeps its width, so that
- * no two of them meet.
+/* A chart of the page as a picture that opens alone: an SVG file with its colours, its title, the names that stand
+ * around the drawing, and its source. The file names its font and does not hold it: with another font, each text keeps
+ * its width, so that no two of them meet.
  */
 
 import { svg } from "./dom.js";
+import { wrapName } from "./names.js";
 
 /** What the style of the page gives to a drawing, and what a file must say itself. */
 const LOOKS = [
@@ -11,42 +12,52 @@ const LOOKS = [
   ...["font-family", "font-size", "font-weight", "text-anchor", "visibility"],
 ];
 const EDGE = 16;
-const TITLE = { size: 18, line: 24 };
+const TITLE = { size: 18, line: 24, weight: 600 };
+const SOURCE = { size: 13, line: 18, weight: 400 };
 
 /**
  * The picture of a part of the page that has one drawing or more: each drawing, and each text beside them, where the
  * page shows it.
  * @param {HTMLElement} place
- * @param {string} title
+ * @param {string} title above it
+ * @param {string} source under it
  * @returns {string} the text of the file
  */
-export function makePicture(place, title) {
+export function makePicture(place, title, source) {
   const { left, top, width, height } = place.getBoundingClientRect();
-  const page = getComputedStyle(document.body);
   const { backgroundColor: ground } = getComputedStyle(document.documentElement);
-  const font = `600 ${TITLE.size}px ${page.fontFamily}`;
-  const heads = breakLines(title, width, font);
+  const heads = writeLines(title, width, EDGE, TITLE);
   const down = EDGE + heads.length * TITLE.line + EDGE / 2;
-  const [whole, high] = [width + 2 * EDGE, down + height + EDGE].map(Math.ceil);
+  const feet = writeLines(source, width, down + height + EDGE / 2, SOURCE);
+  const under = down + height + EDGE / 2 + feet.length * SOURCE.line;
+  const [whole, high] = [width + 2 * EDGE, under + EDGE].map(Math.ceil);
   const shift = { x: EDGE - left, y: down - top };
   const picture = svg(
     "svg",
     { width: `${whole}`, height: `${high}`, viewBox: `0 0 ${whole} ${high}` },
     svg("rect", { width: "100%", height: "100%", fill: ground }),
-    ...heads.map((text, index) => {
-      const at = { x: `${EDGE}`, y: `${EDGE + index * TITLE.line + TITLE.size}` };
-      const look = {
-        fill: page.color,
-        "font-family": page.fontFamily,
-        "font-size": `${TITLE.size}px`,
-        "font-weight": "600",
-      };
-      return write(text, measure(text, font).width, { ...at, ...look });
-    }),
+    ...heads,
     ...[...place.querySelectorAll("svg")].filter((one) => one.checkVisibility()).map((one) => copy(one, shift)),
     ...listTexts(place).flatMap((node) => copyText(node, shift)),
+    ...feet,
   );
   return new XMLSerializer().serializeToString(picture);
+}
+
+/**
+ * A text in the font and the colour of the page, on as many lines as its width needs.
+ * @param {string} text
+ * @param {number} width
+ * @param {number} top
+ * @param {{ size: number, line: number, weight: number }} look
+ */
+function writeLines(text, width, top, { size, line, weight }) {
+  const { color: fill, fontFamily } = getComputedStyle(document.body);
+  const findWidth = (/** @type {string} */ some) => measure(some, `${weight} ${size}px ${fontFamily}`).width;
+  const look = { fill, "font-family": fontFamily, "font-size": `${size}px`, "font-weight": `${weight}` };
+  return wrapName(text, width, findWidth).map((one, index) =>
+    write(one, findWidth(one), { x: `${EDGE}`, y: `${top + index * line + size}`, ...look }),
+  );
 }
 
 /**
@@ -130,23 +141,6 @@ function keepWidth(text, width) {
   if (width === 0) return; // an empty text, and a text of no width is an error of SVG
   text.setAttribute("textLength", `${width}`);
   text.setAttribute("lengthAdjust", "spacingAndGlyphs");
-}
-
-/**
- * A title on as many lines as its width needs.
- * @param {string} text
- * @param {number} width
- * @param {string} font
- */
-function breakLines(text, width, font) {
-  /** @type {string[]} */
-  const lines = [];
-  for (const word of text.split(" ")) {
-    const longer = `${lines.at(-1)} ${word}`;
-    if (lines.length === 0 || measure(longer, font).width > width) lines.push(word);
-    else lines[lines.length - 1] = longer;
-  }
-  return lines;
 }
 
 /**

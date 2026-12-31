@@ -4,11 +4,15 @@
 
 import { linkConsole, writePython } from "../calc/queries.js";
 import { writeCsv } from "../calc/rows.js";
+import { ROUND } from "../calc/view.js";
 import { drawCopyLink } from "../parts/copy-link.js";
 import { el } from "../parts/dom.js";
 import { makePicture } from "../parts/picture.js";
 import { say } from "../parts/words.js";
+import { openChart } from "../state/chart.js";
 import { takeView } from "../state/take-away.js";
+import { findDay } from "./rounds.js";
+import { nameChoices } from "./view-name.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
@@ -36,7 +40,7 @@ export function draw(opened, state) {
       { class: "take-away", "aria-labelledby": "take-away" },
       el("h2", { id: "take-away" }, say(words, "take_away.title")),
       link,
-      ...(hasChart ? [drawChartButton(data)] : []),
+      ...(hasChart ? [drawChartButton(opened, state)] : []),
       el("p", {}, rows, " ", el("span", { class: "quiet" }, say(words, "take_away.formula"))),
       drawCode(data, "sql", () => takeView(opened, state).query),
       drawCode(data, "python", () => writePython(takeView(opened, state).query)),
@@ -78,9 +82,12 @@ function drawConsoleLink(words, address) {
 
 /**
  * The picture is made of what the page shows, so it has the width and the colours that the reader sees.
- * @param {Data} data
+ * @param {Opened} opened
+ * @param {State} state
  */
-function drawChartButton({ words }) {
+function drawChartButton(opened, state) {
+  const { data } = opened;
+  const { words } = data;
   const said = el("span", { role: "status" });
   const button = drawButton(say(words, "take_away.chart"), () => {
     const place = button.closest(".result")?.querySelector(".lines, .shops, .kinds");
@@ -88,9 +95,25 @@ function drawChartButton({ words }) {
     const isWaiting = place?.querySelector(".loading, [role=alert]");
     const isDrawn = place instanceof HTMLElement && !isWaiting && place.querySelector("svg") !== null;
     said.replaceChildren(isDrawn ? "" : say(words, "take_away.chart_missing"));
-    if (isDrawn) download("svg", "image/svg+xml", makePicture(place, document.title));
+    if (!isDrawn) return;
+    const [title, source] = [nameChoices(data, state).join(", "), describeSource(opened, state)];
+    download("svg", "image/svg+xml", makePicture(place, title, source));
   });
   return el("p", {}, button, " ", said);
+}
+
+/**
+ * Where a picture comes from, for a person who has the file alone: the days of its rounds and the address of the page.
+ * @param {Opened} opened
+ * @param {State} state
+ */
+function describeSource(opened, state) {
+  const { data } = opened;
+  const { chart, places } = openChart(opened, state);
+  const rounds = state.along === ROUND ? places : [String(chart.round)];
+  const [first, last] = [rounds[0], rounds[rounds.length - 1]].map((round) => findDay(data, round));
+  const days = first === last ? first : say(data.words, "explore.from_to", { first, last });
+  return say(data.words, "take_away.source", { days, page: location.href.split("#")[0] });
 }
 
 /**

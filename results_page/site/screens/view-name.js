@@ -15,8 +15,16 @@ import { namePlace } from "./rounds.js";
  * @param {string} title the word of the name of the tab
  */
 export function describeView(data, state, title) {
-  const choices = { explore: nameChart, answers: nameList, data: () => [] }[state.tab](data, state);
-  return [...choices, say(data.words, title)].join(", ");
+  return [...nameChoices(data, state), say(data.words, title)].join(", ");
+}
+
+/**
+ * The choices alone, each in its words.
+ * @param {Data} data
+ * @param {State} state
+ */
+export function nameChoices(data, state) {
+  return { explore: nameChart, answers: nameList, data: () => [] }[state.tab](data, state);
 }
 
 /**

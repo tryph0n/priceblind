@@ -9,6 +9,8 @@ WORDS = {
     " in LibreOffice, give the columns the type Text.",
     "chart": "Chart (SVG)",
     "chart_missing": "The chart is not drawn, so there is no picture.",
+    # The last line of the picture.
+    "source": "Asked: {days}. {page}",
     "sql": "Same query in SQL",
     "python": "Same query in Python",
     "console": "Run it on Hugging Face (new tab)",
