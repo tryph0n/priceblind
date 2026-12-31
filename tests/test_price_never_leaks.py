@@ -8,7 +8,7 @@ import pytest
 from conftest import CATALOG, ScriptedModel
 
 from priceblind.assistant import LOOK_UP, Conversation, title_for_ai
-from priceblind.guard import hide_personal, hide_told
+from priceblind.guard import hide_amounts, hide_personal, hide_told
 
 SECRETS = re.findall(r"\d+\.\d{2}\b", CATALOG)  # selling prices, sale prices and purchase prices
 DELIVERY_COSTS = ["14.9", "4.35"]
@@ -128,11 +128,71 @@ def test_a_price_that_the_customer_read_is_hidden_when_he_repeats_it(price, ques
 
 
 @pytest.mark.parametrize(
-    "text",
-    ["EUR77.31 only", "77,31 TTC", "Was 77.31EUR", "Price: 77.31"],
-    ids=["currency first", "currency last", "currency glued to the number", "no currency"],
+    "text, hidden",
+    [
+        ("Was 77.31EUR", "Was [price hidden]"),
+        ("EUR77.31 only", "[price hidden] only"),
+        ("Price: 77.31", "[price hidden]"),
+        ("Set of 4 £12.99", "Set of [price hidden]"),
+        ("Hose, 5 €99 m", "Hose, [price hidden] m"),
+        ("Now 149 US$", "Now [price hidden]"),
+        ("From 99 / 149 or 199 €", "From [price hidden]"),
+        ("Only CHF 1'299", "Only [price hidden]"),
+        ("Now 149 ,99 €", "Now [price hidden]"),
+        ("Now 149, 99 €", "Now [price hidden]"),
+        ("Now £149. 99", "Now [price hidden]"),
+        ("Drill 149 (€)", "Drill [price hidden]"),
+        ("Steel | 149 | €", "Steel | [price hidden]"),
+        ("Hose | 5 | € 99 m", "Hose | [price hidden] m"),
+        ("Total in €: 149", "Total in [price hidden]"),
+    ],
+    ids=[
+        "currency last",
+        "currency first",
+        "no currency",
+        "a number on each side",
+        "a unit after a number stuck to the currency",
+        "a dollar with its country",
+        "joined amounts",
+        "an apostrophe in the number",
+        "cents in their own tag, with the comma",
+        "cents in their own tag, without the comma",
+        "currency first and cents in their own tag",
+        "currency in brackets",
+        "cells of a table",
+        "a unit after the price of the next cell",
+        "currency in the name of a column",
+    ],
 )
-def test_amounts_inside_names_and_descriptions_are_hidden(open_shop, talk, text):
+def test_the_numbers_beside_a_currency_or_a_cost_are_hidden(text, hidden):
+    assert hide_amounts(text) == hidden
+
+
+@pytest.mark.parametrize(
+    "text, hidden",
+    [
+        ("Boots 42 - €149", "Boots 42 - [price hidden]"),
+        ("Boots 42, 149 €", "Boots 42, [price hidden]"),
+        ("Was 149 €. 20 bits", "Was [price hidden]. 20 bits"),
+        ("Set of 4 (€12.99)", "Set of 4 ([price hidden])"),
+        ("Drill 149 € 18V", "Drill [price hidden] 18V"),
+        ("Table £149 - 60 x 40 cm", "Table [price hidden] - 60 x 40 cm"),
+    ],
+    ids=[
+        "before a dash",
+        "before a comma and more than two digits",
+        "after a full stop",
+        "before a bracket",
+        "with its unit",
+        "a size after a dash",
+    ],
+)
+def test_a_number_that_is_not_the_price_stays_beside_an_amount(text, hidden):
+    assert hide_amounts(text) == hidden
+
+
+def test_amounts_inside_names_and_descriptions_are_hidden(open_shop, talk):
+    text = "77<sup>,31 €</sup>"
     shop = open_shop(f"""id,title,description,product_type,price,item_group_id
 1,"Cordless drill 18V {text}","{text}","{text}",189.37,
 2,"Corded drill {text}","{text}","{text}",64.83,
@@ -148,7 +208,7 @@ def test_amounts_inside_names_and_descriptions_are_hidden(open_shop, talk, text)
         shop=shop,
     )
     assert LOOK_UP in sent and "Blue gloves" in sent  # the search of the program itself, and the other versions
-    assert "77.31" not in sent and "77,31" not in sent
+    assert "77" not in sent and ",31" not in sent
 
 
 @pytest.mark.parametrize(
@@ -574,14 +634,20 @@ def test_a_text_made_to_be_slow_is_read_at_once():
 # 20,000 signs each. The answer takes ten seconds or more when a pattern reads a row again from each of its signs.
 @pytest.mark.parametrize(
     "row",
-    ["1" * 20_000, "12 " * 6_600, f"€5 a{'-' * 20_000}a", f"€5 a{'€' * 20_000}a"],
-    ids=["one long number", "a number with many spaces", "signs after an amount", "currencies after an amount"],
+    ["1" * 20_000, "12 " * 6_600, "9-" * 10_000, f"€5 a{'-' * 20_000}a", f"€5 a{'€' * 20_000}a"],
+    ids=[
+        "one long number",
+        "a number with many spaces",
+        "many joined numbers",
+        "signs after an amount",
+        "currencies after an amount",
+    ],
 )
 def test_a_long_row_of_signs_in_a_title_does_not_hold_up_the_answer(open_shop, talk, row):
     shop = open_shop(f'id,title,description,price\n1,"Corded drill {row}","600 W",64.83\n')
     started = time.perf_counter()
     _, sent = talk("A corded drill?", ("search_products", {"words": "drill"}), "Yes.", shop=shop)
-    assert time.perf_counter() - started < 3  # less than half a second
+    assert time.perf_counter() - started < 3  # less than a second
     assert "600 W" in sent
 
 

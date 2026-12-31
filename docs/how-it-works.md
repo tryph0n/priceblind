@@ -8,14 +8,17 @@ What happens between a customer's question and the answer, what is guaranteed, a
 
 For each product the AI receives the name, category, description, availability, and whether other sizes or
 colours exist. When a price is missing it is told "on request", otherwise nothing. Amounts written in a
-description are blanked out ("Was 99 €" becomes "Was [price hidden]"), and removed from a name. The text inside
-`<style>` and `<script>` tags and the codes of WordPress page builders are not words: they are removed, and the text
-between two codes stays. The program knows a code by an underscore in its name (`[vc_row]`), a value between quotes
-(`[col span="6"]`) or the `/` of its end (`[/col]`). Any other text in brackets stays: "[2 pieces]", but also a code
-such as `[row]`. Web and e-mail addresses are removed too, from a description, a category, and the brand, colour, size,
-material and `mpn` that join the description (a brand "Booking.com" reaches the AI as "Brand: ."). A name keeps its
-addresses, also those of a colour, a size or a material that joins it. For delivery the AI receives carriers and days,
-not costs.
+description are blanked out ("Was 99 €" becomes "Was [price hidden]"), and removed from a name. A currency hides the
+numbers on both its sides, because "Pack of 5 € 149" does not tell which one is the price: the AI does not read the 5
+either. After an amount such as "149 €", a number with its unit stays ("149 € 18V").
+
+The text inside `<style>` and `<script>` tags and the codes of WordPress page builders are not words: they are
+removed, and the text between two codes stays. The program knows a code by an underscore in its name (`[vc_row]`), a
+value between quotes (`[col span="6"]`) or the `/` of its end (`[/col]`). Any other text in brackets stays: "[2
+pieces]", but also a code such as `[row]`. Web and e-mail addresses are removed too, from a description, a category,
+and the brand, colour, size, material and `mpn` that join the description (a brand "Booking.com" reaches the AI as
+"Brand: ."). A name keeps its addresses, also those of a colour, a size or a material that joins it. For delivery
+the AI receives carriers and days, not costs.
 
 The AI does not read the safety texts either (`consumer_notice`): it would shorten them, or answer in their place. It
 only learns that the website shows one under the product, and nothing when there is none. The program puts the whole
@@ -298,6 +301,7 @@ calls its tool. This is not perfect:
   read a product with this number, such as "Box of 10 bits": this 10 can be a size. The cards show the real prices.
 - An amount written in a name or a description without a currency ("Launch offer 149 instead of 199") is seen by the AI.
   The program hides the price of the product itself there only with its two decimals ("1300.55").
+  Limits: an amount written in an unusual way can still reach the AI.
 - Rules on delivery, returns and warranty are recognised by their usual words. After "Do you deliver to Corsica?", a
   false "We cover Corsica as well." gets through, with the carriers below. It gets through with no carrier below on a
   first question in other words ("Do you cover Corsica?"), after a thank-you in the same message ("Thanks, I live in
