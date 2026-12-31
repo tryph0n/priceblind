@@ -365,7 +365,7 @@ Its [reasoning](https://docs.mistral.ai/inference/conversations/reasoning) is `"
 | --- | --- | --- | --- |
 | Mistral | `https://api.mistral.ai/v1` | no | the block above, for Mistral Small 4 |
 | OpenAI | `https://api.openai.com/v1` | no | use `gpt-6-luna` with `options = { max_completion_tokens = 600, reasoning_effort = "none" }`. At this address, [it calls tools only that way](https://developers.openai.com/api/docs/models/gpt-6-luna) |
-| Claude | `https://api.anthropic.com/v1` | no | [its own block](#claude), with `api = "anthropic"` |
+| Claude | `https://api.anthropic.com/v1` | yes, 20 calls to `claude-haiku-5-5` | [its own block](#claude), with `api = "anthropic"` |
 | Cloudflare Workers AI | `https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai/v1` | yes, one question to `@cf/mistralai/mistral-small-3.1-24b-instruct` | tried with `options = { max_tokens = 1000 }`. The key is an API token: [the benchmarks](../benchmarks/README.md) read it from `CLOUDFLARE_API_TOKEN`. [A part is free each day](https://developers.cloudflare.com/workers-ai/platform/pricing/) |
 | Your own machine | `http://localhost:11434/v1` (Ollama) or your llama.cpp or vLLM address | yes, [30 questions to each of two small models](measurements.md) | no `key_env`, nothing leaves your server |
 
@@ -421,7 +421,8 @@ options = { max_tokens = 4000, output_config = { effort = "medium" } }
 
 - **`effort`** sets how much the model thinks and writes, so what it costs and how long it takes: `"low"`, `"medium"`,
   `"high"`, `"xhigh"` or `"max"`. Without it, [this model takes
-  `"medium"`](https://platform.claude.com/docs/en/build-with-claude/effort).
+  `"medium"`](https://platform.claude.com/docs/en/build-with-claude/effort). The page of the results calls `"xhigh"`
+  "Extra high".
 - **`max_tokens`** also counts the hidden words, in each call to the model: 600 would cut answers. A higher effort needs
   more. When the log says that an answer was cut, raise this limit or lower the effort.
 - **No `temperature`, `top_p` or `top_k`** in `options`: [this version of the API refuses
