@@ -161,10 +161,11 @@ def test_a_round_that_shares_no_question_says_it_once_and_does_not_blame_the_fil
 
 
 def test_a_title_on_a_phone_never_leaves_the_last_character_of_a_model_alone(serve, visit):
-    data = make_file(a_round(0, an_answer(), model_id="anthropic/claude-haiku-5-5"))
+    """A model that models.toml does not name has its identifier in the title. This one can break at 412 to 428 px."""
+    data = make_file(a_round(0, an_answer(), model_id="invented/model-5-5"))
     visitor = visit(serve(data))
-    visitor.open(f"#answers?model=anthropic/claude-haiku-5-5&round={data['rounds'][0]['key']}")
-    title = visitor.page.get_by_role("heading", name="Answers of anthropic/claude-haiku-5-5, round 1, 5 Jan 2027")
+    visitor.open(f"#answers?model=invented/model-5-5&round={data['rounds'][0]['key']}")
+    title = visitor.page.get_by_role("heading", name="Answers of invented/model-5-5, round 1, 5 Jan 2027")
     tops = {}
     for width in range(320, 440, 4):
         visitor.resize(width)
