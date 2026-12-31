@@ -4,7 +4,7 @@
 
 import { keepCells } from "./cells.js";
 import { pairQuestions } from "./pairs.js";
-import { isKept, SHOP } from "./view.js";
+import { isKept, isRepeat, SHOP } from "./view.js";
 
 /** @typedef {import("../data/opened.js").Answer} Answer */
 /** @typedef {import("../data/opened.js").Opened} Opened */
@@ -54,15 +54,17 @@ export function listChanges(opened, filters) {
   );
 }
 
-const SETTLED = ["program", "options", "provider", "asked", "catalogue"]; // the same when a round is asked again
+// The same when a round is asked again: those of `isSameTest` in conditions.js, which is too heavy for Explore. The file of
+// the questions has no word, so it is not one of them.
+const SETTLED = ["program", "options", "provider", "asked", "catalogue"];
 
 /**
  * Whether it is a repeat, but not of the round before it.
  * @param {Opened["data"]} data
  * @param {Change} change
  */
-export function isRepeatOfAnother({ rounds }, { at, words }) {
-  return rounds.some(({ key, repeat }) => key === at && repeat > 0) && words.some((word) => SETTLED.includes(word));
+export function isRepeatOfAnother(data, { at, words }) {
+  return isRepeat(data, at) && words.some((word) => SETTLED.includes(word));
 }
 
 /**

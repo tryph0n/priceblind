@@ -68,10 +68,11 @@ def test_a_repeat_is_compared_with_the_round_that_it_asks_again_and_a_round_neve
         ask(4, "r4", shop_sha256="e" * 64, **first),
         ask(5, "again-r4", repeat=2, shop_sha256="e" * 64, **first),
         ask(6, "r6"),
+        ask(7, "r7", **first),  # the same test as the first round, but no repeat of it
     )
-    keys = ["again", "again-r4", "r4", "r6"]
+    keys = ["again", "again-r4", "r4", "r6", "r7"]
     found = run_page([call("state/other-side.js", "findOther", data, side(key)) for key in keys])
-    assert [one["round"] for one in found] == ["r1", "r4", "r2", "r4"]
+    assert [one["round"] for one in found] == ["r1", "r4", "r2", "r4", "r6"]
 
 
 @pytest.mark.parametrize(

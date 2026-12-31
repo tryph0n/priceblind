@@ -1,7 +1,7 @@
 /* The side that a comparison begins with. Only the list of answers asks for it, so Explore does not load it. */
 
 import { isSameTest } from "../calc/conditions.js";
-import { leaveRepeats, ROUND } from "../calc/view.js";
+import { isRepeat, leaveRepeats, ROUND } from "../calc/view.js";
 import { openRuns } from "../data/opened.js";
 import { listValues } from "./lines.js";
 import { listSides } from "./sides.js";
@@ -25,8 +25,9 @@ export function findOther(data, side) {
   const own = known.filter(({ model }) => model === side.model);
   const runsOf = (/** @type {Side} */ { model, round }) =>
     openRuns(data).filter((run) => run.model_id === model && run.round === round);
+  const isAskedAgain = isRepeat(data, side.round);
   const found =
-    own.find((one) => rankOf(one) < 0 && isSameTest(runsOf(side), runsOf(one))) ??
+    own.find((one) => isAskedAgain && rankOf(one) < 0 && isSameTest(runsOf(side), runsOf(one))) ??
     own.find((one) => rankOf(one) < 0) ??
     own.findLast((one) => rankOf(one) > 0) ??
     known.find(({ round }) => round === side.round) ??

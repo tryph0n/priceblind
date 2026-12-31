@@ -122,6 +122,15 @@ export function listChosen(data, filters, reads) {
 }
 
 /**
+ * Whether a round asks another one again.
+ * @param {Pick<Data, "rounds">} data
+ * @param {string} round
+ */
+export function isRepeat({ rounds }, round) {
+  return rounds.some(({ key, repeat }) => key === round && repeat > 0);
+}
+
+/**
  * What the page chooses from by itself: all but those of the repeats, which ask a round again, often fewer times or for
  * fewer models. With only repeats, the visitor chose them, and all stay.
  * @template T
@@ -129,9 +138,8 @@ export function listChosen(data, filters, reads) {
  * @param {T[]} some
  * @param {(one: T) => string} findRound the key of its round
  */
-export function leaveRepeats({ rounds }, some, findRound) {
-  const repeats = new Set(rounds.filter(({ repeat }) => repeat > 0).map(({ key }) => key));
-  const own = some.filter((one) => !repeats.has(findRound(one)));
+export function leaveRepeats(data, some, findRound) {
+  const own = some.filter((one) => !isRepeat(data, findRound(one)));
   return own.length > 0 ? own : some;
 }
 
