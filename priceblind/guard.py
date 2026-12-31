@@ -406,11 +406,15 @@ def hide_personal(text: str, barcodes: Container[str] = frozenset()) -> str:
 def hide_amounts(text: str, *known_prices: Decimal | None) -> str:
     """Blank out amounts of money, and the prices given even when they stand without a currency."""
     # First with the known prices in the text: the currency of one also hides the number beside it, "99,00 - 149,00 €".
+    # Not a whole number with only a space between them: it is a model or a size, "iPhone 15 149,00 €", "£149.00 18V".
+    known = ["{}[.,]{}".format(*in_figures(price)) for price in known_prices if price]
+    for price in known:
+        text = re.sub(rf"(?<![\d.,'’])(?<!\d{SPACE})(\d+{SPACE}){price}(?!\d)", r"\1[price hidden]", text)
+        text = re.sub(rf"(?<!\d{SPACE}){price}(?={SPACE}\d+(?!(?:[.,'’]|{SPACE})?\d))", "[price hidden]", text)
     text = AMOUNT.sub("[price hidden]", text)
-    for price in filter(None, known_prices):
-        whole, cents = in_figures(price)
-        text = re.sub(rf"{whole}[.,]{cents}", "[price hidden]", text)
-    return AMOUNT.sub("[price hidden]", text)
+    for price in known:
+        text = re.sub(price, "[price hidden]", text)
+    return AMOUNT.sub("[price hidden]", text)  # the numbers beside a word that was stuck to a known price
 
 
 def in_figures(price: Decimal) -> tuple[str, str]:

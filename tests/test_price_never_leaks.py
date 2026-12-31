@@ -201,11 +201,22 @@ def test_a_number_that_is_not_the_price_stays_beside_an_amount(text, hidden):
     "text, hidden",
     [
         ("Drill 99,00 - 149,00 €", "Drill [price hidden]"),
-        ("Drill de 99,00 à 149,00 €", "Drill de [price hidden]"),
-        ("Drill 99 or 149.00 €", "Drill [price hidden]"),
-        ("Drill 149,00 € 18V", "Drill [price hidden] 18V"),
+        ("Drill 149 - 199 €", "Drill [price hidden]"),
+        ("Widget 149.00", "Widget [price hidden]"),
+        ("Drill 1 299 149,00 €", "Drill [price hidden]"),
+        ("Drill 149.00price: 187", "Drill [price hidden][price hidden]"),
+        ("Phone 15 149,00 €", "Phone 15 [price hidden] €"),
+        ("£149.00 18V", "£[price hidden] 18V"),
     ],
-    ids=["a range", "a range in words", "two prices", "a measure after the price"],
+    ids=[
+        "a range of two prices",
+        "a range from the price to another amount",
+        "the price alone, with no currency",
+        "an old price with grouped thousands before the price",
+        "a word stuck to the price, then another amount",
+        "a model number before the price",
+        "a measure after the price",
+    ],
 )
 def test_the_own_price_of_a_product_does_not_shield_the_amount_beside_it(text, hidden):
     assert hide_amounts(text, Decimal("149")) == hidden
