@@ -1,6 +1,7 @@
 """What the page can measure, filter and draw: declared in Python, and refused when it names what does not exist."""
 
 import dataclasses
+import json
 
 import pytest
 
@@ -11,6 +12,9 @@ from results_page.invented.rows import a_failure, a_round, an_answer, final, mak
 
 SHOP = next(one for one in measures.FILTERS if one.key == "shop")
 RIGHT, COST = (next(one for one in measures.MEASURES if one.key == key) for key in ("right", "cost"))
+
+
+HAIKU = "anthropic/claude-haiku-5-5"
 
 
 def values_of(key, *rounds):
@@ -140,6 +144,48 @@ def test_each_group_that_the_tables_can_write_has_its_words_and_the_faults_the_w
     assert measures.REMOVED.keys() == {*meaning.REMOVED_GROUPS, measures.NOTHING}
 
 
+def test_the_efforts_go_from_the_least_work_to_the_most_and_one_with_no_words_keeps_its_name():
+    asked = ("ultra", "xhigh", "medium", None, "high", "none")
+    options = [json.dumps({"output_config": {"effort": effort}} if effort else {}) for effort in asked]
+    rounds = [a_round(day, an_answer(), model_options=text) for day, text in enumerate(options)]
+    assert list(values_of("effort", *rounds).items()) == [
+        ("not_set", "Not set by the run"),
+        ("none", "None"),
+        ("medium", "Medium"),
+        ("high", "High"),
+        ("xhigh", "Extra high"),
+        ("ultra", "ultra"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("model", "options", "said"),
+    [
+        pytest.param(
+            HAIKU,
+            "{}",
+            " When a run did not set it, the provider uses medium for Claude Haiku 5.5 (Anthropic).",
+            id="not set, with a known default",
+        ),
+        pytest.param("INVENTED/small", "{}", "", id="not set, with no known default"),
+        pytest.param(HAIKU, '{"output_config":{"effort":"medium"}}', "", id="set"),
+    ],
+)
+def test_the_filter_of_the_effort_says_what_the_provider_used_for_a_run_that_did_not_set_it(model, options, said):
+    made = make_file(a_round(0, an_answer(), model_id=model, model_options=options))
+    [effort] = [one for one in made["filters"] if one["key"] == "effort"]
+    assert effort["meaning"].partition("takes longer.")[2] == said
+
+
+def test_the_options_do_not_repeat_the_effort_and_keep_the_text_that_an_older_address_has():
+    set_now = '{"max_tokens":16000,"output_config":{"effort":"high"}}'
+    rounds = a_round(0, an_answer()), a_round(1, an_answer(), model_options=set_now)
+    assert values_of("options", *rounds) == {
+        '{"max_tokens":4000}': "max_tokens 4000",
+        '{"max_tokens":16000}': "max_tokens 16000",
+    }
+
+
 def test_no_answer_came_is_offered_only_when_there_is_one():
     assert "failed" not in values_of("result", a_round(0, an_answer(**final(2))))
     assert "failed" in values_of("result", a_round(0, an_answer(**a_failure())))
@@ -162,9 +208,9 @@ def test_the_blocks_of_a_model_give_it_one_name_that_says_no_effort(labels, name
 
 
 def test_a_model_has_the_name_of_its_label_and_one_that_models_toml_does_not_have_keeps_its_identifier():
-    haiku, unknown = "anthropic/claude-haiku-5-5", "INVENTED/small"
-    rounds = [a_round(day, an_answer(), model_id=model) for day, model in enumerate((haiku, unknown))]
-    assert values_of("model", *rounds) == {haiku: "Claude Haiku 5.5 (Anthropic)", unknown: unknown}
+    unknown = "INVENTED/small"
+    rounds = [a_round(day, an_answer(), model_id=model) for day, model in enumerate((HAIKU, unknown))]
+    assert values_of("model", *rounds) == {HAIKU: "Claude Haiku 5.5 (Anthropic)", unknown: unknown}
 
 
 @pytest.mark.parametrize(

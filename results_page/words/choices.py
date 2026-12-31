@@ -38,7 +38,6 @@ WORDS = {
     "each_kind": "one result for each",
     "each_shop": "one point for each",
     "all_questions": "all questions",
-    "why_removed": "The program removes a sentence that fails one of its checks, before the customer reads it.",
     "added": "{name} added. {left}.",
     "removed": "{name} removed. {left}.",
     "ticked": "{models}, {rounds}",

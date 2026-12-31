@@ -25,7 +25,7 @@ import { drawPhrase } from "./list-notes.js";
 const MEASURES = ["right", "cost", "wait"];
 
 /** The filters that keep some runs of the first side, and say nothing of the other one. */
-const OF_FIRST = ["program", "options", "provider"];
+const OF_FIRST = ["effort", "program", "options", "provider"];
 
 /**
  * @param {Opened} opened

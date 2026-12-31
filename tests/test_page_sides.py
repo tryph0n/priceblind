@@ -8,6 +8,7 @@ from results_page.invented.story import FLOWERS, LARGE, MEDIUM, SMALL, TOOLS
 
 RIGHT = final(2)
 DANGER = provisional(0, ["danger"])
+HIGH = '{"max_tokens":4000,"output_config":{"effort":"high"}}'
 
 
 def ask(day, run_id, *answers, **changes):
@@ -79,6 +80,7 @@ def test_a_repeat_is_compared_with_the_round_that_it_asks_again_and_a_round_neve
     "changes",
     [
         pytest.param({"model_options": "{}"}, id="another setting"),
+        pytest.param({"model_options": HIGH}, id="another effort"),
         pytest.param({"questions_sha256": "e" * 64}, id="another file of the shop"),
     ],
 )
@@ -114,6 +116,7 @@ def ask_served(day, run_id, served="small-1", **changes):
     [
         pytest.param({}, ["program"], [], id="the program alone"),
         pytest.param({"model_options": "{}", "timeout": 9.0}, ["options", "timeout", "program"], [], id="the settings"),
+        pytest.param({"model_options": HIGH}, ["effort", "program"], [], id="the effort"),
         pytest.param({"shop_sha256": "e" * 64}, ["program", "catalogue"], [], id="the catalogue"),
         pytest.param({"served": "small-2"}, ["served", "program"], [], id="the model that answered"),
         pytest.param({"served": None}, ["program"], ["served"], id="a provider that names no model says nothing"),

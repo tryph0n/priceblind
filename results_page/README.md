@@ -58,6 +58,7 @@ for you to look at. The CI keeps those of each run.
 | [charts.py](charts.py) | The look of the two charts, in Python with Altair |
 | [tables.py](tables.py), [rounds.py](rounds.py), [data.py](data.py) | Read the tables, group the runs in rounds, write the data file |
 | [fields.py](fields.py) | Each field of the data file: its type, its sense, and what empty means |
+| [efforts.py](efforts.py) | The effort of each run, its words, and what a provider uses when a run sets none |
 | [example.py](example.py) | The code to copy that the tab Data shows |
 | [weights.py](weights.py) | The limits of weight of the page |
 | [\_\_main\_\_.py](__main__.py), [make_site.py](make_site.py) | The commands, and the folder of the site that `see` and `build` make |

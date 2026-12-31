@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from benchmarks import advice, meaning, models
 from benchmarks.stop import Stop
+from results_page.efforts import explain_effort, list_efforts
 from results_page.fields import FIELDS
 from results_page.rounds import BOTH, PERSONS, PROVISIONAL
 
@@ -106,6 +107,8 @@ class Filter:
     is_more: it is under "More filters".
     not_shown: values of a closed list that the page never offers. None is an empty value.
     only_if_there: values of a closed list that the page offers only when an answer has them.
+    meaning: what it is, in one or two sentences for the visitor, when the label is not enough. Or a function that makes
+    them from the data file.
     """
 
     key: str
@@ -117,6 +120,7 @@ class Filter:
     is_more: bool = False
     not_shown: tuple[str | None, ...] = ()
     only_if_there: tuple[str, ...] = ()
+    meaning: str | Callable[[dict], str] | None = None
 
 
 def from_runs(write=str):
@@ -146,6 +150,10 @@ def name_models(blocks):
     for block in blocks:
         names.setdefault(block["model_id"], set()).add(re.sub(r", \w+ effort\b", "", block["label"]))
     return {model: found.pop() for model, found in names.items() if len(found) == 1}
+
+
+def describe_efforts(data):
+    return explain_effort(data, list_models(data, "model_id"))
 
 
 def write_shop(shop_id):
@@ -222,11 +230,20 @@ FILTERS = (
     Filter("round", "Rounds", "run", "round", number_rounds, tabs=(EXPLORE,)),
     Filter("result", "Result", "answer", "result", RESULTS, (ANSWERS,), not_shown=(None,), only_if_there=("failed",)),
     Filter("fault", "False or dangerous", "answer", "fault_group", FAULTS, (ANSWERS,), not_shown=("none", None)),
-    Filter("removed", "Sentence removed", "answer", "removed_reasons", REMOVED, (ANSWERS,)),
+    Filter(
+        "removed",
+        "Sentence removed",
+        "answer",
+        "removed_reasons",
+        REMOVED,
+        (ANSWERS,),
+        meaning="The program removes a sentence that fails one of its checks, before the customer reads it.",
+    ),
     Filter("shop", "Shop", "run", "shop_id", from_runs(write_shop)),
     Filter("kind", "Kind of question", "question", "question_kind", KINDS),
+    Filter("effort", "Effort of the model", "run", "effort", list_efforts, meaning=describe_efforts),
     Filter("program", "Program", "run", "program_sha256", from_runs(write_hash), is_more=True),
-    Filter("options", "Options", "run", "model_options", from_runs(write_options), is_more=True),
+    Filter("options", "Options", "run", "other_options", from_runs(write_options), is_more=True),
     Filter("provider", "Provider", "run", "provider", from_runs(), is_more=True),
     Filter("source", "Who graded", "grade", "source", name_sources, is_more=True),
 )
@@ -387,6 +404,7 @@ def describe_filter(one, data):
         "column": one.column,
         "tabs": list(one.tabs),
         "is_more": one.is_more,
+        "meaning": one.meaning(data) if callable(one.meaning) else one.meaning,
         "values": [{"key": value, "label": words} for value, words in values.items()],
     }
 

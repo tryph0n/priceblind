@@ -9,6 +9,7 @@ WORDS = {
     "alike": "The same",
     "asked": "Model asked",
     "served": "Model served",
+    "effort": "Effort of the model",
     "options": "Options",
     "timeout": "Time limit",
     "provider": "Provider",

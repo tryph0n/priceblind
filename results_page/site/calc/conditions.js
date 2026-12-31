@@ -15,6 +15,7 @@ import { findLabel, MODEL, ROUND, SHOP } from "./view.js";
 export const CONDITIONS = /** @type {const} */ ([
   "asked",
   "served",
+  "effort",
   "options",
   "timeout",
   "provider",

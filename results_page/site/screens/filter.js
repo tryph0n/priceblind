@@ -43,12 +43,12 @@ import { findDay, makeStrip } from "./rounds.js";
  * @returns {Group}
  */
 export function buildFilter(data, filter, pick) {
-  const { key, label, is_more: isMore, reads, values } = filter;
+  const { key, label, is_more: isMore, meaning, reads, values } = filter;
   const { words } = data;
   const { nodes, list, usual, nameRepeats } = buildValues(data, filter);
   const title = el("span", {}, label);
-  const meaning = key === "removed" ? [el("p", { class: "only" }, say(words, "choices.why_removed"))] : [];
-  const { node, note } = makeGroup(title, ...meaning, ...nodes);
+  const said = meaning === null ? [] : [el("p", { class: "only" }, meaning)];
+  const { node, note } = makeGroup(title, ...said, ...nodes);
   const picksAnswers = reads === "answer";
   /** @type {string[]} */
   let present = [];

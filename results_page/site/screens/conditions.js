@@ -1,12 +1,14 @@
 /* The conditions of a side, or of two beside each other: all that can change a result, but for the model itself. */
 
 import { CONDITIONS, readCatalogue, readConditions, readGrader, sortConditions } from "../calc/conditions.js";
+import { splitEffort } from "../calc/efforts.js";
 import { SETTINGS } from "../calc/repeats.js";
 import { findFilter, findLabel, MODEL } from "../calc/view.js";
 import { breakAfterSlashes, el, loadInHead } from "../parts/dom.js";
 import { nameQuestions } from "../parts/question-set.js";
 import { describeGrader } from "../parts/who-graded.js";
 import { joinWords, say } from "../parts/words.js";
+import { nameEffort } from "./effort.js";
 import { sayRepeat } from "./rounds.js";
 import { nameSide } from "./view-name.js";
 
@@ -133,6 +135,7 @@ function writeValues({ data }, name, read, other) {
     const models = findFilter(data, MODEL).values.map(({ key }) => key);
     return values.map((value) => describeGrader(words, readGrader(value), models));
   }
+  if (name === "effort") return values.map((value) => nameEffort(data, splitEffort(value)));
   if (name === "timeout") return values.map((number) => say(words, "conditions.seconds", { number }));
   if (name === "rule") return values.map((hash) => hash.slice(0, SHOWN));
   if (name === "catalogue") {

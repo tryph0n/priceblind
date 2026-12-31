@@ -58,7 +58,7 @@ If you forget the sentence, a test of `check` names it. A column that does not e
 ## Add a filter
 
 1. [measures.py](measures.py): one `Filter(...)` in the list, in the order of the column. With `is_more=True`, it goes
-   under "More filters".
+   under "More filters". `meaning=` puts a sentence above its values, for a word that a merchant does not know.
 
 Nothing else: the list, its numbers, the address and the queries come from this entry. The column must be in the data
 file: if it is not, first add a field. To let a chart have one line for each of its values, add a `Way(...)` too.

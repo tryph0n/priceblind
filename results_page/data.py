@@ -11,7 +11,7 @@ import json
 from collections import Counter
 
 from benchmarks.stop import Stop
-from results_page import example, measures, rounds, tables, words
+from results_page import efforts, example, measures, rounds, tables, words
 from results_page.fields import FIELDS, FORMAT, OF_A_RUN, OF_AN_ANSWER
 
 # The fields of a question that its key holds: the number at its end is for a shop that asks it twice.
@@ -97,7 +97,11 @@ def make_data(runs, answers, commit, *, grades, is_invented=False):
                 languages[index] = pick_language(run, answer, languages.get(index))
                 rows.append(row | {"run": len(shown_runs), "question_index": index})
             graded_by = sorted({grade["source"] for row in some for grade in row["grades"]})
-            shown_runs.append(pick(run, OF_A_RUN) | {"served": run["served"], "round": number, "sources": graded_by})
+            shown_runs.append(
+                pick(run, OF_A_RUN)
+                | efforts.describe_effort(run)
+                | {"served": run["served"], "round": number, "sources": graded_by}
+            )
     shown_sources = [describe_source(*source) for source in sources.keys]
     made = {
         "format": FORMAT,

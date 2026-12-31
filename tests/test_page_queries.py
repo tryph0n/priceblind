@@ -134,6 +134,35 @@ def test_the_query_takes_no_question_away_for_a_repeat_as_the_page(tmp_path, mon
     assert run_query(query) == (table["columns"], table["rows"])
 
 
+@pytest.mark.parametrize(
+    ("address", "right_of_all"),
+    [
+        pytest.param("", [(2, 4), (3, 4)], id="over the rounds"),
+        pytest.param("&along=kind", [(3, 4)], id="by kind, for the last round alone"),
+        pytest.param("&along=kind&filter.effort=medium", [(2, 4)], id="by kind, for the chosen effort"),
+    ],
+)
+def test_two_efforts_of_one_model_are_never_added_up(tmp_path, monkeypatch, address, right_of_all):
+    """One program and the same questions: the efforts are asked in turn, shop after shop."""
+    grades = {("medium", "one"): (2, 0), ("high", "one"): (2, 2), ("medium", "two"): (2, 0), ("high", "two"): (2, 0)}
+    runs, answers = [], []
+    for day, ((effort, shop), given) in enumerate(grades.items()):
+        run_id, options = f"{effort} {shop}", f'{{"output_config":{{"effort":"{effort}"}}}}'
+        runs.append(a_run(run_id, day, shop_id=f"INVENTED_{shop}", model_options=options, api="anthropic"))
+        answers += [
+            an_answer(name, run_id, question=f"{name} of {shop}", **final(grade))
+            for name, grade in zip(("Q1", "Q2"), given, strict=True)
+        ]
+    data = publish(tmp_path, runs, answers)
+    monkeypatch.chdir(tmp_path)
+
+    table, query = take(data, f"#explore?measure=right&models=INVENTED/small{address}")
+
+    assert run_query(query) == (table["columns"], table["rows"])
+    seen, questions = [table["columns"].index(name) for name in ("seen", "questions")]
+    assert [(row[seen], row[questions]) for row in table["rows"]] == right_of_all
+
+
 def test_two_questions_with_the_same_words_keep_their_pairs_in_a_comparison(tmp_path, monkeypatch):
     twins = {"question": "Is it safe?", "question_key": "Yes"}
     older = [
