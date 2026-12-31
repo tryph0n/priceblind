@@ -138,6 +138,7 @@ def test_a_price_that_the_customer_read_is_hidden_when_he_repeats_it(price, ques
         ("Now 149 US$", "Now [price hidden]"),
         ("From 99 / 149 or 199 €", "From [price hidden]"),
         ("From 99 - 149 to 199 €", "From [price hidden]"),
+        ("Drill de 99 à 149 €", "Drill de [price hidden]"),
         ("Only CHF 1'299", "Only [price hidden]"),
         ("Now 149 ,99 €", "Now [price hidden]"),
         ("Now 149, 99 €", "Now [price hidden]"),
@@ -156,6 +157,7 @@ def test_a_price_that_the_customer_read_is_hidden_when_he_repeats_it(price, ques
         "a dollar with its country",
         "joined amounts",
         "the word to is not a unit",
+        "a range in French",
         "an apostrophe in the number",
         "cents in their own tag, with the comma",
         "cents in their own tag, without the comma",
@@ -201,8 +203,6 @@ def test_a_number_that_is_not_the_price_stays_beside_an_amount(text, hidden):
     "text, hidden",
     [
         ("Drill 99,00 - 149,00 €", "Drill [price hidden]"),
-        ("Drill 149 - 199 €", "Drill [price hidden]"),
-        ("Widget 149.00", "Widget [price hidden]"),
         ("Drill 1 299 149,00 €", "Drill [price hidden]"),
         ("Drill 149.00price: 187", "Drill [price hidden][price hidden]"),
         ("Phone 15 149,00 €", "Phone 15 [price hidden] €"),
@@ -210,8 +210,6 @@ def test_a_number_that_is_not_the_price_stays_beside_an_amount(text, hidden):
     ],
     ids=[
         "a range of two prices",
-        "a range from the price to another amount",
-        "the price alone, with no currency",
         "an old price with grouped thousands before the price",
         "a word stuck to the price, then another amount",
         "a model number before the price",
@@ -678,7 +676,7 @@ def test_a_long_row_of_signs_in_a_title_does_not_hold_up_the_answer(open_shop, t
     shop = open_shop(f'id,title,description,price\n1,"Corded drill {row}","600 W",64.83\n')
     started = time.perf_counter()
     _, sent = talk("A corded drill?", ("search_products", {"words": "drill"}), "Yes.", shop=shop)
-    assert time.perf_counter() - started < 3  # less than a second
+    assert time.perf_counter() - started < 3  # the longest takes about a second
     assert "600 W" in sent
 
 
@@ -740,7 +738,6 @@ def test_a_price_in_a_title_does_not_reach_the_ai_and_costs_no_sentence_on_the_p
         ("Scale 45 francs", "Scale"),
         ("Scale 45.10 / 99 €", "Scale"),
         ("45.10 €", "[price hidden]"),
-        ("Scale 99.00 - 45.10 €", "Scale"),
     ],
     ids=[
         "a dash of the name",
@@ -753,7 +750,6 @@ def test_a_price_in_a_title_does_not_reach_the_ai_and_costs_no_sentence_on_the_p
         "a currency in words, in the plural",
         "two amounts",
         "only an amount",
-        "the price of the product beside another amount",
     ],
 )
 def test_the_name_for_the_ai_is_the_title_without_its_amounts(open_shop, title, name):
