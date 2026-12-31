@@ -26,6 +26,14 @@ TO_PUT_RIGHT = {
     404: "this address or this name of model does not exist, check the block in {file}",
     429: "the provider is too busy, or the account has no credit left",
 }
+# How Anthropic says that the account can pay no more, whatever the status: the first two come with 400, as a wrong
+# request does. Read on 2026-12-31 in https://platform.claude.com/docs/en/api/rate-limits (Setting your own spend limit)
+# and https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers (When credits run out).
+OUT_OF_CREDIT = (
+    "You have reached your specified API usage limits",
+    "You have reached your specified workspace API usage limits",
+    "Your credit balance is too low to access the Anthropic API",
+)
 EMPTY = "empty reply"  # a result of the model. Any other error: no answer came
 AFTER_THE_STATUS = (json.JSONDecodeError, UnicodeDecodeError, http.client.IncompleteRead)  # a web page, a cut reply
 
@@ -143,6 +151,8 @@ class Caller:
             key = self.model.get("key_env") or f"key_env in {self.file}"
             words = TO_PUT_RIGHT[error.code].format(key=key, file=self.file)
             return f"{words} ({said})"
+        if isinstance(error, urllib.error.HTTPError) and any(one in llm.read_body(error) for one in OUT_OF_CREDIT):
+            return f"the credit of the account, or the spending limit that you set there, is used up ({said})"
         if isinstance(error, urllib.error.URLError) and not isinstance(error, urllib.error.HTTPError):
             return f"no connection ({said})"
         refused = isinstance(error, urllib.error.HTTPError) and error.code < 500

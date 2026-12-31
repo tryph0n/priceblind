@@ -37,9 +37,9 @@ half in French and half in English. `--country` is where your machine is: the wa
   day](https://developers.cloudflare.com/workers-ai/platform/pricing/), until midnight UTC, and sells 1,000 neurons at
   $0.011: write `--limit 0.11`. `--limit` starts again at 0 with each command, so take off what the other commands of
   the same day have spent: each one prints this sum after each answer.
-- **If it stops** (the spending limit `--limit`, the network, a refused key, a closed terminal), type the same command
-  again. It asks only the missing questions. A conversation that was cut starts again from its first message. Do not
-  start two commands with the same name of series at the same time.
+- **If it stops** (the spending limit `--limit`, the credit or the spending limit of your account, the network, a
+  refused key, a closed terminal), type the same command again. It asks only the missing questions. A conversation that
+  was cut starts again from its first message. Do not start two commands with the same name of series at the same time.
 - **Ctrl+C** waits for the answer, or the whole conversation, that you are paying for, keeps it, then stops. A second
   Ctrl+C stops at once and loses it: it will be asked, and paid, again.
 - **A question without an answer** (too slow, refused, error of the provider or of the program) is asked again when you
