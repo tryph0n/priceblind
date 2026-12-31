@@ -4,6 +4,12 @@
   h1 {
     text-wrap: pretty;
   }
+  .meaning {
+    max-width: 68ch;
+    margin: 0 0 0.75rem;
+    font-size: 1.125rem;
+    line-height: 1.4;
+  }
 
   .under-title {
     display: flex;

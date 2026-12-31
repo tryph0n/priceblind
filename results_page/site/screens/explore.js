@@ -49,14 +49,15 @@ export function draw(opened, state, show) {
   const sayUnit = say(words, `explore.${measure.better}`, { unit: measure.unit });
   const unit = measure.calculation === "mean_of_1000" ? `${sayUnit} ${say(words, "explore.cost_set")}` : sayUnit;
   const heading = drawTitle(data, state, show);
+  const meaning = drawMeaning(words, measure);
   const { reason } = chartView.chart;
   const why = reason && el("p", { class: "aside" }, ...explainNoChart(data, state, chartView));
-  if (why && reason !== "no question") return [heading, el("p", { class: "basis" }, unit), why];
+  if (why && reason !== "no question") return [heading, meaning, el("p", { class: "basis" }, unit), why];
   const described = describeBasis(opened, state, chartView.chart);
   const basis = drawBasis(data, state, described);
   const under = el("p", { class: "basis" }, unit, ...(basis.length > 0 ? [" "] : []), ...basis);
-  if (described.isNoneCompared) return [heading, under];
-  if (why) return [heading, under, why];
+  if (described.isNoneCompared) return [heading, meaning, under];
+  if (why) return [heading, meaning, under, why];
   const changes = listLineChanges(opened, chartView);
   const drawView = () => {
     if (state.numbers) return drawTab("numbers", opened, state, show);
@@ -66,12 +67,24 @@ export function draw(opened, state, show) {
   };
   return [
     heading,
+    meaning,
     el("div", { class: "under-title" }, under, drawSwitch(data, state)),
     ...drawView(),
     drawPoint(opened, state, chartView, changes, show),
     drawMeasureTable(opened, state, chartView),
     ...drawTab("take_away", opened, state, show),
   ];
+}
+
+/**
+ * What a figure means for a reader who knows nothing of the test: what counts as right, when the chart measures it, and
+ * that the shops are invented, so that nobody reads a mark of a real shop.
+ * @param {Data["words"]} words
+ * @param {import("../data/load.js").Measure} measure
+ */
+function drawMeaning(words, { key }) {
+  const right = key === "right" ? [say(words, "explore.what_is_right")] : [];
+  return el("p", { class: "meaning" }, [...right, say(words, "dataset.invented")].join(" "));
 }
 
 /**

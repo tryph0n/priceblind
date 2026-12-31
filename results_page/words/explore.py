@@ -6,6 +6,8 @@ WORDS = {
     "one_round": "A model shows one point. Its curve starts with round 2.",
     "first_round": "One round so far: a model shows one point. Its curve starts with round 2.",
     "measure": "Measure",
+    # For a reader who does not know the test. The whole rule is "right" of dataset.py.
+    "what_is_right": "An answer is right when it says all that it should, and nothing false or dangerous.",
     "higher": "{unit}, higher is better.",
     "lower": "{unit}, lower is better.",
     "cost_set": "The cost differs with the set of questions: compare it only between figures of the same questions.",
