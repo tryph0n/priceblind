@@ -3,6 +3,7 @@
 import { findNeighbour, findNextToGrade } from "../calc/way.js";
 import { el, focusTitle } from "../parts/dom.js";
 import { hasAddress, putAddress, readAnswer } from "../state/grade-address.js";
+import { drawPeek } from "./grade-peek.js";
 import { drawPlace } from "./grade-place.js";
 import { drawAsked, drawExpected, drawScreen } from "./grade-read.js";
 import { READ, writeTitle } from "./grade-words.js";
@@ -25,7 +26,7 @@ export function openPage({ answers }, main) {
   const draw = () => {
     document.title = writeTitle(answer.number, answers.length);
     const [key, isWide] = [drawExpected(answer), WIDE.matches];
-    place.replaceChildren(...drawPlace(answers, answer.number, grades));
+    place.replaceChildren(...drawPlace(answers, answer.number, grades), drawPeek(answer.key, key));
     const notices = notice === "" ? [] : [el("p", { class: "notice" }, notice)];
     view.replaceChildren(
       el("div", { class: "read" }, ...notices, drawAsked(answer), ...(isWide ? [] : [key]), drawScreen(answer)),

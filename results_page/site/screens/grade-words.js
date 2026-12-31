@@ -15,6 +15,7 @@ export const READ = {
   unanswered: "Le client, sans réponse\u00a0:",
   empty: "Aucune réponse.",
   expected: "Réponse attendue",
+  peek: "Attendu\u00a0:",
   before: "Réponse précédente",
   after: "Réponse suivante",
   out: "Ce numéro n’est pas dans la liste. Voici la réponse à noter.",

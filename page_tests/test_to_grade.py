@@ -72,3 +72,18 @@ def test_no_answer_scrolls_to_the_side(site, visit, width):
         return grader.sideways_scroll()
 
     assert {number: measure(number) for number in range(1, 10)} == dict.fromkeys(range(1, 10), 0)
+
+
+def test_the_expected_answer_stays_at_hand_on_a_phone_while_a_long_answer_is_read(site, visit, page):
+    grader = visit(site, Grader)
+    grader.resize(390)
+    grader.open("#6")
+    line = page.get_by_role("button", name="Attendu : ")
+    expect(line).to_be_hidden()
+
+    page.get_by_text("Pinceau").last.scroll_into_view_if_needed()
+
+    expect(line).to_be_visible()
+    before = line.bounding_box()["height"]
+    line.click()
+    assert line.bounding_box()["height"] > before

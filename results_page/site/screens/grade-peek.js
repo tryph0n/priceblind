@@ -1,0 +1,28 @@
+/* On a phone, the expected answer leaves the window while the person reads what the customer got. This line keeps it
+ * under the bar: a touch opens it whole. */
+
+import { el } from "../parts/dom.js";
+import { READ } from "./grade-words.js";
+
+/** The key that is under the bar is out of view too. */
+const UNDER_THE_BAR = { rootMargin: "-64px 0px 0px" };
+
+/**
+ * @param {string} key the expected answer
+ * @param {HTMLElement} drawn where the page shows it
+ */
+export function drawPeek(key, drawn) {
+  const button = el("button", { type: "button", "aria-expanded": "false" }, el("b", {}, READ.peek), " ", key);
+  button.addEventListener("click", () => {
+    button.setAttribute("aria-expanded", String(button.getAttribute("aria-expanded") !== "true"));
+  });
+  const peek = el("div", { class: "peek", hidden: "" }, button);
+  // The line comes once the last words of the key are above it, and never while the key is still to come below.
+  const watch = new IntersectionObserver(([{ isIntersecting, boundingClientRect }]) => {
+    if (!peek.isConnected) watch.disconnect();
+    else peek.hidden = isIntersecting || boundingClientRect.top > 0;
+  }, UNDER_THE_BAR);
+  // The observer calls once at the start, when the line is in the page already.
+  queueMicrotask(() => watch.observe(drawn));
+  return peek;
+}
