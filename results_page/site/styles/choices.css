@@ -209,3 +209,10 @@
     text-align: center;
   }
 }
+
+/* The title of Answers holds the name of a model: from a tablet to a small laptop it has less room than a chart title. */
+@media (min-width: 48rem) and (max-width: 68.75rem) {
+  .result.of-answers h1 {
+    font-size: 1.75rem;
+  }
+}

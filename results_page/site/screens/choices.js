@@ -107,6 +107,7 @@ export function buildReading(data, { choose }) {
 function buildModels(data, type, title, pick) {
   const options = findFilter(data, MODEL).values.map(({ key, label }) => {
     const option = { key, label, ...makeRow(type, `${type}-model`, ...breakAfterSlashes(label)) };
+    option.node.classList.add("of-model");
     option.note.textContent = countThese(data, listAsked(data, key));
     option.input.addEventListener("change", () => pick(option));
     return option;

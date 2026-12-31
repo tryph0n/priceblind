@@ -201,3 +201,24 @@
     outline: 3px solid Highlight;
   }
 }
+
+/* Beside the chart the column is narrow: the count of a model goes under its name, so that a long name is not on four
+ * lines. */
+@media (min-width: 48rem) and (max-width: 75.99rem) {
+  .row.of-model {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    column-gap: 0.55rem;
+  }
+  .row.of-model .name {
+    grid-column: 3;
+  }
+  .row.of-model .sign {
+    grid-column: 2;
+  }
+  .row.of-model .note {
+    grid-column: 3;
+    max-width: none;
+    text-align: left;
+  }
+}

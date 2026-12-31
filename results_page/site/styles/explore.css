@@ -180,10 +180,11 @@
     text-decoration: underline;
   }
 
-  /* The column of the choices is beside the box, which has no more place for the actions next to its sentence. */
+  /* The column of the choices is beside the box, which has no more place for the actions next to its sentence, and the
+   * name of the model takes the width of the box, so that it is not on four lines beside the figure. */
   @media (min-width: 48rem) and (max-width: 74.99rem) {
     .point {
-      grid-template: "figure of" auto "figure said" auto "actions actions" auto / auto minmax(0, 1fr);
+      grid-template: "of of" auto "figure said" auto "actions actions" auto / auto minmax(0, 1fr);
     }
   }
   @media (max-width: 74.99rem) {

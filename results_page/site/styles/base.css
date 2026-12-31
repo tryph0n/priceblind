@@ -218,7 +218,7 @@ h1 {
   }
 }
 
-@media (max-width: 63.99rem) {
+@media (max-width: 73.99rem) {
   .top {
     grid-template-areas: "brand about about" ". tabs tabs";
   }
