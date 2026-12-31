@@ -2,6 +2,7 @@ name = "Boutique de vélos"
 catalog = "catalogue.csv"
 language = "fr"
 price_example = "1 234,56 €"
+contact = "Écrivez à bonjour@example.com, ou passez au 8 quai de la Fonderie, à Rennes."
 info = """
 Retours : 30 jours, article neuf et non roulé. Le retour est gratuit si l’article est défectueux.
 Garantie : 2 ans sur tous les articles, 5 ans sur les cadres.
