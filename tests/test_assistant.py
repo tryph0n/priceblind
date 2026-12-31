@@ -1016,6 +1016,20 @@ def test_references_stay_the_same_between_questions(shop):
     assert first["products"][0]["id"] == second["products"][0]["id"] == "A2"
 
 
+def test_the_ai_is_told_without_the_id_that_a_product_left_the_catalogue(tmp_path):
+    shop = shop_in(tmp_path, CATALOG)
+    call = ("get_product", {"reference": "P1"})
+    model = ScriptedModel(("get_product", {"reference": "Corded drill"}), "It draws 600 W [P1].", call, "Sorry.")
+    conversation = Conversation(shop, model)
+    conversation.ask("A drill?")
+    without_it = "id,title,price\nA1,Cordless drill 18V,250.00\n"
+    (tmp_path / "catalog.csv").write_text(without_it, encoding="utf-8")
+    os.utime(tmp_path / "catalog.csv", (1, 1))
+    conversation.ask("How powerful?")
+    *_, told = results(conversation)
+    assert "P1 is no longer in the catalogue" in told and "A2" not in told
+
+
 def results(conversation):
     return [json.loads(message["content"]) for message in conversation.messages if message["role"] == "tool"]
 

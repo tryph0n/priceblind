@@ -597,7 +597,10 @@ class Conversation:
         reference = reference.strip(" []")
         catalog = self.shop.catalog
         if reference in self.references:
-            return catalog.products[self.references[reference]]
+            product = catalog.products.get(self.references[reference])
+            if not product:  # the AI reads this text, so it holds no id
+                raise LookupError(f"{reference} is no longer in the catalogue")
+            return product
         name = reference.lower()
         words = re.findall(r"\w+", name)
 
