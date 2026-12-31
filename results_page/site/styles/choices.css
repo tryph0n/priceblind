@@ -58,7 +58,8 @@
   padding: 0 var(--end) 0 var(--edge);
 }
 
-.column button {
+.column button,
+:is(.aside, .copy-link, .take-away) .as-link {
   padding: 0;
   color: inherit;
   background: none;
@@ -67,11 +68,25 @@
   text-align: inherit;
   cursor: pointer;
 }
-.column .as-link {
+.column .as-link,
+:is(.aside, .copy-link, .take-away) .as-link {
   flex: none;
   color: var(--link);
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+.copy-link label {
+  display: block;
+  margin-top: 0.5rem;
+}
+.copy-link input {
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  color: inherit;
+  background: var(--page);
+  border: 1.5px solid var(--quiet);
+  border-radius: 0;
+  font: inherit;
 }
 .more {
   margin-top: 1.25rem;
@@ -166,6 +181,10 @@
     border: solid currentcolor;
     border-width: 0 2px 2px 0;
     transform: rotate(45deg);
+  }
+  .opener::after {
+    flex: none;
+    margin-left: 0;
   }
   :is(.fold, .opener)[aria-expanded="true"]::after {
     margin-bottom: 0;

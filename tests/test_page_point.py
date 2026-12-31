@@ -13,6 +13,10 @@ def ask(numbers, **changes):
     return [an_answer(f"Q{number}", **changes) for number in numbers]
 
 
+def ask_need(count, **changes):
+    return [an_answer(f"N{number}", question_kind="need", **changes) for number in range(count)]
+
+
 def ask_large(day, numbers, **changes):
     return a_round(day, *ask(numbers, **changes), run_id=f"large{day}", model_id=LARGE)
 
@@ -32,14 +36,37 @@ def describe(*rounds, **choices):
     """The words of the box of the shown point: (figure, count, the other sentences, the link)"""
     data = make_file(*rounds)
     state, chart = open_chart(data, **choices)
-    [changes] = run_page([call("calc/changes.js", "listChanges", chart["view"]["filters"], opened=True)], data)
+    [changes] = run_page([call("state/chart.js", "listLineChanges", chart, opened=True)], data)
     [said] = run_page([call("screens/chosen-point.js", "describePoint", data, state, chart, changes)])
     return said["figure"], said["count"], said["more"], said["see"]
+
+
+def at_kinds(*kinds):
+    return [{"line": SMALL, "at": kind} for kind in kinds]
 
 
 def list_notes(*rounds, top=None, **choices):
     data = make_file(*rounds)
     return run_page([call("screens/chart-notes.js", "listNotes", data, *open_chart(data, **choices), top)])[0]
+
+
+@pytest.mark.parametrize(
+    ("models", "reason"),
+    [pytest.param([SMALL], None, id="one"), pytest.param([SMALL, LARGE], "one model", id="two, and one has no answer")],
+)
+def test_a_line_for_each_shop_is_of_one_ticked_model(models, reason):
+    rounds = a_round(1, *ask(range(6), **FULL)), ask_large(2, range(6), **FULL)
+    _, chart = open_chart(make_file(*rounds), models=models, split_by="shop", filters={"round": ["run1"]})
+    assert chart["chart"]["reason"] == reason
+
+
+@pytest.mark.parametrize(("kinds", "reason"), [(4, None), (5, "fewer lines")])
+def test_a_fifth_line_asks_for_fewer_also_when_none_of_its_questions_can_be_compared(kinds, reason):
+    names = ["price", "need", "budget", "safety", "comparison"][: kinds - 1]
+    common = [an_answer(kind, question_kind=kind, **FULL) for kind in names]
+    rounds = [a_round(day, *common, an_answer(f"Q{day}", question_kind="arithmetic", **FULL)) for day in (1, 2)]
+    _, chart = open_chart(make_file(*rounds), split_by="kind")
+    assert (len(chart["lines"]), chart["chart"]["reason"]) == (kinds, reason)
 
 
 def test_the_box_shows_the_last_point_drawn_of_the_model_ticked_last():
@@ -75,6 +102,17 @@ def test_a_share_is_said_with_its_count_its_range_and_what_changed():
         "Asked on 7 Jan 2027.",
         "Changed since round 1: program, 1 new.",
     ]
+
+
+def test_the_box_of_a_shop_tells_the_changes_of_this_shop():
+    tools = [a_round(day, *ask(range(6), **FULL)) for day in (1, 2)]
+    flowers = [
+        a_round(day, *ask_need(5 + day, **FULL), run_id=f"run{day} flowers", shop_id="INVENTED_flower_shop")
+        for day in (1, 2)
+    ]
+    point = {"line": "INVENTED_tool_shop", "at": "run2"}
+    _, _, more, _ = describe(*tools, *flowers, split_by="shop", all_questions=True, point=point)
+    assert more[-1] == "Changed since round 1: program."
 
 
 @pytest.mark.parametrize(
@@ -128,6 +166,33 @@ def test_a_round_with_grades_on_questions_that_are_not_compared_does_not_say_tha
     assert describe(first, second, point={"line": SMALL, "at": "run2"})[2][0] == f"No point in round 2 ({why})."
 
 
+@pytest.mark.parametrize(("measure", "weakest"), [("right", SMALL), ("cost", LARGE)])
+def test_along_the_kinds_the_box_opens_on_the_weakest_line_of_the_first_kind(measure, weakest):
+    last = "INVENTED/last"  # ticked last, and not asked in the round of the chart
+    data = make_file(
+        a_round(1, *ask(range(6), **FULL), run_id="last", model_id=last),
+        a_round(2, *ask(range(6), **FULL), *ask_need(2, **WRONG, cost_usd=0.001)),
+        a_round(2, *ask(range(6), **FULL), *ask_need(2, **FULL, cost_usd=0.003), run_id="large", model_id=LARGE),
+    )
+    _, chart = open_chart(data, models=[SMALL, LARGE, last], along="kind", measure=measure)
+    assert chart["shown"] == {"line": weakest, "at": "need"}
+
+
+def test_along_the_kinds_the_box_opens_on_the_weakest_one_and_says_when_its_questions_are_too_few():
+    warning = "Too few questions of this kind to compare."
+    price = ask(range(20), **FULL)
+    need = ask_need(19, **WRONG)
+    small = a_round(1, *price, *need[:5])
+
+    few = describe(small, along="kind")
+    nearly, enough = (describe(a_round(1, *price, *need), along="kind", point=at) for at in at_kinds("need", "price"))
+
+    assert (few[0], few[1], few[3]) == ("0 of 5", "0 right of 5.", "See these 5 answers")
+    assert few[2] == [warning, "The true share is likely between 0% and 43%."]
+    assert warning in nearly[2]
+    assert warning not in enough[2]
+
+
 def test_the_page_says_each_round_without_a_point_and_the_lines_with_the_same_holes_together():
     rounds = [run for day in (1, 5, 6, 7) for run in (a_round(day, *ask(range(6))), ask_large(day, range(6)))]
     small = a_round(2, *ask(range(6), **FULL)), a_round(3, *ask(range(6), **FULL)), a_round(4, *ask(range(4), **FULL))
@@ -140,7 +205,7 @@ def test_the_page_says_each_round_without_a_point_and_the_lines_with_the_same_ho
         "and round 4 (not asked).",
     ]
     assert list_notes(*rounds, small[0], large[0], **chosen) == [
-        f"{SMALL} and {LARGE}: no point in rounds 1 and 3 to 5 (not graded).",
+        "No point in rounds 1 and 3 to 5 (not graded).",
     ]
 
 

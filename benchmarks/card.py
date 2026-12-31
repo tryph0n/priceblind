@@ -65,7 +65,7 @@ def write(name, is_public, tables, folder):
     page = PUBLIC_ONLY.sub(r"\1" if is_public else "", (FOLDER / "card.md").read_text(encoding="utf-8"))
     return Template(page).substitute(
         dataset=name,
-        space=credit.SPACE,
+        page=credit.VIEW,
         author=credit.AUTHOR,
         title=credit.TITLE,
         warning=credit.WARNING,

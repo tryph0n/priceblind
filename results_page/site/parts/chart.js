@@ -1,12 +1,13 @@
 /* A chart: a form of site/charts/, which results_page/charts.py writes, drawn with the figures of the page.
  *
- * The library is loaded by the first chart, or earlier by a screen that will draw one. The module that lays a form out
- * comes at the same time, because the opening of the page has no use for it. Vega makes functions from the
- * texts of a form, which the policy of the page refuses, so it reads these texts with the interpreter. The colours are
- * names of styles/tokens.css: the browser changes them with the theme, and nothing is drawn again.
+ * The module that lays a form out comes with the first chart of this form, because the opening of the page has no use for
+ * it. Vega makes functions from the texts of a form, which the policy of the page refuses, so it reads these texts with
+ * the interpreter. The colours are names of styles/tokens.css: the browser changes them with the theme, and nothing is
+ * drawn again.
  */
 
-import { el, loadInHead } from "./dom.js";
+import { el } from "./dom.js";
+import { findLibrary, prepareLibrary } from "./library.js";
 
 /** @typedef {{ form: "lines", label: string } & import("./lines.js").Lines} LinesFigures */
 /** @typedef {{ form: "shops", label: string } & import("./shops.js").Shops} ShopsFigures */
@@ -17,24 +18,36 @@ import { el, loadInHead } from "./dom.js";
 /** @typedef {{ view: View, lay: Lay, sizes: Sizes, measure: import("./names.js").Measure }} Opened */
 
 export const NOT_DRAWN = "The chart could not be drawn. Reload the page to try again.";
-const LOADING = "Loading the chart";
+export const LOADING = "Loading the chart";
 const COLOURS = { text: "var(--text)", quiet: "var(--quiet)", grid: "var(--grid)", page: "var(--page)" };
 /** @type {Record<Figures["form"], () => Promise<Lay>>} */
 const LAYOUTS = {
   lines: async () => (await import("./lines.js")).layLines,
   shops: async () => (await import("./shops.js")).layShops,
 };
-const findFile = (/** @type {string} */ path) => new URL(`../${path}`, import.meta.url).href;
 
-/** @type {Promise<any> | undefined} */
-let library;
+/** Ask for the library and the layout of the lines, for a chart that comes later. A failure says nothing here either. */
+export function prepareChart() {
+  prepareLibrary();
+  LAYOUTS.lines().catch(() => {});
+}
 
 /**
- * Ask for the library and the layouts, for a chart that comes later. A failure says nothing here: the first chart asks
- * again, and gives the sentence.
+ * A chart that stays from one drawing of the page to the next, so that its figures never leave the screen.
+ * @param {string} name the class of its place
+ * @returns {(figures: Figures) => HTMLElement} its place, with these figures, always in the same form
  */
-export function prepareLibrary() {
-  Promise.all([findLibrary(), ...Object.values(LAYOUTS).map((load) => load())]).catch(() => {});
+export function keepChart(name) {
+  /** @type {{ place: HTMLElement, redraw: (figures: Figures) => void } | undefined} */
+  let kept;
+  return (figures) => {
+    if (kept) kept.redraw(figures);
+    else {
+      const place = el("div", { class: name });
+      kept = { place, redraw: drawChart(place, figures) };
+    }
+    return kept.place;
+  };
 }
 
 /**
@@ -111,20 +124,19 @@ async function showFigures({ view, lay, sizes, measure }, figures, width) {
  * @returns {Promise<Opened>}
  */
 async function openForm(name, box) {
-  const [{ vega, vegaLite, expressionInterpreter }, form, lay] = await Promise.all([
+  const [{ vega, expressionInterpreter }, form, lay] = await Promise.all([
     findLibrary(),
     loadForm(name),
     LAYOUTS[name](),
   ]);
   /** @type {any} */
-  const sizes = Object.fromEntries(form.params.map((/** @type {any} */ param) => [param.name, param.value]));
+  const sizes = Object.fromEntries(form.signals.map((/** @type {any} */ signal) => [signal.name, signal.value]));
   const font = getComputedStyle(box).fontFamily;
   const pen = /** @type {CanvasRenderingContext2D} */ (document.createElement("canvas").getContext("2d"));
   const describeFont = (weight = 400) => `${weight} ${sizes.size}px ${font}`;
   // The widths are those of the font of the page. Without it, the texts are in another one, and it is measured.
   await Promise.allSettled([400, sizes.strong].map((weight) => document.fonts.load(describeFont(weight))));
-  const { spec } = vegaLite.compile(form, { config: { font } });
-  const parsed = vega.parse(spec, null, { ast: true });
+  const parsed = vega.parse(form, { style: { text: { font }, "guide-label": { font } } }, { ast: true });
   // Vega only writes an error of a drawing in the console. Thrown here, it makes `runAsync` fail.
   const logger = vega.logger(vega.Warn);
   logger.error = (/** @type {unknown} */ problem) => {
@@ -146,34 +158,7 @@ async function openForm(name, box) {
 
 /** @param {string} name */
 async function loadForm(name) {
-  const served = await fetch(findFile(`charts/${name}.json`));
+  const served = await fetch(new URL(`../charts/${name}.json`, import.meta.url));
   if (!served.ok) throw new Error(`charts/${name}.json: ${served.status}`);
   return served.json();
-}
-
-/** The library, loaded once. After a failure, the next call loads it again. */
-function findLibrary() {
-  library ??= loadLibrary().catch((problem) => {
-    library = undefined;
-    throw problem;
-  });
-  return library;
-}
-
-/**
- * Each file needs the one before. The first two are not modules: they leave `vega` and `vegaLite` on the window. They are
- * asked for together, and run in this order.
- */
-async function loadLibrary() {
-  await Promise.all(["vendor/vega.min.js", "vendor/vega-lite.min.js"].map(loadScript));
-  const { expressionInterpreter } = await import(findFile("vendor/vega-interpreter.js"));
-  const { vega, vegaLite } = /** @type {any} */ (globalThis);
-  return { vega, vegaLite, expressionInterpreter };
-}
-
-/** @param {string} path */
-function loadScript(path) {
-  const script = /** @type {HTMLScriptElement} */ (el("script", { src: findFile(path) }));
-  script.async = false; // keeps the order of the scripts
-  return loadInHead(script);
 }

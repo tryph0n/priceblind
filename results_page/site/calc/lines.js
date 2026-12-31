@@ -75,11 +75,16 @@ export function makeLines(opened, view) {
   const isCommon = findCommonQuestions(opened, kept.filter(isCounted), split_by);
   const usesAll = all_questions || along !== ROUND;
   const worstFirst = listFaultGroups(data);
-  const lines = shown.flatMap((cell) =>
-    [...cell.asked]
+  const lines = shown.flatMap((cell) => {
+    const known = findKnown(opened, isGraded(cell) ? source : null, series);
+    return [...cell.asked]
       .filter(([question, [first]]) => usesAll || !isCounted(cell) || isCommon(cell, question, first))
-      .map(([question, tries]) => makeLine(worstFirst, cell, question, tries, isGraded(cell) ? source : null, series)),
-  );
+      .map(([question, tries]) => {
+        const [{ index }] = tries;
+        known[index] ??= makeLine(worstFirst, cell, question, tries, isGraded(cell) ? source : null, series);
+        return known[index];
+      });
+  });
   return {
     lines,
     source,
@@ -107,6 +112,25 @@ function listOthers(cells, isCounted) {
   const ours = new Set(cells.filter(isCounted).map(({ run }) => run.round));
   const others = cells.filter(({ run, sources }) => sources.size > 0 && !ours.has(run.round));
   return [...new Set(others.map(({ run }) => run.round))];
+}
+
+/** @type {WeakMap<Opened, Map<string, QuestionLine[]>>} */
+const linesOf = new WeakMap();
+
+/**
+ * The lines that are made already with these grades, by their first answer. The chart, the other set of questions and
+ * the number beside each filter read the same ones, and to make them again is most of the time of a choice.
+ * @param {Opened} opened
+ * @param {string | null} source
+ * @param {number | null} series
+ */
+function findKnown(opened, source, series) {
+  const ofGrades = linesOf.get(opened) ?? new Map();
+  linesOf.set(opened, ofGrades);
+  const key = JSON.stringify([source, series]);
+  const known = ofGrades.get(key) ?? [];
+  ofGrades.set(key, known);
+  return known;
 }
 
 /**
@@ -145,12 +169,42 @@ function makeLine(worstFirst, { run, runs }, question, tries, source, series) {
 }
 
 /**
+ * Can a measure count this question? A shop that the source did not grade gives none, when the measure needs a grade.
+ * @param {import("../data/load.js").Measure} measure
+ * @param {QuestionLine} line
+ */
+export function isCountable({ needs_grade }, { is_graded }) {
+  return is_graded || !needs_grade;
+}
+
+/**
  * What this source says of an answer. undefined: it did not grade it.
  * @param {Answer} answer
  * @param {string | null} source
  */
 export function findGrade({ grades }, source) {
   return grades.find((grade) => grade.source === source);
+}
+
+/**
+ * The exact faults of a question for this source, in the tries that count.
+ * @param {Pick<Opened, "answers">} opened
+ * @param {QuestionLine} line
+ * @param {string | null} source
+ */
+export function listHarms({ answers }, line, source) {
+  return line.answers.slice(0, line.counted).flatMap((index) => findGrade(answers[index], source)?.harm ?? []);
+}
+
+/**
+ * The tries that count and whose faults nobody named: each one can hide a fault, also when another try has one.
+ * @param {Pick<Opened, "answers">} opened
+ * @param {QuestionLine} line
+ * @param {string | null} source
+ */
+export function listUnread({ answers }, line, source) {
+  const counted = line.answers.slice(0, line.counted).map((index) => answers[index]);
+  return counted.filter((answer) => readGrade(answer, source).fault_group === null);
 }
 
 /**
@@ -169,7 +223,9 @@ export function readGrade(answer, source) {
 }
 
 /**
- * The worst known group. Without one, a single answer that nobody graded is enough for null.
+ * The worst known group. Without one, a single answer that nobody graded is enough for null. There is one group at
+ * least: a round has only finished runs, and those of a cell ask the same questions (`SAME_TEST` of
+ * results_page/rounds.py).
  * @param {FaultGroup[]} worstFirst
  * @param {FaultGroup[]} groups
  * @returns {FaultGroup}
@@ -222,4 +278,21 @@ export function pickLines(data, lines, filters, reads = "answer") {
 export function readLine(line, column) {
   if (!(column in line)) throw new Error(`A question line has no column "${column}"`);
   return /** @type {Record<string, any>} */ (line)[column];
+}
+
+/**
+ * The lines by their value in a column.
+ * @param {QuestionLine[]} lines
+ * @param {string} column one that holds one value
+ */
+export function groupBy(lines, column) {
+  /** @type {Map<string, QuestionLine[]>} */
+  const groups = new Map();
+  for (const line of lines) {
+    const value = /** @type {string} */ (readLine(line, column));
+    const group = groups.get(value);
+    if (group) group.push(line);
+    else groups.set(value, [line]);
+  }
+  return groups;
 }

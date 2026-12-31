@@ -31,6 +31,11 @@ def name_views(*choices):
             f"{SMALL}, {LARGE}, Right answers over the rounds, Kind of question: Price and Need, Explore",
             id="models and a filter",
         ),
+        pytest.param(
+            {"models": [SMALL], "along": "kind", "split_by": "shop"},
+            f"{SMALL}, Right answers by kind of question, one result for each shop, Explore",
+            id="another way to draw",
+        ),
         pytest.param(READING, f"{SMALL}, round 2, Answers", id="answers"),
     ],
 )

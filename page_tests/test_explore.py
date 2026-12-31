@@ -4,13 +4,14 @@ import re
 
 import pytest
 from playwright.sync_api import expect
-from visitor import READ_POINTS, READ_TEXTS, Visitor, find_covered, find_outside
 
+from page_tests.visitor import READ_POINTS, READ_TEXTS, Visitor, find_covered, find_outside
 from results_page.invented.rows import a_round, an_answer, final, make_file
 
 SMALL, LARGE = "INVENTED/small", "INVENTED/large"
 LONG = [f"INVENTED-maker/Model-{index}-Large-Mixture-4-1T-A52B-Instruct-2703" for index in range(4)]
 BLUE, GREEN = "var(--line-1)var(--page)", "var(--line-2)var(--page)"
+KINDS = "Right answers by kind of question, one result for each model"
 # Notes if the lines leave the screen, even between two drawings.
 WATCH_LINES = """() => {
     window.isGone = false;
@@ -31,6 +32,7 @@ TWO = make_file(
     *(ask(day, LARGE, right) for day, right in enumerate((3, 5, 8))),
 )
 ONE = make_file(ask(0, SMALL, 20, count=25))
+SIXTY = make_file(*(ask(0, name, 30 + index, count=60) for index, name in enumerate(LONG)))
 EQUAL = make_file(*(ask(day, f"INVENTED/{index}", 8) for day in range(12) for index in range(4)))
 MANY = make_file(*(ask(day, name, 4 + (day + index) % 5) for day in range(30) for index, name in enumerate(LONG)))
 
@@ -76,9 +78,11 @@ def find_box(page):
 
 
 def read_heights(page, look):
-    """The heights of the points with this look, from the left to the right."""
-    points = sorted(page.locator(".lines").evaluate(READ_POINTS), key=lambda point: point["x"])
-    return [round(point["y"]) for point in points if point["look"] == look]
+    """The heights in the chart of the points with this look, from the left to the right."""
+    lines = page.locator(".lines")
+    points = sorted(lines.evaluate(READ_POINTS), key=lambda point: point["x"])
+    top = lines.bounding_box()["y"]  # the text above the chart can take one more line
+    return [round(point["y"] - top) for point in points if point["look"] == look]
 
 
 @pytest.mark.webkit
@@ -253,6 +257,132 @@ def test_on_a_phone_thirty_rounds_and_four_long_names_fit_and_nothing_scrolls_to
     assert visitor.sideways_scroll() <= 0
     assert find_covered(texts) == []
     assert find_outside(texts, page.locator(".lines").bounding_box()) == []
+
+
+def ask_two_kinds(day, model, faults):
+    """Six questions on a price, the first ones with this number of false prices, then two on safety with one each."""
+    wrong = final(0, harm=["price"])
+    prices = [
+        an_answer(f"Q{index}", question_kind="price", **(wrong if index < faults else final(2))) for index in range(6)
+    ]
+    others = [an_answer(f"S{index}", question_kind="safety", **wrong) for index in range(2)]
+    return a_round(day, *prices, *others, run_id=f"{day} {model}", series=f"{day} {model}", model_id=model)
+
+
+TWO_KINDS = make_file(ask_two_kinds(0, SMALL, 3), ask_two_kinds(0, LARGE, 1))
+
+
+def test_a_count_of_faults_opens_these_answers_under_the_filters_and_back_gives_the_whole_view(open_page):
+    data = make_file(*(ask_two_kinds(day, model, 5 - day) for day in (0, 1, 2) for model in (SMALL, LARGE)))
+    visitor = open_page(f"{TICKED}&filter.kind=price", data)
+    page = visitor.page
+    visitor.expect_total("6 questions")
+    expect_chart(page, f"{SMALL}: 3 of 6 in round 3; {LARGE}: 3 of 6 in round 3. Shown: {LARGE}, round 3.")
+    row = page.get_by_role("row", name="False price or shop rule")
+    expect(row.get_by_role("cell")).to_have_text(["5 of 6 to 3 of 6", "5 of 6 to 3 of 6"])
+    none = page.get_by_role("row", name="Dangerous advice").get_by_role("cell")
+    expect(none).to_have_text(["0 of 6 to 0 of 6", "0 of 6 to 0 of 6"])
+    expect(none.get_by_role("link")).to_have_count(0)
+    chart = visitor.read_view()
+
+    row.get_by_role("link", name=f"3 of 6: False price or shop rule, {SMALL}, round 3").click()
+
+    expect(visitor.find_answers()).to_have_count(3)
+    visitor.expect_total("3 questions")
+    expect(page.get_by_role("heading", level=1)).to_contain_text(f"{SMALL}, round 3")
+    visitor.go_back()
+    expect_chart(page, f"{SMALL}: 3 of 6 in round 3; {LARGE}: 3 of 6 in round 3. Shown: {LARGE}, round 3.")
+    visitor.expect_total("6 questions")
+    assert visitor.read_view() == chart
+
+
+def test_by_kind_the_weakest_comes_first_and_the_box_gives_each_kind_with_the_keyboard_alone(open_page):
+    visitor = open_page(TICKED, TWO_KINDS)
+    page = visitor.page
+    box = find_box(page)
+    expect_chart(page, f"{SMALL}: 3 of 8 in round 1; {LARGE}: 5 of 8 in round 1. Shown: {LARGE}, round 1.")
+    opening = visitor.read_view()
+
+    ways = page.get_by_role("combobox", name="Over the rounds, by kind of question or by shop")
+    ways.focus()
+    page.keyboard.press("ArrowDown")
+    kinds = page.get_by_role("table", name=KINDS)
+    expect(kinds.get_by_role("rowheader")).to_have_text(["Safety", "Price"])
+    expect(ways).to_be_focused()
+    price = kinds.get_by_role("row", name="Price").get_by_role("cell")
+    expect(price).to_have_text(["3 of 6", "5 of 6"])
+    expect(price.nth(0).locator(".square")).to_have_count(6)
+    expect(box).to_contain_text("0 right of 2.")
+
+    box.get_by_role("button", name="After Safety").focus()
+    page.keyboard.press("Enter")
+    expect(box).to_contain_text("5 right of 6.")
+    expect(box.get_by_role("link")).to_have_text(["See these 6 answers"])
+
+    for _ in range(2):
+        visitor.go_back()
+    expect_chart(page, f"{SMALL}: 3 of 8 in round 1; {LARGE}: 5 of 8 in round 1. Shown: {LARGE}, round 1.")
+    page.evaluate("document.activeElement.blur()")
+    assert visitor.read_view() == opening
+
+
+def test_a_click_on_a_kind_shows_it_in_the_box_and_back_gives_the_whole_view_again(open_page):
+    visitor = open_page(f"{TICKED}&along=kind", TWO_KINDS)
+    page = visitor.page
+    box = find_box(page)
+    expect(box).to_contain_text("0 right of 2.")
+    opening = visitor.read_view()
+
+    page.get_by_role("table", name=KINDS).get_by_role("cell", name="3 of 6").click()
+    expect(box).to_contain_text("3 right of 6.")
+
+    visitor.go_back()
+    expect(box).to_contain_text("0 right of 2.")
+    assert visitor.read_view() == opening
+
+
+@pytest.mark.webkit
+@pytest.mark.parametrize("width", [320, 375])
+@pytest.mark.parametrize(
+    ("choices", "data", "last"),
+    [
+        pytest.param("along=kind", SIXTY, ".kinds tr:last-child td:last-child .square:nth-child(60)", id="squares"),
+        pytest.param("numbers=yes", MANY, ".numbers tbody:nth-of-type(30) tr:nth-child(4) .of-value", id="numbers"),
+    ],
+)
+def test_on_a_phone_a_table_of_four_long_names_fits_and_nothing_scrolls_to_the_side(
+    open_page, width, choices, data, last
+):
+    models = "&".join(f"models={name.replace('/', '%2F')}" for name in LONG)
+    visitor = open_page(f"#explore?{models}&{choices}", data)
+    visitor.resize(width)
+    expect(visitor.page.locator(last)).to_be_visible()
+    assert visitor.sideways_scroll() <= 0
+
+
+def test_numbers_takes_the_place_of_the_chart_with_the_same_figures_and_chart_gives_the_whole_view_again(open_page):
+    visitor = open_page(TICKED)
+    page = visitor.page
+    drawn = f"{SMALL}: 6 of 8 in round 3; {LARGE}: 8 of 8 in round 3. Shown: {LARGE}, round 3."
+    expect_chart(page, drawn)
+    _, *opening = visitor.read_view()
+    switch = page.get_by_role("group", name="Chart or numbers")
+
+    switch.get_by_role("link", name="Numbers").focus()
+    page.keyboard.press("Enter")
+
+    numbers = page.get_by_role("table", name="Right answers over the rounds, one line for each model")
+    expect(numbers.locator("td.of-value")).to_have_text(["2 of 8", "3 of 8", "4 of 8", "5 of 8", "6 of 8", "8 of 8"])
+    expect(page.locator(".lines")).to_have_count(0)
+    expect(switch.get_by_role("link", name="Numbers")).to_be_focused()
+    expect(find_box(page)).to_contain_text("8 right of 8.")
+
+    switch.get_by_role("link", name="Chart").click()
+    expect_chart(page, drawn)
+    page.evaluate("document.activeElement.blur()")
+    address, *after = visitor.read_view()
+    assert after == opening
+    assert "numbers" not in address
 
 
 @pytest.mark.parametrize(("count", "width"), [(2, 320), (4, 375)])

@@ -136,7 +136,25 @@ function findQuantile(sorted, part) {
 export function writeFigure(measure, { few }, { value, seen, total }) {
   if (value === null) return null;
   if (seen === null) return fillForm(measure, value.toFixed(measure.decimals));
-  return total < few ? `${seen} of ${total}` : writeShare(measure, value);
+  return total < few ? writeCount({ seen, total }) : writeShare(measure, value);
+}
+
+/**
+ * "3 of 6".
+ * @param {{ seen: number | null, total: number }} figure of a share
+ */
+export function writeCount({ seen, total }) {
+  return `${seen} of ${total}`;
+}
+
+/**
+ * The two ends of the range of a share: "58%" and "92%". null: an amount has none.
+ * @param {Measure} measure
+ * @param {Pick<Figure, "low" | "high">} figure
+ */
+export function writeRange(measure, { low, high }) {
+  if (low === null || high === null) return null;
+  return { low: writeShare(measure, low), high: writeShare(measure, high) };
 }
 
 /**
@@ -145,13 +163,21 @@ export function writeFigure(measure, { few }, { value, seen, total }) {
  * @param {Measure} measure
  * @param {number} share
  */
-export function writeShare(measure, share) {
-  const percent = 100 * share;
-  const written = percent.toFixed(measure.decimals);
+function writeShare(measure, share) {
+  const written = writePercent(measure, share);
   const step = 10 ** -measure.decimals;
   if (share > 0 && Number(written) === 0) return `<${fillForm(measure, String(step))}`;
   if (share < 1 && Number(written) === 100) return `>${fillForm(measure, (100 - step).toFixed(measure.decimals))}`;
   return fillForm(measure, written);
+}
+
+/**
+ * None and all of the questions have no decimal, because they are exact: "0", and not "0.0".
+ * @param {Measure} measure
+ * @param {number} share
+ */
+function writePercent({ decimals }, share) {
+  return (100 * share).toFixed(share === 0 || share === 1 ? 0 : decimals);
 }
 
 /**

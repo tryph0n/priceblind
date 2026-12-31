@@ -1,0 +1,28 @@
+/* The side that a comparison begins with. Only the list of answers asks for it, so Explore does not load it. */
+
+import { ROUND } from "../calc/view.js";
+import { listValues } from "./lines.js";
+import { listSides } from "./sides.js";
+
+/** @typedef {import("./state.js").Data} Data */
+/** @typedef {import("../calc/sides.js").Side} Side */
+
+/**
+ * The side to begin with: the round before of the same model, else the one after, else another model in this round,
+ * else the newest round of another one. null: there is no other side.
+ * @param {Data} data
+ * @param {Side} side
+ * @returns {Side | null}
+ */
+export function findOther(data, side) {
+  const known = listSides(data, side).filter(({ why }) => why === null);
+  const rounds = listValues(data, ROUND);
+  const rankOf = (/** @type {Side} */ { round }) => rounds.indexOf(round) - rounds.indexOf(side.round);
+  const own = known.filter(({ model }) => model === side.model);
+  const found =
+    own.find((one) => rankOf(one) < 0) ??
+    own.findLast((one) => rankOf(one) > 0) ??
+    known.find(({ round }) => round === side.round) ??
+    known[0];
+  return found ? { model: found.model, round: found.round } : null;
+}

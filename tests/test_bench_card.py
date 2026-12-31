@@ -1,11 +1,12 @@
 import json
 import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import duckdb
 import pytest
 
-from benchmarks import card, graders
+from benchmarks import card, credit, graders
 from benchmarks.stop import Stop
 
 RUN = {
@@ -312,3 +313,10 @@ def test_a_repeat_whose_round_is_withdrawn_is_not_a_round(write):
     runs = [RUN | {"withdrawn_on": "2027-07-01"}, RUN | {"run_id": "again", "repeat": 1}]
     page = write(runs, [ANSWER | {"run_id": "again"}])
     assert "No round of this dataset is counted" in page and not read_table(page, "Model tested")
+
+
+def test_each_link_to_the_results_page_opens_a_view_and_not_a_page_that_waits_for_a_choice(write):
+    root = Path(__file__).parent.parent
+    guides = [(root / name).read_text(encoding="utf-8") for name in ("README.md", "results_page/README.md")]
+    links = [re.findall(rf"\({re.escape(credit.ADDRESS)}[^)]*\)", text) for text in (*guides, write())]
+    assert links == [[f"({credit.VIEW})"]] * 3

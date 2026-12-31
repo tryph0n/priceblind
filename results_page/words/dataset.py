@@ -43,8 +43,9 @@ WORDS = {
     "language": "Language of the code",
     "python": "Python",
     "sql": "SQL",
-    "needs": "It needs DuckDB, and no key.",
-    "folder": "It needs DuckDB. Run it in the folder that holds the folder tables.",
+    "needs": "It needs DuckDB, a free program that reads these files, and no key.",
+    "folder": "It needs DuckDB, a free program that reads these files. Run it in the folder that holds the folder"
+    " tables.",
     "prints": "What it prints",
     "prints_final": "It reads the final grades. A run that has none shows 0 in graded.",
     "prints_provisional": "It reads the provisional grades: an AI model gave them, and nobody checked them.",
@@ -61,6 +62,7 @@ WORDS = {
     " kind. For a figure that needs grades, its shop must also have grades from the same source in each of them. A"
     " round where the line has no question, or no such grade, takes no question away. The list of Answers follows the"
     " same rule, with the other rounds of its model.",
+    "compare": "Two rounds, or two models, are compared question by question, with the exact McNemar test.",
     "range": "The range of a share is its Wilson interval at 95%.",
     "few": "With fewer than {few} questions, a share is written as two numbers and not as a percentage. With fewer than"
     " {fewest}, a chart has no point; along the shops, a point needs {few}.",

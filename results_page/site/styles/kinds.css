@@ -1,0 +1,66 @@
+/* The chart by kind of question: a table ruled as the one of the measures is, with a square for each question. */
+
+.kinds {
+  .legend {
+    margin-bottom: 0.5rem;
+  }
+  table {
+    grid-template-columns: minmax(8rem, 11rem) repeat(var(--lines), minmax(0, 1fr));
+  }
+  :is(th, td) {
+    padding: 0.6rem 0.75rem;
+  }
+  th {
+    padding-left: 0;
+  }
+  thead th:not(:first-child) {
+    padding-left: 0.75rem;
+  }
+
+  td {
+    cursor: pointer;
+  }
+  td > .mark {
+    display: none;
+  }
+  .of-kind {
+    display: block;
+  }
+  .squares {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 0.35rem;
+  }
+
+  /* A narrow page: the mark of each line before its count. */
+  @container (max-width: 47.99rem) {
+    tbody th {
+      display: block;
+      padding: 0 0 0.25rem;
+      border: 0;
+      font-weight: 600;
+    }
+    thead th:not(:first-child) {
+      padding: 0 0 0.15rem;
+    }
+    td {
+      display: grid;
+      grid-template-columns: auto 4.5rem minmax(0, 1fr);
+      gap: 0 0.5rem;
+      align-items: start;
+      padding: 0.4rem;
+      border: 0;
+    }
+    td:not(:has(.squares)) .of-kind {
+      grid-column: 2 / -1;
+    }
+    td > .mark {
+      display: block;
+      margin-top: 0.2rem;
+    }
+    .squares {
+      margin-top: 0.2rem;
+    }
+  }
+}

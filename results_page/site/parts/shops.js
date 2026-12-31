@@ -1,12 +1,13 @@
 /* What the form `shops` of results_page/charts.py needs, worked out from the figures and from the width. */
 
-import { EDGE, findWidest, LEADING, showAxis, showPoint } from "./form.js";
+import { EDGE, findWidest, LEADING, showAxis, showBand, showPoint } from "./form.js";
 import { wrapName } from "./names.js";
 
 /**
  * @typedef {object} Shops one round
  * @property {{ name: string, points: ShopPoint[] }[]} shops in their order, each with the lines in the same order
  * @property {import("./form.js").Axis} axis
+ * @property {{ shop: number, point: number, byReader: boolean }} [chosen] the point that has a band behind it
  */
 
 /**
@@ -28,7 +29,7 @@ const BETWEEN = 16; // between the texts of two shops, and from the names to the
  * @param {import("./form.js").Measure} measure
  * @returns {import("./form.js").Layout}
  */
-export function layShops({ shops, axis }, place, sizes, measure) {
+export function layShops({ shops, axis, chosen }, place, sizes, measure) {
   const leading = sizes.size * LEADING;
   const names = shops.map(({ name }) => wrapName(name, Math.max(84, Math.min(240, place * 0.3)), measure));
   const ends = shops.flatMap(({ points }) =>
@@ -37,8 +38,8 @@ export function layShops({ shops, axis }, place, sizes, measure) {
   const left = Math.ceil(findWidest(names.flat(), measure)) + BETWEEN;
   const right = Math.ceil(Math.max(0, ...ends)) + BETWEEN + 2;
   const width = Math.max(1, place - left - right);
-  /** @type {Record<"rows" | "points" | "names" | "figures", object[]>} */
-  const data = { rows: [], points: [], names: [], figures: [] };
+  /** @type {Record<"rows" | "points" | "names" | "figures" | "chosen", object[]>} */
+  const data = { rows: [], points: [], names: [], figures: [], chosen: [] };
   let top = 0;
   shops.forEach(({ points }, index) => {
     const height = Math.max(names[index].length * leading, points.length * sizes.lane) + BETWEEN;
@@ -52,12 +53,16 @@ export function layShops({ shops, axis }, place, sizes, measure) {
       if (typeof value !== "number") data.names.push(end);
       else {
         data.figures.push(end);
-        data.points.push({ value, low, high, y_px, ...showPoint(look, hollow) });
+        // An amount has no range. Without a number, the drawing would start one at 0.
+        data.points.push({ value, low: low ?? value, high: high ?? value, y_px, ...showPoint(look, hollow) });
+        if (index === chosen?.shop && lane === chosen.point)
+          data.chosen.push({ x_px: 0, y_px: y_px - sizes.lane / 2, end_px: y_px + sizes.lane / 2 });
       }
     });
     top += height;
     data.rows.push({ x_px: -left, y_px: top });
   });
   const over = Math.ceil(leading) + sizes.label_gap + EDGE; // for the texts of the axis
-  return { width, height: top, padding: { left, right, top: over, bottom: 2 }, signals: showAxis(axis), data };
+  const padding = { left, right, top: over, bottom: 2 };
+  return { width, height: top, padding, signals: { ...showAxis(axis), band: showBand(chosen) }, data };
 }

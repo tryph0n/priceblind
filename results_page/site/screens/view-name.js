@@ -15,8 +15,16 @@ import { namePlace } from "./rounds.js";
  * @param {string} title the word of the name of the tab
  */
 export function describeView(data, state, title) {
-  const choices = { explore: nameChart, answers: nameList, data: () => [] }[state.tab](data, state);
-  return [...choices, say(data.words, title)].join(", ");
+  return [...nameChoices(data, state), say(data.words, title)].join(", ");
+}
+
+/**
+ * The choices alone, each in its words.
+ * @param {Data} data
+ * @param {State} state
+ */
+export function nameChoices(data, state) {
+  return { explore: nameChart, answers: nameList, data: () => [] }[state.tab](data, state);
 }
 
 /**
@@ -28,15 +36,23 @@ function nameChart(data, state) {
   const isUsual = measure === data.measures[0].key && along === data.along[0].filter;
   const names = models.map((model) => findLabel(data, MODEL, model));
   const way = findWay(data.along, along);
-  const split = findWay(data.split_by, split_by);
   const place = point ? namePlace(data, along, point.at) : "";
   return [
     ...names,
     ...(names.length > 0 || !isUsual ? [`${findMeasure(data, measure).label} ${way}`] : []),
     ...(point ? [say(data.words, "explore.shown", { name: findLabel(data, split_by, point.line), place })] : []),
-    ...(split_by === data.split_by[0].filter ? [] : [say(data.words, "choices.each", { split })]),
+    ...(split_by === data.split_by[0].filter ? [] : [nameEach(data, state)]),
     ...nameFilters(data, state),
   ];
+}
+
+/**
+ * How the title of a chart ends: "one line for each shop".
+ * @param {Data} data
+ * @param {Pick<State, "along" | "split_by">} state
+ */
+export function nameEach(data, { along, split_by }) {
+  return `${say(data.words, `choices.each_${along}`)} ${findWay(data.split_by, split_by)}`;
 }
 
 /**
@@ -44,13 +60,35 @@ function nameChart(data, state) {
  * @param {State} state
  */
 function nameList(data, state) {
-  const { model, round, answer } = state;
+  const { model, round, against, answer } = state;
   return [
-    ...(answer === null ? [] : [say(data.words, "answer.question", { question: answer.question_id })]),
+    ...(answer === null ? [] : [nameAnswer(data, state, answer)]),
     ...(model === null ? [] : [findLabel(data, MODEL, model)]),
     ...(round === null ? [] : [say(data.words, "choices.round_number", { number: findLabel(data, ROUND, round) })]),
+    ...(against === null ? [] : [say(data.words, "choices.against", { side: nameSide(data, against) })]),
     ...nameFilters(data, state),
   ];
+}
+
+/**
+ * The open answer. In a comparison, both sides have one for the same question.
+ * @param {Data} data
+ * @param {Pick<State, "against">} state
+ * @param {NonNullable<State["answer"]>} answer
+ */
+function nameAnswer(data, { against }, { question_id: question, is_against }) {
+  if (against === null || !is_against) return say(data.words, "answer.question", { question });
+  return say(data.words, "answer.question_of", { question, side: nameSide(data, against) });
+}
+
+/**
+ * A model in a round: "model A, round 8".
+ * @param {Data} data
+ * @param {import("../calc/sides.js").Side} side
+ */
+export function nameSide(data, { model, round }) {
+  const names = { model: findLabel(data, MODEL, model), round: findLabel(data, ROUND, round) };
+  return say(data.words, "choices.side", names);
 }
 
 /**

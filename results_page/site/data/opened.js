@@ -61,17 +61,26 @@ export function openData(data) {
   return { data, runs, answers, cells: makeCells(runs, answers), ...byKey(data) };
 }
 
+/** @type {WeakMap<Data, OpenedRun[]>} */
+const runsOf = new WeakMap();
+
 /**
- * The runs alone, for what needs no answer.
+ * The runs alone, for what needs no answer. They are made once for each data file, because each choice reads them, and
+ * so does each link of a view.
  * @param {Data} data
  * @returns {OpenedRun[]}
  */
-export function openRuns({ runs, rounds, sources }) {
-  return runs.map((run) => ({
-    ...run,
-    round: rounds[run.round].key,
-    sources: run.sources.map((source) => sources[source].key),
-  }));
+export function openRuns(data) {
+  const { runs, rounds, sources } = data;
+  const opened =
+    runsOf.get(data) ??
+    runs.map((run) => ({
+      ...run,
+      round: rounds[run.round].key,
+      sources: run.sources.map((source) => sources[source].key),
+    }));
+  runsOf.set(data, opened);
+  return opened;
 }
 
 /** @param {Data} data */

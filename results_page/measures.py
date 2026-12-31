@@ -58,7 +58,7 @@ class Unit:
 SHARE = Unit("Share of the questions", "{value}%", 0)
 SMALL_SHARE = Unit("Share of the questions", "{value}%", 1)  # for what is rare: 2.2% and 1.6% are not the same
 DOLLARS = Unit("US dollars", "${value}", 2)
-SECONDS = Unit("Seconds", "{value} s", 1)
+SECONDS = Unit("Seconds", "{value}\N{NO-BREAK SPACE}s", 1)  # a line never ends between a number and its unit
 
 
 @dataclass(frozen=True)

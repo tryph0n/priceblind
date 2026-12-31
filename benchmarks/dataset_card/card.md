@@ -44,7 +44,7 @@ $shops
 
 <!-- public only -->
 - The results, as charts and answers to read:
-  [huggingface.co/spaces/$space](https://huggingface.co/spaces/$space)
+  [sam-bot-priceblind-tests.static.hf.space]($page)
 <!-- end -->
 - Code of the program and of the tests: [github.com/tryph0n/priceblind](https://github.com/tryph0n/priceblind)
 - What each column means, and what an empty value means:

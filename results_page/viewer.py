@@ -23,6 +23,7 @@ POLICY = (
 OWN_FONTS = "font-src 'self'"
 FONTS_OF_THE_SERVER = "font-src 'self' https://*.hf.co"
 HEADER = re.compile(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)"')
+LISTING = "logs/listing.json"  # made by Inspect AI: the names of the logs and their dates
 # Hugging Face keeps a larger file apart: https://huggingface.co/docs/hub/repositories-getting-started
 LARGEST = 10_000_000
 
@@ -68,6 +69,13 @@ def bundle(folder, out):
     text = first.read_text(encoding="utf-8").replace(json.dumps(str(folder)), '"logs"')
     check_policy(text)
     first.write_text(let_the_icons_come(text), encoding="utf-8")
+    listing = out / LISTING
+    listing.write_text(sort_names(listing.read_text(encoding="utf-8")), encoding="utf-8")
+
+
+def sort_names(text):
+    """The list of the logs, by name. Inspect AI writes it in an order that changes from one time to the next."""
+    return json.dumps(json.loads(text), indent=2, sort_keys=True, ensure_ascii=False)
 
 
 def let_the_icons_come(text):

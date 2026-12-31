@@ -1,4 +1,4 @@
-"""The two forms of the charts of the page, in Python with Altair, written as the JSON that Vega-Lite draws.
+"""The two forms of the charts of the page, in Python with Altair, written as the JSON that Vega draws.
 
 - lines: a measure over the rounds, one line for each model.
 - shops: one round, one row for each shop, with the point and the range of each model.
@@ -11,6 +11,9 @@ them each time that it draws, with the width of the chart (site/parts/chart.js),
 - The parameters without a value: the colours of the theme, and what an axis shows.
 - The parameters with a value are the sizes that the page needs to work out these places. It reads them in the form, so
   they are changed here only.
+
+Altair describes a form for Vega-Lite, which makes from it the form that Vega draws. This is done here, once, and not in
+the page: the result is always the same, and with Vega-Lite in the page the first chart came 0.2 s later.
 
 After a change, `python -m results_page see` shows it, and `python -m results_page charts` writes the JSON to commit.
 """
@@ -130,13 +133,15 @@ def describe_shops():
     # The height of a point in the row of a shop. It must follow `size`: with a larger text, the figures at the end of
     # the row cover each other.
     lane = 22
+    band = alt.Chart(alt.NamedData("chosen")).mark_rect(color=alt.expr("band"))
     return alt.layer(
+        band.encode(x=X_PX, x2=alt.value("width"), y=Y_PX, y2="end_px:Q"),
         alt.Chart(alt.NamedData("rows")).mark_rule(color=GRID).encode(x=X_PX, x2=alt.value("width"), y=Y_PX),
         points.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title=None), x2="high:Q", y=Y_PX, stroke=COLOUR),
         points.mark_point(**POINT).encode(x=x, y=Y_PX, **LOOK),
         write_texts("names", X_PX, "left"),
         write_texts("figures", X_PX, "left", weight=STRONG),
-    ).add_params(*name_params(lane=lane))
+    ).add_params(*name_params("band", lane=lane))
 
 
 FORMS = {"lines": describe_lines, "shops": describe_shops}
@@ -145,7 +150,7 @@ FORMS = {"lines": describe_lines, "shops": describe_shops}
 def write_form(name):
     """The JSON of a form, as it is committed."""
     form = FORMS[name]().properties(width=600, height=260, autosize="none", background="transparent")
-    return form.configure(aria=False).configure_view(stroke=None).to_json() + "\n"
+    return form.configure(aria=False).configure_view(stroke=None).to_json(format="vega") + "\n"
 
 
 def write_charts(folder):

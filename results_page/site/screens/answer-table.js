@@ -3,10 +3,10 @@
  */
 
 import { el } from "../parts/dom.js";
-import { drawSquare } from "../parts/marks.js";
 import { say } from "../parts/words.js";
 import { drawSign } from "./answer-sign.js";
 import { describeRow } from "./answer-words.js";
+import { drawLegend } from "./legend.js";
 
 /** @typedef {import("../calc/lines.js").QuestionLine} QuestionLine */
 /** @typedef {import("../data/load.js").Data} Data */
@@ -37,7 +37,8 @@ export function drawTable(opened, { lines, source }, { isWhole, onWhole }, { pre
     });
   const isAll = isWhole || (present !== null && lines.indexOf(present) >= FIRST);
   if (isAll) onWhole();
-  const legend = drawLegend(words, rows);
+  const hasUngraded = rows.some(({ result }) => result === null);
+  const legend = drawLegend(words, hasUngraded);
   const heads = el("thead", { role: "rowgroup" }, drawHeads(words));
   const body = el("tbody", { role: "rowgroup" }, ...draw(0, isAll ? rows.length : FIRST));
   const table = el("table", { role: "table", "aria-label": say(words, "answers.list") }, heads, body);
@@ -66,25 +67,6 @@ export function nameRow({ shop_id, question_id }) {
   return `answer-${shop_id}-${question_id}`;
 }
 
-/**
- * What the squares mean. "Not graded" is there only when a row has its square.
- * @param {Data["words"]} words
- * @param {Row[]} rows
- */
-function drawLegend(words, rows) {
-  const item = (/** @type {string} */ name, /** @type {SVGElement} */ square) =>
-    el("li", {}, square, say(words, `answers.legend_${name}`));
-  return el(
-    "ul",
-    { class: "legend" },
-    item("right", drawSquare("right")),
-    item("half", drawSquare("half")),
-    item("wrong", drawSquare("wrong")),
-    item("fault", drawSquare("right", true)),
-    ...(rows.some(({ result }) => result === null) ? [item("not_graded", drawSquare(null))] : []),
-  );
-}
-
 /** @param {Data["words"]} words */
 function drawHeads(words) {
   const heads = COLUMNS.map((name) =>
@@ -94,25 +76,42 @@ function drawHeads(words) {
 }
 
 /**
- * One row. The roles are written, because a phone shows the row as a block and the browser would then forget them. A
- * click anywhere on it follows its link, but for one that ends a selection of its text.
+ * One row. The roles are written, because a phone shows the row as a block and the browser would then forget them.
  * @param {Row} row
  * @param {Way} way
  */
 function drawRow(row, { id, href, isOpen }) {
-  const link = el("a", { id, href, ...(isOpen ? { "aria-current": "true" } : {}) });
-  link.append(el("span", { lang: row.language }, row.question));
+  const { link, question } = drawQuestion(row, { id, href, isOpen });
   /** @type {Record<string, (string | Node)[]>} */
   const cells = {
     result: [drawSign(row)],
-    question: [link, ...(row.more === null ? [] : [" ", el("span", { class: "quiet" }, row.more)])],
+    question,
     shop: [row.shop],
     kind: [row.kind],
     removed: row.removed === 0 ? [] : [String(row.removed)],
     wait: row.wait === null ? [] : [row.wait],
   };
   const drawn = COLUMNS.map((name) => el("td", { role: "cell", class: `of-${name}` }, ...cells[name]));
-  const node = el("tr", { role: "row" }, ...drawn);
+  return followRow(el("tr", { role: "row" }, ...drawn), link);
+}
+
+/**
+ * The question of a row: the link to its answer, then how many messages follow the first one.
+ * @param {Pick<Row, "question" | "language" | "more">} row
+ * @param {Way} way
+ */
+export function drawQuestion({ question, language, more }, { id, href, isOpen }) {
+  const link = el("a", { id, href, ...(isOpen ? { "aria-current": "true" } : {}) });
+  link.append(el("span", { lang: language }, question));
+  return { link, question: [link, ...(more === null ? [] : [" ", el("span", { class: "quiet" }, more)])] };
+}
+
+/**
+ * A click anywhere on a row follows its link, but for one that ends a selection of its text.
+ * @param {HTMLElement} node
+ * @param {HTMLElement} link
+ */
+export function followRow(node, link) {
   node.addEventListener("click", ({ target }) => {
     if (target instanceof Node && link.contains(target)) return;
     if (getSelection()?.isCollapsed !== false) link.click();
@@ -126,7 +125,7 @@ function drawRow(row, { id, href, isOpen }) {
  * @param {HTMLElement} node
  * @param {Record<string, Element>} parts
  */
-function keepHeights(node, parts) {
+export function keepHeights(node, parts) {
   const observer = new ResizeObserver(() => {
     for (const [name, part] of Object.entries(parts)) {
       node.style.setProperty(name, `${part.getBoundingClientRect().height}px`);

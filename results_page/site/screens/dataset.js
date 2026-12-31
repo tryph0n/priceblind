@@ -11,7 +11,6 @@ import { describeSize } from "./frame.js";
 /**
  * What only this tab reads of the data. `example.prints` is the table that the code prints.
  * @typedef {import("../data/load.js").Data & {
- *   dataset_commit: string | null,
  *   tables: { name: string, rows: number }[],
  *   example: { python: string, sql: string, grades: "final" | "provisional", prints: Record<string, string | number>[] },
  *   left_out: { model_id: string, shop_id: string, started_at: string, reason: string }[],
@@ -34,7 +33,7 @@ const LINKS = {
 };
 /** The columns that join a file to another. */
 const JOINS = { runs: ["run_id"], answers: ["run_id"], grades: ["screen_sha256", "question_key"] };
-const METHOD = ["right", "not_known", "tries", "same", "range", "few"];
+const METHOD = ["right", "not_known", "tries", "same", "compare", "range", "few"];
 const LIMITS = ["two_ways", "danger", "chance", "same_name", "unchecked"];
 
 /** @param {import("../data/opened.js").Opened} opened */

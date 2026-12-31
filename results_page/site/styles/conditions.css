@@ -1,0 +1,55 @@
+/* The table of the conditions of a round, in a comparison and in an open answer. */
+
+.conditions {
+  max-width: 68rem;
+  margin: 0 0 1rem;
+
+  summary {
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  table {
+    width: 100%;
+    margin-top: 0.75rem;
+    border-spacing: 0;
+    table-layout: fixed;
+  }
+  :is(th, td) {
+    padding: 0.45rem 1.25rem 0.45rem 0;
+    border-bottom: 1px solid var(--rule);
+    overflow-wrap: anywhere;
+    text-align: left;
+    vertical-align: baseline;
+  }
+  :is(th, td):last-child {
+    padding-right: 0;
+  }
+  thead th {
+    border-bottom: 2px solid var(--text);
+    font-weight: 600;
+  }
+  th[scope="row"] {
+    color: var(--quiet);
+    font-weight: 400;
+  }
+  th[scope="rowgroup"] {
+    padding-top: 1.1rem;
+    font: 700 1.15rem / 1.15 var(--signs);
+  }
+  td p:is(p, :last-child) {
+    margin: 0;
+  }
+  .behind :is(th, td) {
+    color: inherit;
+    font-weight: 600;
+  }
+
+  @media (max-width: 47.99rem) {
+    :is(th, td) {
+      padding-right: 0.75rem;
+      font-size: 0.9375rem;
+    }
+  }
+}

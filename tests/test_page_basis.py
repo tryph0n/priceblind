@@ -324,25 +324,6 @@ def test_the_grades_of_the_other_questions_are_not_denied_when_the_rounds_share_
     assert said == ("No question can be compared between these rounds", "use all the questions", None, None)
 
 
-def test_too_many_lines_with_all_the_questions_keep_the_link_to_those_that_can_be_compared():
-    kinds = ["need", "budget", "safety", "arithmetic", "comparison"]
-    first, second = (
-        [an_answer(f"{name} {kind}", question_kind=kind, **final(2)) for kind in kinds] for name in ("Q1", "Q2")
-    )
-    data = make_file(a_round(0, *first), a_round(1, first[0], *second[1:]))
-    [said] = describe({"models": [SMALL], "split_by": "kind", "all_questions": True}, data=data)
-    assert said[:2] == ("On all the questions", "use only the 1 that can be compared")
-
-
-def test_rounds_without_a_common_question_give_the_link_also_when_all_the_questions_are_too_many_lines():
-    kinds = ["need", "budget", "safety", "arithmetic", "comparison"]
-    rounds = (
-        a_round(day, *[an_answer(f"{day} {kind}", question_kind=kind, **final(2)) for kind in kinds]) for day in (0, 1)
-    )
-    [said] = describe({"models": [SMALL], "split_by": "kind"}, data=make_file(*rounds))
-    assert said == ("No question can be compared between these rounds", "use all the questions", None, None)
-
-
 def test_one_question_is_in_the_singular():
     data = make_file(a_round(0, Q1, an_answer("Q2", question_kind="need", **final(2, graded_by="persons"))))
     said = describe(*({"models": [SMALL], "filters": {"kind": [kind]}} for kind in ("price", "need")), data=data)

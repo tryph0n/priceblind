@@ -1,7 +1,7 @@
 /* The lines of a chart and their points, for one measure. A chart without lines says why. */
 
 import { isShare, measureLines } from "./figure.js";
-import { listOf, makeLines, readLine } from "./lines.js";
+import { groupBy, isCountable, listOf, makeLines } from "./lines.js";
 import { findFilter, findMeasure, listChosen, MODEL, ROUND, SHOP } from "./view.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -23,7 +23,7 @@ import { findFilter, findMeasure, listChosen, MODEL, ROUND, SHOP } from "./view.
 /**
  * `reason` says why the chart has no line, and what the visitor must choose:
  * - "one model": two models cannot be added in one line.
- * - "fewer lines": the chart has colours for `most_lines` of the limits.
+ * - "fewer lines": the page has marks for `most_lines` of the limits. `openChart` of state/chart.js says it.
  * - "no question": the filters keep none, or the rounds have none in common. Another filter or all the questions give some.
  *
  * `places` are the values along the bottom, in their order, and each line has a point only for those that it was asked at.
@@ -46,7 +46,7 @@ export function makeChart(opened, view) {
   const { lines: asked, ...found } = makeLines(opened, view);
   const { column } = findFilter(data, view.split_by);
   const groups = groupBy(asked, column);
-  const reason = findReason(data, view, asked, groups.size);
+  const reason = findReason(view, groups.size);
   if (reason) return { ...found, asked, reason, places: [], lines: [] };
   const lines = listOf(data, column)
     .filter((key) => groups.has(key))
@@ -65,18 +65,15 @@ function refuseAnswerFilters(data, filters) {
 }
 
 /**
- * Why the chart has no line, or null.
- * @param {Data} data
+ * Why the chart has no line, or null. The ticked models count, also one without an answer in these rounds: the figures of
+ * the other would have no name.
  * @param {View} view
- * @param {QuestionLine[]} asked
  * @param {number} count of the lines of the chart
  * @returns {Chart["reason"]}
  */
-function findReason(data, view, asked, count) {
-  const models = new Set(asked.map(({ model_id }) => model_id));
-  if (view.split_by !== MODEL && models.size > 1) return "one model";
-  if (count === 0) return "no question";
-  return count > data.limits.most_lines ? "fewer lines" : null;
+function findReason({ split_by, filters }, count) {
+  if (split_by !== MODEL && filters[MODEL]?.length !== 1) return "one model";
+  return count === 0 ? "no question" : null;
 }
 
 /**
@@ -90,7 +87,7 @@ function findReason(data, view, asked, count) {
 function makePoints({ data, answers }, { along, measure: key }, asked) {
   const measure = findMeasure(data, key);
   const { column } = findFilter(data, along);
-  const fewest = along === SHOP ? data.limits.few : data.limits.fewest;
+  const fewest = findFewest(data.limits, along);
   const atPlaces = groupBy(asked, column);
   /** @type {Set<number> | null} */
   let before = null;
@@ -108,12 +105,21 @@ function makePoints({ data, answers }, { along, measure: key }, asked) {
 }
 
 /**
+ * How many questions a point needs. A shop has a place of its own, with the range of each point, so it needs a percentage.
+ * @param {import("../data/load.js").Limits} limits
+ * @param {string} along
+ */
+export function findFewest({ few, fewest }, along) {
+  return along === SHOP ? few : fewest;
+}
+
+/**
  * The questions of the cells that a measure can count.
  * @param {Measure} measure
  * @param {QuestionLine[]} lines
  */
-function listCounted({ needs_grade }, lines) {
-  const counted = lines.filter(({ is_graded }) => is_graded || !needs_grade);
+function listCounted(measure, lines) {
+  const counted = lines.filter((line) => isCountable(measure, line));
   return new Set(counted.map(({ question_index }) => question_index));
 }
 
@@ -126,20 +132,13 @@ function areSame(one, other) {
 }
 
 /**
- * The lines by their value in a column.
- * @param {QuestionLine[]} lines
- * @param {string} column one that holds one value
+ * How good a point is, to put points in order: the least is the weakest. One without a value goes last.
+ * @param {Measure} measure
+ * @param {Pick<Point, "value">} point
  */
-function groupBy(lines, column) {
-  /** @type {Map<string, QuestionLine[]>} */
-  const groups = new Map();
-  for (const line of lines) {
-    const value = /** @type {string} */ (readLine(line, column));
-    const group = groups.get(value);
-    if (group) group.push(line);
-    else groups.set(value, [line]);
-  }
-  return groups;
+export function weighPoint({ better }, { value }) {
+  if (value === null) return Number.MAX_VALUE;
+  return better === "higher" ? value : -value;
 }
 
 /**
@@ -155,11 +154,8 @@ function putInOrder(data, { along, measure }, lines) {
   const entry = findMeasure(data, measure);
   if (!isShare(entry) || !data.along.some((way) => way.filter === along && way.is_weakest_first))
     return { places, lines };
-  const sign = entry.better === "higher" ? 1 : -1;
-  const findWeakest = (/** @type {string} */ at) => {
-    const values = points.flatMap((point) => (point.at === at && point.value !== null ? [sign * point.value] : []));
-    return Math.min(...values, Number.MAX_VALUE); // a place without a value goes last
-  };
+  const findWeakest = (/** @type {string} */ at) =>
+    Math.min(...points.filter((point) => point.at === at).map((point) => weighPoint(entry, point)));
   const weakest = new Map(places.map((at) => [at, findWeakest(at)]));
   places.sort((one, other) => Number(weakest.get(one)) - Number(weakest.get(other)));
   const order = (/** @type {Point} */ { at }) => places.indexOf(at);

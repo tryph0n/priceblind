@@ -112,6 +112,12 @@ def test_a_chosen_source_that_graded_none_of_the_answers_gives_no_share():
         pytest.param({}, "Not graded", None, id="no grade"),
         pytest.param(UNCHECKED, "Full", "not checked for false statements", id="full, not checked"),
         pytest.param(a_failure(), "No answer came", None, id="no answer and no grade"),
+        pytest.param(
+            a_failure(**provisional(0, None)),
+            "No answer came",
+            "not checked for false statements",
+            id="stopped after a message, not checked",
+        ),
     ],
 )
 def test_a_row_names_its_result(grade, words, note):
@@ -124,6 +130,27 @@ def test_a_first_try_that_was_checked_is_not_called_unchecked_because_of_the_sec
     (row,) = read_rows(data)
     assert (row["words"], row["note"]) == ("Right", "not every try checked for false statements")
     assert read_result(data)[1] == "Not every try checked for false statements: 1 of these answers."
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "said"),
+    [
+        pytest.param(final(2), {}, ("Right", None, "another try was not read"), id="after a right one"),
+        pytest.param(
+            final(2, ["price"]), {}, ("Full", "in 1 of 2 tries", "another try was not read"), id="after a fault"
+        ),
+        pytest.param(
+            UNCHECKED, {}, ("Full", None, "not every try checked for false statements"), id="after one not checked"
+        ),
+        pytest.param({}, final(2, ["price"]), ("Not graded", "in 1 of 2 tries", None), id="before a fault"),
+        pytest.param({}, final(2), ("Not graded", None, None), id="the first one, which its word says"),
+        pytest.param(a_failure(), {}, ("No answer came", None, "another try was not read"), id="after no answer"),
+        pytest.param(a_failure(), final(2), ("No answer came", None, None), id="none, with no answer"),
+    ],
+)
+def test_a_row_says_that_nobody_read_one_of_its_tries(first, second, said):
+    (row,) = read_rows(ask_again(an_answer(**first), an_answer(**second)))
+    assert (row["words"], row["tries"], row["note"]) == said
 
 
 def test_a_row_names_each_fault_that_a_grader_can_give_the_worst_first():

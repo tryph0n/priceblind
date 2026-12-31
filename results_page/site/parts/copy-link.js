@@ -2,19 +2,10 @@
 
 import { el } from "./dom.js";
 
-/** The Space of this page: `SPACE` of results_page/send_site.py. */
-const SPACE = "https://huggingface.co/spaces/sam-bot/priceblind-tests";
-
 /**
- * The address of the view. In a frame, the address of the page is not the one that the visitor sees: a link to it would
- * open the page without the site round it.
- */
-function findAddress() {
-  return window.parent === window ? location.href : SPACE + location.hash;
-}
-
-/**
- * The button, and the place of what it says. When the browser refuses the copy, the address is there, selected.
+ * The button, and the place of what it says. Also in the frame of huggingface.co, the link is the one of the page
+ * itself: it opens the page alone, without the bar of that site. When the browser refuses the copy, the address is
+ * there, selected.
  * @param {{ copy: string, copied: string, refused: string }} words on the button, after the copy, and before the
  *   address to copy by hand
  */
@@ -25,7 +16,7 @@ export function drawCopyLink({ copy, copied, refused }) {
   button.addEventListener("click", async () => {
     place.querySelector("label")?.remove();
     said.replaceChildren();
-    const address = findAddress();
+    const address = location.href;
     try {
       await navigator.clipboard.writeText(address);
       said.append(copied);

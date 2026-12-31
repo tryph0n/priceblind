@@ -223,28 +223,14 @@ def test_the_line_of_a_shop_that_came_later_has_the_common_questions_of_its_own_
         return a_round(day, *ask(numbers, **FULL), run_id=f"flowers{day}", shop_id="INVENTED_flower_shop")
 
     tools = [a_round(day, *ask(numbers, **FULL)) for day, numbers in ((1, [1, 2]), (2, [2, 3]), (3, [2, 3, 4]))]
-    chart = draw(*tools, flowers(2, [7, 8, 9]), flowers(3, [8, 9]), split_by="shop")
+    chart = draw(*tools, flowers(2, [7, 8, 9]), flowers(3, [8, 9]), split_by="shop", filters={"model": [SMALL]})
     assert read(chart, "total") == {"INVENTED_tool_shop": [(1,), (1,), (1,)], "INVENTED_flower_shop": [(2,), (2,)]}
 
 
-def test_a_point_adds_the_shops_and_never_two_models():
+def test_a_point_adds_the_shops():
     flowers = a_round(1, an_answer(**FULL), run_id="flowers", shop_id="INVENTED_flower_shop")
     rounds = a_round(1, *ask([1, 2], **FULL)), flowers
     assert read(draw(*rounds), "total") == {SMALL: [(3,)]}
-    chart = draw(*rounds, ONE_SERIES, split_by="shop")
-    assert (chart["reason"], chart["lines"]) == ("one model", [])
-
-
-@pytest.mark.parametrize(
-    ("kinds", "reason"),
-    [
-        (["price", "need", "budget", "safety"], None),
-        (["price", "need", "budget", "safety", "comparison"], "fewer lines"),
-    ],
-)
-def test_a_fifth_line_asks_for_fewer(kinds, reason):
-    answers = [an_answer(f"Q{number}", question_kind=kind, **FULL) for number, kind in enumerate(kinds)]
-    assert draw(a_round(1, *answers), split_by="kind")["reason"] == reason
 
 
 def test_a_chart_along_the_kinds_shows_the_last_graded_round_with_the_weakest_kind_first():
@@ -327,15 +313,15 @@ def test_a_share_has_its_range(seen, total, low, high):
         pytest.param("right", (0.5, 3, 6), "3 of 6", id="few questions"),
         pytest.param("right", (1, 19, 19), "19 of 19", id="nineteen questions"),
         pytest.param("right", (0.2, 4, 20), "20%", id="twenty questions"),
-        pytest.param("right", (0, 0, 37), "0%", id="none"),
+        pytest.param("danger", (0, 0, 92), "0%", id="none"),
         pytest.param("right", (0.004, 1, 250), "<1%", id="nearly none"),
         pytest.param("right", (0.996, 249, 250), ">99%", id="nearly all"),
-        pytest.param("right", (1, 250, 250), "100%", id="all"),
+        pytest.param("danger", (1, 92, 92), "100%", id="all"),
         pytest.param("danger", (2 / 92, 2, 92), "2.2%", id="a fault"),
         pytest.param("danger", (1 / 2500, 1, 2500), "<0.1%", id="nearly no fault"),
         pytest.param("danger", (2499 / 2500, 2499, 2500), ">99.9%", id="nearly all with a fault"),
         pytest.param("cost", (1.416, None, 6), "$1.42", id="cost"),
-        pytest.param("wait", (3.44, None, 6), "3.4 s", id="wait"),
+        pytest.param("wait", (3.44, None, 6), "3.4\N{NO-BREAK SPACE}s", id="wait"),
         pytest.param("right", (None, 0, 0), None, id="nothing"),
     ],
 )
