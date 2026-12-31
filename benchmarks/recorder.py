@@ -97,10 +97,14 @@ class Caller:
         self.replied = True
         return answer
 
-    def one_try(self, model, messages, tools):
+    def most_it_costs(self, model, messages, tools):
+        """The most that one request can cost, in dollars: what is set aside before it is sent."""
         # A token is at least one byte. The options count too: they can hold the form of the answer.
         sent = len(json.dumps([messages, tools, model["options"]], ensure_ascii=False).encode())
-        worst = models.dollars(self.prices, sent, llm.longest_answer(model))
+        return models.dollars(self.prices, sent, llm.longest_answer(model))
+
+    def one_try(self, model, messages, tools):
+        worst = self.most_it_costs(model, messages, tools)
         self.budget.set_aside(worst)
         this = {"started_at": now(), "seconds": 0, "status": None, "error": None, "sent": len(messages), "reply": None}
         this["is_safety_check"] = advice.is_check(messages)
