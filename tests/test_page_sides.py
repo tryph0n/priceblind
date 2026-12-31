@@ -11,7 +11,9 @@ DANGER = provisional(0, ["danger"])
 
 
 def ask(day, run_id, *answers, **changes):
-    return a_round(day, *answers or [an_answer("Q1", **RIGHT)], run_id=run_id, program_sha256=str(day) * 64, **changes)
+    return a_round(
+        day, *answers or [an_answer("Q1", **RIGHT)], run_id=run_id, **{"program_sha256": str(day) * 64} | changes
+    )
 
 
 def side(round_, model=SMALL):
@@ -54,6 +56,34 @@ def test_each_side_that_cannot_be_compared_says_why():
 )
 def test_a_comparison_begins_with_the_nearest_side(own, other):
     assert run_page([call("state/other-side.js", "findOther", THREE_MODELS, own)]) == [other]
+
+
+def test_a_repeat_is_compared_with_the_round_that_it_asks_again_and_a_round_never_with_a_repeat():
+    """The second round is of another program, and the fourth one, of the first program, has another catalogue."""
+    first = {"program_sha256": "1" * 64}
+    data = make_file(
+        ask(1, "r1"),
+        ask(2, "r2"),
+        ask(3, "again", repeat=1, **first),
+        ask(4, "r4", shop_sha256="e" * 64, **first),
+        ask(5, "again-r4", repeat=2, shop_sha256="e" * 64, **first),
+        ask(6, "r6"),
+    )
+    keys = ["again", "again-r4", "r4", "r6"]
+    found = run_page([call("state/other-side.js", "findOther", data, side(key)) for key in keys])
+    assert [one["round"] for one in found] == ["r1", "r4", "r2", "r4"]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        pytest.param({"model_options": "{}"}, id="another setting"),
+        pytest.param({"questions_sha256": "e" * 64}, id="another file of the shop"),
+    ],
+)
+def test_a_repeat_of_no_known_round_is_compared_with_the_round_before(changes):
+    data = make_file(ask(1, "r1"), ask(2, "r2"), ask(3, "again", repeat=1, program_sha256="1" * 64, **changes))
+    assert run_page([call("state/other-side.js", "findOther", data, side("again"))]) == [side("r2")]
 
 
 def ask_served(day, run_id, served="small-1", **changes):

@@ -92,3 +92,34 @@ def test_the_words_the_table_and_the_tab_data_read_the_last_round_and_not_its_re
     assert (basis["lines"][0]["round"], basis["lines"][0]["total"]) == ("1", 6)
     assert small["rounds"] == [ONE]
     assert last["questions"] == 6
+
+
+def test_a_repeat_opens_against_its_round_with_the_counts_of_the_series_that_both_have():
+    """The round was asked twice, and a round of another program is between the two."""
+    full, wrong, danger = final(2), final(0), final(0, ["danger"])
+    asked = {
+        # The first answers, then those of the second series of the round, which the repeat does not have.
+        "one": (1, {"Q1": full, "Q2": full, "Q3": wrong, "Q4": full}, {}),
+        "two": (1, {"Q1": danger, "Q2": full, "Q3": wrong, "Q4": full}, {}),
+        "other program": (2, {"Q1": wrong, "Q2": wrong, "Q3": wrong, "Q4": wrong}, {}),
+        "again": (3, {"Q1": full, "Q2": wrong, "Q3": full, "Q4": danger}, {"repeat": 1, "program_sha256": "1" * 64}),
+    }
+    data = make_file(
+        *[
+            a_round(
+                day, *[an_answer(key, **grade) for key, grade in grades.items()], run_id=name, series=name, **changes
+            )
+            for name, (day, grades, changes) in asked.items()
+        ]
+    )
+    first = {"model": SMALL, "round": "again"}
+    [against] = run_page([call("state/other-side.js", "findOther", data, first)])
+    chosen = {"first": first, "against": against, "filters": {}}
+    [found] = run_page([call("calc/compare.js", "compare", chosen, opened=True)], data)
+    assert against == {"model": SMALL, "round": "one"}
+    assert {group: number for group, number in found["counts"].items() if number} == {
+        "same": 1,
+        "worse": 2,
+        "better": 1,
+    }
+    assert not any(row["has_fault_in_another_try"] for row in found["rows"])

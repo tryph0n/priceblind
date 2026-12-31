@@ -47,6 +47,19 @@ const OF_RUN = {
 };
 
 /**
+ * Whether two sides are the same test: the same settings and the same files of the shops, in each shop that both asked.
+ * @param {Run[]} runs those of one side
+ * @param {Run[]} others those of the other one
+ */
+export function isSameTest(runs, others) {
+  const read = (/** @type {Run} */ run) =>
+    [...SETTINGS, /** @type {const} */ ("catalogue")].flatMap((name) => OF_RUN[name]?.(run)).join("\n") +
+    run.questions_sha256;
+  const pairs = runs.flatMap((run) => others.filter((one) => one.shop_id === run.shop_id).map((one) => [run, one]));
+  return pairs.length > 0 && pairs.every(([run, one]) => read(run) === read(one));
+}
+
+/**
  * The values of each condition of a side, each once and in order. A question has its index as its value.
  * @param {Opened} opened
  * @param {ReadSide} side

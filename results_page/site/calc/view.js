@@ -122,9 +122,8 @@ export function listChosen(data, filters, reads) {
 }
 
 /**
- * What the page chooses from by itself: these without those of the repeats. A repeat asks a round again, often fewer
- * times, for fewer models or read by other graders, so it never takes the place of its round. When there are only
- * repeats, the visitor chose them, and all stay.
+ * What the page chooses from by itself: all but those of the repeats, which ask a round again, often fewer times or for
+ * fewer models. With only repeats, the visitor chose them, and all stay.
  * @template T
  * @param {Pick<Data, "rounds">} data
  * @param {T[]} some

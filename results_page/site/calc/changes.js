@@ -54,11 +54,21 @@ export function listChanges(opened, filters) {
   );
 }
 
+const SETTLED = ["program", "options", "provider", "asked", "catalogue"]; // the same when a round is asked again
+
+/**
+ * Whether it is a repeat, but not of the round before it.
+ * @param {Opened["data"]} data
+ * @param {Change} change
+ */
+export function isRepeatOfAnother({ rounds }, { at, words }) {
+  return rounds.some(({ key, repeat }) => key === at && repeat > 0) && words.some((word) => SETTLED.includes(word));
+}
+
 /**
  * The words of what is not the same after one round and up to another. A filter can leave out rounds between the two, and
  * what changed there and came back to its first value in each shop is no change. Nor is a value that came after the first
- * of the two rounds, also when it changed since: the first round gives nothing to compare it with. A repeat between the
- * two has no say.
+ * of the two rounds, also when it changed since: the first round gives nothing to compare it with.
  * @param {Opened} opened
  * @param {{ model: string, since: number, at: number }} between
  * @param {string[] | undefined} shops

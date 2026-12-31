@@ -2,6 +2,7 @@
  * keyboard, and without the drawing, each figure that the chart shows.
  */
 
+import { isRepeatOfAnother } from "../calc/changes.js";
 import { isShare, writeFigure, writeRange } from "../calc/figure.js";
 import { findPoint } from "../calc/points.js";
 import { findLabel, findMeasure, KIND, ROUND } from "../calc/view.js";
@@ -56,22 +57,22 @@ export function drawPoint(opened, state, chartView, changes, show) {
       "div",
       { class: "actions" },
       ...(see === null ? [] : [el("a", { class: "action", id: "see-answers", href }, see)]),
-      ...(see === null || state.along !== ROUND
-        ? []
-        : drawRoundOpening(data, answers, findChange(shown, changes)?.since)),
+      ...(see === null || state.along !== ROUND ? [] : drawRoundOpening(data, answers, findChange(shown, changes))),
     ),
   );
 }
 
 /**
- * "Compare with round 7", for a point of the chart: the round before that has its line. Nothing for its first one.
+ * "Compare with round 7", for a point of the chart: the round before that has its line. Nothing for its first one,
+ * nor for a repeat of an older round: its answers open that comparison.
  * @param {Data} data
  * @param {State} state that of the answers of the point
- * @param {string | undefined} since the round before
+ * @param {LineChange | undefined} found since the round before
  */
-function drawRoundOpening(data, state, since) {
+function drawRoundOpening(data, state, found) {
   const { model, round } = state;
-  if (model === null || round === null || since === undefined) return [];
+  if (model === null || round === null || !found || isRepeatOfAnother(data, found)) return [];
+  const { since } = found;
   const canCompare = listSides(data, { model, round }).some((side) => {
     return side.model === model && side.round === since && side.why === null;
   });
