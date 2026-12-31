@@ -43,8 +43,9 @@ WORDS = {
     "language": "Language of the code",
     "python": "Python",
     "sql": "SQL",
-    "needs": "It needs DuckDB, and no key.",
-    "folder": "It needs DuckDB. Run it in the folder that holds the folder tables.",
+    "needs": "It needs DuckDB, a free program that reads these files, and no key.",
+    "folder": "It needs DuckDB, a free program that reads these files. Run it in the folder that holds the folder"
+    " tables.",
     "prints": "What it prints",
     "prints_final": "It reads the final grades. A run that has none shows 0 in graded.",
     "prints_provisional": "It reads the provisional grades: an AI model gave them, and nobody checked them.",
