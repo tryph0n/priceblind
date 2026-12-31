@@ -5,7 +5,7 @@
 import { isMarked } from "../calc/grade.js";
 import { byId, el } from "../parts/dom.js";
 import { makeRow } from "../parts/options.js";
-import { REMARKS } from "./grade-words.js";
+import { REMARKS } from "./grade-form-words.js";
 
 /** @typedef {import("../calc/grade.js").Grade} Grade */
 

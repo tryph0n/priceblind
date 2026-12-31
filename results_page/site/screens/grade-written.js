@@ -3,8 +3,8 @@
 import { asksForLaw, asksForLost, markRule, toggleNoRule } from "../calc/grade.js";
 import { el } from "../parts/dom.js";
 import { makeButton, makeButtons } from "./grade-form.js";
+import { FATES, FORM, KIND_WORDS, writeIsLost, writeMessage } from "./grade-form-words.js";
 import { makeChoice } from "./grade-kinds.js";
-import { FATES, FORM, KIND_WORDS, writeIsLost, writeMessage } from "./grade-words.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
 /** @typedef {import("../calc/grade.js").Grade} Grade */

@@ -12,7 +12,8 @@ Type each command at the root of the repository. [README.md](README.md) explains
    - [words/](words/__init__.py), one file for each screen: nearly all the sentences;
    - [measures.py](measures.py): the names of the measures, of the filters and of their values;
    - [site/index.html](site/index.html): the header; [site/data/load.js](site/data/load.js): why the page has no rounds;
-   - [site/screens/grade-words.js](site/screens/grade-words.js): the French sentences of the page to grade.
+   - [site/screens/grade-words.js](site/screens/grade-words.js) and
+     [site/screens/grade-form-words.js](site/screens/grade-form-words.js): the French sentences of the page to grade.
 2. Change it there only. Keep each part in braces, such as `{total}`: the page fills it.
 
 If a brace is wrong, `check` names the text. A few tests hold a whole sentence: they fail and show the old and the new.

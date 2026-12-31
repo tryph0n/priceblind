@@ -6,7 +6,8 @@ import { describeMistake, findMissing, saysMore } from "../calc/grade.js";
 import { findNeighbour } from "../calc/way.js";
 import { el } from "../parts/dom.js";
 import { drawResultMark } from "../parts/marks.js";
-import { FORM, GRADES, MISSING, WAY_WORDS } from "./grade-words.js";
+import { FORM, GRADES, MISSING } from "./grade-form-words.js";
+import { WAY_WORDS } from "./grade-words.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
 /** @typedef {import("../calc/grade.js").Grade} Grade */

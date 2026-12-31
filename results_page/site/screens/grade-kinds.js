@@ -3,7 +3,7 @@
 import { asksForLaw, asksForProgram, describeMistake, KINDS, toggleKind } from "../calc/grade.js";
 import { el } from "../parts/dom.js";
 import { makeRow } from "../parts/options.js";
-import { FORM, KIND_WORDS } from "./grade-words.js";
+import { FORM, KIND_WORDS } from "./grade-form-words.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
 /** @typedef {import("../calc/grade.js").Grade} Grade */

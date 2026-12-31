@@ -1,26 +1,23 @@
-/* The page to grade: one answer at a time, what each gesture draws again, and the way from one answer to the next. */
+/* The page to grade: one answer at a time, what each gesture does, and the way from one answer to the next. */
 
-import { findMissing, NOTHING } from "../calc/grade.js";
-import { findNextToGrade, isGraded, listWay, settleWay } from "../calc/way.js";
+import { findMissing } from "../calc/grade.js";
+import { findNextToGrade, isGraded } from "../calc/way.js";
 import { byId, el, focusTitle } from "../parts/dom.js";
 import { makeSheet } from "../parts/sheet.js";
 import { putAddress, readAddress } from "../state/grade-address.js";
 import { followTabs, openNotebook } from "../state/notebook.js";
-import { drawGrades, drawPass, drawTurns } from "./grade-form.js";
+import { drawAnswer, drawChange, drawForm, readGrade } from "./grade-draw.js";
+import { MISSING } from "./grade-form-words.js";
 import { followKeys } from "./grade-keys.js";
-import { drawKinds } from "./grade-kinds.js";
 import { arrange, DESK, makeParts, WIDE } from "./grade-layout.js";
-import { drawNotices, tellDone } from "./grade-notices.js";
-import { drawLink, makeNumbers } from "./grade-numbers.js";
-import { closePeek, drawPeek } from "./grade-peek.js";
-import { drawPlace } from "./grade-place.js";
-import { drawAsked, drawEnd, drawExpected, drawScreen } from "./grade-read.js";
-import { drawRemarks, followRemarks } from "./grade-remarks.js";
-import { FORM, MISSING, NOTICES, NUMBERS, writeAll, writeEnd, writeOpened, writeTitle } from "./grade-words.js";
-import { drawWritten } from "./grade-written.js";
+import { tellDone } from "./grade-notices.js";
+import { makeNumbers } from "./grade-numbers.js";
+import { closePeek } from "./grade-peek.js";
+import { NOTICES, NUMBERS, writeAll, writeEnd, writeOpened, writeTitle } from "./grade-words.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
 /** @typedef {import("../calc/grade.js").Grade} Grade */
+/** @typedef {import("./grade-draw.js").Page} Page */
 
 /** The address of the end, once every answer is graded. */
 const END = "fin";
@@ -39,26 +36,6 @@ const PLACES = {
 };
 
 /**
- * `answer`: the one on the screen, or null at the end. `done`: the one that the person just graded. `isOut`: the address
- * named an answer that is not in the set. `isNew`: nothing was graded when this answer opened.
- * @typedef {object} Page
- * @property {Answer[]} answers
- * @property {import("../state/notebook.js").Notebook} notebook
- * @property {Answer | null} answer
- * @property {Answer | null} done
- * @property {boolean} isOut
- * @property {boolean} isNew
- * @property {boolean} isCorrection its grade was whole when it opened
- * @property {import("./grade-layout.js").Parts} parts
- * @property {ReturnType<typeof makeNumbers>} numbers the list of them
- * @property {HTMLDialogElement} sheet where the list is while the window has no room for it
- * @property {import("../calc/way.js").Way} way what the person chose for the arrows. It ends with the visit: in a week, they
- *   would not know why some answers are passed over.
- * @property {HTMLElement} main
- * @property {HTMLElement} heard
- */
-
-/**
  * @param {import("../data/to-grade.js").ToGrade} data
  * @param {HTMLElement} main
  * @param {HTMLElement} heard where a screen reader is told what changed
@@ -73,7 +50,7 @@ export function openPage(data, main, heard) {
   };
   const numbers = makeNumbers(answers, go, (way) => {
     page.way = way;
-    update(page);
+    drawChange(page, makeGestures(page));
   });
   /** @type {Page} */
   const page = {
@@ -105,7 +82,7 @@ export function openPage(data, main, heard) {
   for (const width of [WIDE, DESK]) {
     width.addEventListener("change", () => {
       place();
-      drawForm(page);
+      drawForm(page, makeGestures(page));
     });
   }
   addEventListener("hashchange", () => {
@@ -115,7 +92,7 @@ export function openPage(data, main, heard) {
   });
   followTabs(() => {
     notebook.read();
-    update(page);
+    drawChange(page, makeGestures(page));
   });
 }
 
@@ -170,69 +147,12 @@ function show(page) {
  * @param {Page} page
  */
 function open(page) {
-  const { answer, answers, notebook, parts } = page;
+  const { answer, answers, notebook } = page;
   page.isNew = Object.keys(notebook.grades).length === 0;
   page.isCorrection = answer !== null && isGraded(answer, notebook.grades);
   notebook.keepPlace(nameIt(page));
   document.title = writeTitle(answer?.number ?? null, answers.length);
-  const key = answer ? [drawExpected(answer)] : [];
-  parts.key.replaceChildren(...key);
-  parts.peek.replaceChildren(...(answer ? [drawPeek(answer.key, parts.key)] : []));
-  parts.asked.replaceChildren(answer ? drawAsked(answer) : drawEnd(answers.length, drawMarked(page)));
-  parts.remarks.replaceChildren(...(answer ? [drawRemarks(readGrade(page), makeGestures(page))] : []));
-  update(page);
-}
-
-/**
- * Draw what a gesture changes. The control that has the focus is made again: the new one gets it, by its id.
- * @param {Page} page
- */
-function update(page) {
-  const { answer, answers, notebook, parts } = page;
-  const held = document.activeElement?.id;
-  const number = answer?.number ?? null;
-  const way = settleWay(answers, notebook.grades, page.way);
-  parts.where.replaceChildren(...drawPlace(answers, number, notebook, way, () => page.sheet.showModal()));
-  page.numbers.follow(number, notebook, way);
-  parts.notices.replaceChildren(...drawNotices(notebook, page, (one) => move(page, one)));
-  const [grade, gestures] = [readGrade(page), makeGestures(page)];
-  parts.screen.replaceChildren(...(answer ? [drawScreen(answer, grade, gestures)] : []));
-  parts.written.replaceChildren(...(answer ? drawWritten(answer, grade, gestures) : []));
-  parts.kinds.replaceChildren(...(answer ? drawKinds(answer, grade, gestures) : []));
-  if (answer) followRemarks(grade);
-  drawForm(page);
-  if (held) document.getElementById(held)?.focus({ preventScroll: true });
-}
-
-/** @param {Page} page */
-function drawMarked(page) {
-  const { answers, notebook } = page;
-  return listWay(answers, notebook.grades, "marked").map((one) =>
-    drawLink(one, notebook.grades, (answer) => move(page, answer)),
-  );
-}
-
-/** @param {Page} page */
-function drawForm(page) {
-  const { answer, answers, notebook, parts } = page;
-  const [grade, gestures] = [readGrade(page), makeGestures(page)];
-  const way = settleWay(answers, notebook.grades, page.way);
-  const turns = listWay(answers, notebook.grades, way);
-  const [before, after] = drawTurns(turns, way, answer?.number ?? Infinity, gestures);
-  if (!answer) {
-    parts.pass.replaceChildren();
-    parts.form.replaceChildren(el("div", { class: "keys" }, before, after));
-    return;
-  }
-  const isLastOne =
-    findNextToGrade(answers, { ...notebook.grades, [answer.number]: NOTHING }, answer.number) === answer;
-  parts.pass.replaceChildren(...drawPass(answer, grade, isLastOne, gestures));
-  const six = drawGrades(grade, gestures);
-  parts.form.replaceChildren(
-    ...(WIDE.matches
-      ? [el("h2", {}, FORM.title), el("div", { class: "keys" }, six, before, after)]
-      : [el("div", { class: "keys" }, before, six, after)]),
-  );
+  drawAnswer(page, makeGestures(page));
 }
 
 /**
@@ -247,11 +167,6 @@ function ignoreDoubleTap(main) {
     main.classList.remove("is-just-open");
     main.removeEventListener("mousedown", keepFocus);
   }, DOUBLE_TAP);
-}
-
-/** @param {Page} page */
-function readGrade({ answer, notebook }) {
-  return (answer && notebook.grades[answer.number]) ?? NOTHING;
 }
 
 /**
@@ -273,7 +188,7 @@ function makeGestures(page) {
       pass();
       return;
     }
-    update(page);
+    drawChange(page, makeGestures(page));
     const isSaid = missing !== null && document.getElementById("pass") !== null;
     const said = !wasRefused && notebook.isRefused() ? NOTICES.refused : isSaid ? MISSING[missing] : "";
     if (heard.textContent !== said) heard.textContent = said; // not again at each letter of a remark

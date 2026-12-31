@@ -77,7 +77,7 @@ for you to look at. The CI keeps those of each run.
 | [site/data/](site/data/load.js) | Loads the data files, and describes them for the JavaScript |
 | [site/calc/](site/calc/lines.js) | The counts, and [what a grade given by hand needs](site/calc/grade.js), with no page: a test runs them in Node.js |
 | [site/state/](site/state/state.js) | What the visitor chose, and the address that holds it. [notebook.js](site/state/notebook.js) keeps in the browser the grades given by hand, through [storage.js](site/state/storage.js) |
-| [site/screens/](site/screens/tab-content.js) | What each tab shows. The files `grade-*.js` draw the page to grade, with [its French words](site/screens/grade-words.js) |
+| [site/screens/](site/screens/tab-content.js) | What each tab shows. The files `grade-*.js` draw the page to grade, with its French words: [those of a grade](site/screens/grade-form-words.js) and [the others](site/screens/grade-words.js) |
 | [site/parts/](site/parts/dom.js) | The pieces that several screens use: a chart, a list, a mark |
 | [site/styles/](site/styles/tokens.css) | The look. Each colour and size is in `tokens.css` |
 | [site/charts/](site/charts/lines.json) | Written by the command `charts`: never change it by hand |

@@ -2,7 +2,8 @@
 
 import { describeMistake } from "../calc/grade.js";
 import { el } from "../parts/dom.js";
-import { NOTICES, writeCorrect, writeDamaged, writeDone } from "./grade-words.js";
+import { writeDone } from "./grade-form-words.js";
+import { NOTICES, writeCorrect, writeDamaged } from "./grade-words.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
 
