@@ -1,9 +1,11 @@
 import json
+import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from benchmarks import card, graders
+from benchmarks import card, credit, graders
 from benchmarks.stop import Stop
 
 RUN = {
@@ -253,3 +255,9 @@ def test_the_page_of_a_private_dataset_promises_nothing_that_is_true_of_a_public
     for words in ("license_name:", "The machine that ran the program is not described", "## Licence", "@misc"):
         assert words in public and words not in private
     assert "public only" not in public + private and "## Versions" in private
+
+
+def test_each_link_to_the_results_page_opens_a_view_and_not_a_page_that_waits_for_a_choice(write):
+    readme = Path(__file__).parent.parent.joinpath("README.md").read_text(encoding="utf-8")
+    links = [re.findall(rf"\({re.escape(credit.ADDRESS)}[^)]*\)", text) for text in (readme, write())]
+    assert links == [[f"({credit.VIEW})"]] * 2
