@@ -403,6 +403,8 @@ def hide_personal(text: str, barcodes: Container[str] = frozenset()) -> str:
 
 def hide_amounts(text: str, *known_prices: Decimal | None) -> str:
     """Blank out amounts of money, and the prices given even when they stand without a currency."""
+    # First with the known prices in the text: the currency of one also hides the number beside it, "99,00 - 149,00 €".
+    text = AMOUNT.sub("[price hidden]", text)
     for price in filter(None, known_prices):
         whole, cents = in_figures(price)
         text = re.sub(rf"{whole}[.,]{cents}", "[price hidden]", text)

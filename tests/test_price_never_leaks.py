@@ -191,6 +191,20 @@ def test_a_number_that_is_not_the_price_stays_beside_an_amount(text, hidden):
     assert hide_amounts(text) == hidden
 
 
+@pytest.mark.parametrize(
+    "text, hidden",
+    [
+        ("Drill 99,00 - 149,00 €", "Drill [price hidden]"),
+        ("Drill de 99,00 à 149,00 €", "Drill de [price hidden]"),
+        ("Drill 99 or 149.00 €", "Drill [price hidden]"),
+        ("Drill 149,00 € 18V", "Drill [price hidden] 18V"),
+    ],
+    ids=["a range", "a range in words", "two prices", "a measure after the price"],
+)
+def test_the_own_price_of_a_product_does_not_shield_the_amount_beside_it(text, hidden):
+    assert hide_amounts(text, Decimal("149")) == hidden
+
+
 def test_amounts_inside_names_and_descriptions_are_hidden(open_shop, talk):
     text = "77<sup>,31 €</sup>"
     shop = open_shop(f"""id,title,description,product_type,price,item_group_id
@@ -708,7 +722,8 @@ def test_a_price_in_a_title_does_not_reach_the_ai_and_costs_no_sentence_on_the_p
         ("Scale 45,- €", "Scale"),
         ("Scale 45 francs", "Scale"),
         ("Scale 45.10 / 99 €", "Scale"),
-        ("45.10 €", "[price hidden] €"),
+        ("45.10 €", "[price hidden]"),
+        ("Scale 99.00 - 45.10 €", "Scale"),
     ],
     ids=[
         "a dash of the name",
@@ -721,6 +736,7 @@ def test_a_price_in_a_title_does_not_reach_the_ai_and_costs_no_sentence_on_the_p
         "a currency in words, in the plural",
         "two amounts",
         "only an amount",
+        "the price of the product beside another amount",
     ],
 )
 def test_the_name_for_the_ai_is_the_title_without_its_amounts(open_shop, title, name):
