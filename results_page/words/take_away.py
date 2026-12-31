@@ -1,7 +1,7 @@
 """What is under each view: its link, its rows, its chart and its code, for a reader who takes them away."""
 
 WORDS = {
-    "title": "Take this view away",
+    "title": "Keep or share this view",
     "copy": "Copy the link to this view",
     "rows": "Rows (CSV)",
     "formula": "A spreadsheet can run a text that starts with “=” as a formula. To open the rows as plain text:"

@@ -51,7 +51,7 @@ def open_view(serve, visit):
         visitor = visit(serve(DATA))
         visitor.resize(width)
         visitor.open(address)
-        expect(visitor.page.get_by_role("region", name="Take this view away")).to_be_visible()
+        expect(visitor.page.get_by_role("region", name="Keep or share this view")).to_be_visible()
         return visitor
 
     return open_at
@@ -120,7 +120,7 @@ def test_a_copied_link_gives_the_same_view_in_a_new_browser(open_view, browser, 
     with browser.new_context(viewport={"width": 1280, "height": 800}) as another:
         other = Visitor(another.new_page(), copied.split("#")[0])
         other.open(f"#{copied.split('#')[1]}")
-        expect(other.page.get_by_role("region", name="Take this view away")).to_be_visible()
+        expect(other.page.get_by_role("region", name="Keep or share this view")).to_be_visible()
         assert other.read_view() == view
 
 
