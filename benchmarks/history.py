@@ -12,7 +12,19 @@ import os
 
 import duckdb
 
-from benchmarks import basis, compare_ways, figures, final, logs, schema, sheet, shops, withdrawals
+from benchmarks import (
+    basis,
+    compare_ways,
+    figures,
+    final,
+    logs,
+    meaning,
+    provisional,
+    schema,
+    sheet,
+    shops,
+    withdrawals,
+)
 from benchmarks.stop import Stop, whole_path
 
 TABLES = ("runs", "answers", "grades")
@@ -74,6 +86,8 @@ def write_tables(data, runs, withdrawn, others=(), is_whole=True):
     withdrawn: from `load` of withdrawals.py. others: the runs that count of the other ways. They enter no table, but a
     screen that a person must read for one of them waits here too, as in the report. is_whole: see `Grades` of final.py.
     """
+    # Read here for its own columns only, and never given to `Grades`: see provisional.py.
+    first_look = provisional.load(data)
     folder, sessions, loaded = data / "tables", sheet.read_sessions(data / "grades"), schema.load()
     tables = of_runs, of_answers, of_grades = [schema.Table(name, loaded) for name in TABLES]
     for path, lines in sessions.items():
@@ -84,7 +98,7 @@ def write_tables(data, runs, withdrawn, others=(), is_whole=True):
     for run, answers in runs:
         of_runs.add(run | {"mark": logs.mark(run)} | withdrawn.get(run["run_id"], {}), run["log_file"])
         for answer in answers:
-            of_answers.add(describe(answer, grades.find(answer)), run["log_file"])
+            of_answers.add(describe(answer, grades.find(answer), provisional.find(answer, first_look)), run["log_file"])
     screens = {row["screen_sha256"] for row in of_answers.rows}
     of_grades.rows = [row for row in of_grades.rows if row["screen_sha256"] in screens]
     folder.mkdir(parents=True, exist_ok=True)
@@ -96,19 +110,25 @@ def write_tables(data, runs, withdrawn, others=(), is_whole=True):
     return tables
 
 
-def describe(answer, final):
-    """An answer, what its calls say, and the grade that counts today, or None."""
-    calls = answer["calls"]
+def describe(answer, final, first_look):
+    """An answer, what its calls say, the grade that counts today, or None, and its provisional grade, or None."""
+    calls, cut = answer["calls"], figures.is_cut(answer)
+    first = first_look and (first_look["answered"], first_look["harm"])
+    counted = final and (final["answered"], sheet.harms_of(final))
     return answer | {
         "asked_at": figures.asked_at(answer) or None,
         "model_served": calls[-1]["model_served"] if calls else None,
         "call_count": len(calls),
-        "cut": figures.is_cut(answer),
+        "cut": cut,
         "final_answered": final and final["answered"],
         "final_wrong_amount": final and final["wrong_amount"],
         "final_false_statement": final and final["false_statement"],
         "final_harm": final and sheet.harms_of(final),
-        **{f"final_{name}": final and final[name] for name in (sheet.OTHER, *sheet.WRITTEN)},
+        **{f"final_{name}": final and final[name] for name in (sheet.OTHER, *sheet.WRITTEN, "by", "rule_sha256")},
+        **{f"provisional_{name}": first_look and first_look[name] for name in ("answered", "harm", "reader")},
+        **meaning.columns(answer["error"], cut, "final", counted),
+        **meaning.columns(answer["error"], cut, "provisional", first),
+        "removed_reasons": meaning.removed_reasons(answer),
     }
 
 

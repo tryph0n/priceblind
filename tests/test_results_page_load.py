@@ -1,0 +1,65 @@
+"""What the page does with the file data.json that a server gives, or does not give."""
+
+import json
+
+import pytest
+from page_bridge import REFUSED, call, export, fetched, run_page
+
+from results_page import data, fields, words
+from results_page.invented.rows import a_round, an_answer, final
+
+
+def load(*served):
+    """What `loadData` gives for each answer served, in order: {data} or {problem}."""
+    return run_page([call("data/load.js", "loadData", answer) for answer in served])
+
+
+def serve(body, status=200):
+    return fetched(status, body if isinstance(body, str) else json.dumps(body))
+
+
+def test_the_page_reads_the_format_that_python_writes():
+    assert run_page([export("data/load.js", "FORMAT")]) == [fields.FORMAT]
+
+
+def test_a_file_of_the_present_format_is_given_as_it_is():
+    run, answers = a_round(0, an_answer(**final(2)))
+    made = json.loads(data.write_json(data.make_data([run], answers, None, grades=0)))
+    assert load(serve(made)) == [{"data": made}]
+
+
+@pytest.mark.parametrize(
+    ("served", "problem"),
+    [
+        pytest.param(serve({"format": fields.FORMAT + 1}), "mismatch", id="another format"),
+        pytest.param(serve({"rounds": []}), "mismatch", id="no format, as a file from before"),
+        pytest.param(serve([]), "mismatch", id="not an object"),
+        pytest.param(serve("Not found", status=404), "missing", id="the server has no such file"),
+        pytest.param(REFUSED, "missing", id="the request fails"),
+        pytest.param(serve("<html>"), "unreadable", id="not JSON"),
+    ],
+)
+def test_a_file_that_the_page_cannot_use_gives_its_reason_and_never_a_half_page(served, problem):
+    assert load(served) == [{"problem": problem}]
+
+
+@pytest.mark.parametrize(
+    ("days", "models", "sentence"),
+    [
+        pytest.param(["05"], ["a"], "One round so far, 5 Jan 2027, and 1 model.", id="one of each"),
+        pytest.param(
+            ["05", "09", "16"],
+            ["a", "b", "a"],
+            "3 rounds so far, from 5 Jan 2027 to 16 Jan 2027, and 2 models.",
+            id="several, with a model asked twice",
+        ),
+    ],
+)
+def test_the_page_says_how_many_rounds_and_models_there_are(days, models, sentence):
+    made = {
+        "format": fields.FORMAT,
+        "rounds": [{"started_at": f"2027-01-{day}T09:00:00+00:00"} for day in days],
+        "runs": [{"model_id": model} for model in models],
+        "words": words.load(),
+    }
+    assert run_page([call("screens/frame.js", "describeSize", made)]) == [sentence]

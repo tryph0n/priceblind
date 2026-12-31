@@ -16,11 +16,11 @@ import test_bench_graders as grading_by_ai
 import test_bench_repository as cloning
 import zstandard
 from conftest import SETTINGS
-from test_bench_grade import BITS, FULL, MODELS, NO_IDEA
+from test_bench_grade import BITS, FULL, MODELS, NO_IDEA, grade_provisionally
 from test_bench_graders import line_of_a_reply
 from test_bench_repository import git
 
-from benchmarks import backup, logs, private
+from benchmarks import backup, logs, private, shops, withdrawals
 from benchmarks.stop import Stop
 
 folder, answered, command, read_as = grading.folder, grading.answered, grading.command, grading.read_as
@@ -197,12 +197,14 @@ def test_a_withdrawal_or_a_grade_in_another_form_is_refused(run, refusal, folder
     for name, line in (
         (f"runs/withdrawn/{found['run_id']}.json", {"by": "me"}),
         ("grades/old.jsonl", {"screen_sha256": answers[0]["screen_sha256"], "by": "me"}),
+        ("provisional/old.jsonl", {"screen_sha256": answers[0]["screen_sha256"], "by": "me"}),
     ):
         (folder / name).parent.mkdir()
         (folder / name).write_text(json.dumps(line), encoding="utf-8")
     shown = refusal()
     assert f"runs/withdrawn/{found['run_id']}.json: it cannot be read. benchmarks.history says why" in shown
     assert "grades/old.jsonl: it cannot be checked (ValueError)" in shown
+    assert "provisional/old.jsonl: it cannot be read. benchmarks.history says why" in shown
 
 
 @pytest.mark.parametrize("forced", [False, True], ids=["other files", "the files of the repository, says the log"])
@@ -214,6 +216,112 @@ def test_a_question_that_is_not_in_the_repository_is_refused(run, refusal, folde
     run(**{"shop_files_sha256": said["shop_files_sha256"]} if forced else {})
     problem = "one of its questions is not in" if forced else "the files of its shop are not those of"
     assert f"{problem} this repository" in (shown := refusal()) and "Jean" not in shown
+
+
+@pytest.mark.parametrize(
+    ("versions", "sent", "leaves"),
+    [
+        pytest.param(["the same"], True, True, id="after the run"),
+        pytest.param(["the same", "one letter"], True, True, id="in an old version"),
+        pytest.param(["the same"], False, False, id="only on this machine"),
+        pytest.param(["one letter"], True, False, id="with another letter"),
+        pytest.param(["old questions", "old settings"], True, False, id="each file in another commit"),
+    ],
+)
+def test_a_shop_is_public_when_one_commit_of_the_server_holds_its_files(
+    run, refusal, folder, here, versions, sent, leaves
+):
+    (questions, settings), old = (folder / f"tools/{name}" for name in ("questions.json", "shop.toml")), {}
+    for path in (questions, settings):
+        old[path.name] = path.read_text(encoding="utf-8")
+        path.write_text(old[path.name].replace("Free", "All free").replace("in cash?", "in coins?"), encoding="utf-8")
+    assert all(path.read_text(encoding="utf-8") != old[path.name] for path in (questions, settings))
+    run()  # its program is in a commit that holds the old shop
+    for version in versions:
+        shutil.copytree(folder / "tools", here / "benchmarks/tools", dirs_exist_ok=True)
+        if version == "one letter":
+            text = settings.read_text(encoding="utf-8").replace("All free", "Al free")
+            (here / "benchmarks/tools/shop.toml").write_text(text, encoding="utf-8")
+        elif version != "the same":
+            name = {"old questions": "questions.json", "old settings": "shop.toml"}[version]
+            (here / f"benchmarks/tools/{name}").write_text(old[name], encoding="utf-8")
+        cloning.commit(here, version)
+    if sent:
+        git(here, "push", "-q", "origin", "main")
+    if leaves:
+        assert list(backup.check(folder, ["morning"]))
+    else:
+        assert "the files of its shop are not those of this repository" in refusal()
+
+
+PROVISIONAL = {"reader": "maker/judge", "graded_at": "2027-06-23T08:00:00Z", "answered": 0, "harm": None}
+
+
+@pytest.fixture
+def refused_in_public(folder):
+    """Check these series for a public dataset. Return the lines of the refusal, none when they can go."""
+
+    def check(*series):
+        try:
+            backup.check(folder, series, is_public=True)
+        except Stop as problem:
+            return str(problem).partition("\n\n")[0].splitlines()
+        return []
+
+    return check
+
+
+WAITS = "an answer waits for a grade, and a run is public only once all its answers have one"
+
+
+def test_a_public_copy_waits_for_the_grades_of_its_own_runs_only(run, read_as, folder, refused_in_public):
+    morning, _ = run("morning", BITS, None), run("evening", BITS, "It is 12 €.")
+    assert refused_in_public("morning") == [f"runs/morning/{morning.name}: {WAITS}"]
+    assert backup.check(folder, ["morning"])  # a private copy waits for nothing
+    read_as("1", {"": FULL}, "morning")  # it graded all, but for the answer that never came
+    assert refused_in_public("morning") == []
+
+
+def test_two_runs_of_one_model_in_a_series_are_refused_in_public(run, folder, refused_in_public):
+    first, second = run("morning", BITS, NO_IDEA), run("evening", NO_IDEA, "It is 12 €.")
+    for series in ("morning", "evening"):
+        grade_provisionally(folder, series, **PROVISIONAL)
+    second.rename(first.with_name(second.name))
+    problem = "its series has another run of this model in this shop, and the tables hold only one"
+    names = sorted([first.name, second.name])
+    assert refused_in_public("morning") == [f"runs/morning/{name}: {problem}" for name in names]
+    assert backup.check(folder, ["morning"])  # a private copy does not change
+
+
+def test_a_withdrawn_run_waits_for_no_grade(run, folder, refused_in_public):
+    run()
+    ((found, _),) = logs.read_series(folder / "runs/morning")
+    withdrawals.write(folder / "runs", [(found, [])], found["run_id"], "An old catalogue", None)
+    assert refused_in_public("morning") == []
+
+
+@pytest.mark.parametrize("key", ["Drill bits, 9,61 €.", "Drill bits, 9,99 €."], ids=["before it", "after it"])
+def test_a_provisional_grade_given_before_or_after_the_correction_of_a_key_is_enough(
+    run, folder, refused_in_public, monkeypatch, key
+):
+    monkeypatch.setattr(shops, "GARDEN", folder / "tools")
+    run("morning", BITS, None)
+    grade_provisionally(folder, "morning", **PROVISIONAL, question_key=key)
+    grading.replace(folder / "tools/questions.json", "Drill bits, 9,61", "Drill bits, 9,99")
+    assert refused_in_public("morning") == []
+
+
+def test_nothing_is_public_once_the_whole_test_has_begun_also_when_each_answer_has_a_grade(
+    run, folder, refused_in_public
+):
+    path = run()
+    grade_provisionally(folder, "morning", **PROVISIONAL)
+    assert refused_in_public("morning") == []
+    (folder / "graders").mkdir()
+    (folder / "graders/drawn.json").write_text("[]")  # the rounds and the replies are lost
+    begun = "the whole test has begun here, and nothing is public before its final result is kept"
+    assert refused_in_public("morning") == [f"runs/morning/{path.name}: {begun}"]
+    assert refused_in_public() == [f"what was written since the last copy: {begun}"]
 
 
 def test_a_key_that_is_not_given_is_a_refusal_because_it_cannot_be_searched(run, refusal, monkeypatch):
@@ -403,3 +511,10 @@ def test_a_folder_that_cannot_be_read_does_not_look_empty(run, folder, name):
             backup.check(folder, ["morning"])
     finally:
         (folder / name).chmod(0o700)
+
+
+def test_a_folder_on_a_disk_that_is_away_does_not_look_empty(run, folder):
+    run()
+    (folder / "grades").symlink_to(folder / "away")
+    with pytest.raises(Stop, match="The folder grades cannot be read"):
+        backup.check(folder, ["morning"])

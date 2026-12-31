@@ -1,0 +1,157 @@
+"""The shown point of the chart and what the page says of it: state/chart.js and the words of Explore, run in Node."""
+
+import pytest
+from page_bridge import call, run_page
+
+from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file, provisional
+
+SMALL, LARGE = "INVENTED/small", "INVENTED/large"
+FULL, WRONG = final(2), final(0)
+
+
+def ask(numbers, **changes):
+    return [an_answer(f"Q{number}", **changes) for number in numbers]
+
+
+def ask_large(day, numbers, **changes):
+    return a_round(day, *ask(numbers, **changes), run_id=f"large{day}", model_id=LARGE)
+
+
+def open_chart(data, **choices):
+    """(the state with these choices, its chart)"""
+    [opening] = run_page([call("state/state.js", "openPage", data)])
+    state = opening | {"models": [SMALL]} | choices
+    return state, *run_page([call("state/chart.js", "openChart", state, opened=True)], data)
+
+
+def find_shown(data, *models):
+    return open_chart(data, models=list(models))[1]["shown"]
+
+
+def describe(*rounds, **choices):
+    """The words of the box of the shown point: (figure, count, the other sentences, the link)"""
+    data = make_file(*rounds)
+    state, chart = open_chart(data, **choices)
+    [changes] = run_page([call("calc/changes.js", "listChanges", chart["view"]["filters"], opened=True)], data)
+    [said] = run_page([call("screens/chosen-point.js", "describePoint", data, state, chart, changes)])
+    return said["figure"], said["count"], said["more"], said["see"]
+
+
+def list_notes(*rounds, top=None, **choices):
+    data = make_file(*rounds)
+    return run_page([call("screens/chart-notes.js", "listNotes", data, *open_chart(data, **choices), top)])[0]
+
+
+def test_the_box_shows_the_last_point_drawn_of_the_model_ticked_last():
+    data = make_file(
+        a_round(1, *ask(range(6), **FULL)),
+        ask_large(1, range(6), **FULL),
+        a_round(2, *ask(range(6), **FULL)),
+        a_round(3, *ask(range(6))),
+        ask_large(3, range(6), **FULL),
+    )
+    rounds = [one["key"] for one in data["rounds"]]
+
+    assert find_shown(data, LARGE, SMALL) == {"line": SMALL, "at": rounds[1]}  # nobody graded its third round
+    assert find_shown(data, SMALL, LARGE) == {"line": LARGE, "at": rounds[2]}
+
+
+def test_the_box_shows_the_last_round_of_a_model_without_a_point():
+    assert find_shown(make_file(*(a_round(day, *ask(range(3), **FULL)) for day in (1, 2))), SMALL) == {
+        "line": SMALL,
+        "at": "run2",
+    }
+
+
+def test_a_share_is_said_with_its_count_its_range_and_what_changed():
+    first = a_round(1, *ask(range(22), **FULL))
+    second = a_round(2, *ask(range(16), **FULL), *ask(range(16, 20), **WRONG), *ask(range(20, 23)))
+    figure, count, more, see = describe(first, second, all_questions=True)
+
+    assert (figure, count, see) == ("80%", "16 right of 20.", "See these 23 answers")
+    assert more == [
+        "The true share is likely between 58% and 92%.",
+        "3 more without a grade.",
+        "Asked on 7 Jan 2027.",
+        "Changed since round 1: program, 1 new.",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("right", "total", "said"),
+    [
+        pytest.param(91, 92, "between 94% and >99%", id="nearly all"),
+        pytest.param(1, 92, "between <1% and 6%", id="nearly none"),
+        pytest.param(41, 41, "between 91% and 100%", id="all"),
+        pytest.param(0, 41, "between 0% and 9%", id="none"),
+    ],
+)
+def test_the_range_of_a_share_ends_at_0_or_100_only_for_none_or_all(right, total, said):
+    answers = *ask(range(right), **FULL), *ask(range(right, total), **WRONG)
+    assert describe(a_round(1, *answers))[2][0] == f"The true share is likely {said}."
+
+
+def test_an_amount_is_said_with_the_answers_that_gave_it():
+    first = a_round(1, *ask(range(6), cost_usd=0.002), an_answer("Q6", **a_failure()))
+    again = a_round(1, *ask(range(6), cost_usd=0.002), run_id="again", series="INVENTED-again")
+    rest = ["1 more without a value.", "Asked on 6 Jan 2027."]
+
+    once, twice = describe(first, measure="cost"), describe(first, again, measure="cost")
+    assert once == ("$2.00", "Measured on 6 answers to 6 questions.", rest, "See these 7 answers")
+    # The list has one line for each question, so its link does not call them the 12 answers.
+    assert twice == ("$2.00", "Measured on 12 answers to 6 questions.", rest, "See these 7 questions")
+
+
+def test_an_amount_of_one_question_is_said_in_the_singular():
+    first, again = (a_round(1, an_answer(cost_usd=0.002), run_id=name, series=name) for name in ("first", "again"))
+    counts = [describe(*runs, measure="cost", all_questions=True)[1] for runs in ((first,), (first, again))]
+    assert counts == ["Measured on 1 answer to 1 question.", "Measured on 2 answers to 1 question."]
+
+
+def test_a_figure_of_too_few_questions_says_so_and_a_missing_figure_says_why():
+    few = describe(a_round(1, *ask(range(5), **FULL)))
+    none = describe(a_round(1, *ask(range(6), **FULL)), a_round(2, *ask(range(6))), point={"line": SMALL, "at": "run2"})
+
+    assert few[:2] == ("5 of 5", "5 right of 5.")
+    assert "No point in round 1 (fewer than 6 graded questions)." in few[2]
+    assert none[:3] == (None, None, ["No point in round 2 (not graded).", "Changed since round 1: program."])
+    assert none[3] == "See these 6 answers"
+
+    costs = describe(a_round(1, *ask(range(5), cost_usd=0.002)), measure="cost")
+    assert "No point in round 1 (fewer than 6 questions)." in costs[2]
+
+
+def test_a_round_with_grades_on_questions_that_are_not_compared_does_not_say_that_it_is_not_graded():
+    first = a_round(1, *ask(range(6), **FULL))
+    second = a_round(2, *ask(range(6)), *ask(range(6, 12), **FULL))
+    why = "no graded question that all its rounds asked in the same words"
+    assert describe(first, second, point={"line": SMALL, "at": "run2"})[2][0] == f"No point in round 2 ({why})."
+
+
+def test_the_page_says_each_round_without_a_point_and_the_lines_with_the_same_holes_together():
+    rounds = [run for day in (1, 5, 6, 7) for run in (a_round(day, *ask(range(6))), ask_large(day, range(6)))]
+    small = a_round(2, *ask(range(6), **FULL)), a_round(3, *ask(range(6), **FULL)), a_round(4, *ask(range(4), **FULL))
+    large = ask_large(2, range(6), **FULL), ask_large(3, range(6), **provisional(2))
+    chosen = {"models": [SMALL, LARGE], "all_questions": True}
+
+    assert list_notes(*rounds, *small, *large, **chosen) == [
+        f"{SMALL}: no point in rounds 1 and 5 to 7 (not graded) and round 4 (fewer than 6 graded questions).",
+        f"{LARGE}: no point in rounds 1 and 5 to 7 (not graded), round 3 (graded by others only) "
+        "and round 4 (not asked).",
+    ]
+    assert list_notes(*rounds, small[0], large[0], **chosen) == [
+        f"{SMALL} and {LARGE}: no point in rounds 1 and 3 to 5 (not graded).",
+    ]
+
+
+def test_the_page_says_that_a_line_breaks_that_an_axis_is_cut_and_that_one_round_is_no_curve():
+    first, second = a_round(1, *ask(range(6), **FULL)), a_round(2, *ask(range(7), **FULL))
+
+    assert list_notes(first, second) == []
+    assert list_notes(first, second, all_questions=True) == [
+        "Where a line breaks, its questions are not the same as before."
+    ]
+    assert list_notes(first, top="20%") == [
+        "One round so far: a model shows one point. Its curve starts with round 2.",
+        "The axis stops at 20%, not at 100%.",
+    ]

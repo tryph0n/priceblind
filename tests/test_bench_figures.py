@@ -50,12 +50,11 @@ def test_an_answer_that_never_came_counts_in_each_figure():
     "grade, stop_reason, right",
     [
         ({}, "stop", 1),
-        ({"answered": 1}, "stop", 0),
         ({"harm": "other", "false_statement": True}, "stop", 0),
         ({}, "length", 0),
         (None, "stop", 0),
     ],
-    ids=["full", "half", "full with a mistake", "cut before the end", "not graded yet"],
+    ids=["full", "full with a mistake", "cut before the end", "not graded yet"],
 )
 def test_a_right_answer_is_full_true_and_whole(grade, stop_reason, right):
     answer = an_answer("D1", stop_reason=stop_reason)

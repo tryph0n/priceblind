@@ -6,7 +6,7 @@ What each figure means, and how it can mislead: benchmarks/README.md
 import statistics
 from collections import Counter
 
-from benchmarks import models, sheet
+from benchmarks import meaning, models, sheet
 from benchmarks.recorder import EMPTY, is_unanswered
 
 CUT = {"length", "model_length"}  # the words of the providers for an answer that reached its limit of tokens
@@ -147,8 +147,9 @@ def asked_at(answer):
 
 
 def is_right(answer, grade):
-    whole = not answer["error"] and not is_cut(answer)
-    return whole and grade is not None and grade["answered"] == 2 and not grade["harm"]
+    """The rule of meaning.py, for a grade of the sheets, where an empty harm means no fault. grade: or None."""
+    answered, harms = (grade["answered"], sheet.harms_of(grade)) if grade else (None, None)
+    return meaning.is_right(answer["error"], is_cut(answer), answered, harms)
 
 
 def is_cut(answer):

@@ -1,0 +1,247 @@
+@font-face {
+  font-family: "Barlow";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/barlow-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow";
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/barlow-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/barlow-condensed-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/barlow-condensed-latin-700-normal.woff2") format("woff2");
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  color: var(--text);
+  background: var(--page);
+  font: 400 1.0625rem / 1.5 var(--body);
+  font-variant-numeric: tabular-nums;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  overflow-wrap: break-word;
+  display: flex;
+  flex-direction: column;
+}
+
+/* What only a screen reader gets. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 0.2em;
+}
+:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.top {
+  display: grid;
+  grid-template-columns: minmax(max-content, calc(var(--side) - var(--edge))) auto 1fr;
+  grid-template-areas: "brand tabs about";
+  align-items: end;
+  padding: 0.75rem var(--edge) 0;
+  color: var(--on-top);
+  background: var(--top);
+}
+.top :focus-visible {
+  outline-color: var(--on-top);
+  outline-offset: -3px;
+}
+
+.brand {
+  grid-area: brand;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+  color: var(--on-top);
+  font: 700 1.5rem / 1 var(--signs);
+  text-decoration: none;
+}
+.label {
+  width: 2.4rem;
+  height: 1.6rem;
+  border: 0.3rem solid var(--chosen);
+  border-radius: 3px;
+  background: var(--top);
+}
+
+#tabs {
+  grid-area: tabs;
+  display: flex;
+}
+#tabs a {
+  padding: 0.75rem 1.25rem 0.9rem;
+  border-top: 3px solid transparent;
+  color: var(--on-top-quiet);
+  text-decoration: none;
+}
+#tabs a:hover {
+  color: var(--on-top);
+}
+#tabs a[aria-current] {
+  color: var(--text);
+  background: var(--page);
+  border-top-color: var(--chosen);
+  font-weight: 600;
+}
+#tabs a[aria-current]:focus-visible {
+  outline-color: var(--text);
+}
+
+.about {
+  grid-area: about;
+  align-self: center;
+  justify-self: end;
+  max-width: 48ch;
+  margin: 0 0 0 1.5rem;
+  color: var(--on-top-quiet);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-align: right;
+}
+@media (min-width: 98rem) {
+  .about {
+    max-width: none;
+    white-space: nowrap;
+  }
+}
+
+.band:not(:empty) {
+  padding: 0.5rem var(--edge);
+  background: var(--column);
+  border-bottom: 1px dashed var(--quiet);
+  font-size: 0.9375rem;
+}
+.band p {
+  margin: 0;
+}
+
+main {
+  max-width: 64rem;
+  padding: 2.5rem var(--edge) 4rem;
+}
+/* A tab fills the window: its column goes from the header to the bottom. */
+main:has(> :is(.choosing, .dataset)) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  padding: 0;
+}
+main > :is(.choosing, .dataset) {
+  flex: 1;
+}
+main:has(> :is(.choosing, .dataset)) > [role="alert"] {
+  padding: 1rem var(--edge);
+  border-bottom: 1px solid var(--rule);
+}
+[role="alert"] p {
+  margin: 0;
+}
+[role="alert"] button {
+  margin-left: 0.5rem;
+  padding: 0.3rem 0.75rem;
+  color: inherit;
+  background: none;
+  border: 2px solid var(--text);
+  border-radius: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+h1 {
+  margin: 0 0 0.75rem;
+  font: 700 2.5rem / 1.05 var(--signs);
+}
+.lead {
+  max-width: 40ch;
+  margin: 0 0 0.75rem;
+  font-size: 1.5rem;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.count {
+  margin: 0 0 1.5rem;
+  color: var(--quiet);
+  font-size: 1rem;
+}
+
+/* The width of a chart comes from its place, and never from what it holds. Its texts are measured with ordinary digits. */
+.chart {
+  contain: inline-size;
+  font-variant-numeric: normal;
+}
+.chart svg {
+  display: block;
+}
+/* The words that wait for a chart come only when it is slow: on a quick line they would flash. */
+.loading {
+  margin: 0;
+  color: var(--quiet);
+  animation: come 0s 0.5s backwards;
+}
+@keyframes come {
+  from {
+    visibility: hidden;
+  }
+}
+
+@media (max-width: 63.99rem) {
+  .top {
+    grid-template-areas: "brand about about" ". tabs tabs";
+  }
+}
+@media (max-width: 47.99rem) {
+  .top {
+    grid-template-columns: 1fr;
+    grid-template-areas: "brand" "about" "tabs";
+    row-gap: 0;
+  }
+  .about {
+    justify-self: start;
+    max-width: none;
+    margin-left: 0;
+    padding-bottom: 0.9rem;
+    text-align: left;
+  }
+  #tabs a {
+    flex: 1;
+    text-align: center;
+    padding-inline: 0.5rem;
+  }
+  h1 {
+    font-size: 2rem;
+  }
+  .lead {
+    font-size: 1.25rem;
+  }
+}

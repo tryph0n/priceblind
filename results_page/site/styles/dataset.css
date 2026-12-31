@@ -1,0 +1,203 @@
+/* The tab Data: what the dataset is at the left, on the ground of a column, and its files beside it. */
+
+.dataset {
+  display: grid;
+  grid-template-columns: var(--side) minmax(0, 1fr);
+}
+.dataset h2 {
+  margin: 0 0 0.5rem;
+  font: 700 1.625rem / 1.1 var(--signs);
+}
+.dataset h3 {
+  margin: 1.75rem 0 0.5rem;
+  font: 600 1.25rem / 1.2 var(--signs);
+}
+.dataset p {
+  margin: 0 0 0.75rem;
+}
+
+.dataset .of-dataset {
+  padding: 2.5rem 1.5rem 4rem var(--edge);
+  background: var(--column);
+}
+.dataset .of-dataset .lead {
+  font-size: 1.25rem;
+}
+.dataset .of-dataset h2 {
+  margin-top: 2rem;
+  font-size: 1.25rem;
+}
+.dataset .links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dataset .links a {
+  display: inline-block;
+  padding-block: 0.3rem;
+}
+.dataset .reference {
+  overflow-wrap: anywhere;
+  -webkit-user-select: all;
+  user-select: all;
+}
+
+.dataset .files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 3.5rem;
+  max-width: 80rem;
+  padding: 2.5rem var(--edge) 4rem;
+}
+.dataset .files section > :is(p, ul, dl) {
+  max-width: 70ch;
+}
+.dataset .pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 35rem), 1fr));
+  gap: 3.5rem 2.5rem;
+}
+.dataset .pair.of-texts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+}
+.dataset .pair > section {
+  min-width: 0;
+}
+.dataset ul:not(.links) {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.dataset ul:not(.links) li {
+  margin-bottom: 0.6rem;
+}
+.dataset code {
+  font-size: 0.9375rem;
+}
+
+/* What is wider than the window scrolls here, and never the page. */
+.dataset .wide {
+  overflow-x: auto;
+}
+.dataset .files .wide + p {
+  margin-top: 0.75rem;
+}
+.dataset table {
+  width: 100%;
+  min-width: 34rem;
+  border-collapse: collapse;
+}
+.dataset th {
+  border-bottom: 2px solid var(--text);
+  font-weight: 600;
+  text-align: left;
+}
+.dataset td {
+  border-bottom: 1px solid var(--rule);
+  vertical-align: baseline;
+}
+.dataset :is(th, td) {
+  padding: 0.6rem 1.25rem 0.6rem 0;
+}
+.dataset :is(th, td):last-child {
+  padding-right: 0;
+}
+.dataset .number {
+  text-align: right;
+}
+
+/* The table of the files, when its frame is narrower than the table: a block for each file, with the head of each cell
+ * before it. The heads stay there for a screen reader, which so gets no second one from the cells.
+ */
+.dataset .as-blocks {
+  container-type: inline-size;
+}
+@container (max-width: 33.99rem) {
+  .dataset .as-blocks table {
+    display: block;
+    min-width: 0;
+    border-top: 2px solid var(--text);
+  }
+  .dataset .as-blocks thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .dataset .as-blocks tbody {
+    display: block;
+  }
+  .dataset .as-blocks tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.5rem 1.25rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .dataset .as-blocks td {
+    padding: 0;
+    border: 0;
+  }
+  .dataset .as-blocks td:nth-child(n + 3) {
+    grid-column: 1 / -1;
+  }
+  .dataset .as-blocks td:first-child {
+    font-weight: 600;
+  }
+  .dataset .as-blocks td:not(:first-child)::before {
+    content: attr(data-head) " " / "";
+    color: var(--quiet);
+  }
+  .dataset .as-blocks td:nth-child(n + 3)::before {
+    display: block;
+    font-size: 0.9375rem;
+  }
+}
+
+.dataset fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: 0;
+}
+.dataset label {
+  white-space: nowrap;
+}
+.dataset input {
+  accent-color: var(--link);
+}
+.dataset legend {
+  float: left;
+  padding: 0;
+  color: var(--quiet);
+}
+.dataset pre {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  background: var(--column);
+  line-height: 1.45;
+}
+
+.dataset dl {
+  margin: 0 0 1.5rem;
+}
+.dataset dt {
+  font-weight: 600;
+}
+.dataset dd {
+  margin: 0;
+}
+.dataset dd.reads {
+  margin-bottom: 1rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 47.99rem) {
+  .dataset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dataset .of-dataset {
+    padding: 2rem var(--edge) 2.5rem;
+  }
+}

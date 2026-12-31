@@ -20,31 +20,35 @@ import httpx2
 import test_bench_backup as checking
 import test_bench_grade as grading
 import test_bench_graders as grading_by_ai
-from huggingface_hub import DatasetCard, HfApi
+from huggingface_hub import CommitOperationAdd, CommitOperationDelete, DatasetCard, HfApi
 from huggingface_hub.errors import GatedRepoError, HfHubHTTPError, RepositoryNotFoundError
+from inspect_ai.log import read_eval_log
 from test_bench_backup import NOTE, SHOP_MAIL, put_replies
-from test_bench_grade import BITS, FULL, NO_IDEA
+from test_bench_grade import BITS, FULL, NO_IDEA, grade_provisionally
 from test_bench_graders import line_of_a_reply
 
-from benchmarks import backup, history, hub, logs, shops
+from benchmarks import backup, dataset, history, hub, logs, shops
 from benchmarks.stop import Stop
 
 folder, answered, command, read_as = grading.folder, grading.answered, grading.command, grading.read_as
 settings = grading_by_ai.settings
 here, published, run = checking.here, checking.published, checking.run
 NAME = "someone/history"
+PUBLICLY = ("--public", "--send", NAME)
+MACHINE = {"system": "Linux", "machine": "x86_64", "cores": 43214321, "memory_gb": 87658765, "country": "NZ"}
 MADE = {".gitattributes", "README.md", "tables/runs.parquet", "tables/answers.parquet", "tables/grades.parquet"}
 WITHDRAWAL = {"withdrawn_on": "2027-07-01", "withdrawn_reason": "An old catalogue", "replaced_by": None}
 
 
 class Service:
-    """The false server: one dataset, the files of each of its commits, and the tokens that it was shown."""
+    """The false server: a dataset or a Space, the files of each of its commits, and the tokens that it was shown."""
 
-    def __init__(self):
+    def __init__(self, name=NAME, kind="dataset"):
         self.private, self.commits, self.tokens = True, [{".gitattributes": b""}], []
-        self.names = [NAME]  # the last one is that of today, and the server still answers to the others
-        # What takes place on the server or on the way, at three moments of a copy.
-        self.when_asked = self.before_commit = self.after_commit = lambda: None
+        self.kind = kind
+        self.names = [name]  # the last one is that of today, and the server still answers to the others
+        # What takes place on the server or on the way, at four moments of a copy.
+        self.when_asked = self.during_download = self.before_commit = self.after_commit = lambda: None
 
     @property
     def files(self):
@@ -71,10 +75,20 @@ class FalseApi:
     ):
         self.token = token
 
-    def dataset_info(self, repo_id, *, revision=None, timeout=None, files_metadata=False, expand=None, token=None):
+    def repo_info(
+        self,
+        repo_id,
+        *,
+        revision=None,
+        repo_type=None,
+        timeout=None,
+        files_metadata=False,
+        expand=None,
+        token=None,
+    ):
         self.service.tokens.append(token or self.token)
         self.service.when_asked()
-        if repo_id not in self.service.names:
+        if repo_id not in self.service.names or repo_type != self.service.kind:
             raise fail(404, RepositoryNotFoundError)
         siblings = [SimpleNamespace(rfilename=name) for name in self.service.files]
         return SimpleNamespace(
@@ -100,9 +114,10 @@ class FalseApi:
         dry_run=False,
     ):
         self.service.tokens.append(token or self.token)
-        assert repo_id in self.service.names and (repo_type, revision) == ("dataset", self.service.head)
+        assert repo_id in self.service.names and (repo_type, revision) == (self.service.kind, self.service.head)
         for name, content in self.service.files.items():
             put(Path(local_dir) / name, content)
+        self.service.during_download()
 
     def create_commit(
         self,
@@ -121,10 +136,14 @@ class FalseApi:
     ):
         self.service.tokens.append(token or self.token)
         self.service.before_commit()
-        assert repo_id in self.service.names and repo_type == "dataset"
+        assert repo_id in self.service.names and repo_type == self.service.kind
         if parent_commit != self.service.head:
             raise fail(412)
-        self.service.change({one.path_in_repo: one.path_or_fileobj for one in operations})
+        added = {one.path_in_repo: one.path_or_fileobj for one in operations if isinstance(one, CommitOperationAdd)}
+        gone = {one.path_in_repo for one in operations if isinstance(one, CommitOperationDelete)}
+        assert gone <= self.service.files.keys() and len(added) + len(gone) == len(operations)
+        kept = {name: content for name, content in self.service.files.items() if name not in gone}
+        self.service.commits.append(kept | added)
         self.service.after_commit()
         return SimpleNamespace(oid=self.service.head)
 
@@ -196,7 +215,7 @@ def ask(files, query):
         return duckdb.sql(query.format(**{name: f"'{folder}/{name}.parquet'" for name in history.TABLES})).fetchall()
 
 
-@pytest.mark.parametrize("name", ["__init__", "dataset_info", "snapshot_download", "create_commit"])
+@pytest.mark.parametrize("name", ["__init__", "repo_info", "snapshot_download", "create_commit"])
 def test_the_false_service_has_the_calls_of_the_real_one(name):
     false, real = (inspect.signature(getattr(api, name)).parameters.values() for api in (FalseApi, HfApi))
     public = [(one.name, one.kind, one.default) for one in real if not one.name.startswith("_")]
@@ -227,13 +246,21 @@ def test_a_copy_is_one_commit_of_the_bytes_that_were_read_and_of_tables_made_fro
     assert set(service.tokens) == {os.environ[hub.TOKEN]}
 
 
-def test_each_table_is_a_subset_in_the_card_of_the_dataset(run, send, service):
+def list_subsets(service):
+    card = DatasetCard(service.files["README.md"].decode())
+    subsets = card.data.to_dict()["configs"]
+    assert [one["config_name"] for one in subsets if one.get("default")] == ["answers"]
+    return {one["config_name"]: one["data_files"] for one in subsets}
+
+
+def test_a_table_is_a_subset_in_the_card_of_the_dataset_once_it_has_a_row(run, read_as, send, service):
     run()
     send("morning")
-    card = DatasetCard(service.files["README.md"].decode())
-    subsets = {one["config_name"]: one["data_files"] for one in card.data.to_dict()["configs"]}
-    assert subsets == {name: f"tables/{name}.parquet" for name in ("runs", "answers", "grades")}
-    assert set(subsets.values()) <= service.files.keys()
+    filled = {name: [{"split": "test", "path": f"tables/{name}.parquet"}] for name in ("runs", "answers")}
+    assert list_subsets(service) == filled and "tables/grades.parquet" in service.files
+    read_as("1", {"": FULL}, "morning")
+    send()
+    assert list_subsets(service) == filled | {"grades": [{"split": "test", "path": "tables/grades.parquet"}]}
 
 
 def read_all(files):
@@ -478,6 +505,174 @@ def test_a_file_of_grades_keeps_the_lines_that_another_copy_sent(run, read_as, s
     assert ask(service.files, "SELECT count(*) FROM {grades}") == [(4,)]
 
 
+@pytest.fixture
+def public(service):
+    """The false dataset is public."""
+    service.private = False
+
+
+@pytest.fixture
+def graded(run, folder):
+    """Write the log of a run of a described machine, whose answers all have a provisional grade."""
+
+    def write(series="morning", *screens):
+        path = run(series, *screens, deployment=MACHINE)
+        grade_provisionally(folder, series, reader="maker/judge", graded_at="2027-06-23T08:00:00Z", answered=1, harm=[])
+        return path
+
+    return write
+
+
+def says_the_machine(files):
+    return any(json.dumps(fact) in text for text in read_all(files) for fact in MACHINE.values())
+
+
+def says_when_it_was_switched_on(log):
+    """Is there a time that is longer than the question took? It counts from the start of the machine."""
+    samples = read_eval_log(io.BytesIO(log), format="eval").samples
+    return any(event.working_start > sample.total_time + 1 for sample in samples for event in sample.events)
+
+
+def test_a_public_copy_does_not_describe_the_machine_and_the_logs_here_still_do(graded, send, service, public):
+    path = graded()
+    before = path.read_bytes()
+    status, shown = send("morning", to=PUBLICLY)
+    assert status is None and f"in {NAME}, which is public, in the commit commit-2" in shown
+    name = f"runs/morning/{path.name}"
+    assert says_the_machine({name: before} | {one: service.files[one] for one in MADE if one.startswith("tables/")})
+    assert not says_the_machine(service.files) and path.read_bytes() == before
+    (here, answers), (there, same) = logs.read_run(path), logs.read_run(path, service.files[name])
+    changed = {fact for fact in here if here[fact] != there[fact]}
+    assert changed == {"deployment", "log_sha256"} and there["deployment"] is None and same == answers
+    assert says_when_it_was_switched_on(before) and not says_when_it_was_switched_on(service.files[name])
+
+
+def test_a_log_that_still_describes_the_machine_stays_here(graded, send, service, public, monkeypatch):
+    graded()
+    monkeypatch.setattr(logs, "without_machine", lambda content: content)
+    status, _ = send("morning", to=PUBLICLY)
+    assert "it still describes this machine" in status and len(service.commits) == 1
+
+
+def test_the_next_public_copies_accept_the_logs_that_were_sent(graded, withdraw, send, service, public):
+    first = graded()
+    send("morning", to=PUBLICLY)
+    graded("evening", "Another screen", "And one more")
+    assert send("evening", to=PUBLICLY)[0] is None
+    name = withdraw("morning")
+    assert send(to=PUBLICLY)[0] is None and name in service.files
+    service.change({f"runs/morning/{first.name}": first.read_bytes()})  # as a copy sent while it was private
+    withdraw("evening")
+    status, _ = send(to=PUBLICLY)
+    assert "Or it was sent while the dataset was private: it then describes your machine" in status
+    assert status.endswith("\nNothing was sent") and len(service.commits) == 5
+
+
+@pytest.mark.parametrize(
+    ("private", "to", "problem"),
+    [
+        pytest.param(False, ("--send", NAME), "is public: everybody can read all", id="public without the word"),
+        pytest.param(
+            True, PUBLICLY, "is private, and this needs a dataset that everybody can read", id="private with the word"
+        ),
+        pytest.param(None, PUBLICLY, "does not say if it is public", id="unknown with the word"),
+    ],
+)
+def test_a_dataset_that_is_not_what_the_person_says_gets_nothing(graded, send, service, public, private, to, problem):
+    graded()
+    service.private = private
+    status, _ = send("morning", to=to)
+    assert problem in status and status.endswith("\nNothing was sent") and len(service.commits) == 1
+
+
+def do_nothing(folder):
+    pass
+
+
+def keep_a_reply(folder):
+    put_replies(folder, line_of_a_reply("e" * 64, planted="entry-7"))
+
+
+def delete_the_replies(folder):
+    shutil.rmtree(folder / "graders")
+
+
+@pytest.mark.parametrize(
+    ("on_the_way", "at_the_end"),
+    [
+        pytest.param(do_nothing, keep_a_reply, id="after the last read of the notes"),
+        pytest.param(keep_a_reply, delete_the_replies, id="and its folder is gone once it is read"),
+    ],
+)
+def test_a_whole_test_that_begins_during_the_command_stops_a_public_copy(
+    graded, settings, send, service, public, folder, monkeypatch, on_the_way, at_the_end
+):
+    def fill_then(*given, fill=dataset.fill):
+        changed = fill(*given)
+        at_the_end(folder)
+        return changed
+
+    graded()
+    assert send("morning", to=PUBLICLY)[0] is None  # what was written about its run is read again from now on
+    graded("evening", "Another screen", NO_IDEA)
+    service.during_download = lambda: on_the_way(folder)
+    monkeypatch.setattr(dataset, "fill", fill_then)
+    status, _ = send("evening", to=PUBLICLY)
+    assert "the whole test has begun here" in status and status.endswith("\nNothing was sent")
+    assert len(service.commits) == 2
+
+
+def test_a_public_copy_names_the_runs_that_stay_here(graded, run, send, service, public):
+    graded()
+    assert send("morning", to=PUBLICLY)[0] is None
+    graded("noon", "Another screen", NO_IDEA)
+    evening = run("evening", "It is 12 €.", NO_IDEA)
+    shown = send("noon", to=PUBLICLY)[1]
+    stays = [line for line in shown.splitlines() if line.endswith("it is not in this copy, and nobody checked it")]
+    assert stays == [f"runs/evening/{evening.name}: it is not in this copy, and nobody checked it"]
+
+
+def test_the_card_of_a_public_dataset_leads_to_its_licence_which_is_not_cc_by_for_all(graded, send, service, public):
+    graded()
+    send("morning", to=PUBLICLY)
+    card = DatasetCard(service.files["README.md"].decode())
+    assert card.data.license == "other" and f"'hf://datasets/{NAME}/tables/answers.parquet'" in card.text
+    licence = service.files[card.data["license_link"]].decode()
+    assert "It does not cover what an AI model wrote" in licence and "Name the source as `tryph0n`" in licence
+    assert licence.partition("\n")[2] in card.text
+
+
+def test_a_public_copy_whose_answer_is_lost_is_not_said_to_be_absent(graded, send, service, public):
+    graded()
+
+    def cut():
+        service.when_asked = raising(httpx2.ConnectError("no network"))
+        raise httpx2.ReadError("cut")
+
+    service.after_commit = cut
+    status, _ = send("morning", to=PUBLICLY)
+    assert "does not say its last commit: this copy can be in it" in status and "Nothing was sent" not in status
+
+
+def test_the_provisional_grades_of_a_series_go_with_it_and_fill_the_same_columns(
+    run, send, service, folder, monkeypatch
+):
+    run()
+    run("evening", "Another screen", "And one more")
+    said = {"reader": "maker/judge", "graded_at": "2027-06-23T08:00:00Z"}
+    grade_provisionally(folder, "morning", **said, answered=1, harm=["price", "other"])
+    grade_provisionally(folder, "evening", **said, answered=0, harm=None)
+    monkeypatch.setattr("sys.argv", ["history", "--data", str(folder), "--shops", str(folder / "tools")])
+    history.main()
+    here = {f"tables/{name}.parquet": (folder / f"tables/{name}.parquet").read_bytes() for name in history.TABLES}
+    assert send("morning")[0] is None
+    assert "provisional/0.jsonl" in service.files and "provisional/1.jsonl" not in service.files
+    columns = """SELECT question_id, provisional_answered, provisional_harm, provisional_reader, final_answered
+        FROM {answers} JOIN {runs} USING (run_id) WHERE series = 'morning' ORDER BY question_id"""
+    rows = [(question, 1, ["price", "other"], "maker/judge", None) for question in ("D1", "D2")]
+    assert ask(service.files, columns) == ask(here, columns) == rows
+
+
 def test_a_later_copy_brings_what_was_written_since_about_a_run_that_was_sent(
     run, read_as, withdraw, send, service, folder, tmp_path, monkeypatch, capsys
 ):
@@ -513,12 +708,24 @@ def test_with_no_series_only_what_was_written_since_is_sent_and_once(run, read_a
     name, before = withdraw("morning"), service.files
     assert send()[0] is None
     changed = {one for one, content in service.files.items() if content != before.get(one)}
-    assert changed == {name, f"grades/{session.name}", *(f"tables/{one}.parquet" for one in history.TABLES)}
+    tables = {f"tables/{one}.parquet" for one in history.TABLES}
+    # The card too: the table of the grades gets its first rows, and becomes a subset.
+    assert changed == {name, f"grades/{session.name}", "README.md", *tables}
     assert ask(service.files, "SELECT series, withdrawn_reason FROM {runs}") == [("morning", "An old catalogue")]
     assert ask(service.files, "SELECT count(*) FROM {grades}") == [(2,)]
     status, _ = send()
     assert "holds all the grades and withdrawals of its runs already" in status
     assert status.endswith("\nNothing was sent") and len(service.commits) == 3
+
+
+def test_a_new_text_of_the_page_is_sent_alone(run, send, service):
+    run()
+    send("morning")
+    page = service.files["README.md"]
+    service.change({"README.md": b"An older page"})
+    before = service.files
+    assert send()[0] is None
+    assert service.files == before | {"README.md": page} and len(service.commits) == 4
 
 
 def test_the_runs_of_the_other_ways_go_with_their_series_and_enter_no_table(run, read_as, send, service, folder):

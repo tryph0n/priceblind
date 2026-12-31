@@ -45,6 +45,12 @@ def ask_server():
     return kept
 
 
+def list_versions(path, kept):
+    """The commits that changed what is under this path, from the last one, among those of `ask_server` and before."""
+    # --full-history: git leaves out a branch whose change was undone before its merge, and everybody can read it still.
+    return (git("log", "--format=%H", "--full-history", *kept, "--", path) or "").split()
+
+
 def is_kept(commit, kept):
     """Is it one of these commits, or before one of them? No, when git cannot say it. kept: from `ask_server`."""
     return any(git("merge-base", "--is-ancestor", commit, number) is not None for number in kept)

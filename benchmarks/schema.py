@@ -41,11 +41,13 @@ def check_version(version, path):
 
 
 def check(model, row, source):
-    """Stop at the first value that the model of pydantic refuses. It is shown short: it can be a whole screen. An
-    e-mail or a key is not shown: a terminal is copied in reports.
+    """Give the row as the model of pydantic reads it, or stop at the first value that it refuses.
+
+    This value is shown short: it can be a whole screen. An e-mail or a key is not shown: a terminal is copied in
+    reports.
     """
     try:
-        model.model_validate_json(json.dumps(row))
+        return model.model_validate_json(json.dumps(row))
     except ValidationError as error:
         wrong = error.errors()[0]
         column, found = " ".join(map(str, wrong["loc"][:1])), wrong["input"]
@@ -92,6 +94,7 @@ class Table:
     def write(self, base, path):
         """One Parquet file for all the rows. base: a connection of DuckDB."""
         types = {name: facts["type"] for name, facts in self.columns.items()}
+        # Sorted keys: the results page compares the options of two runs as text, for its rounds and a filter.
         rows = base.sql(
             "SELECT row.* FROM (SELECT unnest(from_json_strict(?, ?)) AS row)",
             params=[json.dumps(self.rows, sort_keys=True), json.dumps([types])],
