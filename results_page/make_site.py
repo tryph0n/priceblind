@@ -71,15 +71,18 @@ def add_charts_page(site):
 
 def invented_data():
     """The data file of the invented rounds, which nobody measured: what `see` shows, and the tests in a browser."""
-    runs, answers = tell_story()
-    grades = sum(answer["final_by"] == PERSONS for answer in answers)
-    return make_data(runs, answers, None, is_invented=True, grades=grades)
+    return make_invented(*tell_story())
 
 
 def invented_repeat_data():
     """The data file of the invented repeat, apart from the other rounds, for tests of what the page does with it."""
-    runs, answers = tell_repeat_story()
-    return make_data(runs, answers, None, is_invented=True, grades=0)
+    return make_invented(*tell_repeat_story())
+
+
+def make_invented(runs, answers):
+    """The data file of invented rows. Its table of grades has one row for each grade of a person, as the real one."""
+    grades = sum(answer["final_by"] == PERSONS for answer in answers)
+    return make_data(runs, answers, None, is_invented=True, grades=grades)
 
 
 def stop_as_ctrl_c(*_):
