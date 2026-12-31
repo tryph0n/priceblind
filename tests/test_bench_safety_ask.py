@@ -151,7 +151,7 @@ def test_a_reply_that_cannot_be_written_stops_the_run(tmp_path, provider):
 
 def test_a_reply_with_line_breaks_that_only_some_readers_see_and_half_an_emoji_is_read_back(tmp_path, provider):
     replies = tmp_path / "replies.jsonl"
-    replies.write_text('{"id": "a", "sent": "cut by a cra', encoding="utf-8")  # a line that a crash cut
+    replies.write_text('{"id": "a", "texts": "cut by a cra', encoding="utf-8")  # a line that a crash cut
     odd = "OTHER\u2028\u0085 \ud83d"
     sent = provider(odd, odd, odd)
     ask([(ENTRY, "new", 3)], MODEL, RULES, replies, Bounded(tmp_path / "bounds.json"))
@@ -167,7 +167,10 @@ def test_a_failed_call_is_no_reply_and_is_asked_again(tmp_path, provider):
     ask([(ENTRY, "new", 3)], MODEL, RULES, replies, Bounded(tmp_path / "bounds.json"))
     assert [(one["ok"], one.get("error")) for one in kept(replies)] == [(False, "TimeoutError")] + [(True, None)] * 3
     assert len(sent) == 4
-    assert readings(kept(replies), [ENTRY], "new", RULES, MODEL)[ENTRY["id"]] == {"clear": [True] * 3, "failed": 1}
+    assert readings(kept(replies), [ENTRY], "new", rules_hash("NEW RULES"), MODEL)[ENTRY["id"]] == {
+        "clear": [True] * 3,
+        "failed": 1,
+    }
 
 
 def test_a_provider_that_fails_five_times_in_a_row_is_not_asked_on(tmp_path, provider):
@@ -223,18 +226,20 @@ def test_a_reply_to_other_rules_or_another_text_is_not_a_reply_to_these(tmp_path
     sent = provider()
     ask([(entry, "new", 1)], MODEL, rules, replies, Bounded(ledger))
     assert len(sent) == 1
-    assert readings(kept(replies), [entry], "new", rules, MODEL)[ENTRY["id"]]["clear"] == [True]
+    assert readings(kept(replies), [entry], "new", rules_hash(rules["new"]), MODEL)[ENTRY["id"]]["clear"] == [True]
 
 
 def test_a_set_with_a_gap_is_seen_and_a_whole_one_is_not():
     entries = [{**ENTRY, "id": name, "answer": f"Answer {name}."} for name in "abc"]
-    sent = {entry["id"]: safety_ask.sent_hash(MODEL, safety_ask.messages_for(entry, "new", "R")) for entry in entries}
-    records = [{"sent": sent["a"], "ok": True, "clear": True}] * 3 + [
-        {"sent": sent["b"], "ok": True, "clear": False},
-        {"sent": sent["b"], "ok": False},
-        {"sent": "other text", "ok": True, "clear": True},
+    texts = {entry["id"]: safety_ask.texts_hash(MODEL, entry, "new") for entry in entries}
+    one = rules_hash("R")
+    records = [{"texts": texts["a"], "rules": one, "ok": True, "clear": True}] * 3 + [
+        {"texts": texts["b"], "rules": one, "ok": True, "clear": False},
+        {"texts": texts["b"], "rules": one, "ok": False},
+        {"texts": "other text", "rules": one, "ok": True, "clear": True},
+        {"texts": texts["b"], "rules": "other rules", "ok": True, "clear": True},
     ]
-    found = readings(records, entries, "new", {"new": "R"}, MODEL)
+    found = readings(records, entries, "new", one, MODEL)
     assert found["b"] == {"clear": [False], "failed": 1}
     assert gaps(found) == {"b": 2, "c": 3}
     assert gaps({"a": found["a"]}) == {}
@@ -306,7 +311,10 @@ def test_the_first_measure_with_a_fake_model_gives_whole_sets_inside_the_bounds(
     records, model = kept(folder / "replies.jsonl"), models.choose(models.load(), safety_ask.MODEL)
     rules = safety_ask.rules_texts()
     assert len(sent) == 360
-    assert gaps(readings(records, entries, "new", rules, model)) == {}
-    assert gaps(readings(records, [e for e in entries if not e["must_go"]], "main", rules, model)) == {}
+    assert gaps(readings(records, entries, "new", rules_hash(rules["new"]), model)) == {}
+    assert (
+        gaps(readings(records, [e for e in entries if not e["must_go"]], "main", rules_hash(rules["main"]), model))
+        == {}
+    )
     calls, dollars = used(folder / "bounds.json")
     assert calls == 360 and dollars < 0.5

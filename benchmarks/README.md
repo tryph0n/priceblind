@@ -763,11 +763,11 @@ data folder (`XDG_DATA_HOME`) does.
 
 The replies go to `~/.local/share/priceblind/safety_trial/replies.jsonl` (the folder of
 [the runs](#ask) follows `XDG_DATA_HOME`), or to the file of `--replies`. Each line is one
-call: `id`, `rules` (the hash of the rules that it answered), `sent` (the hash of the rules, the texts, the model and its
+call: `id`, `rules` (the hash of the rules that it answered), `texts` (the hash of the texts, the model and its
 options that were sent), `ok`, then for a reply `clear` (it was `OTHER` alone, so the words of the AI pass), `reply`,
 `is_cut` and `dollars`, or for a failed call `error`. A failed call is no reply and is asked again. A reply counts for an
-answer only when its `sent` is the one of the answer as it is now: a text that changed under the same id is asked
-again. A refusal that stops the run (for example 429; 401, 404 and a first 400 do the same) leaves no line in
+answer only when its `rules` and its `texts` are those of the answer as it is now: a text that changed under the same
+id is asked again. A refusal that stops the run (for example 429; 401, 404 and a first 400 do the same) leaves no line in
 the replies: read the number of calls in `bounds.json`. `readings` gives the replies of each answer, and `gaps` the answers with fewer than three: a set with a
 gap gives no verdict. The rules that are merged are the measured ones when their hash is the one of the replies.
 

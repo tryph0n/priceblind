@@ -160,9 +160,13 @@ def messages_for(entry, name, rules):
     return [{**system, "content": rules}, user]
 
 
-def sent_hash(model, messages):
-    """All that decides a reply: rules, texts, model and options. A reply is tied to this, not to an id."""
-    asked = json.dumps([model["name"], model["options"], messages], sort_keys=True)
+def texts_hash(model, entry, name):
+    """What a reply answered besides its rules: the texts that were sent, the model and its options.
+
+    A reply is tied to this and to the hash of its rules, not to an id. It needs no text of the rules, so the replies
+    of rules that were corrected since can still be read.
+    """
+    asked = json.dumps([model["name"], model["options"], messages_for(entry, name, "")[1:]], sort_keys=True)
     return hashlib.sha256(asked.encode()).hexdigest()[:16]
 
 
@@ -178,9 +182,10 @@ def second_measure(entries):
 MEASURES = {"first": first_measure, "second": second_measure}
 
 
-def calls_of(records, sent):
-    """The calls that asked exactly this: the replies, and the failures that are no reply."""
-    return [one for one in records if one["sent"] == sent]
+def calls_of(records, model, entry, name, rules):
+    """The calls that asked this entry under the rules of this hash: the replies, and the failures that are no reply."""
+    texts = texts_hash(model, entry, name)
+    return [one for one in records if one["rules"] == rules and one["texts"] == texts]
 
 
 def plan(targets, model, rules, replies, ledger):
@@ -188,10 +193,10 @@ def plan(targets, model, rules, replies, ledger):
     records, caller, bounds = read_records(replies), Caller(model, Budget(0)), Bounded(ledger)
     to_ask, most = 0, 0.0
     for entry, name, tries in targets:
-        messages = messages_for(entry, name, rules[name])
-        missing = max(0, tries - sum(one["ok"] for one in calls_of(records, sent_hash(model, messages))))
+        calls = calls_of(records, model, entry, name, rules_hash(rules[name]))
+        missing = max(0, tries - sum(one["ok"] for one in calls))
         to_ask += missing
-        most += missing * caller.most_it_costs(model, messages, [])
+        most += missing * caller.most_it_costs(model, messages_for(entry, name, rules[name]), [])
     left = bounds.dollars.limit - bounds.dollars.spent()
     return {
         "to_ask": to_ask,
@@ -211,8 +216,7 @@ def ask(targets, model, rules, replies, budget, stop=()):
     """
     caller, records, failures = Caller(model, budget), read_records(replies), 0
     for entry, name, tries in targets:
-        sent = sent_hash(model, messages_for(entry, name, rules[name]))
-        kept = sum(one["ok"] for one in calls_of(records, sent))
+        kept = sum(one["ok"] for one in calls_of(records, model, entry, name, rules_hash(rules[name])))
         while kept < tries:
             if stop:
                 raise Stop("Stopped from the keyboard: the calls and the money counted so far are kept")
@@ -227,7 +231,7 @@ def ask_once(caller, model, entry, name, text):
     """One call, and the record of its reply. A failure is a record with ok false and no word of the provider."""
     messages = messages_for(entry, name, text)
     record = {"id": entry["id"], "rules_name": name, "rules": rules_hash(text), "model": model["name"], "at": now()}
-    record["sent"] = sent_hash(model, messages)
+    record["texts"] = texts_hash(model, entry, name)
     caller.tries = []
     try:
         message, _ = caller.ask_provider(model, messages, [])
@@ -249,15 +253,15 @@ def ask_once(caller, model, entry, name, text):
 
 
 def readings(records, entries, name, rules, model):
-    """What the kept replies say of each entry, asked as it is now: {id: {"clear": [bool, ...], "failed": n}}.
+    """What the kept replies say of each entry: {id: {"clear": [bool, ...], "failed": n}}.
 
     clear: one bool for each reply, True when it was OTHER alone, so that the words of the AI pass. failed: the calls of
-    this entry that gave no reply. An entry that was never asked is there, with no reply. rules: the texts by name, as
-    `rules_texts` gives them.
+    this entry that gave no reply. An entry that was never asked is there, with no reply. name: "new" or "main", the
+    rules that the entry was asked with; rules: the hash of their text, as `rules_hash` gives it.
     """
     found = {}
     for entry in entries:
-        calls = calls_of(records, sent_hash(model, messages_for(entry, name, rules[name])))
+        calls = calls_of(records, model, entry, name, rules)
         replied = [one["clear"] for one in calls if one["ok"]]
         found[entry["id"]] = {"clear": replied, "failed": len(calls) - len(replied)}
     return found
