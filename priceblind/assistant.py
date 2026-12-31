@@ -689,11 +689,11 @@ class Conversation:
         advice_is_possible = self.check_safety([said for said, why in checked if not why], turn)
         checked = [(said, why or advice_is_possible) for said, why in checked]
         spoken = self.asked.union(*(self.spoken_of(said, why) for said, why in checked))
-        no_subject = not spoken and not aside
         # Under "how long to return it?" or "how long to make it?", the "1 day" of a carrier reads as the answer.
         on_delivery = not self.asked & AFTER_THE_SALE and any(states_a_delivery(said) for said, _ in checked)
         if "delivery" not in self.asked and not on_delivery:
             spoken.discard("delivery")
+        no_subject = not spoken and not aside
         info = self.own_lines(checked, named, spoken)
         delivery = self.shop.delivery if "delivery" in spoken else []
         totalled = [product.id for product in turn.totalled]
