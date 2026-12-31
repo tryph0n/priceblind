@@ -4,7 +4,7 @@
 # Reasons and sources: docs/going-live.md. The report, the verdict and the calculator all read this table. Another test,
 # with its own size and limits, is another table of the same form.
 [first_test]
-title = "First test: it can reject a model, it never opens one to customers. Reasons: docs/going-live.md"
+title = "First test: a limit can stop it, and it never opens one to customers. Reasons: docs/going-live.md"
 passed = "go on with 103 new questions"
 decided = 2026-12-26
 questions = 60

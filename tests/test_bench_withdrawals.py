@@ -35,7 +35,7 @@ def test_a_withdrawn_run_gives_no_verdict_and_is_named_until_it_is_taken_back(an
     answered("evening", "small", BITS, "It costs 12 €.")
     read_as("1", MARKS, "morning", "evening")
     before = command("morning", "evening")
-    assert "| Small (Example) | rejected | 1, FAILS |" in before[1]
+    assert "| Small (Example) | stopped by a limit | 1, FAILS |" in before[1]
     number, file = withdraw("evening")
     status, shown = command("morning", "evening")
     assert status is None

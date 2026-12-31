@@ -145,7 +145,7 @@ def test_the_calculator_gets_the_verdict_and_the_bill_of_the_last_test(page):
         "another public shop",
         "a refused verdict",
         "marked",
-        "rejected before the end",
+        "stopped by a limit before the end",
         "the keys of a copy of the shop",
         "no answer yet",
         "failed each time",
@@ -223,15 +223,15 @@ def test_the_old_figures_leave_when_their_grades_are_for_another_text(
         (["promise"], "abc", "p1", VERDICT | {"refused": ["asked again since"], "passed": None}, "old"),
     ],
     ids=[
-        "a second try after a rejection",
+        "a second try after a stop by a limit",
         "the same runs, graded again",
         "a second try with another program",
-        "a rejection after a good result",
+        "a stop by a limit after a good result",
         "the same runs give no verdict any more",
-        "the runs of a rejection give no verdict any more",
+        "the runs of a stop by a limit give no verdict any more",
     ],
 )
-def test_the_good_runs_alone_do_not_replace_a_rejection(page, broken, runs, program, verdict, shown):
+def test_the_good_runs_alone_do_not_replace_a_stop_by_a_limit(page, broken, runs, program, verdict, shown):
     publish(old := OLD | {"broken": broken})
     new = TESTED | {"verdict": verdict, "rests_on": rest_on(*runs, program=program)}
     calculator.write(SETTINGS, PLAN, MONTH, GARDEN, [new])

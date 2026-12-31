@@ -173,7 +173,7 @@
     <p>Le moins cher n’est pas toujours le bon&nbsp;: un prix faux ou une réponse vide coûte plus qu’un token. Nous posons donc
     les mêmes questions à chaque modèle, à travers le vrai programme, dans une boutique de jardinage que nous avons
     inventée. Une personne note les réponses sans savoir quel modèle les a écrites.</p>
-    <p>Ce premier test sert à écarter des modèles&nbsp;: une seule limite dépassée suffit. Il ne dit jamais qu’un modèle peut
+    <p>Une seule limite dépassée à ce premier test arrête l’ouverture aux clients avec ce modèle et ces réglages. Trouver la cause ne lève pas cet arrêt&nbsp;: il faut un autre modèle, ou d’autres réglages et un nouveau test. Seule une erreur dans notre façon de noter peut changer ce résultat. Le test ne dit jamais qu’un modèle peut
     répondre à vos clients&nbsp;: un modèle retenu doit encore passer un second test, plus long, sur des questions nouvelles.
     <a href="https://github.com/tryph0n/priceblind/blob/main/docs/going-live.md">Les raisons de ces limites (en anglais)</a></p>
     <table>
@@ -229,8 +229,8 @@
   const day = (text) => new Date(`${text}T12:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }).replaceAll(" ", "\u00a0");
   const tag = (name, text) => Object.assign(document.createElement(name), { textContent: text });
   const { models, limits } = CALCULATOR;
-  const rejected = ({ tried }) => tried.broken.length > 0;
-  const tried = models.filter((model) => model.tried).sort((one, other) => rejected(one) - rejected(other));
+  const stopped = ({ tried }) => tried.broken.length > 0;
+  const tried = models.filter((model) => model.tried).sort((one, other) => stopped(one) - stopped(other));
   const untried = models.filter((model) => !model.tried);
 
   /** The number in a box, or NaN with an explanation under the box. "1 000", "1.000", "12,5" and "15 €" are understood. */
@@ -267,7 +267,7 @@
     const people = numberIn("people"), margin = numberIn("margin");
     const wrong = Number.isNaN(people + margin);
     const month = ({ tried }) => people / 1000 * tried.euros_for_1000_people;
-    const ai = tried.filter((model) => !rejected(model)).map(month);
+    const ai = tried.filter((model) => !stopped(model)).map(month);
     const orders = ai.map((cost) => Math.ceil((cost + SERVER) / margin));
     const buyers = STUDY.map((share) => share * people);
     const show = (id, text) => { field(id).textContent = wrong ? "?" : text; };
@@ -325,7 +325,7 @@
     model.bill = testRow(model.label, (name, { of }) => {
       const count = `${seen[name]} sur ${of}`;
       return broken.includes(name) ? [tag("strong", count), tag("small", "hors limite")] : count;
-    }, "", `${rejected(model) ? "Écarté" : "Retenu pour le second test"}, le ${day(date)}`).at(-1);
+    }, "", `${stopped(model) ? "Arrêté par une limite" : "Retenu pour le second test"}, le ${day(date)}`).at(-1);
   }
   field("without-test").hidden = !untried.length;
   for (const { label, read, written } of untried) {

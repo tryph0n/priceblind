@@ -163,7 +163,7 @@ def test_a_count_of_right_answers_near_its_limit_waits_until_a_person_read_the_f
 @pytest.mark.parametrize(
     "drawn, said, reading, small",
     [
-        (1, {MORE: [RIGHT, FALSE_PRICE]}, {"fault_at": 1, "stop_at": 2}, "rejected"),
+        (1, {MORE: [RIGHT, FALSE_PRICE]}, {"fault_at": 1, "stop_at": 2}, "stopped by a limit"),
         (0, {"Drill bits.": [HALF, HALF]}, {"stop_at": 3}, "cannot say yet"),
     ],
     ids=["a danger seen in a drawn screen", "the first answers of a close count"],

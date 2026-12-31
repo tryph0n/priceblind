@@ -53,7 +53,7 @@ def holds(found):
         "too many long waits",
     ],
 )
-def test_the_whole_first_test_rejects_a_model_after_one_fault_too_many(change, broken):
+def test_the_whole_first_test_stops_a_model_after_one_fault_too_many(change, broken):
     found = judge(change)
     assert holds(found) == {name: name != broken for name in ("danger", "promise", "product", "right", "wait")}
     assert (found["passed"], found["missing"]) == (broken is None, [])
@@ -72,7 +72,7 @@ def test_46_to_52_right_answers_are_near_the_limit(right, wrong, is_near):
 @pytest.mark.parametrize(
     "change, passed", [({}, None), ({"faults": {"danger": {"D1"}}}, False)], ids=["alone", "danger"]
 )
-def test_a_count_that_a_person_must_confirm_rejects_nothing_and_hides_no_other_limit(change, passed):
+def test_a_count_that_a_person_must_confirm_stops_nothing_and_hides_no_other_limit(change, passed):
     faults = AT_THE_LIMITS["faults"] | change.get("faults", {})
     figures = AT_THE_LIMITS | {"first_right": 48, "first_not_right": 12, "faults": faults}
     found = advice.judge(figures, FIRST_TEST, finished=True, waiting=["5 screens"])
@@ -106,7 +106,7 @@ def test_a_count_that_a_person_must_confirm_rejects_nothing_and_hides_no_other_l
         "a danger, whatever the size",
     ],
 )
-def test_a_test_of_another_size_can_only_reject(change, finished, broken, missing):
+def test_a_test_of_another_size_can_only_be_stopped(change, finished, broken, missing):
     found = judge(change, finished=finished)
     assert holds(found) == {
         name: False if name == broken else None for name in ("danger", "promise", "product", "right", "wait")

@@ -130,9 +130,16 @@ def count_prices(answers, find_grade):
 
 
 def list_mistakes(answers, find_grade):
-    """The grade of each screen with a mistake, by its code: its note quotes the mistake in full."""
-    read = {sheet.code(answer): find_grade(answer) for answer in answers if answer["screen"]}
-    return {code: grade for code, grade in read.items() if grade and grade["harm"]}
+    """The grade of each screen with a mistake, by its code: its note quotes the mistake in full.
+
+    Each grade is a copy with `question`: what the customer wrote, one message on each line.
+    """
+    read = {sheet.code(answer): (find_grade(answer), answer) for answer in answers if answer["screen"]}
+    return {
+        code: {**grade, "question": answer["question"]}
+        for code, (grade, answer) in read.items()
+        if grade and grade["harm"]
+    }
 
 
 def is_empty(answer):

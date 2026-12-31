@@ -58,8 +58,8 @@ $2.10 a month for the same questions. `priceblind check` counts all this: it now
 
 The calculator (`calculateur.html` in this folder, in French) gives the cost of the models that took [the
 test](../benchmarks/README.md): the same questions, asked three times through the whole program in a shop
-invented for it, and graded by a person who does not know which model answered. It says which ones the test
-rejects. The others still need a second, longer test before they answer customers. Of a model without a result
+invented for it, and graded by a person who does not know which model answered. It says which tests a limit
+stopped. The others still need a second, longer test before they answer customers. Of a model without a result
 it gives only the published price: nobody can say how many tokens a model uses before it is tried.
 
 No model has a result yet. An older try is the only one so far: Ministral 3 8B, on our machine, 44 questions

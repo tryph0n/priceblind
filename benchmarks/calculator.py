@@ -114,7 +114,7 @@ def why_not(found, asked, tried, garden):
         return f"no verdict, {'; '.join(found['verdict']['refused'])}"
     if problem := basis.why_outdated(found["rests_on"], garden.questions):  # --shops had a copy of this shop
         return problem
-    if found["verdict"]["missing"]:  # also when it is rejected: its counts would be read as those of the whole test
+    if found["verdict"]["missing"]:  # also when a limit stopped it: its counts would be read as those of the whole test
         return f"this is not the whole test, {'; '.join(found['verdict']['missing'])}"
     if found["figures"]["read"] is None:
         return "this model never answered"
@@ -128,10 +128,10 @@ def why_not(found, asked, tried, garden):
         return "these answers are those of another address, name of model, options or timeout than in models.toml"
     if not found["block"]["read"]:
         return "it has no public price, and a machine of yours is not free"
-    rejected = tried and tried["broken"]
-    if rejected and found["verdict"]["passed"] and basis.is_second_try(tried["rests_on"], found["rests_on"]):
+    stopped = tried and tried["broken"]
+    if stopped and found["verdict"]["passed"] and basis.is_second_try(tried["rests_on"], found["rests_on"]):
         return (
-            "this model was rejected with this program in other runs:"
+            "a limit stopped the test of this model with this program in other runs:"
             " a second try needs a change that asks for a new test"
         )
     return None
