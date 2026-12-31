@@ -206,6 +206,7 @@ It does not do so when:
 
 - the [safety check](#the-ai-gives-no-safety-advice) removed the words of the AI: a line on returns would read as the
   answer to a danger;
+- another sentence of the AI stays beside it, such as "I give no safety advice. See below.";
 - it knows the subject, and you have no line on it;
 - the message is a thank-you, or a question on the assistant itself;
 - the product of the page has a safety text: this text is shown instead;

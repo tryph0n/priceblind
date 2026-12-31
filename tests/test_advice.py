@@ -171,11 +171,19 @@ def test_the_safety_text_of_the_page_is_read_when_no_word_of_the_ai_is_left(
     assert (answer["text"], [card["id"] for card in answer["products"]]) == (text, cards)
 
 
-def test_under_a_danger_see_below_brings_no_rule_of_the_shop(kettles):
+@pytest.mark.parametrize(
+    "said, check, text",
+    [
+        ("See below.", "SAFETY", NO_PRODUCT),
+        ("I give no safety advice. See below.", "OTHER", "I give no safety advice."),
+    ],
+    ids=["words that the check removes", "a refusal that stays"],
+)
+def test_under_a_danger_see_below_brings_no_rule_of_the_shop(kettles, said, check, text):
     """A line on returns would read as the answer."""
     kettles.info = "Returns: 30 days."
-    answer = Conversation(kettles, ScriptedModel("See below.", check="SAFETY")).ask("Is it dangerous for my baby?")
-    assert (answer["text"], answer["info"]) == (NO_PRODUCT, [])
+    answer = Conversation(kettles, ScriptedModel(said, check=check)).ask("Is it dangerous for my baby?")
+    assert (answer["text"], answer["info"]) == (text, [])
 
 
 def test_the_sentence_is_in_the_language_of_the_shop_with_its_contact_line(tmp_path):

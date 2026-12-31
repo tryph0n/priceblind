@@ -906,12 +906,14 @@ class Conversation:
         """The rules of the shop under a "See below." when the program does not know what the question is about.
 
         "The handle came off after a year, who pays?": the customer finds the line that matters. Never when this
-        sentence was removed, by the safety check too: a line on returns would read as the answer to a danger.
+        sentence was removed, by the safety check too: a line on returns would read as the answer to a danger. Nor
+        beside another sentence that stays, for the same reason: "I give no safety advice. See below."
 
         The sentence itself does not stay: "It's covered below." has the same form, and the lines would seem to confirm
         it. The program's own sentence stands above them.
         """
-        if not any(only_points_below(said) for said, why in checked if not why):
+        kept = [said for said, why in checked if not why]
+        if not (kept and all(map(only_points_below, kept))):
             return []
         return [line for line in shop_lines(self.shop.info) if line_subjects(line) & {"delivery", *AFTER_THE_SALE}]
 
