@@ -28,10 +28,14 @@ WORDS = {
 }
 # J'ai, qu'il, jusqu'à. Not l', d', c', m', n', s' and t': Italian has them (M'interessa), and brands (L'Oréal, S'well).
 ELISIONS = {"j", "qu", "jusqu"}
+HYPHENATED = re.compile(r"[^\W_]+(?:-[^\W_]+)+")
 
 
 def language_of(question: str, names: str = "") -> str | None:
     """Count the usual words of each language.
+
+    A part of a word with hyphens counts in French only: "avez-vous" is French, but French borrows "i-Size", "post-it"
+    and "must-have".
 
     Args:
         question: The words of the customer.
@@ -42,8 +46,10 @@ def language_of(question: str, names: str = "") -> str | None:
         "en" or "fr", or None when no language has more words than the other: "OK?", or only the name of a product.
     """
     ignored = set(split(names))
+    question = unicodedata.normalize("NFC", question)
     words = [word for word in split(question) if word not in ignored]
-    english = sum(word in WORDS["en"] for word, _ in words)
+    alone = [word for word in split(HYPHENATED.sub(" ", question)) if word not in ignored]
+    english = sum(word in WORDS["en"] for word, _ in alone)
     french = sum(word in WORDS["fr"] or (is_cut and word in ELISIONS) for word, is_cut in words)
     if english == french:
         return None
