@@ -77,8 +77,8 @@ under `sentences`, with its reason.
 With [DuckDB](https://duckdb.org/docs/stable/core_extensions/httpfs/hugging_face), without a download. This counts
 the results of the models in one shop, without the withdrawn runs and the second tries. Compare only lines with the same
 two hashes, and final grades only with the same `final_by`. `repeat` is 0 for a round, and 1 or more for a round asked
-again on purpose, with nothing changed, to see how much a model drifts: each number has its own line, because a repeat
-is not one more series of its round.
+again on purpose, with nothing changed on the side of the project, to see how much a model drifts: each number has its
+own line, because a repeat is not one more series of its round.
 
 ```sql
 SELECT r.model_id, r.repeat, r.questions_sha256, r.program_sha256, r.model_options,
