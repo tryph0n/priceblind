@@ -46,7 +46,8 @@ export function buildFilter(data, filter, pick) {
   const { words } = data;
   const { nodes, list, usual } = buildValues(data, filter);
   const title = el("span", {}, label);
-  const { node, note } = makeGroup(title, ...nodes);
+  const meaning = key === "removed" ? [el("p", { class: "only" }, say(words, "choices.why_removed"))] : [];
+  const { node, note } = makeGroup(title, ...meaning, ...nodes);
   const picksAnswers = reads === "answer";
   /** @type {string[]} */
   let present = [];

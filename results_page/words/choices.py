@@ -31,6 +31,7 @@ WORDS = {
     "each_kind": "one column for each",
     "each_shop": "one point for each",
     "all_questions": "all questions",
+    "why_removed": "The program removes a sentence that it cannot trust, before the customer reads it.",
     "added": "{name} added. {left}.",
     "removed": "{name} removed. {left}.",
     "ticked": "{models}, {rounds}",
