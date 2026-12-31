@@ -103,6 +103,11 @@ half in French and half in English. `--country` is where your machine is: the wa
   the AI graders. A number given by mistake is corrected as any wrong run: [withdraw it](#withdraw-a-wrong-run) without
   a replacement, and ask again.
 
+  Nobody has to read a repeat, and no command asks a person for it. To read the answers that only a repeat shows, add
+  `--read-repeats` to `benchmarks.waiting`, with the series of the round: all its repeats in the folder come with it.
+  They come in the same list as the others, and nothing tells you which of them are from the repeat. Your grades are
+  then the final ones for these answers. `benchmarks.second_look` and the decisions do not use them.
+
 The answers go to `~/.local/share/priceblind/runs`, one file for each model and shop, the grades to `grades` beside it,
 and what the AI graders say to `graders`. All are outside this repository: deleting a copy of it does not delete them.
 When the variable `XDG_DATA_HOME` is set, its folder takes the place of `~/.local/share`, here and in the queries below.

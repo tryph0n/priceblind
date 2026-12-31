@@ -151,3 +151,23 @@ def test_the_command_goes_on_with_the_screens_that_are_left(answered, folder, mo
     shown = capsys.readouterr().out
     assert "1 of 2 screens left" in shown and "The sample is graded" in shown
     assert {grade["reader"] for grade in sheet.load_grades(folder / "grades")} == {"reader-1"}
+
+
+@pytest.mark.parametrize("given", [(), ("morning",)], ids=["in the folder only", "given to the command"])
+def test_a_repeat_neither_changes_the_sample_nor_stops_it(answered, folder, given):
+    """The name of a series is free: the repeat here is the earliest run, and is not the first run of the sample."""
+    answered("noon", "small", BITS, NO_IDEA)
+    answered("noon", "large", "Large, bits.", "Large, cash.")
+    before = load(folder, "noon")
+    answered("morning", "small", "Repeat, bits.", "Repeat, cash.", repeat=1)
+    answered("morning", "large", "Repeat, large bits.", "Repeat, large cash.", repeat=1, program_sha256="0" * 64)
+    assert load(folder, "noon", *given) == before
+
+
+def test_a_repeat_given_alone_gives_no_sample_and_says_to_give_its_round(answered, folder):
+    answered("morning", "small", BITS, NO_IDEA)
+    answered("noon", "small", BITS, NO_IDEA, repeat=1)
+    answered("morning", "large", BITS, NO_IDEA)
+    answered("noon", "large", BITS, NO_IDEA, repeat=1)
+    with pytest.raises(Stop, match="A repeat of small gives no sample: give the series of its round"):
+        load(folder, "noon")

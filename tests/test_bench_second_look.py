@@ -127,3 +127,14 @@ def test_a_stop_in_the_middle_of_a_correction_keeps_the_grade_and_shows_the_scre
     look(CORRECT, "1", "q")
     assert sheet.load_grades(folder / "grades") == grades
     assert look("q").startswith("Screens to look at again: 3\n")
+
+
+def test_a_repeat_that_a_person_read_does_not_come_back_for_a_second_look(folder, graded, answered, look, read_list):
+    answered("noon", "small", "Nuts.", "Nuts, cash.", "In 9 days.", repeat=1)
+    graded(PASSED_ALL, {"Nuts.": [RIGHT, FALSE_PRICE]})
+    series = ("morning", "evening", "noon")
+    assert read_list("--read-repeats", series=series).endswith("The list is finished\n")
+    assert any(grade["screen_sha256"] for grade in sheet.load_grades(folder / "grades"))
+    shown = look()
+    assert shown.startswith("Screens to look at again: 0\n")
+    assert "The two AI graders do not see the same faults in 0 of the" in shown

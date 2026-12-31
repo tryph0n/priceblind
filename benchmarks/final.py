@@ -5,7 +5,9 @@ after their last verdict (see rounds.py), and never for what it refuses them. Th
 
 - a screen of a voting model waits for a person, unless the two graders see nothing wrong and agree;
 - a few of those where they see nothing wrong are drawn, and wait too. A fault in them can open the reading of a block;
-- nobody reads the screens of another model for them: the worse of their two grades counts, with each mistake.
+- nobody reads the screens of another model for them: the worse of their two grades counts, with each mistake. A repeat
+  follows this rule too, also for a voting model: the round decides who is read. A person can ask to read it: the grade
+  of a person always counts first.
 """
 
 import json
@@ -33,6 +35,7 @@ class Grades:
     def __init__(self, data, plan, runs, said, is_whole=True):
         self.said, self.kept, self.graders, self.refused = said, {}, [], []
         self.voting, self.first_screens, self.others = [], set(), set()
+        self.repeats, self.of_repeats = [], set()  # repeat runs of the sample models, and the screens only they show
         self.shown, self.drawn, self.gone, self.rule = {}, {}, 0, plan.get("graders")
         self.opened = []  # the blocks that a person reads whole, for the faults seen in the drawn screens
         if "graders" not in plan or not (judged := rounds.load_judged(data)):
@@ -45,16 +48,28 @@ class Grades:
         ]
         voters = {name for rule in ("filter", "prices") for name in plan.get(rule, {}).get("voters", ())}
         mine = [found for found in runs if found[0]["shop_sha256"] == last["shop_sha256"]]
+        # The screens that a round shows, of any model: a repeat of a model of the sample cannot take them from it.
+        of_rounds = name_screens([found for found in mine if not sample.is_repeat(found[0])])
+        first_of_repeats = set()
         for model in plan["graders"]["models"]:
             same = [found for found in mine if found[0]["model"] == model]
             blind = [found for found in same if found[0]["way"] == ways.BLIND]
-            # An older program asked an older test: its first run does not hide the first answers of this one.
-            for tries in basis.group(blind, ("program_sha256", *basis.SAME_MODEL)):
-                self.first_screens |= name_screens([min(tries, key=logs.by_start)])
+            # An older program asked an older test, and a repeat is another try: none of them hides the first answers
+            # of the others.
+            for tries in basis.group(blind, ("program_sha256", "repeat", *basis.SAME_MODEL)):
+                begun = min(tries, key=logs.by_start)
+                firsts = first_of_repeats if sample.is_repeat(begun[0]) else self.first_screens
+                firsts |= name_screens([begun])
+            again = [found for found in same if sample.is_repeat(found[0])]
+            first = [found for found in same if not sample.is_repeat(found[0])]
+            self.repeats += again
             if model in voters:
-                self.voting += same
+                self.voting += first  # a repeat of a voting model follows the rule of a model without a vote
+                self.others |= name_screens(again) - of_rounds
             else:
-                self.others |= name_screens(same)
+                self.others |= name_screens(first) | (name_screens(again) - of_rounds)
+        self.of_repeats = name_screens(self.repeats) - of_rounds
+        self.first_screens |= first_of_repeats - of_rounds
         self.others -= name_screens(self.voting)  # a screen that both show has one grade, that of the voting model
         self.shown = {one["screen_sha256"]: one for _, answers in self.voting for one in answers if one["screen"]}
         before = load_hashes(data, DRAWN)
@@ -156,6 +171,15 @@ class Grades:
         """Do the graders still have to read a screen of the voting models that they are trusted for?"""
         screens = [answer for answer in sheet.list_screens(self.voting).values() if self.is_trusted(answer)]
         return any(not trust.is_read(self.find_lines(answer), answer, self.graders) for answer in screens)
+
+    def is_of_a_repeat(self, answer):
+        """Does only a repeat show this screen? A screen that the round shows too keeps what the round gives it."""
+        return answer["screen_sha256"] in self.of_repeats
+
+    def list_of_repeats(self):
+        """Each screen that only a repeat of the models of the sample shows, by code. A person asks for them."""
+        screens = sheet.list_screens(self.repeats)
+        return {name: answer for name, answer in screens.items() if self.is_of_a_repeat(answer)}
 
     def list_without_a_grade(self, answers):
         """Those of a model without a vote that no grade counts for. Nobody will read them."""

@@ -425,7 +425,8 @@ def test_no_real_screen_before_the_grades_of_the_person_then_the_sample_and_the_
 
 
 def graders_screens(folder):
-    return graders.list_real(folder, ["morning", "noon"], shops.ShopFolder(folder / "tools"), ["small", "large"])
+    found = sample.find_runs(folder, ["morning", "noon"], shops.ShopFolder(folder / "tools"), ["small", "large"])
+    return sheet.list_screens(found)
 
 
 def test_after_a_verdict_that_asks_for_a_correction_nothing_more_is_sent(folder, steps, monkeypatch, capsys):
@@ -539,6 +540,22 @@ def test_the_graders_do_not_read_the_screens_of_a_block_that_is_refused(folder, 
     stop, sent = steps()
     assert stop is None and sent == sorted(["Drill bits, planted.", *drawn])
     assert "Not trusted for: rules, others, right" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("is_repeat", [False, True], ids=["no repeat", "a repeat is given"])
+def test_the_end_message_says_how_to_read_a_repeat_only_when_one_is_given(
+    folder, steps, provider, answered, capsys, is_repeat
+):
+    if is_repeat:
+        answered("noon", "large", "Drill bits, again.", "It is not said, again.", repeat=1)
+    flag = json.dumps(GOOD | {"answered": "1", "other_amount": "1"})
+    grade_the_sample(folder)
+    for given in provider[0].values():
+        given.extend([FULL, flag, flag])
+    assert steps()[0] is None
+    shown = capsys.readouterr().out
+    assert "Not trusted for: rules, others, right" in shown
+    assert ("benchmarks.waiting --read-repeats" in shown) == is_repeat
 
 
 def line_of_a_reply(screen_sha256, note="", planted=None):
