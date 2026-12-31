@@ -271,12 +271,16 @@ def refused_in_public(folder):
     return check
 
 
-WAITS = "an answer waits for a grade, and a run is public only once all its answers have one"
+def is_waiting(line, series):
+    """Is it the refusal of a run of this series whose answers have no grade, with the commands that give them one?"""
+    words = ("an answer waits for a grade", "benchmarks.grade with this series and --reader 1", "--read-repeats")
+    return line.startswith(f"runs/{series}/") and all(one in line for one in words)
 
 
 def test_a_public_copy_waits_for_the_grades_of_its_own_runs_only(run, read_as, folder, refused_in_public):
-    morning, _ = run("morning", BITS, None), run("evening", BITS, "It is 12 €.")
-    assert refused_in_public("morning") == [f"runs/morning/{morning.name}: {WAITS}"]
+    run("morning", BITS, None), run("evening", BITS, "It is 12 €.")
+    (line,) = refused_in_public("morning")
+    assert is_waiting(line, "morning")
     assert backup.check(folder, ["morning"])  # a private copy waits for nothing
     read_as("1", {"": FULL}, "morning")  # it graded all, but for the answer that never came
     assert refused_in_public("morning") == []
@@ -319,9 +323,9 @@ def test_nothing_is_public_once_the_whole_test_has_begun_also_when_each_answer_h
     assert refused_in_public("morning") == []
     (folder / "graders").mkdir()
     (folder / "graders/drawn.json").write_text("[]")  # the rounds and the replies are lost
-    begun = "the whole test has begun here, and nothing is public before its final result is kept"
-    assert refused_in_public("morning") == [f"runs/morning/{path.name}: {begun}"]
-    assert refused_in_public() == [f"what was written since the last copy: {begun}"]
+    for series, name in (["morning"], f"runs/morning/{path.name}"), ([], "what was written since the last copy"):
+        (line,) = refused_in_public(*series)
+        assert line.startswith(f"{name}: the whole test has begun here")
 
 
 def test_a_key_that_is_not_given_is_a_refusal_because_it_cannot_be_searched(run, refusal, monkeypatch):

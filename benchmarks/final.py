@@ -186,6 +186,16 @@ class Grades:
         shown = [answer for answer in answers if answer["screen"] and answer["screen_sha256"] in self.others]
         return [answer for answer in shown if self.find(answer) is None]
 
+    def can_get_a_grade(self, answer):
+        """Is a first grade that counts still to come? Not for an answer that never came, nor for one of a model without
+        a vote that the graders are refused for, or were asked about in vain: nobody will read it.
+        """
+        if not answer["screen"] or self.find(answer):
+            return False
+        nobody_reads = answer["screen_sha256"] in self.others and not self.said.get(answer["screen_sha256"])
+        is_asked = not self.is_trusted(answer) or trust.is_read(self.find_lines(answer), answer, self.graders)
+        return not (nobody_reads and is_asked)
+
     def read_forms(self, answer):
         """What the graders said of this screen: {name of the grader: its grade}. One without a valid form is absent."""
         name = sheet.code(answer)

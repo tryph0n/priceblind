@@ -42,11 +42,24 @@ from benchmarks import (
     sheet,
     shops,
     ways,
+    whole_test,
     withdrawals,
 )
 from benchmarks.stop import Stop, nothing_sent, whole_path
 
 BESIDE = {".eval-set-id", "eval-set.json", "logs.json"}  # Inspect writes them for itself: they are not sent
+
+NOT_OVER = (
+    "the whole test has begun here, and nothing is public before its final result is kept, nor after a change of a run,"
+    " a grade or a withdrawal. Finish its steps (benchmarks/README.md), then type benchmarks.grade with all its series:"
+    " it keeps the result, or says what is still open"
+)
+
+UNGRADED = (
+    "an answer waits for a grade, and a run is public only once all its answers have one. To grade them, type"
+    " benchmarks.grade with this series and --reader 1. For the answers that only a repeat shows, benchmarks.waiting"
+    " with the series of the test and --read-repeats gives them one by one"
+)
 
 
 class Refusal(Exception):
@@ -337,17 +350,19 @@ def refuse_early(data, files, checked):
     """A person who grades must see no result before their grades, and nobody can take a public copy back.
 
     During the whole test, nothing leaves. Before it, only what leaves is judged, from its bytes. The other runs stay
-    here, so nobody has to find them all: a search that forgets one would be a copy sent too early.
+    here, so nobody has to find them all: a search that forgets one would be a copy sent too early. After it, the runs
+    that its final result settles can leave, and another run is judged as before the test.
 
     files: all that leaves, {name: bytes}.
     """
+    settled = whole_test.load_settled(data)
     # Their names too: the folder can be gone since its files were read.
-    if has_begun(data) or any(name.startswith(dataset.REPLIES) for name in files):
+    if settled is None and (has_begun(data) or any(name.startswith(dataset.REPLIES) for name in files)):
         for name in list_names_of_logs(files) or ["what was written since the last copy"]:
-            checked.refuse(name, "the whole test has begun here, and nothing is public before its final result is kept")
+            checked.refuse(name, NOT_OVER)
         return
-    for name in checked.attempt("the grades", list_waiting, files) or ():
-        checked.refuse(name, "an answer waits for a grade, and a run is public only once all its answers have one")
+    for name in checked.attempt("the grades", list_waiting, files, settled or ()) or ():
+        checked.refuse(name, UNGRADED)
 
 
 def list_names_of_logs(files):
@@ -357,17 +372,18 @@ def list_names_of_logs(files):
 def has_begun(data):
     """Did the whole test begin in this folder? Its first step is the test of the AI graders, which makes their folder.
 
-    What this folder holds is not read: a file that is empty, damaged or lost would say that nothing began.
-
-    No file says that it is over: `rounds.json` holds the verdict on the graders, `final.py` keeps lists of screens, and
-    the report is displayed only. So the answer stays yes. A file with the final result changes it here.
+    What this folder holds is not read: a file that is empty, damaged or lost would say that nothing began. The answer
+    stays yes after the test: whole_test.py says when it is over.
     """
     return replies.PLACE in [path.name for path in list_folder(data)]
 
 
-def list_waiting(files):
+def list_waiting(files, settled=()):
     """The logs with an answer that has no grade, of a person or provisional. An answer that never came needs none, nor
     does one of a withdrawn run.
+
+    settled: the numbers of the runs that the final result of the whole test settles. Their grades can be those of the
+    AI graders, which only this result makes count.
 
     Each log is read alone, and not with `logs.read_series`, which keeps one run of a model in a shop.
     files: the logs, with the grades and the withdrawals that go with them, {name: bytes}.
@@ -384,7 +400,7 @@ def list_waiting(files):
         (name, answer)
         for name, (run, answers) in runs.items()
         for answer in answers
-        if run["run_id"] not in withdrawn and answer["screen"] and not provisional.find(answer, first_look)
+        if run["run_id"] not in {*withdrawn, *settled} and answer["screen"] and not provisional.find(answer, first_look)
     ]
     folders = {shops.GARDEN, *(shops.HERE / run["shop_id"] for run, _ in runs.values())}
     logs.use_present_keys(runs.values(), shops.load_questions(folder for folder in folders if folder.exists()))

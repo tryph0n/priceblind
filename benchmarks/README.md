@@ -232,7 +232,11 @@ uv run --group bench python -m benchmarks.grade SERIES --page
    your grade or correct it: the new grade counts. When a correction asks for more grades, the command says so: go back
    to step 5, then come here again.
 7. **Open the report last**: it shows results, and who has seen them does not read blind any more. While a screen of the
-   list waits, it gives few of them, and the page gets no new figures. [Send a copy](#send-a-copy) of your grades first.
+   list waits, it gives few of them, and the page gets no new figures. [Send a copy](#send-a-copy) of your grades to
+   the private dataset first. When nothing is left to ask, to read or to look at again, this command keeps the final
+   result in `graders/final-result.json`, and says so: from then on, the runs of the test can go to a public dataset.
+   Else it says what is still open. A report on one part of the test, with a series or a model less, keeps nothing.
+   A second person who began with `--reader 2` must finish too, or their form must be deleted.
 
 In steps 3, 5 and 6, `p` hides the screen for a pause and `q` stops. The same command goes on, and nothing is lost.
 
@@ -599,7 +603,8 @@ with any series:
 - `graders/drawn.json`: the screens that were drawn for the list, as hashes;
 - `graders/second-look.json`: the screens that the person saw again, as hashes.
 
-Do not change or delete these files: the verdict, the draw and the second look rest on them.
+Do not change or delete these files: the verdict, the draw and the second look rest on them. The final result of the
+whole test (`graders/final-result.json`) is not sent: it only says what this machine can make public.
 
 **Without `--send`, it sends nothing.** `--data` gives another folder, as above.
 
@@ -635,10 +640,14 @@ that count from its start). It refuses a dataset that is not what you say.
 
 The person who grades must see no result before their grades, so a public dataset takes nothing too early:
 
-- **From step 1 of [the whole test](#the-whole-test-in-order)**, nothing goes. This step makes the folder `graders` in
-  the data, and this folder is enough for the refusal, whatever it holds. No file says yet that this test is over, so
-  the same data sends nothing public after it either.
-- **Before it**, a series goes once each of its answers has a grade of a person, or a provisional one that
+- **From step 1 of [the whole test](#the-whole-test-in-order) to its final result**, nothing goes. This step makes the
+  folder `graders` in the data, and this folder is enough for the refusal, whatever it holds.
+- **After its last report**, which keeps the final result, the runs of this test go. The result is about the files that
+  it judged. After one more run, a withdrawal, a changed grade, a new reply of a grader or a new form of a second
+  reader, in this data folder, nothing goes any more: type the report again, with all the series of the test. A
+  corrected key, or a change of `advice.toml` or of the grading rule, does not cancel the result. A series that was not
+  in the test, or a repeat, goes by the rule below.
+- **Before the whole test**, a series goes once each of its answers has a grade of a person, or a provisional one that
   `benchmarks.provisional` wrote. An answer that never came waits for nothing, nor does a run that you withdrew. The
   other series can still wait for their grades: they stay on your machine, and the command names their runs. If the
   person who will grade them must not see the figures of this one, wait for their grades first.
@@ -673,7 +682,7 @@ uv run --env-file FILE --group bench python -m benchmarks.backup 2027-01-morning
 
 **To a private dataset, send a series after its run, and send again after the grades.** The answers can be bought again,
 but not the hours of the person who graded. To a public one, send it after the last grade, and again after a correction
-or a withdrawal. The second time, name no series:
+or a withdrawal; for the whole test, each time after its report. The second time, name no series:
 
 ```bash
 uv run --env-file FILE --group bench python -m benchmarks.backup --send OWNER/NAME

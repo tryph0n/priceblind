@@ -106,7 +106,7 @@ class Showing:
 
 
 def locate_times(folder, reader):
-    return folder / "sheets" / f"{reader}-times.jsonl"
+    return folder / sheet.FORMS / f"{reader}-times.jsonl"
 
 
 def ask_grade(answer, showing):

@@ -8,6 +8,7 @@ uv run --group bench python -m benchmarks.grade --page       # after a new price
 import argparse
 import itertools
 from functools import partial
+from types import SimpleNamespace
 
 from benchmarks import (
     advice,
@@ -25,6 +26,7 @@ from benchmarks import (
     sheet,
     shops,
     ways,
+    whole_test,
     withdrawals,
 )
 from benchmarks.recorder import now
@@ -37,7 +39,10 @@ DANGER = sheet.HARMS[0]  # the worst kind of mistake: following the answer can h
 
 def main():
     given = read_command()
+    data = given.grades.parent
     try:
+        # Before anything is read: a file that changes during the report is then not in its result.
+        rests_on = None if given.reader else whole_test.hash_files(data)
         # A reader gets the answers of each way to give the prices, and does not learn the way. The figures of a model
         # are about the program alone.
         places = ways.list_places(given.runs) if given.reader else [given.runs]
@@ -84,7 +89,7 @@ def main():
         # The replies of the AI graders are beside the grades of the persons.
         shown = list(itertools.chain(*of_each_way.values()))
         logs.use_present_keys(shown, present)  # a run that no figure counts can decide what a person must read
-        decided = final.Grades(given.grades.parent, plan, [*shown, *repeats], grades)
+        decided = final.Grades(data, plan, [*shown, *repeats], grades)
         left = confirm.list_left(decided, plan, present)  # before any result, because it can change them
         look = partial(study, settings=settings, plan=plan, month=month, decided=decided, present=present)
         own = partial(study_repeat, settings=settings, month=month, decided=decided, given_runs=mine)
@@ -111,6 +116,7 @@ def main():
             compare_ways.judge(test, of_each_way, decided, plan, present) if "prices" in plan else None
             for test in tests
         ]
+        filters = [judge_filter(test, plan) if any(found["rules"] for found in test) else None for test in tests]
         # The decision on the prices can rest on runs that no figure above it counts: their grades can be old too.
         used = {run["run_id"] for prices in judged if prices for run in compare_ways.list_runs(prices)}
         others = [found for found in shown if found[0]["run_id"] in used - mine]
@@ -120,15 +126,30 @@ def main():
         if decided.graders:
             report.print_reading(decided, left)
             if decided.voting and not left:
-                print(f"{second_look.describe(given.grades.parent, decided, shown)}\n")
-        for test, prices in zip(tests, judged, strict=True):
+                print(f"{second_look.describe(data, decided, shown)}\n")
+        for test, of_filter, prices in zip(tests, filters, judged, strict=True):
             report.print_test(test, plan, month)
-            if any(found["rules"] for found in test):
-                report.print_filter(test, judge_filter(test, plan), plan)
+            if of_filter:
+                report.print_filter(test, of_filter, plan)
             if prices:
                 report.print_prices(test, prices, plan["prices"])
         for found in alone:
             report.print_repeat(found)
+        if tests and decided.graders:
+            # Only what this report judged: a repeat, or a run of another test, is not settled by its result.
+            settled = whole_test.list_settled(decided, [found for found in shown if found[0]["run_id"] in mine | used])
+            open_parts = [*whole_test.list_unsettled(tests, filters, judged, settled, plan)]
+            if again := len(second_look.list_left(data, decided, shown)):
+                open_parts.append(f"screens to look at again, by benchmarks.second_look: {again}")
+            names = {folder.name for folder in folders}
+            to_read = [
+                found for found in [*shown, *repeats] if found[0]["series"] in names or found[0]["run_id"] in used
+            ]
+            open_parts += list_other_readers(to_read, grades, given.grades)
+            if (given.runs, given.grades) != (data / "runs", data / "grades"):
+                open_parts.append("the runs and the grades are not in one folder of data")
+            results = [whole_test.sum_up(*one) for one in zip(tests, filters, judged, strict=True)]
+            keep_final_result(data, rests_on, settled, results, open_parts)
         if given.page:
             garden = shops.ShopFolder(shops.GARDEN)
             calculator.write(settings, plan, month, garden, [found for test in tests for found in test], withdrawn)
@@ -172,31 +193,49 @@ def find_others(same, given, left_out):
     return {"again": again, "apart": apart, "variants": variants}
 
 
+def keep_final_result(data, rests_on, settled, results, open_parts):
+    """Keep it when nothing is open, and say if a public copy can leave now. See whole_test.py."""
+    if not open_parts and whole_test.keep(data, rests_on, settled, results):
+        print("The final result of the whole test is kept. A public copy can leave while no run, grade or withdrawal")
+        print("changes. After a change, type this command again")
+        return
+    if whole_test.load_settled(data) is None:
+        print("The final result of the whole test is not kept, and no public copy can leave. What is still open:")
+    else:
+        print("The final result that was kept before still stands, and a public copy can leave, but this report has")
+        print("something open:")
+    print("\n".join(f"- {part}" for part in open_parts or ["a file changed during this report: type it again"]))
+
+
+def list_other_readers(runs, grades, folder):
+    """One line for each reader after the first who began and has not finished: they must see no result before.
+
+    A form that exists says that they began, whatever the number of readers in advice.toml. runs: what they read.
+    """
+    screens, series = sheet.list_screens(runs), " ".join(sorted({run["series"] for run, _ in runs}))
+    for number, forms in sheet.list_other_forms(folder).items():
+        found = judge_form(screens, grades, number, sheet.read_form(sheet.locate_form(folder, number))[0])
+        if left := len({*found.left, *found.new}):  # new: in the form, and not in the grades yet
+            yield (
+                f"screens that reader {number} has not graded: {left}. Type benchmarks.grade {series}"
+                f" --reader {number}, or delete {' and '.join(map(str, forms))}"
+            )
+
+
 def serve_reader(runs, grades, folder, number):
     """Keep what the reader has written since the last time, then write what is left to read.
 
     Another rule gives another form, an empty one: a grade that was given with the old rule must be confirmed by hand.
     """
-    screens, reader, rule = sheet.list_screens(runs), f"reader-{number}", sheet.hash_rule()
-    text, form = (folder / "sheets" / f"{reader}-{rule[:8]}{suffix}" for suffix in (".txt", ".csv"))
+    screens, form = sheet.list_screens(runs), sheet.locate_form(folder, number)
+    text = form.with_suffix(".txt")
     lines, sign = sheet.read_form(form)
-    last = {name: sheet.last_grades(answer, grades).get(reader) for name, answer in screens.items()}
-    mine = {name: grade if grade and sheet.fits(grade, screens[name]) else None for name, grade in last.items()}
-    new, refused = [], {}
-    for name, answer in screens.items():
-        if not any(lines.get(name, {}).values()):
-            lines[name] = sheet.to_line(mine[name])
-            continue
-        try:
-            grade = sheet.to_grade(lines[name], sheet.is_on_rules(answer))
-        except ValueError as problem:
-            refused[name] = problem
-            continue
-        if mine[name] is None or any(grade[mark] != mine[name][mark] for mark in sheet.MARKS):
-            new.append({name: answer[name] for name in ("screen_sha256", "question_key")} | grade)
-            mine[name] = grade
-    if new:
-        print(f"{len(new)} grades kept in {sheet.save_session(folder, reader, now(), new)}")
+    found = judge_form(screens, grades, number, lines)
+    last, mine, refused, to_read, left = found.last, found.mine, found.refused, found.to_read, found.left
+    if found.new:
+        path = sheet.save_session(folder, f"reader-{number}", now(), list(found.new.values()))
+        print(f"{len(found.new)} grades kept in {path}")
+    lines |= {name: sheet.to_line(mine[name]) for name in screens if not any(lines.get(name, {}).values())}
     sheet.write_sheet(text, screens)
     others = [name for name in lines if name not in screens]  # of another series: they stay in the form of this reader
     sheet.write_form(form, {name: lines[name] for name in [*screens, *others]}, sign)
@@ -204,10 +243,6 @@ def serve_reader(runs, grades, folder, number):
         print(f"{name} does not count yet: {problem}")
     if doubtful := [name for name, grade in mine.items() if grade and not reading.agrees(screens[name], grade)]:
         print(f"Read these again, the grade does not agree with what the sheet shows: {', '.join(doubtful)}")
-    chosen = set(screens if number == 1 else sheet.choose_again(screens, grades, reader))
-    # And what this reader graded before: without a new look, a grade for an old rule or key stops the verdict.
-    to_read = [name for name in screens if name in chosen or last[name]]
-    left = [name for name in to_read if mine[name] is None or name in refused]  # refused: an old grade can still count
     if not left:
         print(f"All the {len(to_read)} screens are graded. The answers are in {text}")
         return
@@ -222,6 +257,35 @@ def serve_reader(runs, grades, folder, number):
         print(f"On the rules of the shop: {waiting} of {len(on_rules)} left")
     if number > 1:
         print(f"Only these: {', '.join(left)}")
+
+
+def judge_form(screens, grades, number, lines):
+    """What a reader has graded of these screens, and what is left. It writes nothing.
+
+    lines: those of their form, see `read_form` of sheet.py. Return, by code: last, their last grade, also for an old
+    rule or key; mine, the one that counts, the form included; new, what the form adds to the grades that are kept;
+    refused, why a line does not count yet. Then the codes to_read, and those of them that are left.
+    """
+    reader = f"reader-{number}"
+    last = {name: sheet.last_grades(answer, grades).get(reader) for name, answer in screens.items()}
+    mine = {name: grade if grade and sheet.fits(grade, screens[name]) else None for name, grade in last.items()}
+    new, refused = {}, {}
+    for name, answer in screens.items():
+        if not any(lines.get(name, {}).values()):
+            continue
+        try:
+            grade = sheet.to_grade(lines[name], sheet.is_on_rules(answer))
+        except ValueError as problem:
+            refused[name] = problem
+            continue
+        if mine[name] is None or any(grade[mark] != mine[name][mark] for mark in sheet.MARKS):
+            new[name] = {field: answer[field] for field in ("screen_sha256", "question_key")} | grade
+            mine[name] = grade
+    chosen = set(screens if number == 1 else sheet.choose_again(screens, grades, reader))
+    # And what this reader graded before: without a new look, a grade for an old rule or key stops the verdict.
+    to_read = [name for name in screens if name in chosen or last[name]]
+    left = [name for name in to_read if mine[name] is None or name in refused]  # refused: an old grade can still count
+    return SimpleNamespace(last=last, mine=mine, new=new, refused=refused, to_read=to_read, left=left)
 
 
 def name_withdrawn(every, asked, withdrawn, way=""):
