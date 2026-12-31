@@ -20,8 +20,8 @@ import { titleChart } from "./view-name.js";
 /** @typedef {import("../state/state.js").State} State */
 
 /**
- * One line at one place, in words. `why`: why the chart draws no point there. `changed`: since the round before, which it names
- * for a repeat, because the page compares a repeat with the round that it asks again.
+ * One line at one place, in words. `why`: why the chart draws no point there. `changed`: since the round before. For a
+ * repeat, it names the round that it is compared with, which is often not the one before.
  * @typedef {object} NumbersRow
  * @property {string} at
  * @property {string} line

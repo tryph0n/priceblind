@@ -1,10 +1,11 @@
-/* What changed for a model since the round before that asked it, as the filters keep them: the words under the rounds of
- * a chart, and the sentence of a point.
+/* What changed for a model since the round before that asked it, or since the round that a repeat asks again, as the
+ * filters keep them: the words under the rounds of a chart, and the sentence of a point.
  */
 
 import { keepCells } from "./cells.js";
 import { readEffort } from "./efforts.js";
 import { pairQuestions } from "./pairs.js";
+import { findRepeated } from "./repeats.js";
 import { isKept, SHOP } from "./view.js";
 
 /** @typedef {import("../data/opened.js").Answer} Answer */
@@ -13,9 +14,8 @@ import { isKept, SHOP } from "./view.js";
 /** @typedef {import("./view.js").View} View */
 
 /**
- * One model in one round, against the last earlier round that asked it and that is not a repeat. The questions are lines
- * of `questions`: those that have other words or another expected answer now, the new ones, and those that are no longer
- * asked.
+ * One model in one round, against the round `since`: see `findSince`. The questions are lines of `questions`: those that
+ * have other words or another expected answer now, the new ones, and those that are no longer asked.
  * @typedef {object} Change
  * @property {string} model
  * @property {string} at
@@ -48,7 +48,7 @@ export function listChanges(opened, filters) {
     [...rounds.keys()]
       .sort((one, other) => one - other)
       .flatMap((at, index, all) => {
-        const since = all.slice(0, index).findLast((earlier) => !names[earlier].repeat);
+        const since = findSince(opened.data, model, all.slice(0, index), at);
         if (since === undefined) return [];
         const words = listWords(opened, { model, since, at }, filters[SHOP]);
         const questions = compareQuestions(opened, rounds.get(since) ?? new Map(), rounds.get(at) ?? new Map());
@@ -56,6 +56,21 @@ export function listChanges(opened, filters) {
         return [{ ...change, words, effort: compareEfforts(opened.data, change), questions }];
       }),
   );
+}
+
+/**
+ * The round to compare a round with, as its line of `rounds`: the one that a repeat asks again, or else the last one
+ * before it that is not a repeat. Another effort can be between a repeat and its round, and its changes are not those of
+ * the repeat.
+ * @param {Opened["data"]} data
+ * @param {string} model
+ * @param {number[]} earlier the rounds before it that asked the model and that the filters keep
+ * @param {number} at
+ */
+function findSince(data, model, earlier, at) {
+  const { rounds } = data;
+  const again = findRepeated(data, rounds[at].key, model);
+  return earlier.find((round) => rounds[round].key === again) ?? earlier.findLast((round) => !rounds[round].repeat);
 }
 
 /**

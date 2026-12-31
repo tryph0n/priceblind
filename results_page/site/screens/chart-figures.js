@@ -2,9 +2,9 @@
 
 import { makeAxis } from "../calc/axis.js";
 import { writeFigure } from "../calc/figure.js";
-import { findLabel, findMeasure, ROUND } from "../calc/view.js";
+import { findLabel, findMeasure, isRepeat, ROUND } from "../calc/view.js";
 import { nameQuestions } from "../parts/question-set.js";
-import { say } from "../parts/words.js";
+import { joinWords, say } from "../parts/words.js";
 import { nameEffort } from "./effort.js";
 import { findDay, namePlace } from "./rounds.js";
 
@@ -38,6 +38,7 @@ export function makeFigures(data, state, chartView, changes, title) {
     Math.max(...lines.flatMap(({ points }) => points.map(({ high, value }) => high ?? value))),
   );
   const line = lines.findIndex(({ key, points }) => key === shown.line && points.some(({ at }) => at === shown.at));
+  const hasNewRepeat = places.some((at) => nameRepeated(data, changes, at).length > 0);
   /** @type {import("../parts/chart.js").LinesFigures} */
   const figures = {
     form: "lines",
@@ -46,17 +47,34 @@ export function makeFigures(data, state, chartView, changes, title) {
       at,
       name: namePlace(data, ROUND, at),
       day: findDay(data, at, false), // the box under the chart gives the year
-      changes: [...nameNewEfforts(data, changes, at), ...nameChanges(data, changes, at)],
+      changes: [
+        ...nameRepeated(data, changes, at),
+        ...nameNewEfforts(data, changes, at),
+        ...nameChanges(data, changes, at),
+      ],
     })),
     lines,
     axis,
     meaning: {
       words: [say(data.words, "explore.changed_since"), say(data.words, "explore.round_before")],
-      mark: say(data.words, "explore.mark"),
+      mark: say(data.words, hasNewRepeat ? "explore.mark_with_repeat" : "explore.mark"),
     },
     ...(line < 0 ? {} : { chosen: { line, at: shown.at, byReader: state.point !== null } }),
   };
   return { figures, isCut };
+}
+
+/**
+ * "since round 2", above the changes of a repeat: the words beside them speak of the round before, which is another one.
+ * @param {Data} data
+ * @param {Change[]} changes
+ * @param {string} at
+ */
+function nameRepeated(data, changes, at) {
+  if (!isRepeat(data, at) || nameChanges(data, changes, at).length === 0) return [];
+  const here = changes.filter((change) => change.at === at);
+  const rounds = new Set(here.map(({ since }) => namePlace(data, ROUND, since)));
+  return [say(data.words, "explore.since_place", { place: joinWords([...rounds]) })];
 }
 
 /**

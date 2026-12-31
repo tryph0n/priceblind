@@ -125,3 +125,21 @@ def test_answers_says_no_effort_for_a_model_whose_runs_never_set_one_nor_for_a_r
         call("screens/effort.js", "describeRoundEffort", data, *one) for one in ((HAIKU, rounds[0]), (SMALL, rounds[0]))
     ]
     assert run_page(asked) == [[], []]
+
+
+@pytest.mark.parametrize(
+    ("kept", "since", "effort"),
+    [
+        pytest.param({}, 1, None, id="the round that it asks again"),
+        pytest.param({"round": [2, 3]}, 2, ["high", "medium"], id="the last round when that one is hidden"),
+    ],
+)
+def test_a_repeat_after_another_effort_is_compared_with_the_round_that_it_asks_again(kept, since, effort):
+    asked = [an_effort(day, effort, api="anthropic") for day, effort in ((2, "medium"), (3, "high"))]
+    data = make_file(OLD, *asked, an_effort(4, "medium", api="anthropic", repeat=1))
+    keys = [one["key"] for one in data["rounds"]]
+    filters = {name: [keys[line] for line in lines] for name, lines in kept.items()}
+    [changes] = run_page([call("calc/changes.js", "listChanges", filters, opened=True)], data)
+    change = changes[-1]
+    compared = change["effort"] and [change["effort"][side]["effort"] for side in ("before", "now")]
+    assert (change["at"], change["since"], compared, change["words"]) == (keys[3], keys[since], effort, [])

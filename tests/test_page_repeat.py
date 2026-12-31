@@ -172,23 +172,31 @@ def test_the_day_of_a_repeat_names_the_round_that_it_asks_again(changes, day):
     assert said == ["6 Jan 2027", day]
 
 
-@pytest.mark.parametrize("graded_by", [pytest.param("persons", id="a figure"), pytest.param("graders", id="no figure")])
-def test_the_box_and_the_notes_of_the_chart_name_the_round_that_a_repeat_asks_again(graded_by):
+@pytest.mark.parametrize(
+    ("graded_by", "changed", "under"),
+    [
+        pytest.param("persons", "Nothing changed on our side since round 1.", [], id="a figure"),
+        pytest.param("graders", "Changed since round 1: graders.", ["since round 1", "graders"], id="no figure"),
+    ],
+)
+def test_the_box_and_the_notes_of_the_chart_name_the_round_that_a_repeat_asks_again(graded_by, changed, under):
     data = make_file(a_series(1, "one"), a_series(2, "other program"), a_repeat(graded_by=graded_by))
     [opening] = run_page([call("state/state.js", "openPage", data)])
-    state = opening | {"models": [SMALL], "point": {"line": SMALL, "at": AGAIN}}
+    state = opening | {"models": [SMALL], "marks": {SMALL: 0}, "point": {"line": SMALL, "at": AGAIN}}
     [opened] = run_page([call("state/chart.js", "openChart", state, opened=True)], data)
     [changes] = run_page([call("state/chart.js", "listLineChanges", opened, opened=True)], data)
-    box, notes = run_page(
+    box, notes, drawn = run_page(
         [
             call("screens/chosen-point.js", "describePoint", data, state, opened, changes),
             call("screens/chart-notes.js", "listNotes", data, state, opened, None),
+            call("screens/chart-figures.js", "makeFigures", data, state, opened, changes, "INVENTED title"),
         ]
     )
     named = "Round 3 is a repeat of round 1."
     assert (box["figure"] is None) is (graded_by == "graders")
-    assert box["more"][-2] == named and box["more"][-1].startswith("Changed since round 2: program")
+    assert box["more"][-2:] == [named, changed]
     assert notes[-1].startswith(named)
+    assert drawn["figures"]["rounds"][-1]["changes"] == under
 
 
 THRICE = [a_series(3, name, repeat=1, program_sha256="1" * 64) for name in ("again", "again two", "again three")]

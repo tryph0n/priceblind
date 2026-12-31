@@ -179,7 +179,8 @@ function describeRest({ words }, measure, point) {
 }
 
 /**
- * What changed for the line of the point since the round before: the words, then the questions. Nothing for its first.
+ * What changed for the line of the point since the round that it is compared with: the words, then the questions. Nothing
+ * for its first round.
  * @param {Data} data
  * @param {State} state
  * @param {import("../state/chart.js").Place} shown

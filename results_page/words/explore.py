@@ -47,7 +47,9 @@ WORDS = {
     # Under the chart.
     "changed_since": "changed since",
     "round_before": "the model's round before",
+    "since_place": "since {place}",
     "mark": "A mark: a change since the model's round before",
+    "mark_with_repeat": "A mark: a change since an earlier round",
     "cut_axis": "The axis stops at {top}, not at 100%.",
     "breaks": "Where a line breaks, its questions are not the same as before.",
     "gap": "No point in {holes}.",
