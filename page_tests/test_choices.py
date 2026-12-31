@@ -269,6 +269,6 @@ def test_the_link_to_the_other_questions_says_which_ones_it_gives_and_the_next_o
     visitor.expect_heard("On the questions of each round, 3 in round 2.")
     visitor.expect_number("Price", 3)
     visitor.page.get_by_role("link", name="use only the 2 that can be compared").click()
-    visitor.expect_heard("On the 2 questions that can be compared between these rounds.")
+    visitor.expect_heard("On the questions that can be compared between these rounds, 2 in round 2.")
     visitor.expect_number("Price", 2)
     assert visitor.read_view() == before

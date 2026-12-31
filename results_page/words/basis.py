@@ -2,8 +2,10 @@
 
 WORDS = {
     # Why a question cannot be compared: "same" in dataset.py.
-    "compared": "On the {questions} that can be compared between these rounds",
-    "compared_each": "On the questions that can be compared between the rounds of each line, {each}",
+    # Each round can have another number of them with a figure: the sentence says of which round its number is.
+    "compared": "On the questions that can be compared between these rounds, {total} in round {round}",
+    "compared_each": "On the questions that can be compared between the rounds of each line. In the last round of each"
+    " line with a figure: {each}",
     "compared_list": "On the {questions} that can be compared with the other rounds",
     "none_compared": "No question can be compared between these rounds",
     "none_compared_list": "No question can be compared with the other rounds",

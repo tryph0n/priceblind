@@ -24,8 +24,8 @@ export function nameQuestions(words, number) {
 }
 
 /**
- * "On the 21 questions that can be compared between these rounds", or "On all 33 questions". For several lines, the
- * number of each: they can have other questions, also when the numbers are the same.
+ * "On the questions that can be compared between these rounds, 21 in round 12", or "On all 33 questions". For several
+ * lines, the number of each: they can have other questions, also when the numbers are the same.
  * @param {Words} words
  * @param {Total[]} totals
  * @param {Kind} kind

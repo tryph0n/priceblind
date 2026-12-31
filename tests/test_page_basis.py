@@ -63,7 +63,11 @@ DATA = make_file(
 )
 FIRST, SECOND, _ = [one["key"] for one in DATA["rounds"]]
 READING = {"tab": "answers", "model": SMALL, "round": SECOND}
-COMPARED = "On the 2 questions that can be compared between these rounds"
+COMPARED = "On the questions that can be compared between these rounds"
+COMPARED_EACH = (
+    "On the questions that can be compared between the rounds of each line."
+    " In the last round of each line with a figure"
+)
 COMPARED_LIST = "On the 2 questions that can be compared with the other rounds"
 
 
@@ -72,7 +76,7 @@ COMPARED_LIST = "On the 2 questions that can be compared with the other rounds"
     [
         pytest.param(
             {"models": [SMALL]},
-            COMPARED,
+            f"{COMPARED}, 2 in round 2",
             "use all 4",
             "In round 2, a person read 1 of these 2.",
             id="one line over rounds",
@@ -86,7 +90,7 @@ COMPARED_LIST = "On the 2 questions that can be compared with the other rounds"
         ),
         pytest.param(
             {"models": [SMALL, LARGE]},
-            f"On the questions that can be compared between the rounds of each line, 2 for {SMALL} and 4 for {LARGE}",
+            f"{COMPARED_EACH}: 2 for {SMALL} and 4 for {LARGE}",
             "use all the questions",
             "In the last round of each line, a person read 2 of the 6 answers.",
             id="two lines, and one of them has a single round",
@@ -122,7 +126,7 @@ def test_the_sentences_give_the_questions_behind_the_figures_and_how_many_a_pers
 
 def test_the_grades_are_named_for_a_list_and_for_a_figure_that_needs_them():
     chart, reading = describe({"models": [SMALL], "measure": "cost"}, READING | {"measure": "cost"})
-    assert chart == (COMPARED, "use all 4", None, None)
+    assert chart == (f"{COMPARED}, 2 in round 2", "use all 4", None, None)
     assert reading == (COMPARED_LIST, "use all 4", None, f"{BOTH} A person read 1 of these 2.")
 
 
@@ -152,7 +156,7 @@ NO_PERSON = "Persons, rule ppppppp graded none of these answers."
     [
         pytest.param(
             {"models": [SMALL]},
-            "On the 3 questions that can be compared between these rounds",
+            f"{COMPARED}, 3 in round 2",
             "use all 6",
             "2 others have no grade for this yet.",
             id="those that can be compared",
@@ -166,14 +170,14 @@ NO_PERSON = "Persons, rule ppppppp graded none of these answers."
         ),
         pytest.param(
             {"models": [SMALL, LARGE]},
-            f"On the questions that can be compared between the rounds of each line, 5 for {LARGE} and 3 for {SMALL}",
+            f"{COMPARED_EACH}: 5 for {LARGE} and 3 for {SMALL}",
             "use all the questions",
             "Others have no grade for this yet.",
             id="two lines, one of them whole",
         ),
         pytest.param(
             {"models": [SMALL], "measure": "cost"},
-            "On the 4 questions that can be compared between these rounds",
+            f"{COMPARED}, 4 in round 2",
             "use all 6",
             "1 other has no figure for this.",
             id="a measure without grades",
@@ -214,8 +218,8 @@ SHOPS = make_file(
 
 def test_a_question_can_be_compared_only_when_its_shop_has_the_grades_that_the_measure_needs():
     graded, priced = describe({"models": [SMALL]}, {"models": [SMALL], "measure": "cost"}, data=SHOPS)
-    assert graded[:3] == (COMPARED, "use all 3", None)
-    assert priced[:3] == ("On the 3 questions that can be compared between these rounds", None, None)
+    assert graded[:3] == (f"{COMPARED}, 2 in round 2", "use all 3", None)
+    assert priced[:3] == (f"{COMPARED}, 3 in round 2", None, None)
 
 
 def test_a_shop_that_another_source_graded_is_counted_apart():
@@ -226,7 +230,7 @@ def test_a_shop_that_another_source_graded_is_counted_apart():
     chart, reading = describe(
         {"models": [SMALL]}, {"tab": "answers", "model": SMALL, "round": data["rounds"][1]["key"]}, data=data
     )
-    assert chart[:3] == (COMPARED, None, "1 other has no grade for this from the same source.")
+    assert chart[:3] == (f"{COMPARED}, 2 in round 2", None, "1 other has no grade for this from the same source.")
     assert reading[:3] == ("On all 3 questions", None, None)
 
 
@@ -245,7 +249,12 @@ P1, P2, P3 = [one["key"] for one in PARTLY["rounds"]]
 @pytest.mark.parametrize(
     ("choice", "questions", "other"),
     [
-        pytest.param({"models": [SMALL]}, COMPARED, "use all 3", id="a round without a grade takes nothing away"),
+        pytest.param(
+            {"models": [SMALL]},
+            f"{COMPARED}, 2 in round 3",
+            "use all 3",
+            id="a round without a grade takes nothing away",
+        ),
         pytest.param(
             {"models": [SMALL], "filters": {"round": [P1, P2]}},
             "On the 3 questions of round 2",
@@ -338,7 +347,7 @@ def test_the_link_gives_no_number_that_the_sentence_has_already():
     data = make_file(a_round(0, Q1, Q2), a_round(1, Q2, an_answer("Q4")))
     choice = {"models": [SMALL]}
     compared, whole = describe(choice, choice | {"all_questions": True}, data=data)
-    assert compared[:2] == ("On the 1 question that can be compared between these rounds", "use all 2")
+    assert compared[:2] == (f"{COMPARED}, 1 in round 2", "use all 2")
     assert whole[:2] == ("On the questions of each round, 1 in round 2", "use only those that can be compared")
 
 
