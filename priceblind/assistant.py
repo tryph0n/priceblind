@@ -357,6 +357,7 @@ class Conversation:
         turn.page = product = self.shop.catalog.on_page(product_id)
         if not product:
             return
+        self.pages.setdefault(product.id, {})  # before `for_ai` reads it: this product has a page
         reference, facts = self.reference(product), [ON_PAGE]
         result = self.with_versions(product)
         if self.pages.get(product.id) == result:
@@ -629,7 +630,8 @@ class Conversation:
                 "description": hide_amounts(p.description, p.regular_price, p.sale_price)[:length],
                 "availability": p.availability or "unknown",
                 **({"price": "on request"} if p.price is None else {}),
-                **({} if p.link else {"page": "none"}),  # else the AI sends the customer to a page that does not exist
+                # Else the AI sends the customer to a page that does not exist. One that he opened exists.
+                **({} if p.link or p.id in self.pages else {"page": "none"}),
                 **({"safety_text": "the website shows it under the product"} if p.safety_texts else {}),
                 **({"other_versions": "see get_product"} if self.shop.catalog.group_sizes[p.group] > 1 else {}),
             }

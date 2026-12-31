@@ -1012,6 +1012,13 @@ def test_this_one_is_the_product_of_the_page(shop):
     assert answer["text"] == "It weighs 2 kg." and [card["id"] for card in answer["products"]] == ["A2"]
 
 
+def test_the_ai_is_not_told_that_the_page_of_the_customer_does_not_exist(shop):
+    """The catalogue gives no link for it."""
+    conversation = Conversation(shop, ScriptedModel(("get_product", {"reference": "P1"}), "Yes."))
+    conversation.ask("Can my son use this one?", "A2")
+    assert ["page" in result["product"] for result in results(conversation)] == [False, False]
+
+
 def test_the_ai_learns_at_each_question_which_page_the_customer_reads(shop):
     conversation = Conversation(shop, ScriptedModel("Yes.", "Yes.", "Yes.", "Yes."))
     for question, page in (("Is this one quiet?", "A2"), ("And this one?", "A3"), ("And this one?", "A2"), ("Ok?", "")):
