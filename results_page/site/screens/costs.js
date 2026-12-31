@@ -64,9 +64,9 @@ export function describeCosts(opened, { view }, changes) {
     side: row.side,
     ...nameSide(data, row.side, changes, isOfEfforts),
     cells: [
-      describeWeighed(data, row),
+      describeWeighed(data, costs, row),
       describeBill(data, bill, row),
-      describeAmount(data, cost, row.cost, costs.questions),
+      describeCost(data, cost, row, costs),
       describeRight(data, right, row, listGivers(data, costs.rows)),
       describeAmount(data, wait, row.wait, costs.questions),
     ],
@@ -138,8 +138,20 @@ function describeBill({ words }, measure, { bill }) {
 function describeAmount({ words, limits }, measure, figure, questions) {
   const written = writeFigure(measure, limits, figure);
   if (written === null) return { figure: say(words, "costs.not_known"), notes: [], isNone: true };
-  const { total, left_out } = figure;
-  return { figure: written, notes: left_out > 0 ? [say(words, "costs.of_questions", { total, questions })] : [] };
+  const { total } = figure;
+  return { figure: written, notes: total < questions ? [say(words, "costs.of_questions", { total, questions })] : [] };
+}
+
+/**
+ * @param {Data} data
+ * @param {Measure} measure
+ * @param {CostRow} row
+ * @param {Costs} costs
+ * @returns {Told}
+ */
+function describeCost(data, measure, { hasCost, cost }, { compared, questions }) {
+  if (hasCost && compared === 0) return { figure: say(data.words, "costs.not_compared"), notes: [], isNone: true };
+  return describeAmount(data, measure, cost, questions);
 }
 
 /**
@@ -167,16 +179,25 @@ function describeRight(data, measure, { right, failed, source }, givers) {
 }
 
 /**
- * How many times the cost, and for how many more right answers.
+ * How many times the cost and on which questions, when not on all of them. Then for how many more right answers.
  * @param {Data} data
+ * @param {Costs} costs
  * @param {CostRow} row
  * @returns {Told}
  */
-function describeWeighed(data, { weighed, cost }) {
+function describeWeighed(data, { questions, compared, rows }, { weighed, hasCost }) {
   const { words } = data;
-  if (cost.value === null) return { figure: say(words, "costs.not_known"), notes: [], isNone: true };
-  if (weighed === null) return { figure: say(words, "costs.cheapest"), notes: [] };
-  return { figure: writeTimes(words, weighed.times), notes: [compareRight(data, weighed)] };
+  if (!hasCost) return { figure: say(words, "costs.not_known"), notes: [], isNone: true };
+  if (compared === 0) {
+    return { figure: say(words, "costs.not_compared"), notes: [say(words, "costs.none_known")], isNone: true };
+  }
+  if (weighed === null) {
+    const isOfAll = rows.every((row) => row.hasCost);
+    return { figure: say(words, isOfAll ? "costs.cheapest" : "costs.cheapest_known"), notes: [] };
+  }
+  const word = compared === 1 ? "costs.on_known_one" : "costs.on_known";
+  const known = compared < questions ? [say(words, word, { number: compared })] : [];
+  return { figure: writeTimes(words, weighed.times), notes: [...known, compareRight(data, weighed)] };
 }
 
 /**

@@ -175,10 +175,55 @@ def test_a_cost_that_is_not_known_is_said_and_tiny_costs_can_be_compared():
         ["not known", "1 try has no known cost"],
     ]
     assert read_column(told, "Cost of 1,000 questions") == [
-        ["$0.0120"],
+        ["$0.0120", "on 2 of the 3"],
         ["$0.0150", "on 2 of the 3"],
         ["$0.0120", "on 2 of the 3"],
     ]
+
+
+@pytest.mark.parametrize(
+    ("not_known", "right"),
+    [
+        pytest.param(a_failure(), "1 fewer right of 20: chance alone can give this", id="it failed"),
+        pytest.param({"cost_usd": None}, "as many right, of 20", id="no known cost"),
+    ],
+)
+def test_a_dear_question_without_a_known_cost_in_one_round_does_not_make_it_the_cheapest(not_known, right):
+    """Each question costs 1.2 times as much in round 2, whose only dear question has no known cost."""
+    told = describe(
+        a_round(1, *ask(range(19), cost_usd=0.002, **FULL), an_answer("Q19", cost_usd=0.05, **FULL)),
+        a_round(2, *ask(range(19), cost_usd=0.0024, **FULL), an_answer("Q19", **not_known, **FULL)),
+    )
+
+    assert read_column(told, "Compared with the cheapest") == [
+        ["The cheapest"],
+        ["1.2 times the cost", "on the 19 questions with a known cost in each round", right],
+    ]
+    assert read_column(told, "Cost of 1,000 questions") == [["$2.00", "on 19 of the 20"], ["$2.40", "on 19 of the 20"]]
+
+
+def test_a_round_with_no_known_cost_leaves_the_others_compared_on_all_their_questions():
+    told = describe(
+        a_round(1, *ask((1, 2), cost_usd=0.002)),
+        a_round(2, *ask((1, 2), cost_usd=0.003)),
+        a_round(3, *ask((1, 2), cost_usd=None)),
+    )
+    assert read_column(told, "Compared with the cheapest") == [
+        ["The cheapest of those known"],
+        ["1.5 times the cost", "no question graded on both sides"],
+        ["not known"],
+    ]
+    assert read_column(told, "Cost of 1,000 questions") == [["$2.00"], ["$3.00"], ["not known"]]
+
+
+def test_rounds_whose_known_costs_are_on_other_questions_are_not_compared():
+    told = describe(
+        a_round(1, an_answer("Q1", cost_usd=0.001), an_answer("Q2", cost_usd=None)),
+        a_round(2, an_answer("Q1", cost_usd=None), an_answer("Q2", cost_usd=0.005)),
+    )
+    said = ["not compared", "no question with a known cost in each round"]
+    assert read_column(told, "Compared with the cheapest") == [said, said]
+    assert read_column(told, "Cost of 1,000 questions") == [["not compared"], ["not compared"]]
 
 
 def test_a_row_is_named_by_its_effort_and_says_what_else_changed_since_the_round_before():
@@ -241,7 +286,7 @@ def test_who_graded_is_said_for_each_row_when_it_differs_and_missing_grades_are_
         ["2 of 3", "1 not graded", "1 failed, so wrong", "graded by two AI graders"],
         ["4 of 4", "graded by one AI alone, INVENTED/reader"],
     ]
-    assert read_column(told, "Compared with the cheapest")[1][1] == "right answers not compared: graded in another way"
+    assert read_column(told, "Compared with the cheapest")[1][-1] == "right answers not compared: graded in another way"
 
 
 def test_two_grading_rules_are_said_in_words_and_the_graders_once():

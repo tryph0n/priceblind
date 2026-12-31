@@ -25,7 +25,7 @@ import { findMeasure, MODEL } from "./view.js";
  */
 
 /**
- * A side next to the cheapest one, by the cost of its questions. `graded`: how many questions have a grade on both
+ * A side next to the cheapest one, by the cost of the same questions. `graded`: how many questions have a grade on both
  * sides. It is null, as the two others, when the grades of the two are from two sources.
  * @typedef {object} Weighed
  * @property {number | null} times how many times the cost. null: one of the two is not known, or the cheapest is free
@@ -39,7 +39,8 @@ import { findMeasure, MODEL } from "./view.js";
  * @property {Side} side
  * @property {string | null} source whose grades are read
  * @property {Bill} bill
- * @property {Figure} cost of 1,000 questions
+ * @property {boolean} hasCost has one of its first tries a known cost?
+ * @property {Figure} cost of 1,000 questions, on the `compared` ones. No value when it has no cost, or when there are none
  * @property {Figure} right
  * @property {Figure} wait
  * @property {number} failed how many first tries gave no answer
@@ -49,6 +50,7 @@ import { findMeasure, MODEL } from "./view.js";
 /**
  * @typedef {object} Costs
  * @property {number} questions how many questions all the sides were asked in the same words
+ * @property {number} compared how many of them have a known cost in each side that has one
  * @property {number} series how many series count, on each side
  * @property {boolean} hasMoreSeries was a side asked more often?
  * @property {CostRow[]} rows in the order of the sides
@@ -83,6 +85,8 @@ export function listCostSides(opened, filters) {
 }
 
 /**
+ * The costs of 1,000 questions are all read on the same questions: those whose cost is known in each round. A dear
+ * question that failed in one round would else make this round the cheaper one.
  * @param {Opened} opened
  * @param {Side[]} sides
  * @param {View["filters"]} filters
@@ -91,22 +95,30 @@ export function listCostSides(opened, filters) {
 export function compareCosts(opened, sides, filters) {
   const { answers } = opened;
   const { sources, lines } = readSides(opened, sides, filters);
-  const common = shareAll(lines.map((some) => new Set(some.map(({ question_index }) => question_index))));
+  const common = shareAll(lines.map(listQuestions));
   const asked = lines.map((some) => some.filter(({ question_index }) => common.has(question_index)));
   const times = asked.flat().map((line) => listRuns(line, answers).length);
   const series = times.length > 0 ? Math.min(...times) : 0;
   const counted = asked.map((some) => some.map((line) => keepSeries(line, answers, series)));
-  const cost = (/** @type {QuestionLine[]} */ some) => measure(opened, "cost", some);
-  const cheapest = findCheapest(counted.map((some) => cost(some).value));
+  const hasCost = counted.map((some) => measure(opened, "cost", some).value !== null);
+  const priced = counted.filter((_, index) => hasCost[index]);
+  const compared = priced.length > 0 ? shareAll(priced.map((some) => listQuestions(keepPriced(some, answers)))) : null;
+  const costs = counted.map((some, index) => {
+    const ofRow = some.filter(({ question_index }) => hasCost[index] && compared?.has(question_index));
+    return measure(opened, "cost", ofRow);
+  });
+  const cheapest = findCheapest(costs.map(({ value }) => value));
   return {
     questions: common.size,
+    compared: compared?.size ?? 0,
     series,
     hasMoreSeries: times.some((one) => one > series),
     rows: counted.map((some, index) => ({
       side: sides[index],
       source: sources[index],
       bill: addCosts(readTries(some, answers)),
-      cost: cost(some),
+      hasCost: hasCost[index],
+      cost: costs[index],
       right: measure(opened, "right", some),
       wait: measure(opened, "wait", some),
       failed: readTries(some, answers).filter(({ attempt, error }) => attempt === 1 && error).length,
@@ -114,11 +126,27 @@ export function compareCosts(opened, sides, filters) {
         cheapest === null || cheapest === index
           ? null
           : {
-              times: divide(cost(some).value, cost(counted[cheapest]).value),
+              times: divide(costs[index].value, costs[cheapest].value),
               ...compareRight(some, counted[cheapest], new Set([sources[index], sources[cheapest], null]).size > 2),
             },
     })),
   };
+}
+
+/** @param {QuestionLine[]} lines */
+function listQuestions(lines) {
+  return new Set(lines.map(({ question_index }) => question_index));
+}
+
+/**
+ * The questions whose first try has a known cost in each series that counts. A failure can hold only a part of its cost.
+ * @param {QuestionLine[]} lines
+ * @param {Answer[]} answers
+ */
+function keepPriced(lines, answers) {
+  return lines.filter((line) =>
+    readTries([line], answers).every(({ attempt, error, cost_usd }) => attempt > 1 || (!error && cost_usd !== null)),
+  );
 }
 
 /**

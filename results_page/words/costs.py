@@ -45,8 +45,14 @@ WORDS = {
     "by_provisional": "graded by one AI alone, {grader}",
     # Compared with the cheapest one.
     "cheapest": "The cheapest",
+    "cheapest_known": "The cheapest of those known",
     "times": "{times} times the cost",
     "same_cost": "About the same cost",
+    # When some costs are not known, on which questions it is calculated.
+    "on_known": "on the {number} questions with a known cost in each round",
+    "on_known_one": "on the only question with a known cost in each round",
+    "not_compared": "not compared",
+    "none_known": "no question with a known cost in each round",
     "dearer": "More than the cheapest, which is free",
     # {number} of the {graded} questions with a grade on both sides. The rule: `weigh` of site/calc/compare.js.
     "better": "{number} more right of {graded}: chance alone would rarely give this",
