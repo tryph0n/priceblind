@@ -65,7 +65,7 @@ WORDS = {
     "seen_danger": "{seen} of {total} with dangerous advice.",
     "seen_price_or_rule": "{seen} of {total} with a false price or shop rule.",
     "seen_other": "{seen} of {total} with another false statement.",
-    "seen_removed": "{seen} of {total} with a sentence that the program removed.",
+    "seen_removed": "{seen} of {total} with a sentence that the program removed, because it could not trust it.",
     "measured": "Measured on {answers} to {questions}.",
     "one_answer": "1 answer",
     "answers": "{number} answers",
