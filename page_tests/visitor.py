@@ -27,6 +27,26 @@ READ_COLOURS = """place => [...place.querySelectorAll("svg path, svg text, svg l
 READ_INPUTS = """inputs => inputs.map(({ name, checked, disabled, ariaDisabled }) =>
     [name, checked, disabled, ariaDisabled])"""
 
+# What a person sees of the focus: a ring on the element, or on the label or cell that holds a hidden box, and whether
+# something else (a bar that stays) covers the middle of it.
+READ_FOCUS = """() => {
+    const here = document.activeElement;
+    const holders = [here, here.closest("label, .cell")].filter(Boolean);
+    const shown = holders.find(one => one.getBoundingClientRect().width > 0);
+    const { left, right, top, bottom } = shown.getBoundingClientRect();
+    const top_most = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    const ring = holders.some(one => {
+        const style = getComputedStyle(one);
+        return style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0;
+    });
+    return {
+        name: here.tagName + " " + (here.getAttribute("aria-label") || here.innerText || here.name).slice(0, 40),
+        ring,
+        covered: !shown.contains(top_most) && !top_most?.contains(shown),
+        outside: top < -1 || bottom > innerHeight + 1,
+    };
+}"""
+
 # The names are those of a real Space, and the test answers in their place: no request leaves the machine.
 FRAMED = "https://invented-page.hf.space/"
 
@@ -123,6 +143,22 @@ class Visitor:
     def read_problem(self):
         """The sentence that the page gives when it cannot draw the rounds, or follow a link."""
         return self.page.get_by_role("alert").inner_text()
+
+    def read_focus(self):
+        """The element with the focus: its name, whether a ring is on it, whether it is covered or out of the window."""
+        return self.page.evaluate(READ_FOCUS)
+
+    def tab_until(self, found, limit=80):
+        """Press Tab until the focus is on this element. Each stop on the way must show a ring and not be covered."""
+        for _ in range(limit):
+            self.page.keyboard.press("Tab")
+            seen = self.read_focus()
+            assert seen["ring"], f"no ring on {seen['name']!r}"
+            assert not seen["covered"], f"{seen['name']!r} is under something else"
+            assert not seen["outside"], f"{seen['name']!r} is out of the window"
+            if found.evaluate("one => one === document.activeElement"):
+                return
+        raise AssertionError(f"the focus did not reach the element in {limit} presses of Tab")
 
     def resize(self, width):
         """Give the window this width, with a height of a phone."""
