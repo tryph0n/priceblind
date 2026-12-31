@@ -150,7 +150,7 @@ def test_the_efforts_go_from_the_least_work_to_the_most_and_one_with_no_words_ke
     rounds = [a_round(day, an_answer(), model_options=text) for day, text in enumerate(options)]
     assert list(values_of("effort", *rounds).items()) == [
         ("not_set", "Not set by the run"),
-        ("none", "None"),
+        ("none", "None (no thinking before the answer)"),
         ("medium", "Medium"),
         ("high", "High"),
         ("xhigh", "Extra high"),

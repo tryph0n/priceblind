@@ -8,7 +8,7 @@ NOT_SET = "not_set"  # the value of a run that did not set its effort: a filter 
 # In the order of the page, from the least work. A name that is not here goes last, as the provider writes it.
 NAMES = {
     NOT_SET: "Not set by the run",
-    "none": "None",
+    "none": "None (no thinking before the answer)",
     "minimal": "Minimal",
     "low": "Low",
     "medium": "Medium",
