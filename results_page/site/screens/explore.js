@@ -3,7 +3,7 @@
  * load. With a link that already has a model, early.js asks for it before anything is drawn.
  */
 
-import { findMeasure, findWay, KIND, ROUND } from "../calc/view.js";
+import { findMeasure, KIND, ROUND } from "../calc/view.js";
 import { keepChart, LOADING, NOT_DRAWN } from "../parts/chart.js";
 import { el } from "../parts/dom.js";
 import { drawPickList } from "../parts/pick-list.js";
@@ -17,9 +17,8 @@ import { explainNoChart, listNotes } from "./chart-notes.js";
 import { drawPoint } from "./chosen-point.js";
 import { drawKinds } from "./kinds.js";
 import { drawMeasureTable } from "./measure-table.js";
-import { drawNumbers } from "./numbers.js";
 import { drawTab } from "./tab-content.js";
-import { nameEach } from "./view-name.js";
+import { titleChart } from "./view-name.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
@@ -46,7 +45,7 @@ export function draw(opened, state, show) {
   const { words } = data;
   const measure = findMeasure(data, state.measure);
   const chartView = openChart(opened, state);
-  const title = `${measure.label} ${findWay(data.along, state.along)}, ${nameEach(data, state)}`;
+  const title = titleChart(data, state);
   const unit = say(words, `explore.${measure.better}`, { unit: measure.unit });
   const heading = drawTitle(data, state, show);
   const { reason } = chartView.chart;
@@ -59,7 +58,7 @@ export function draw(opened, state, show) {
   if (why) return [heading, under, why];
   const changes = listLineChanges(opened, chartView);
   const drawView = () => {
-    if (state.numbers) return [drawNumbers(data, state, chartView, changes, title)];
+    if (state.numbers) return drawTab("numbers", opened, state, show);
     if (state.along === KIND) return [drawKinds(data, state, chartView, title, show)];
     if (state.along === ROUND) return drawRounds(data, state, chartView, changes, title);
     return [openShops(data, state, chartView, title)];

@@ -47,11 +47,21 @@ function nameChart(data, state) {
 }
 
 /**
+ * The title of a chart, or of the table of its numbers: "Right answers over the rounds, one line for each model".
+ * @param {Data} data
+ * @param {State} state
+ */
+export function titleChart(data, state) {
+  const { label } = findMeasure(data, state.measure);
+  return `${label} ${findWay(data.along, state.along)}, ${nameEach(data, state)}`;
+}
+
+/**
  * How the title of a chart ends: "one line for each shop".
  * @param {Data} data
  * @param {Pick<State, "along" | "split_by">} state
  */
-export function nameEach(data, { along, split_by }) {
+function nameEach(data, { along, split_by }) {
   return `${say(data.words, `choices.each_${along}`)} ${findWay(data.split_by, split_by)}`;
 }
 

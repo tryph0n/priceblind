@@ -5,12 +5,15 @@ import { findPoint } from "../calc/points.js";
 import { findFilter, findMeasure, KIND, ROUND } from "../calc/view.js";
 import { el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
+import { listLineChanges, openChart } from "../state/chart.js";
 import { nameChanges } from "./chart-figures.js";
 import { nameReason } from "./chart-notes.js";
 import { drawLineName, markShown } from "./figure-table.js";
 import { findDay, namePlace } from "./rounds.js";
+import { titleChart } from "./view-name.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
+/** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("../state/chart.js").ChartView} ChartView */
 /** @typedef {import("../state/chart.js").LineChange} LineChange */
 /** @typedef {import("../state/state.js").State} State */
@@ -61,15 +64,15 @@ export function listNumbers(data, state, chartView, changes) {
 }
 
 /**
- * @param {Data} data
+ * The table of the chart that a state asks for.
+ * @param {Opened} opened
  * @param {State} state
- * @param {ChartView} chartView
- * @param {LineChange[]} changes
- * @param {string} title what the table shows
  */
-export function drawNumbers(data, state, chartView, changes, title) {
+export function draw(opened, state) {
+  const { data } = opened;
   const { words } = data;
-  const rows = listNumbers(data, state, chartView, changes);
+  const chartView = openChart(opened, state);
+  const rows = listNumbers(data, state, chartView, listLineChanges(opened, chartView));
   const isOverRounds = state.along === ROUND;
   const names = {
     place: isOverRounds ? say(words, "choices.round") : findFilter(data, state.along).label,
@@ -88,16 +91,13 @@ export function drawNumbers(data, state, chartView, changes, title) {
     drawn[0]?.prepend(drawPlace(data, state, at, ofPlace.length));
     return el("tbody", { role: "rowgroup" }, ...drawn);
   });
-  return el(
-    "div",
-    { class: "numbers" },
-    el(
-      "table",
-      { role: "table", "aria-label": title },
-      el("thead", { role: "rowgroup" }, el("tr", { role: "row" }, ...heads)),
-      ...groups,
-    ),
+  const table = el(
+    "table",
+    { role: "table", "aria-label": titleChart(data, state) },
+    el("thead", { role: "rowgroup" }, el("tr", { role: "row" }, ...heads)),
+    ...groups,
   );
+  return [el("div", { class: "numbers" }, table)];
 }
 
 /**
