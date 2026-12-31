@@ -9,10 +9,11 @@ from results_page import rounds
 
 # The number of the form of data.json. A test fails when the names or the types of FIELDS change and this number does
 # not. Change it with them: a page that reads another form says so.
-FORMAT = 7
+FORMAT = 8
 # Of a run, what the page shows as the tables give it. A value in JSON stays a text: a query can then look for it.
 OF_A_RUN = (
-    *("run_id", "series", "started_at", "log_file", "model_id", "model_asked", "model_options", "timeout"),
+    *("run_id", "series", "repeat", "started_at", "log_file", "model_id", "model_asked", "model_pinned"),
+    *("model_options", "timeout"),
     *("provider", "host", "serving", "program_commit", "program_sha256"),
     *("input_usd_per_mtok", "output_usd_per_mtok", "cache_read_usd_per_mtok", "cache_write_usd_per_mtok"),
     *("shop_id", "shop_sha256", "shop_type", "shop_language", "shop_products", "questions", "questions_sha256"),

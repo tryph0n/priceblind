@@ -71,6 +71,27 @@ def test_tables_older_than_the_page_stop_with_the_missing_columns(tmp_path):
         tables.load(tmp_path)
 
 
+def test_tables_made_before_the_repeat_and_the_pinned_name_still_make_the_data(folder, tmp_path):
+    tables_folder = folder([a_run(), a_run("run2", 1)], [an_answer(**final(2))])
+    older = tmp_path / "older"
+    older.mkdir()
+    for name in ("runs", "answers", "grades"):
+        duckdb.sql(f"SELECT * FROM '{tables_folder / name}.parquet'").write_parquet(str(older / f"{name}.parquet"))
+    duckdb.sql(f"SELECT * EXCLUDE (repeat, model_pinned) FROM '{tables_folder}/runs.parquet'").write_parquet(
+        str(older / "runs.parquet")
+    )
+    assert "repeat" not in duckdb.sql(f"SELECT * FROM '{older}/runs.parquet'").columns
+    made = json.loads(data.write_json(data.read_data(older, None)))
+    assert [(run["repeat"], run["model_pinned"]) for run in made["runs"]] == [(0, False), (0, False)]
+    assert made == json.loads(data.write_json(data.read_data(tables_folder, None)))
+
+
+def test_the_tables_give_the_repeat_and_the_pinned_name_of_each_run(folder):
+    runs = [a_run(repeat=1, model_pinned=True), a_run("run2", 1, program_sha256="e" * 64)]
+    made = json.loads(data.write_json(data.read_data(folder(runs, [an_answer(), an_answer(run_id="run2")]), None)))
+    assert [(run["repeat"], run["model_pinned"]) for run in made["runs"]] == [(1, True), (0, False)]
+
+
 def test_a_question_is_the_same_while_its_shop_its_words_and_its_key_stay():
     newer = {"program_sha256": "e" * 64}
     runs = [a_run(), a_run("run2", 1, **newer), a_run("run3", 2, shop_id="INVENTED_flower_shop", **newer)]
@@ -146,6 +167,7 @@ def test_the_form_of_data_json_changes_with_the_fields_that_describe_it():
         5: "8bec1e75efc233c513d781066439682ffc6a23c3d33df3500f8eb0ea002f5888",
         6: "5cc84a01e4bbca0fe673f5e23a81dc7acefee4c2c6f5bc0e6d1031f612cdbc95",
         7: "2435e3f9beca2163bf36ba413f5e7052bff9ccdfb069992c7f2acdc6d968cc58",
+        8: "bef07a30922c0fe235c84c16d60bb228c4b57210f07f8c3c3e3d605ea498dc9a",
     }
     shape = {where: {name: field["type"] for name, field in fields.items()} for where, fields in fields.FIELDS.items()}
     made = hashlib.sha256(json.dumps(shape, sort_keys=True).encode()).hexdigest()
