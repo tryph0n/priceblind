@@ -7,6 +7,9 @@ The names of the fields are closed too, in data.json and in a log, but for the r
 shop of a run, the options of its model, what serves it and its limits must be in what the server holds. The rules on
 private texts are those of benchmarks.backup. A refusal names the file and the kind of what is wrong, never the words.
 
+The site holds data.json compressed. This check reads the text that it gives, and refuses a file that holds anything
+beside this text.
+
 What this check does not see, so a person must know it:
 
 - a fact on the machine as the value of a field that is known: a word in the name of a series, in the sentence that
@@ -33,12 +36,12 @@ from pathlib import Path
 from benchmarks import backup, basis, graders, hub, logs, models, private, repository, schema
 from benchmarks.stop import Stop
 from results_page import viewer
-from results_page.data import write_json
+from results_page.data import pack, unpack, write_json
 from results_page.fields import FIELDS
 
 SOURCE = "results_page/site"
 FONTS = Path("fonts")  # of the page, the same files as those of docs/
-DATA = Path("data.json")
+DATA = Path("data.json.gz.txt")  # data.json, as `pack` of data.py writes it
 VIEWER = Path("viewer")
 OF_LOGS = VIEWER / "logs"
 LISTING = VIEWER / viewer.LISTING
@@ -235,7 +238,10 @@ def read_ours(file):
 
 
 def check_data(content, values, public):
-    text = content.decode()
+    text = unpack(content)
+    # gzip has a place for a name and a comment, and base64 for other signs: `unpack` passes over them without a word.
+    if pack(text) != content:
+        raise backup.Refusal("results_page.data does not write the same file from its text. Make the site again")
     if describes_machine(text):
         raise backup.Refusal(DESCRIBED)
     data = json.loads(text)

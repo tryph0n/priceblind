@@ -19,7 +19,7 @@ from benchmarks import hub
 from benchmarks.stop import Stop
 from results_page import __main__ as page
 from results_page import check_site, make_site, send_site
-from results_page.data import read_data, write_json
+from results_page.data import pack, read_data, write_json
 from results_page.invented.rows import a_round, an_answer, final, provisional
 
 folder, answered, here = checking.folder, checking.answered, checking.here
@@ -76,7 +76,7 @@ def dataset(space, write_tables):
 def site(folder, here, run, dataset):
     """A site that the check accepts, made from the tables of the dataset, with the card that the project publishes."""
     made = checking.Site(folder, here, run())
-    made.put("data.json", dataset.hold(provisional(1)))
+    made.put_json(dataset.hold(provisional(1)))
     for place in (here / check_site.SOURCE, made.folder):
         shutil.copy(make_site.ROOT / check_site.SOURCE / "README.md", place)
     commit(here, "card")
@@ -175,7 +175,7 @@ def whole(**changes):
         "README.md": CARD.encode(),
         "index.html": b"",
         "page.js": b"",
-        "data.json": json.dumps({"dataset_commit": "c" * 40}).encode(),
+        check_site.DATA.as_posix(): pack(json.dumps({"dataset_commit": "c" * 40})),
         "viewer/index.html": b"",
     }
     return {name: content for name, content in (files | changes).items() if content is not None}
@@ -205,9 +205,9 @@ def test_a_site_that_would_not_work_in_the_space_is_refused(changes, problem):
     ("files", "names", "problem"),
     [
         pytest.param(
-            {".gitattributes": b"*.json filter=lfs diff=lfs merge=lfs -text\n"},
+            {".gitattributes": b"*.txt filter=lfs diff=lfs merge=lfs -text\n"},
             [SPACE],
-            "keeps data.json on another host",
+            f"keeps {check_site.DATA} on another host",
             id="a rule on the data",
         ),
         pytest.param({".gitattributes": b"*.js filter=lfs\n"}, [SPACE], "keeps page.js on another", id="on a script"),

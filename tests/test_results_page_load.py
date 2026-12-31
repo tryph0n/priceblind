@@ -1,4 +1,4 @@
-"""What the page does with the file data.json that a server gives, or does not give."""
+"""What the page does with the data file that a server gives, or does not give."""
 
 import json
 
@@ -14,8 +14,22 @@ def load(*served):
     return run_page([call("data/load.js", "loadData", answer) for answer in served])
 
 
+def pack(made):
+    """The data file of the site, as text."""
+    return data.pack(data.write_json(made)).decode()
+
+
+def change_one_sign(text):
+    """The same file but for one sign in its middle, as after a fault of a disk."""
+    middle = len(text) // 2
+    return text[:middle] + ("A" if text[middle] != "A" else "B") + text[middle + 1 :]
+
+
 def serve(body, status=200):
-    return fetched(status, body if isinstance(body, str) else json.dumps(body))
+    return fetched(status, body if isinstance(body, str) else pack(body))
+
+
+PRESENT = pack({"format": fields.FORMAT, "rounds": list(range(1000))})
 
 
 def test_the_page_reads_the_format_that_python_writes():
@@ -36,7 +50,9 @@ def test_a_file_of_the_present_format_is_given_as_it_is():
         pytest.param(serve([]), "mismatch", id="not an object"),
         pytest.param(serve("Not found", status=404), "missing", id="the server has no such file"),
         pytest.param(REFUSED, "missing", id="the request fails"),
-        pytest.param(serve("<html>"), "unreadable", id="not JSON"),
+        pytest.param(serve("<html>"), "unreadable", id="another file in its place"),
+        pytest.param(serve(PRESENT[:-8]), "unreadable", id="cut"),
+        pytest.param(serve(change_one_sign(PRESENT)), "unreadable", id="damaged"),
     ],
 )
 def test_a_file_that_the_page_cannot_use_gives_its_reason_and_never_a_half_page(served, problem):

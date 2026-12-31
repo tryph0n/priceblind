@@ -15,8 +15,9 @@ if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide t
 from test_results_page_data import folder  # noqa: F401 (a fixture)
 
 from benchmarks.stop import Stop
-from results_page import make_site
+from results_page import check_site, make_site
 from results_page.__main__ import read_commit
+from results_page.data import unpack
 from results_page.invented.rows import a_run, an_answer, final
 
 
@@ -26,11 +27,11 @@ class Served(Exception):
 
 @pytest.fixture
 def seen(monkeypatch):
-    """The data.json that `see` made, as read at the moment when it would serve."""
+    """The data that `see` made, as read at the moment when it would serve."""
     made = {}
 
     def serve(site, port):
-        made["data"] = json.loads((site / "data.json").read_text(encoding="utf-8"))
+        made["data"] = json.loads(unpack((site / check_site.DATA).read_bytes()))
         made["viewer"] = (site / "viewer/index.html").read_text(encoding="utf-8")
         raise Served
 

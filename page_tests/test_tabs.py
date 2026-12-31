@@ -1,10 +1,14 @@
 """What each tab shows comes when the tab opens: early for a link, never over a newer choice, and with a way out."""
 
+import json
 from urllib.parse import quote
 
 import pytest
 from playwright.sync_api import expect
 from visitor import Visitor
+
+from results_page import check_site
+from results_page.data import unpack
 
 EXPLORE, ANSWERS = "#explore?models=INVENTED%2Fsmall", "#answers?model=INVENTED%2Fsmall"
 READ_BOXES = """main => [...main.querySelectorAll("*:not(svg *)")].map(node => {
@@ -19,7 +23,7 @@ READ_BOXES = """main => [...main.querySelectorAll("*:not(svg *)")].map(node => {
 def test_a_link_to_a_view_loads_its_tab_beside_the_data_and_only_this_one(page, site, address, file):
     asked = []
     page.on("request", lambda request: asked.append(request.url.split("/")[-1]))
-    page.route("**/data.json", lambda route: route.abort())  # the tab does not wait for it
+    page.route(f"**/{check_site.DATA}", lambda route: route.abort())  # the tab does not wait for it
     page.goto(site + address, wait_until="networkidle")
     assert {"explore.js", "answers.js", "dataset.js"} & set(asked) == {file}
 
@@ -71,7 +75,7 @@ def test_a_tab_that_does_not_load_says_so_and_try_again_gives_the_same_view(page
 
 def test_a_tab_looks_the_same_alone_and_after_each_other_tab(page, visit, site):
     visitor = visit(site)
-    key = quote(page.request.get(f"{site}data.json").json()["rounds"][-1]["key"], safe="")
+    key = quote(json.loads(unpack(page.request.get(f"{site}{check_site.DATA}").body()))["rounds"][-1]["key"], safe="")
     answer = f"{ANSWERS}&round={key}&answer_shop=INVENTED_tool_shop&answer=Q2"
     main = page.locator("main")
     views = {

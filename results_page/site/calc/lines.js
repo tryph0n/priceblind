@@ -223,7 +223,9 @@ export function readGrade(answer, source) {
 }
 
 /**
- * The worst known group. Without one, a single answer that nobody graded is enough for null.
+ * The worst known group. Without one, a single answer that nobody graded is enough for null. There is one group at
+ * least: a round has only finished runs, and those of a cell ask the same questions (`SAME_TEST` of
+ * results_page/rounds.py).
  * @param {FaultGroup[]} worstFirst
  * @param {FaultGroup[]} groups
  * @returns {FaultGroup}

@@ -207,7 +207,7 @@ def test_the_policy_refuses_the_two_charts_without_the_interpreter(page, site):
     assert "unsafe-eval" in " ".join(visitor.faults)
 
 
-@pytest.mark.parametrize("missing", ["vega-lite.min.js", "vega-interpreter.js", "lines.json"])
+@pytest.mark.parametrize("missing", ["vega.min.js", "vega-interpreter.js", "lines.json"])
 def test_a_file_that_does_not_load_gives_a_sentence_in_place_of_the_chart(page, site, missing):
     page.route(f"**/{missing}", lambda route: route.abort())
     visitor = ChartsVisitor(page, site)

@@ -3,6 +3,9 @@
 /** The number of the form of data.json that this page reads: `FORMAT` of results_page/fields.py. */
 export const FORMAT = 7;
 
+/** data.json, made small with gzip and written as text in base64: `pack` of results_page/data.py says why. */
+const FILE = "data.json.gz.txt";
+
 /**
  * What an answer became, as `final_result` of the table answers says. Null on an answer: it has a grade that holds it,
  * or it came and has none. Null in a grade: a full answer, not cut, whose grader did not name the faults.
@@ -76,13 +79,24 @@ export const PROBLEMS = {
 };
 
 /**
+ * The data in the file of the site. It fails when the file is cut or damaged: gzip holds a sum of what it packs.
+ * @param {Response} response
+ */
+async function unpack(response) {
+  const text = atob(await response.text());
+  const bytes = new Uint8Array(text.length);
+  for (let index = 0; index < text.length; index += 1) bytes[index] = text.charCodeAt(index);
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+}
+
+/**
  * @param {(address: string) => Promise<Response>} fetchFile
  * @returns {Promise<{ data: Data, problem?: undefined } | { problem: keyof typeof PROBLEMS, data?: undefined }>}
  */
 export async function loadData(fetchFile = (address) => fetch(address)) {
   let response;
   try {
-    response = await fetchFile("data.json");
+    response = await fetchFile(FILE);
   } catch {
     return { problem: "missing" };
   }
@@ -90,7 +104,7 @@ export async function loadData(fetchFile = (address) => fetch(address)) {
   /** @type {any} */
   let data;
   try {
-    data = await response.json();
+    data = await unpack(response);
   } catch {
     return { problem: "unreadable" };
   }

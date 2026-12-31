@@ -54,9 +54,9 @@ export function rankWorstFirst(data) {
 }
 
 /**
- * The number beside each value of a filter: how many questions the view has after a click on it, in its last round. A
- * question counts once, whatever the number of models. In a view of one round and one model, it is the length of the
- * list.
+ * The number beside each value of a filter: how many questions there are with this value alone, in the last round that
+ * this value has in the view. A click on a second value adds its questions to those of the first one. A question counts
+ * once, whatever the number of models. In a view of one round and one model, it is the length of the list.
  * @param {Opened} opened
  * @param {View} view
  * @param {string} key of the filter
@@ -69,7 +69,7 @@ export function countValues(opened, view, key, count = countQuestions) {
 }
 
 /**
- * The view after a click on a value. The number of series of a figure goes with the first change of a filter.
+ * The view with this value alone. The number of series of a figure goes with the first change of a filter.
  * @param {View} view
  * @param {string} key of the filter
  * @param {string} value

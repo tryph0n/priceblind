@@ -24,6 +24,14 @@ def folder(tmp_path):
     return partial(write_tables, tmp_path / "tables")
 
 
+def test_the_same_data_give_the_same_file_on_another_day(monkeypatch):
+    monkeypatch.setattr("time.time", lambda: 1_800_000_000)
+    first = data.pack('{"question":"Ça coûte 3 €"}')
+    monkeypatch.setattr("time.time", lambda: 1_900_000_000)
+    assert data.pack('{"question":"Ça coûte 3 €"}') == first
+    assert data.unpack(first) == '{"question":"Ça coûte 3 €"}'
+
+
 def test_the_data_holds_the_rows_with_the_commit_of_their_dataset(folder):
     tables_folder = folder(
         [a_run(), a_run("run2", 1, finished=False)],

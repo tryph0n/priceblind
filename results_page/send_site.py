@@ -13,7 +13,7 @@ from benchmarks import backup, hub, repository
 from benchmarks.credit import ADDRESS, DATASET, SPACE
 from benchmarks.stop import Stop, nothing_sent
 from results_page import check_site, viewer
-from results_page.data import read_data, write_json
+from results_page.data import read_data, unpack, write_json
 
 CARD = "README.md"
 PAGE = "index.html"
@@ -63,7 +63,7 @@ def check_whole(files):
                 f"{name} has more than {viewer.LARGEST // 1_000_000} MB. Hugging Face would keep it on another host,"
                 " where the page cannot read it"
             )
-    commit = json.loads(files[check_site.DATA.as_posix()])["dataset_commit"]
+    commit = json.loads(unpack(files[check_site.DATA.as_posix()]))["dataset_commit"]
     if not commit:
         raise Stop("This site was made for this machine only: its tables are in no commit of the dataset")
     return commit
@@ -84,7 +84,7 @@ def check_dataset(data, commit):
 
     A site made from the tables of this machine can hold newer grades, under a commit where nobody finds them.
 
-    data: the bytes of data.json.
+    data: the bytes of the data file of the site.
     """
     held = hub.Dataset(DATASET, is_public=True)
     if held.commit != commit:
@@ -96,10 +96,10 @@ def check_dataset(data, commit):
         folder = Path(place).resolve()
         held.download(folder)
         try:
-            given = write_json(read_data(folder / "tables", commit)).encode()
+            given = write_json(read_data(folder / "tables", commit))
         except Stop as problem:  # this folder is gone when a person reads its name
             raise Stop(f"{str(problem).replace(str(folder), DATASET)}. Then send them to the dataset") from None
-    if given != data:
+    if given != unpack(data):
         raise Stop(
             f"The data of this site is not what the tables of {DATASET} give at the commit {commit}. Make the site"
             " again from a copy of this commit, and not from the tables of this machine"

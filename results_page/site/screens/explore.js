@@ -1,6 +1,6 @@
-/* What Explore shows: the ticked models in one chart, and one point of it in words. It is the only tab that asks for the
+/* What Explore shows: the ticked models in one chart, and one point of it in words. It is the only tab that needs the
  * chart library. A visitor who has a choice to make gets it once the first drawing is on the screen, because it is long to
- * load. With a link that already has a model, the chart asks for it at once.
+ * load. With a link that already has a model, early.js asks for it before anything is drawn.
  */
 
 import { findMeasure, findWay, KIND, ROUND } from "../calc/view.js";
@@ -26,7 +26,7 @@ import { nameEach } from "./view-name.js";
 /** @typedef {import("../state/state.js").State} State */
 /** @typedef {import("../state/store.js").Show} Show */
 
-export { prepareLibrary as prepare } from "../parts/chart.js";
+export { prepareChart as prepare } from "../parts/chart.js";
 export { sayQuestions } from "./basis.js";
 
 const drawLines = keepChart("lines");

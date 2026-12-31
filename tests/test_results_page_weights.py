@@ -6,7 +6,10 @@ import pytest
 
 from results_page import check_code, weights
 
-PAGE = '<link rel="stylesheet" href="a.css"><script type="module" src="main.js"></script>'
+PAGE = (
+    '<link rel="stylesheet" href="a.css"><link rel="preload" href="data.json.gz.txt" as="fetch" crossorigin>'
+    '<script type="module" src="main.js"></script>'
+)
 ONE_TAB = '  data: { code: () => import("./data.js"), styles: ["../styles/data.css"] },\n'
 
 
@@ -42,12 +45,12 @@ def make_site(root, **sizes):
         pytest.param("main.js", "The opening: 300001 bytes, for a limit of 300000. OVER", id="the opening"),
         pytest.param("screens/data.js", "The tab data: 150001 bytes, for a limit of 150000. OVER", id="a tab"),
         pytest.param(
-            "vendor/vega.js", "The chart library: 950001 bytes, for a limit of 950000. OVER", id="the library"
+            "vendor/vega.js", "The chart library: 650001 bytes, for a limit of 650000. OVER", id="the library"
         ),
     ],
 )
 def test_one_byte_over_a_limit_names_the_part_and_its_biggest_file(tmp_path, file, said):
-    sizes = {"a.css": 50_000, "main.js": 200_000 - len(PAGE), "vendor/vega.js": 950_000}
+    sizes = {"a.css": 50_000, "main.js": 200_000 - len(PAGE), "vendor/vega.js": 650_000}
     sizes |= {"styles/data.css": 50_000, "screens/data.js": 100_000}
     make_site(tmp_path / "site", **{name: size + (name == file) for name, size in sizes.items()})
     make_files(tmp_path / "fonts", {"a.woff2": 50_000})
@@ -61,7 +64,7 @@ def test_the_opening_is_what_the_page_names_and_imports_at_once_and_nothing_that
     imports = 'import { a } from "./parts/a.js";\nimport {\n  b,\n} from "./parts/b.js";\n'
     later = '/** @typedef {import("../type.js").Type} Type */\nconst load = () => import("./later.js");\n'
     texts = {"main.js": imports, "parts/a.js": later, "parts/b.js": 'export { a } from "./a.js";\n'}
-    left_out = dict.fromkeys(["data.json", "README.md", "type.js", "parts/later.js", "charts/lines.json"], 1)
+    left_out = dict.fromkeys(["data.json.gz.txt", "README.md", "type.js", "parts/later.js", "charts/lines.json"], 1)
     make_site(tmp_path, **texts, **left_out)
     opening = {str(file.relative_to(tmp_path)) for file in weights.list_opening(tmp_path)}
     assert opening == {"index.html", "a.css", "main.js", "parts/a.js", "parts/b.js"}
