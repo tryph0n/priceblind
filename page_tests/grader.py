@@ -28,6 +28,10 @@ class Grader(Visitor):
         """Click a box, or a part of the screen that can be touched, whose name begins so."""
         self.page.get_by_role("checkbox", name=re.compile(f"^{re.escape(name)}")).click()
 
+    def judge(self, sentence, name):
+        """Say what a sentence of the AI is: "Règle vraie" or "Règle fausse"."""
+        self.page.get_by_role("group", name=sentence).get_by_role("button", name=name).click()
+
     def read_grade(self):
         """What the page shows of the grade: each choice that is on, and the words that were touched."""
         return self.page.locator("main").evaluate(READ_GRADE)

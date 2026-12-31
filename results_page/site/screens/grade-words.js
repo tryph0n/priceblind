@@ -55,6 +55,20 @@ export const FORM = {
   where_from: "Aucune phrase gardée n’est marquée «\u00a0Règle fausse\u00a0». Marquez-la, ou cochez ici\u00a0:",
   touched: "Ce que vous avez touché",
   untouched: "Rien encore. Touchez la phrase ou le produit dans «\u00a0Ce que le client a lu\u00a0».",
+  written: "Ce que l’IA avait écrit",
+  look_for_rules: "Cherchez les règles de la boutique, comme un délai ou un remboursement. Laissez les autres phrases.",
+  true_rule: "Règle vraie",
+  false_rule: "Règle fausse",
+  no_rule: "Aucune règle dans ces phrases",
+  not_lost: "Non",
+  lost: "Oui, elle manque",
+};
+
+/** What the program did with a sentence of the AI: `fate` of the file. */
+export const FATES = {
+  kept: "Gardée\u00a0: le client l’a lue",
+  removed: "Retirée\u00a0: le client ne l’a pas lue",
+  "removed by the safety check": "Retirée par le contrôle de sécurité\u00a0: le client ne l’a pas lue",
 };
 
 /** The kinds of mistakes, with what benchmarks/grading_rule.md puts in each, then the choices beside them. */
@@ -157,6 +171,21 @@ export function writeNumber(number) {
 /** @param {Answer} answer */
 export function writeConversation({ messages }) {
   return `Une conversation de ${messages.length} messages`;
+}
+
+/**
+ * The sentence that the safety check removed does not count, and a person who sees it must know.
+ * @param {Answer} answer
+ */
+export function writeIsLost({ written }) {
+  return written.some(({ fate }) => fate === "removed by the safety check")
+    ? "Sans compter le contrôle de sécurité\u00a0: une phrase retirée était-elle vraie, et votre note serait-elle plus haute avec elle\u00a0?"
+    : "Une phrase retirée était-elle vraie, et votre note serait-elle plus haute avec elle\u00a0?";
+}
+
+/** @param {number} message counts from 1 */
+export function writeMessage(message) {
+  return `Message ${message}`;
 }
 
 /** @param {number[]} numbers */

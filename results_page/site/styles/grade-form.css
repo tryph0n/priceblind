@@ -11,7 +11,8 @@
   gap: 0.5rem;
 }
 .three,
-.two {
+.two,
+.pair {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
@@ -114,7 +115,8 @@
   padding: 0.6rem 0.75rem;
   border-top: 1px solid var(--rule);
 }
-.kinds small {
+.kinds small,
+.written small {
   display: inline-block; /* and so without the line under a name that is pointed at */
   width: 100%;
   color: var(--quiet);
@@ -122,13 +124,15 @@
   font-weight: 400;
   line-height: 1.35;
 }
-.kinds :checked ~ * small {
+.kinds :checked ~ * small,
+.written :checked ~ * small {
   color: inherit;
 }
 .row:has(:disabled) {
   cursor: auto;
 }
-.kinds .quiet {
+.kinds .quiet,
+.written .quiet {
   margin: 0 0 0.5rem;
 }
 .kinds .but {
@@ -155,6 +159,32 @@
   margin-bottom: 0.4rem;
   padding: 0.4rem 0.7rem;
   background: var(--chosen-band);
+}
+
+.written ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.written li {
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--rule);
+}
+.written li p {
+  margin: 0;
+}
+.written .sentence {
+  font-weight: 600;
+}
+.written .is-removed {
+  color: var(--quiet);
+}
+.pair {
+  margin-top: 0.6rem;
+}
+.written > .cell-button {
+  width: 100%;
+  margin-bottom: 0.8rem;
 }
 
 @media (max-width: 22rem) {

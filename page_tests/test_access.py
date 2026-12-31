@@ -46,6 +46,7 @@ READ_WITH_AXE = r"""async levels => {
         pytest.param(views.open_data, "runs.parquet", id="Data"),
         pytest.param(views.open_to_grade, "Réponse attendue", id="the page to grade"),
         pytest.param(views.open_mistake, "Plusieurs choix possibles.", id="a mistake to grade"),
+        pytest.param(views.open_rules, "Dire si une phrase retirée manque", id="the rules of an answer to grade"),
     ],
 )
 def test_axe_finds_no_fault_in_a_view_that_is_drawn_in_its_theme(site, visit, open_view, drawn, theme):

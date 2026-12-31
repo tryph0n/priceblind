@@ -108,6 +108,70 @@ def test_a_mistake_is_told_with_its_proof_and_its_kind_which_can_be_taken_back(g
     grader.expect_heard("Réponse 4 notée\u00a0: ratée, une erreur. Réponse 5 sur 9.")
 
 
+def test_an_answer_on_a_rule_asks_for_the_rules_then_for_a_lost_sentence(grader, page):
+    grader.open("#9")
+    grader.press("Partielle")
+    grader.press("Aucune erreur")
+
+    grader.press("Juger les phrases de l’IA")
+    expect(page.get_by_role("button", name="Règle vraie").first).to_be_focused()
+    grader.judge("La règle de la boutique", "Règle vraie")
+    grader.judge("Un pot ouvert", "Règle vraie")
+    grader.press("Dire si une phrase retirée manque")
+    expect(page.get_by_role("group", name="Sans compter le contrôle de sécurité")).to_be_visible()
+    grader.press("Non")
+    grader.press("Continuer")
+
+    grader.expect_at(1, QUESTIONS[0])
+    grader.press("Corriger la 9")
+    assert grader.read_grade() == {
+        "on": ["rule-0-true", "rule-1-true", "lost-false", "answered-1", "mistake-no"],
+        "touched": [],
+    }
+
+
+def test_a_text_made_bigger_on_a_phone_leaves_every_choice_to_press(grader, page):
+    grader.resize(260, 563)
+    grader.open("#9")
+
+    grader.press("Ratée")
+    grader.press("Aucune erreur")
+    grader.press("Juger les phrases de l’IA")
+    grader.judge("La règle de la boutique", "Règle vraie")
+    grader.judge("Un pot ouvert", "Règle vraie")
+    grader.press("Dire si une phrase retirée manque")
+    page.get_by_role("button", name="Oui, elle manque").click()
+    grader.press("Continuer")
+
+    grader.expect_at(1, QUESTIONS[0])
+    grader.press("Corriger la 9")
+    assert grader.read_grade() == {
+        "on": ["rule-0-true", "rule-1-true", "lost-true", "answered-0", "mistake-no"],
+        "touched": [],
+    }
+
+
+@pytest.mark.parametrize(
+    ("number", "gestures", "missing"),
+    [
+        pytest.param(9, ["no-rule"], "answered-2", id="the grade"),
+        pytest.param(9, ["no-rule", "answered-2"], "mistake-no", id="is there a mistake"),
+        pytest.param(9, ["rule-0-false", "answered-2", "mistake-no"], "mistake-yes", id="a false rule and no mistake"),
+        pytest.param(
+            4, ["answered-2", "mistake-yes", "is-other-amount"], "answered-1", id="not full with this mistake"
+        ),
+    ],
+)
+def test_the_button_that_goes_on_leads_to_the_choice_that_a_grade_needs(grader, page, number, gestures, missing):
+    grader.open(f"#{number}")
+    for gesture in gestures:
+        page.locator(f"#{gesture}").click()
+
+    page.locator("#pass").click()
+
+    expect(page.locator(f"#{missing}")).to_be_focused()
+
+
 def test_the_button_that_goes_on_folds_the_expected_answer_which_can_hide_the_choices(grader, page):
     grader.resize(390)
     grader.open("#4")
@@ -120,6 +184,19 @@ def test_the_button_that_goes_on_folds_the_expected_answer_which_can_hide_the_ch
     grader.press("Dire quelle erreur")
 
     expect(line).to_have_attribute("aria-expanded", "false")
+
+
+def test_the_last_grade_leads_to_the_end_and_the_arrow_goes_back(grader, page):
+    grader.open("#9")
+    grade_right(grader)
+    grader.press("Aucune règle dans ces phrases")
+    grader.press("Continuer")
+    for _ in QUESTIONS[:8]:
+        grade_right(grader)
+
+    expect(page.get_by_role("heading", level=1, name="Les 9 réponses sont notées")).to_be_focused()
+    grader.press("Réponse précédente")
+    grader.expect_at(9, QUESTIONS[8])
 
 
 @pytest.mark.parametrize("refusal", [REFUSE, NO_STORAGE], ids=["a full disk", "no storage at all"])

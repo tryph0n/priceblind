@@ -55,6 +55,15 @@ def open_mistake(visitor):
     grader.tick("Un montant faux")
 
 
+def open_rules(visitor):
+    """The page to grade, with the sentences of an answer on a rule of the shop, one of them marked."""
+    grader = Grader(visitor.page, visitor.base)
+    grader.open("#9")
+    grader.press("Ratée")
+    grader.press("Aucune erreur")
+    grader.judge("Un pot ouvert", "Règle vraie")
+
+
 def open_data(visitor):
     """Data."""
     visitor.open("#data")

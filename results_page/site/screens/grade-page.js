@@ -12,6 +12,7 @@ import { closePeek, drawPeek } from "./grade-peek.js";
 import { drawPlace } from "./grade-place.js";
 import { drawAsked, drawEnd, drawExpected, drawScreen } from "./grade-read.js";
 import { FORM, MISSING, NOTICES, writeEnd, writeOpened, writeTitle } from "./grade-words.js";
+import { drawWritten } from "./grade-written.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
 /** @typedef {import("../calc/grade.js").Grade} Grade */
@@ -38,7 +39,18 @@ const PLACES = {
  * The parts of the page, from the top. A gesture draws again those that can change with it, and never the expected
  * answer, which can be open or scrolled.
  */
-const PARTS = /** @type {const} */ (["where", "peek", "notices", "asked", "key", "screen", "kinds", "pass", "form"]);
+const PARTS = /** @type {const} */ ([
+  "where",
+  "peek",
+  "notices",
+  "asked",
+  "key",
+  "screen",
+  "written",
+  "kinds",
+  "pass",
+  "form",
+]);
 
 /**
  * `answer`: the one on the screen, or null at the end. `done`: the one that the person just graded. `isOut`: the address
@@ -124,8 +136,8 @@ function nameIt({ answer }) {
  * @param {Page} page
  */
 function arrange({ main, parts }) {
-  const { where, peek, notices, asked, key, screen, kinds, pass, form } = parts;
-  const read = WIDE.matches ? [notices, asked, screen] : [notices, asked, key, screen, kinds];
+  const { where, peek, notices, asked, key, screen, written, kinds, pass, form } = parts;
+  const read = WIDE.matches ? [notices, asked, screen, written] : [notices, asked, key, screen, written, kinds];
   const judge = WIDE.matches ? [key, form, kinds, pass] : [pass, form];
   main.replaceChildren(
     el("div", { class: "place" }, where, peek),
@@ -186,6 +198,7 @@ function update(page) {
   parts.notices.replaceChildren(...drawNotices(notebook, page, (one) => move(page, one)));
   const [grade, gestures] = [readGrade(page), makeGestures(page)];
   parts.screen.replaceChildren(...(answer ? [drawScreen(answer, grade, gestures)] : []));
+  parts.written.replaceChildren(...(answer ? drawWritten(answer, grade, gestures) : []));
   parts.kinds.replaceChildren(...(answer ? drawKinds(answer, grade, gestures) : []));
   drawForm(page);
   if (held) document.getElementById(held)?.focus({ preventScroll: true });
