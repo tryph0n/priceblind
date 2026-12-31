@@ -48,17 +48,20 @@ The answer itself is short: 80 tokens written. The AI is called 1.7 times per qu
 for a search first.
 
 **All these numbers are older than the [safety check](how-it-works.md#the-ai-gives-no-safety-advice),** the dollars at
-the top of this page too. It adds one call per question: about 400 tokens read, and one word written, or more by a model
-that thinks first. For the 3,000 questions above, the reading makes $0.12 a month with Haiku 5.5 and $2.40 with Sonnet
-5.6, about a tenth more. The instructions of the AI are longer too. `priceblind check` counts both: it now gives about
-2,800 for the coffee shop.
+the top of this page too. It adds one call per question: about 1,000 tokens read, and one word written, or more by a model
+that thinks first. [Asked for real](measurements.md#does-the-safety-check-remove-what-it-must), it cost $0.0001 with
+Haiku 5.5: $0.31 a month for the 3,000 questions above, about a fifth more. With Sonnet 5.6, as many tokens would make
+$6, about a quarter more. The instructions of the AI are longer too: the latest ones, on the use and the limits of a
+product and on what a supplier says of the shop, add about 355 tokens to each question by the estimate of
+`priceblind check`, $0.11 and $2.10 a month for the same questions. This command counts all this, with about 740 tokens
+for the safety check: it now gives about 3,500 for the coffee shop.
 
 ## Model by model
 
 The calculator (`calculateur.html` in this folder, in French) gives the cost of the models that took [the
 test](../benchmarks/README.md): the same questions, asked three times through the whole program in a shop
-invented for it, and graded by a person who does not know which model answered. It says which ones the test
-rejects. The others still need a second, longer test before they answer customers. Of a model without a result
+invented for it, and graded by a person who does not know which model answered. It says which tests a limit
+stopped. The others still need a second, longer test before they answer customers. Of a model without a result
 it gives only the published price: nobody can say how many tokens a model uses before it is tried.
 
 No model has a result yet. An older try is the only one so far: Ministral 3 8B, on our machine, 44 questions

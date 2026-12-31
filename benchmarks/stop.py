@@ -81,3 +81,20 @@ def write_whole(path, write):
     draft = path.with_suffix(".tmp")
     write(draft)
     os.replace(draft, path)
+
+
+@contextmanager
+def alone(path, message):
+    """One command with this lock at a time. A second one gets a Stop with this message, and does nothing.
+
+    The system frees the lock when the command ends, also when it is killed. The file stays, and says nothing.
+    """
+    import fcntl  # not on Windows, where the commands that spend nothing must start
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as file:
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Stop(message) from None
+        yield

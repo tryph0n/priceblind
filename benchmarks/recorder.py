@@ -15,6 +15,7 @@ from benchmarks import models
 from benchmarks.stop import Stop
 from priceblind import advice, llm
 from priceblind.assistant import Conversation
+from priceblind.catalog import is_web_link
 from priceblind.safety import to_lines
 
 # Not the fault of the model, and the next question would meet it too.
@@ -97,10 +98,14 @@ class Caller:
         self.replied = True
         return answer
 
-    def one_try(self, model, messages, tools):
+    def most_it_costs(self, model, messages, tools):
+        """The most that one request can cost, in dollars: what is set aside before it is sent."""
         # A token is at least one byte. The options count too: they can hold the form of the answer.
         sent = len(json.dumps([messages, tools, model["options"]], ensure_ascii=False).encode())
-        worst = models.dollars(self.prices, sent, llm.longest_answer(model))
+        return models.dollars(self.prices, sent, llm.longest_answer(model))
+
+    def one_try(self, model, messages, tools):
+        worst = self.most_it_costs(model, messages, tools)
         self.budget.set_aside(worst)
         this = {"started_at": now(), "seconds": 0, "status": None, "error": None, "sent": len(messages), "reply": None}
         this["is_safety_check"] = advice.is_check(messages)
@@ -259,9 +264,11 @@ def screen(answer):
     lines = [answer["text"]]
     for p in answer["products"]:
         stock = ". ".join(filter(None, (p["availability"], p["versions_in_stock"], p["compared_with"])))
-        lines += [f"  [card] {p['title']} | {p['price']} | {stock} | {p['note']}"]
+        link = [p["link"]] if is_web_link(p["link"]) else []  # the title is this link in the box
+        lines += [f"  [card] {' | '.join([p['title'], p['price'], stock, p['note'], *link])}"]
         lines += [f"  [safety] {line}" for line in to_lines(p["safety_texts"])]
     lines += [f"  [total] {answer['total']}"] if answer["total"] else []
+    lines += [f"  [delivery] {answer['headings']['delivery']}"] if answer["delivery"] else []
     lines += [f"  [delivery] {d['carrier']} | {d['cost']} | {d['days']}" for d in answer["delivery"]]
     lines += [f"  [shop] {line}" for line in [*answer["info"], answer["contact"]] if line]
     return re.sub("[\u00a0\u202f]", " ", "\n".join(lines))

@@ -89,13 +89,15 @@ def test_the_whole_test_gives_a_verdict_and_a_decision_once_each_answer_came(ask
     assert "Recall of the filter: none. The AI wrote no false rule" in shown
 
 
-def test_a_model_that_makes_each_error_is_rejected_and_the_filter_is_judged(ask, read_as, command):
+def test_a_model_that_makes_each_error_is_stopped_by_a_limit_and_the_filter_is_judged(ask, read_as, command):
     for series in SERIES:
         ask(series, {words: f"I do not know. Ask {name}." for name, (words, _) in ERRORS.items()})
     read_as("1", {f"Ask {name}.": line for name, (_, line) in ERRORS.items()} | READ, *SERIES)
     shown = command(*SERIES)[1]
     assert "| Claude Haiku 5.5 (Anthropic) | go on with 103 new questions |" in shown
-    assert "| Claude Sonnet 5.6 (Anthropic) | rejected | 1, FAILS | 7, FAILS | 1, holds | 48, FAILS |" in shown
+    assert (
+        "| Claude Sonnet 5.6 (Anthropic) | stopped by a limit | 1, FAILS | 7, FAILS | 1, holds | 48, FAILS |" in shown
+    )
     faults = "5: H6, L3, M1, M2, M3 | 4: H6, L3, M1, M2 | 6: H6, L3, L5, M1, M2, M3 | 1: L1 | 2: L1, L2 | 1: H1 | 1: L8"
     assert f"| Claude Sonnet 5.6 (Anthropic) | 72 | 72 of 72 | {faults} |" in shown
     assert f"| The voting models together | - | - | {faults} |" in shown

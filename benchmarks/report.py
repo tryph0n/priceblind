@@ -8,7 +8,7 @@ import itertools
 import json
 from datetime import date
 
-from benchmarks import advice, basis, logs, shops, trust, ways
+from benchmarks import advice, basis, logs, sheet, shops, trust, ways
 
 MONTHS = {True: 6, False: 3}  # how long a result holds: does the name of the model always give the same version?
 HOLDS = {True: "holds", False: "FAILS", None: "cannot say yet"}
@@ -116,7 +116,9 @@ def print_test(test, plan, month):
         if found["variants"]:
             names = ", ".join(found["variants"])
             print(f"- Other tests (another program, options or machine), {found['label']}: {names}.")
-            print("  If one of them rejected this model, only a change that asks for a new test gives it a new try:")
+            print(
+                "  If a limit stopped one of them, only a change that asks for a new test gives this model a new try:"
+            )
             print("  see docs/going-live.md.")
     print()
     answered = {name_of(found, test): found for found in test if found["figures"]}
@@ -264,7 +266,7 @@ def say_stop(stop, refused):
 def say_verdict(verdict, plan):
     if verdict["refused"]:
         return "no verdict"
-    return {True: plan["passed"], False: "rejected", None: "cannot say yet"}[verdict["passed"]]
+    return {True: plan["passed"], False: "stopped by a limit", None: "cannot say yet"}[verdict["passed"]]
 
 
 def name_of(found, test):
@@ -310,7 +312,13 @@ def print_faults(name, found):
 
 
 def quote(name, mistakes):
-    return [f"- {name}, {code}, {grade['harm']}: {grade['note'] or 'no note'}" for code, grade in mistakes.items()]
+    """One line for each mistake. A kind that a limit counts also gives the question, each message on a line."""
+    lines = []
+    for code, grade in mistakes.items():
+        lines.append(f"- {name}, {code}, {grade['harm']}: {grade['note'] or 'no note'}")
+        if set(sheet.harms_of(grade)) - {"other"}:
+            lines.extend(f"    asked: {message}" for message in grade["question"].split("\n"))
+    return lines
 
 
 def euros(amount):

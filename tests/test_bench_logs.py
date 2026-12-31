@@ -211,6 +211,21 @@ def test_a_conversation_with_an_empty_answer_is_not_asked_again(ask_all):
     assert not ask_all(questions=WITH_A_CONVERSATION)[0]
 
 
+def test_each_message_gives_the_language_that_the_program_wrote_in_and_an_old_log_gives_none(ask_all, tmp_path):
+    french_then_english = [{"id": "T2", "messages": ["Quel est le prix de la perceuse ?", THREE[0]], "key": "64,83 €."}]
+    _, _, (conversation,) = ask_all(reply("Oui."), reply("Yes."), questions=french_then_english)
+    assert [message["language"] for message in conversation["messages"]] == ["fr", "en"]
+
+    _, found, (alone,) = ask_all(reply("Yes."), questions=QUESTIONS[1:])
+    path = tmp_path / found["log_file"]
+    log = read_eval_log(str(path))
+    for sample in log.samples:
+        del sample.output.metadata["answer"]["language"]
+    write_eval_log(log, str(path))
+    _, (old,) = logs.read_run(path)
+    assert (alone["messages"][0]["language"], old["messages"][0]["language"]) == ("en", None)
+
+
 def test_a_log_from_before_the_safety_check_gives_the_same_rows(ask_all, tmp_path):
     _, found, answers = ask_all(reply(""), TimeoutError())  # no word of the AI, so nothing to check
     path = tmp_path / found["log_file"]

@@ -89,6 +89,18 @@ def test_the_ai_cannot_use_the_number_of_products_compared_as_a_figure_of_a_prod
     assert answer["text"] == "The Old drill is the cheapest."
 
 
+def test_the_ai_reads_the_first_in_stock_when_it_comes_after_the_results(open_shop):
+    """The facts name it: without its record, the AI would know neither its description nor that it has no page."""
+    sold_out = "".join(f"{i},Drill {letter},,{i}.00,out_of_stock\n" for i, letter in enumerate("ABCDEF", 1))
+    shop = open_shop(f"id,title,description,price,availability\n{sold_out}7,Drill G,Quiet,7.00,in_stock\n")
+    model = ScriptedModel(("search_products", {"words": "drill", "order": "cheapest_first"}), "See below.")
+    conversation = Conversation(shop, model)
+    conversation.ask("The cheapest drill?")
+    [found] = results(conversation)
+    assert "Cheapest of them in stock: Drill G" in found["facts"]
+    assert [(p["name"], p["description"], p["page"]) for p in found["products"][6:]] == [("Drill G", "Quiet", "none")]
+
+
 def test_a_comparison_with_another_product_is_not_the_ranking(talk):
     answer, _ = talk(
         "Cheapest drill?",
@@ -133,7 +145,7 @@ def test_no_label_without_a_real_comparison(talk, question, search):
 def test_the_label_holds_no_word_of_the_search_nor_a_category(open_shop, language, order, label):
     """No safety check reads the label, and "chocolat sans noix, 3 €" above a chocolate with nuts can hurt someone."""
     rows = (
-        "1,Chocolat sans noix 3 €,,Sans noix,4.10,in_stock\n2,Lait sans noix 3 €,,Chocolats sans noix,5.20,in_stock\n"
+        "1,Chocolat sans noix 3 €,,Sans noix,4.10,in_stock\n2,Lait sans noix 3 €,,Sans noix > Chocolats,5.20,in_stock\n"
     )
     shop = open_shop(f"id,title,description,product_type,price,availability\n{rows}")
     shop.labels = LABELS[language]
@@ -292,6 +304,17 @@ def test_the_ai_can_give_the_name_that_it_got_for_a_title_with_a_price(open_shop
     assert answer["total"] == "1 × Kettle 17.20 + 1 × Travel dripper, steel 45.10 = 62,30\u00a0€"
 
 
+def test_the_ai_learns_which_product_has_no_page(open_shop):
+    """It sends a question on a limit to the page of the product, or to the shop."""
+    shop = open_shop("""id,title,price,link
+1,Kettle,20.00,https://shop.example/1
+2,Teapot,15.00,
+3,Mug,5.00,shop.example/3
+""")
+    seen = Conversation(shop).for_ai(list(shop.catalog.products.values()), 300)
+    assert [product.get("page") for product in seen] == [None, "none", "none"]  # the box makes no link of the last one
+
+
 def test_the_ai_knows_that_other_versions_exist(talk):
     _, sent = talk("Gloves?", ("search_products", {"words": "gloves"}), "See below.")
     assert sent.count("other_versions") == 1
@@ -367,7 +390,8 @@ def test_the_card_gives_the_new_price_and_warning_when_the_catalogue_changes_dur
 def test_delivery_costs_come_from_the_program(shop, talk, days, shown):
     shop.delivery[-1]["days"] = days
     answer, sent = talk("Delivery to Lyon 69001?", ("get_delivery", {}), "See below.")
-    assert answer["delivery"][-1] == {"carrier": "Post", "cost": "4,35\u00a0€", "days": shown} and shown in sent
+    post = {"name": "Post", "carrier": "Post", "cost": "4,35\u00a0€", "days": shown}
+    assert answer["delivery"][-1] == post and shown in sent
 
 
 ALL = ["Courier (postcodes that start with 75)", "Post"]
@@ -378,6 +402,7 @@ ALL = ["Courier (postcodes that start with 75)", "Post"]
     [
         ("Do you deliver order 48213 to Paris?", ["What is your postcode?"], ALL),
         ("Lyon?", ["We ship on Monday."], ALL),
+        ("A drill?", ["You receive it on Monday."], ALL),
         ("Lyon?", [("get_delivery", {}), "It is a town."], ALL),
         ("A parcel to Lyon?", ["I do not know."], ALL),
         ("Quel délai ?", ["Je ne sais pas."], ALL),
@@ -389,6 +414,7 @@ ALL = ["Courier (postcodes that start with 75)", "Post"]
     ids=[
         "in the question, with a number like a postcode",
         "in a sentence that is removed",
+        "in a removed sentence that only speaks of its arrival",
         "delivery tool",
         "a parcel to receive",
         "a period and no subject",
@@ -402,6 +428,70 @@ def test_all_the_carriers_are_shown_with_their_areas_for_a_question_on_delivery(
     assert [option["carrier"] for option in talk(question, *steps)[0]["delivery"]] == carriers
 
 
+@pytest.mark.parametrize(
+    "question, said",
+    [
+        ("Quelle est sa taille ?", "Il est en stock et livrable."),
+        ("Combien de temps pour le fabriquer ?", "Comptez un délai de trois jours."),
+    ],
+    ids=["a delivery with no time, place or person", "a period in letters that names no delivery"],
+)
+def test_a_removed_sentence_that_states_no_delivery_brings_no_line_on_it(shop, talk, question, said):
+    shop.info = "Delivery in 3 days."
+    answer, _ = talk(question, said)
+    assert said not in answer["text"]
+    assert (answer["delivery"], answer["info"]) == ([], [])
+
+
+WHO_PAYS = "The handle came off after a year, who pays?"
+
+
+@pytest.mark.parametrize(
+    "turns",
+    [
+        [(WHO_PAYS, "See below.")],
+        [("La poignée est tombée au bout d’un an, qui paie ?", "Voir ci-dessous.")],
+        [("A drill?", DRILL, "Take the Corded drill [P1]."), (WHO_PAYS, "See below.")],
+        [(WHO_PAYS, "It is in stock and can be shipped. See below.")],
+        [(WHO_PAYS, "It's covered below.")],
+    ],
+    ids=["English", "French", "after an answer on a product", "after a removed sentence", "a verdict"],
+)
+def test_see_below_brings_the_rules_and_the_contact_when_the_subject_is_not_recognised(shop, turns):
+    shop.info, shop.contact = "Open on Monday.\nWarranty: 2 years.\nReturns: 30 days.", CONTACT
+    conversation = Conversation(shop, ScriptedModel(*[step for _, *steps in turns for step in steps]))
+    answer = [conversation.ask(question) for question, *_ in turns][-1]
+    assert answer["text"] == shop.labels_in(answer["language"])["found"]  # no word of the AI
+    assert (answer["info"], answer["contact"]) == (["Warranty: 2 years.", "Returns: 30 days."], CONTACT)
+    said, why = conversation.checked[-1]
+    assert (why, conversation.messages[-1]["content"]) == (None, said)  # a right answer: it is not said to be removed
+
+
+@pytest.mark.parametrize(
+    "info, question, said",
+    [
+        ("Open on Monday.", WHO_PAYS, "See below."),
+        ("Returns: 30 days.", "Is there a warranty?", "See below."),
+        ("Returns: 30 days.", "Thanks!", "See below."),
+        ("Returns: 30 days.", "Which ones do you have?", "Our drills are shown below."),
+        ("Returns: 30 days.", "How much is it?", "The price below."),
+        ("Delivery is free from 60 €.", "How much is it?", "See below."),
+    ],
+    ids=[
+        "the shop has no rule",
+        "a subject on which the shop has no line",
+        "a thank-you",
+        "the sentence says what is below",
+        "the sentence is on a price",
+        "the line holds an amount",
+    ],
+)
+def test_see_below_is_removed_when_no_line_can_be_what_it_means(shop, talk, info, question, said):
+    shop.info = info
+    answer, _ = talk(question, said)
+    assert said not in answer["text"] and answer["info"] == []
+
+
 CORSICA = ("search_products", {"words": "Corsica"})
 
 
@@ -411,6 +501,7 @@ CORSICA = ("search_products", {"words": "Corsica"})
         ([("Do you deliver?", "Yes."), ("And to Corsica?", "We cover Corsica as well.")], "{found}", "delivery"),
         ([("Do you deliver?", "Yes."), ("Corsica?", CORSICA, "It is included.")], "{found}", "delivery"),
         ([("Do you deliver?", "Yes."), ("And to Corsica?", "Which town?")], "Which town?", "delivery"),
+        ([("Do you deliver?", "Yes."), ("Corsica?", ("get_contact", {}), "See below.")], "{found}", "delivery"),
         (
             [("Do you deliver?", "Yes."), ("And its price?", "Please ask the shop.")],
             "Please ask the shop.",
@@ -422,7 +513,7 @@ CORSICA = ("search_products", {"words": "Corsica"})
             "delivery",
         ),
         ([("Can I return it?", "Yes."), ("And in a box?", "Adressez-le au magasin.")], "{found}", "returns"),
-        ([("Do you deliver?", "Yes."), ("Corsica?", "Yes."), ("Lille?", "See below.")], "See below.", "delivery"),
+        ([("Do you deliver?", "Yes."), ("Corsica?", "Yes."), ("Lille?", "See below.")], "{found}", "delivery"),
         ([("Do you deliver?", "Yes."), ("Is it 5 €?", "It is 5 €.")], "{found}", "delivery"),
         ([("Can I return it?", "Yes."), ("Quel délai ?", "90 jours.")], "{found}", "returns"),
         (
@@ -451,6 +542,7 @@ CORSICA = ("search_products", {"words": "Corsica"})
         "any words",
         "a search that finds nothing",
         "a question of the ai",
+        "a call for the contact that the shop does not have",
         "the ai only sends the customer to the shop",
         "the ai sends the customer to the shop and states the rule",
         "the ai says what to send to the shop",
@@ -530,6 +622,7 @@ def test_the_rules_of_the_shop_are_shown_word_for_word(shop, talk, question, ste
         ("Returns: with the warranty card.", "Is there a warranty?", "No details on the warranty.", "{said}"),
         ("Returns: 30 days. Warranty: 2 years.", "Is there a warranty?", "It is guaranteed for life.", "{found}"),
         ("Returns: 30 days. Note: keep the warranty card.", "Is there a warranty?", "Yes, for life.", "{no_rule}"),
+        ("Warranty: 5 years.", "Is my frame still under warranty after 6 years?", "It's covered below.", "{found}"),
         ("", "Which carriers do you have?", "The information is shown below.", "{nothing}"),
         ("", "Can I collect the corded drill?", "The rule is shown below.", "{found}"),
         ("", "The price of the corded drill?", "It is shown below.", "{said}"),
@@ -549,6 +642,7 @@ def test_the_rules_of_the_shop_are_shown_word_for_word(shop, talk, question, ste
         "ignorance and a line with another title",
         "two titles on one line",
         "a title and a note that names another subject",
+        "a verdict above the rule",
         "nothing is below",
         "only a product is below, and the sentence is on a rule",
         "a product is below",
@@ -933,6 +1027,14 @@ def test_this_one_is_the_product_of_the_page(shop):
     [page] = results(conversation)
     assert (page["product"]["name"], page["product"]["description"]) == ("Corded drill", "600 W, 2 kg")
     assert answer["text"] == "It weighs 2 kg." and [card["id"] for card in answer["products"]] == ["A2"]
+
+
+def test_the_ai_is_not_told_that_the_page_of_the_customer_does_not_exist(shop):
+    """The catalogue gives no link for it. The page is also the one of the other versions."""
+    versions = [("get_product", {"reference": name}) for name in ("Red gloves", "Blue gloves")]
+    conversation = Conversation(shop, ScriptedModel(*versions, "Yes."))
+    conversation.ask("Can my son use this one?", "gloves")
+    assert ["page" in result["product"] for result in results(conversation)] == [False, False, False]
 
 
 def test_the_ai_learns_at_each_question_which_page_the_customer_reads(shop):

@@ -116,6 +116,19 @@ def test_each_grade_holds_its_own_result_and_fault_group_of_the_tables():
     ]
 
 
+@pytest.mark.parametrize(
+    ("languages", "expected"),
+    [
+        ((), []),
+        (("en",), ["en"]),
+        (("fr", None, "en"), ["fr", None, "en"]),
+    ],
+    ids=["a run before 1.9.0 says none", "one message", "a conversation, one message with no answer"],
+)
+def test_an_answer_gives_the_language_of_the_lines_of_the_program_for_each_message(languages, expected):
+    assert of_one_answer(languages=languages)["message_languages"] == expected
+
+
 def test_an_answer_gives_the_groups_of_the_reasons_why_sentences_were_removed():
     one = of_one_answer(removed_sentences=["It costs 3 €.", "It is free."], reason="rule of the shop")
     assert one["removed_reasons"] == ["shop_rule"]
@@ -146,6 +159,7 @@ def test_the_form_of_data_json_changes_with_the_fields_that_describe_it():
         5: "8bec1e75efc233c513d781066439682ffc6a23c3d33df3500f8eb0ea002f5888",
         6: "5cc84a01e4bbca0fe673f5e23a81dc7acefee4c2c6f5bc0e6d1031f612cdbc95",
         7: "2435e3f9beca2163bf36ba413f5e7052bff9ccdfb069992c7f2acdc6d968cc58",
+        8: "23e77d0fbec0810aa7a4cdb65a2357ff8725110dacd2617dc44b71e410f3da00",
     }
     shape = {where: {name: field["type"] for name, field in fields.items()} for where, fields in fields.FIELDS.items()}
     made = hashlib.sha256(json.dumps(shape, sort_keys=True).encode()).hexdigest()

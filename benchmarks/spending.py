@@ -27,10 +27,14 @@ class KeptBudget:
     def set_aside(self, worst):
         spent = self.spent()
         if spent + worst > self.limit:
-            when = "today. The next day begins at 00:00 UTC" if self.each_day else "in all. To go on, raise --limit"
-            raise Stop(f"${spent:.4f} of ${self.limit:g} is spent, and the next call could cost ${worst:.4f}: {when}")
+            raise Stop(self.refusal(spent, worst))
         self.day = today()
         self.add(worst)
+
+    def refusal(self, spent, worst):
+        """What the person reads when the next call could pass the limit. A command with no option --limit words it."""
+        when = "today. The next day begins at 00:00 UTC" if self.each_day else "in all. To go on, raise --limit"
+        return f"${spent:.4f} of ${self.limit:g} is spent, and the next call could cost ${worst:.4f}: {when}"
 
     def give_back(self, rest):
         self.add(-rest)  # to the day of the call, also when it ended after midnight

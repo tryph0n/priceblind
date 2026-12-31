@@ -9,8 +9,9 @@ not built](#what-is-missing-today).
 
 ## The rule
 
-The first test, 60 questions, shows what to correct: it can reject a model, never open it. The second decides,
-with 103 new questions that nobody used to improve the program. During this test, the program does not change.
+The first test, 60 questions, shows what to correct: one broken limit stops the opening, and no result of it opens a
+model. The second decides, with 103 new questions that nobody used to improve the program. During this test, the program
+does not change.
 
 We ask them about the invented shop of this repository, and a person grades the answers without the name of the
 model. Your catalogue can bring other mistakes: this is why a person also reads [after the
@@ -58,7 +59,7 @@ update: a merchant with a small shop could not read hundreds of screens after ea
   were tested together, runs `check`, asks some questions with `chat`, and reads the conversations.
 - Changes of the first two rows go together in one version, because each one costs a whole test.
 - **In doubt, a change is in the first row.**
-- **A change that asks for no new test gives no right to a new try after a rejection.** A rejected model is
+- **A change that asks for no new test gives no right to a new try after a limit stopped the test.** This model is
   tried again only after a change of the first two rows. The [test scripts](../benchmarks/README.md#read-the-figures)
   cannot tell which row a change belongs to: they take a change in any `.py` file of the folder `priceblind/` for
   another program (its subfolders are not read), and a changed `timeout` for another model. Their message on a
@@ -173,7 +174,8 @@ The 100, the four and the 50 are our choice.
 - **Safety advice.** The program shows the [safety text of a
   product](setup.md#warnings-and-safety-information) when the catalogue has one, and [asks the model
   again](how-it-works.md#the-ai-gives-no-safety-advice) to find and remove its own advice. The same model does this
-  check, so it can miss some. Nobody has measured how often: no real model has been tried with it. The limit on danger
+  check, so it can miss some. With Claude Haiku 5.5, [none of 60 answers that must go
+  passed](measurements.md#does-the-safety-check-remove-what-it-must); another model can do worse. The limit on danger
   and the two conditions above stay.
 - **Reading.** The log of the program keeps neither the question nor the answer, and no setting closes one
   subject.

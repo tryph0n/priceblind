@@ -9,6 +9,12 @@ import { writeHead } from "./answer-words.js";
 /** @typedef {import("../data/load.js").Data} Data */
 
 /**
+ * The languages of a screen. program: that of the lines that the program wrote for each message, null when the log does
+ * not say (a run before schema 1.9.0: it is that of the shop); the list is empty when no message says.
+ * @typedef {{ question: string, shop: string, program: (string | null)[] }} Languages
+ */
+
+/**
  * A product that the customer saw. Its price is a text of the shop, never a number.
  * @typedef {{ title: string, price: string, stock: string, why: string, safety: string[] }} Card
  */
@@ -70,12 +76,14 @@ function readScreen(written) {
 }
 
 /**
- * The name of a product can have a " | " of its own: the last three parts are never the name.
+ * The name of a product can have a " | " of its own: the last three parts are never the name. After them, a web address
+ * can come, the link of the title, which a run before 1.9.0 does not have and the page does not draw.
  * @param {string} value
  * @returns {Card}
  */
 function readCard(value) {
   const parts = value.split(" | ");
+  if (/^(https?:)?\/\//.test(parts.at(-1) ?? "")) parts.pop();
   const [price = "", stock = "", why = ""] = parts.slice(-3);
   return { title: parts.slice(0, -3).join(" | "), price, stock, why, safety: [] };
 }
@@ -117,15 +125,17 @@ function endsWithName(text, name) {
  * The screen of the customer, message by message.
  * @param {Data["words"]} words
  * @param {Turn[]} turns
- * @param {{ rest: string[], error: string | null, languages: { question: string, shop: string } }} about rest: the
+ * @param {{ rest: string[], error: string | null, languages: Languages }} about rest: the
  *   messages of the question that are in no turn. error: that of the last message with no answer
  */
 export function drawTurns(words, turns, { rest, error, languages }) {
   const isConversation = turns.length + rest.length > 1;
   const failed = turns.findLast(({ screen }) => screen === null);
-  const drawn = turns.flatMap((turn) => [
+  const drawn = turns.flatMap((turn, index) => [
     ...(isConversation ? [drawMessage(words, "answer.customer", turn.message, languages.question)] : []),
-    turn.screen ? drawScreen(turn.screen, languages) : drawFailure(words, turn === failed ? error : null),
+    turn.screen
+      ? drawScreen(turn.screen, languages, languages.program[index] ?? languages.shop)
+      : drawFailure(words, turn === failed ? error : null),
   ]);
   const unanswered = rest.map((message) => drawMessage(words, "answer.unanswered", message, languages.question));
   return el("div", { class: "screen" }, ...drawn, ...unanswered);
@@ -151,15 +161,20 @@ function drawMessage(words, who, message, language) {
 }
 
 /**
- * The text of the AI is in the language of the question, and what the program adds is in that of the shop.
+ * The text of the AI is in the language of the question. Of what the program adds, the words of a price, the stock and
+ * the reason of a card, and the delivery rows, are in the language that it wrote them in. The titles, the totals and the
+ * lines of the shop keep that of the shop. A safety line starts with a label of the program, in the language of the
+ * question, then the text of the merchant; the whole line keeps the mark of the shop.
  * @param {Screen} screen
- * @param {{ question: string, shop: string }} languages
+ * @param {Languages} languages
+ * @param {string} program the language of the lines that the program wrote for this message
  */
-function drawScreen({ text, cards, totals, deliveries, shop }, languages) {
+function drawScreen({ text, cards, totals, deliveries, shop }, languages, program) {
   const lines = [
     ...totals.map((total) => el("p", { class: "total" }, total)),
     ...deliveries.map(([carrier, cost = "", days = ""]) => {
-      return el("p", { class: "delivery" }, el("span", {}, carrier), el("span", {}, cost), el("span", {}, days));
+      const spans = [carrier, cost, days].map((part) => el("span", {}, part));
+      return el("p", { class: "delivery", ...markLanguage(program, languages.shop) }, ...spans);
     }),
     ...shop.map((line) => el("p", {}, line)),
   ];
@@ -167,13 +182,37 @@ function drawScreen({ text, cards, totals, deliveries, shop }, languages) {
     "div",
     { class: "reply" },
     ...(text ? [el("p", { class: "said", lang: languages.question }, text)] : []),
-    ...(cards.length > 0 ? [el("ul", { class: "products", lang: languages.shop }, ...cards.map(drawCard))] : []),
+    ...(cards.length > 0
+      ? [
+          el(
+            "ul",
+            { class: "products", lang: languages.shop },
+            ...cards.map((card) => drawCard(card, markLanguage(program, languages.shop))),
+          ),
+        ]
+      : []),
     ...(lines.length > 0 ? [el("div", { class: "added", lang: languages.shop }, ...lines)] : []),
   );
 }
 
-/** @param {Card} card */
-function drawCard({ title, price, stock, why, safety }) {
-  const facts = [stock, why, ...safety].filter((fact) => fact !== "").map((fact) => el("p", {}, fact));
-  return el("li", {}, el("b", {}, title), " ", el("span", { class: "price" }, price), ...facts);
+/**
+ * @param {Card} card
+ * @param {Record<string, string>} mark the attribute of the language of its price, its stock and its reason, if not the shop's
+ */
+function drawCard({ title, price, stock, why, safety }, mark) {
+  const facts = [
+    ...[stock, why].filter((fact) => fact !== "").map((fact) => el("p", mark, fact)),
+    ...safety.filter((fact) => fact !== "").map((fact) => el("p", {}, fact)),
+  ];
+  return el("li", {}, el("b", {}, title), " ", el("span", { class: "price", ...mark }, price), ...facts);
+}
+
+/**
+ * The attribute of a language, when it is not the one of the element around.
+ * @param {string} language
+ * @param {string} around
+ * @returns {Record<string, string>}
+ */
+function markLanguage(language, around) {
+  return language === around ? {} : { lang: language };
 }
