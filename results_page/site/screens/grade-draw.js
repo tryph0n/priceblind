@@ -79,7 +79,7 @@ export function drawChange(page, gestures) {
     makeAsk("how", HELP_NAMES.title, "grades", gestures.explain),
   );
   page.numbers.follow(number, notebook, way);
-  page.send.follow();
+  page.send.follow(number);
   parts.notices.replaceChildren(...drawNotices(notebook, page, gestures));
   const grade = readGrade(page);
   parts.screen.replaceChildren(...(answer ? [drawScreen(answer, grade, gestures)] : []));

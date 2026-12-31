@@ -2,11 +2,12 @@
  * for the place of the person. An entry for each answer lets two tabs grade side by side: neither writes over what the
  * other one graded. The browser can refuse to save (a private window, a frame of another site, a full disk): the grades
  * then stay in the page, each gesture tries again to save them, and the browser asks before it closes the page, until the
- * person takes a copy.
+ * person takes a copy. It still asks for a grade that is only begun, because no copy has it.
  */
 
 import { writeNotes } from "../calc/copied-text.js";
 import { isGradeOf, readGrade, writeGrade } from "../calc/saved-grade.js";
+import { findState } from "../calc/way.js";
 import { makeCopies } from "./copies.js";
 import { readText, writeText } from "./storage.js";
 
@@ -29,7 +30,8 @@ export function openNotebook({ set, rule, answers }) {
   const damaged = new Set(); // what was saved for them is no grade, and nobody graded them again
   let [place, isPlaceKept] = [readPlace(own), true];
   const head = { set, rule, total: answers.length };
-  const warn = () => warnBeforeClosing(unkept.size > 0 && !copies.isDone());
+  const isBegun = (/** @type {Answer} */ answer) => findState(answer, grades) === "begun";
+  const warn = () => warnBeforeClosing(unkept.size > 0 && (!copies.isDone() || [...unkept].some(isBegun)));
   const copies = makeCopies(own, () => writeNotes(head, answers, grades), warn);
 
   const savePlace = () => {

@@ -1,6 +1,11 @@
 /* The French words of the way out of the page to grade: the text to copy, and the file. Same marks as grade-words.js. */
 
-/** @typedef {{ copy: string, file: string, refused: string }} Names the words that say whose grades they are */
+/**
+ * The words that say whose grades they are. `begun` tells of the answers that the copy does not have.
+ * @typedef {{ copy: string, file: string, refused: string, begun: (numbers: number[]) => string }} Names
+ */
+
+const LIST = new Intl.ListFormat("fr");
 
 /** @type {Names} */
 export const MINE = {
@@ -8,15 +13,24 @@ export const MINE = {
   file: "Enregistrer un fichier",
   refused:
     "Le navigateur refuse la copie. Le texte est là, sélectionné\u00a0: copiez-le à la main, ou enregistrez un fichier.",
+  begun: (numbers) =>
+    numbers.length === 1
+      ? `Finissez la réponse ${numbers[0]}\u00a0: commencée mais pas finie, elle n’est pas dans la copie.`
+      : `Finissez les réponses ${LIST.format(numbers.map(String))}\u00a0: commencées mais pas finies, elles ne sont pas dans la copie.`,
 };
 
-/** Those of the answers that were on the page before. */
+/** Those of the answers that were on the page before: nobody can finish them any more. */
 export const FORMER = {
   title: "Vos notes d’avant",
   why: "De nouvelles réponses sont arrivées. Vos notes sur celles d’avant sont toujours là\u00a0: copiez-les si vous ne les avez pas envoyées.",
   copy: "Copier les notes d’avant",
   file: "Les enregistrer dans un fichier",
   refused: MINE.refused,
+  /** @param {number[]} numbers */
+  begun: (numbers) =>
+    numbers.length === 1
+      ? `La réponse ${numbers[0]}, commencée mais pas finie, n’est pas dans la copie.`
+      : `Les réponses ${LIST.format(numbers.map(String))}, commencées mais pas finies, ne sont pas dans la copie.`,
 };
 
 export const SEND = {

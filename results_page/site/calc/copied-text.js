@@ -14,8 +14,9 @@ const CAUSES = /** @type {Record<string, string>} */ ({ law: "loi", program: "pr
 const KEPT = ["aucune", "retirée", "gardée"];
 
 /**
- * `graded`: how many answers have a whole grade. `isEmpty`: the text would give nothing.
- * @typedef {{ text: string, graded: number, isEmpty: boolean }} Notes
+ * `graded`: how many answers have a whole grade. `begun`: the numbers of those whose grade is not whole: the text has only
+ * their numbers, and not what the person said of them. `isEmpty`: the text would give nothing.
+ * @typedef {{ text: string, graded: number, begun: number[], isEmpty: boolean }} Notes
  */
 
 /**
@@ -27,18 +28,18 @@ const KEPT = ["aucune", "retirée", "gardée"];
 export function writeNotes({ set, rule, total }, answers, grades) {
   const listOf = (/** @type {string} */ state) =>
     answers.filter((answer) => findState(answer, grades) === state).map(({ number }) => number);
-  const graded = listOf("graded");
+  const [graded, begun] = [listOf("graded"), listOf("begun")];
   const others = Array.from({ length: total }, (_, index) => index + 1).filter((number) => !graded.includes(number));
   const lines = answers.flatMap((answer) => writeAnswer(answer, grades[answer.number]));
   const text = [
     "Notes priceblind, format 1",
     `lot=${set} règle=${rule} notées=${graded.length} total=${total}`,
     ...lines,
-    `à_finir ${writeNumbers(listOf("begun"))}`.trim(),
+    `à_finir ${writeNumbers(begun)}`.trim(),
     `à_noter ${writeNumbers(others)}`.trim(),
     `fin ${graded.length}\n`,
   ].join("\n");
-  return { text, graded: graded.length, isEmpty: lines.length === 0 };
+  return { text, graded: graded.length, begun, isEmpty: lines.length === 0 };
 }
 
 /**

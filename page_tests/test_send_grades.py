@@ -70,6 +70,26 @@ def test_the_page_says_if_a_grade_changed_since_the_last_copy(grader, page):
     expect(page.get_by_text("Déjà copiées. Vous pouvez recommencer.")).to_be_visible()
 
 
+def test_the_place_of_the_copy_names_the_answers_that_are_begun_and_not_finished(grader, page):
+    grader.open("#1")
+    grade_right(grader)
+    grader.press("Partielle")
+    not_in_it = "Finissez la réponse 2\u00a0: commencée mais pas finie, elle n’est pas dans la copie."
+    expect(page.get_by_text(re.compile("^Pas encore copiées\u00a0: 1 sur 9\\.$"))).to_be_visible()  # they are on it
+
+    grader.press("Copier mes notes")
+    expect(page.get_by_text(f"{COPIED} {not_in_it}", exact=True)).to_be_visible()
+
+    grader.press("Réponse suivante")
+    grader.press("Ratée")
+    grader.press("Réponse suivante")
+    expect(page.get_by_text("Finissez les réponses 2 et 3\u00a0: commencées mais pas finies")).to_be_visible()
+
+    for name in ("Réponse précédente", "Réponse précédente", "Aucune erreur", "Aucune erreur"):
+        grader.press(name)
+    expect(page.get_by_text("Des notes ont changé depuis la dernière copie.", exact=True)).to_be_visible()
+
+
 def test_a_browser_that_refuses_the_copy_shows_the_text_selected_and_gives_a_file(grader, page, tmp_path):
     page.add_init_script(REFUSED)
     grader.open("#1")
@@ -133,6 +153,21 @@ def test_a_former_grade_that_is_damaged_is_counted_beside_the_copy_of_the_others
     expect(page.get_by_text(re.compile("De nouvelles réponses sont arrivées.*Une autre est illisible"))).to_be_visible()
     grader.press("Copier les notes d’avant")
     expect(page.get_by_text(COPIED)).to_be_visible()
+
+
+def test_a_page_that_saves_nothing_still_asks_for_a_begun_grade_after_the_copy(grader, page):
+    page.add_init_script(NO_STORAGE)
+    grader.open("#1")
+    grade_right(grader)
+    grader.press("Partielle")
+    grader.press("Copier mes notes")
+    expect(page.get_by_text(COPIED)).to_be_visible()
+
+    with page.expect_event("dialog") as asked:
+        page.close(run_before_unload=True)
+
+    assert asked.value.type == "beforeunload"
+    asked.value.dismiss()
 
 
 def test_a_page_that_saves_nothing_closes_without_a_word_once_its_grades_are_copied(grader, page):
