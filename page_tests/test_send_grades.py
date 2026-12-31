@@ -155,6 +155,23 @@ def test_a_former_grade_that_is_damaged_is_counted_beside_the_copy_of_the_others
     expect(page.get_by_text(COPIED)).to_be_visible()
 
 
+@pytest.mark.parametrize(
+    "damaged",
+    [pytest.param("", id="the entry of the set"), pytest.param(".1", id="its only grade")],
+)
+def test_a_former_set_that_cannot_be_copied_is_said(grader, page, damaged):
+    grader.open("#1")
+    grade_right(grader)
+    grader.expect_left("8 à noter")
+    page.evaluate("key => localStorage.setItem(key, '{')", f"priceblind.notes.{SET}{damaged}")
+    grader.change_set("0badcafe")
+
+    page.reload()
+
+    expect(page.get_by_text("Votre note sur une réponse d’avant est illisible")).to_be_visible()
+    expect(page.get_by_role("button", name="Copier les notes d’avant")).to_have_count(0)
+
+
 def test_a_page_that_saves_nothing_still_asks_for_a_begun_grade_after_the_copy(grader, page):
     page.add_init_script(NO_STORAGE)
     grader.open("#1")

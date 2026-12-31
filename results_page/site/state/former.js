@@ -10,29 +10,41 @@ import { PREFIX } from "./notebook.js";
 import { listKeys, readText } from "./storage.js";
 
 /**
- * `unreadable`: how many of its grades are damaged, and so not in the text.
- * @typedef {{ set: string, total: number, unreadable: number, copies: import("./copies.js").Copies }} Former
+ * `unreadable`: how many of its grades are damaged, and so not in the text. `copies` is null when no text can be made of
+ * its grades.
+ * @typedef {{ set: string, total: number, unreadable: number, copies: import("./copies.js").Copies | null }} Former
  */
 
 const CODE = /^[0-9a-f]{8}$/;
+const NUMBER = /^[0-9]+$/;
 
 /**
  * @param {string} present the code of the set on the page
- * @returns {Former[]} those that have something to copy
+ * @returns {Former[]} those that have something to copy, or something that is damaged
  */
 export function listFormer(present) {
   const names = listKeys().flatMap((key) => (key.startsWith(PREFIX) ? [key.slice(PREFIX.length)] : []));
   const sets = names.filter((name) => CODE.test(name) && name !== present).sort();
-  return sets.flatMap((set) => {
-    const head = readHead(PREFIX + set);
-    if (!head) return [];
-    const copies = makeCopies(PREFIX + set, () => {
-      const { answers, grades } = readGrades(PREFIX + set, head.total);
-      return writeNotes({ set, ...head }, answers, grades);
-    });
-    if (copies.write().isEmpty) return [];
-    return [{ set, total: head.total, unreadable: readGrades(PREFIX + set, head.total).unreadable, copies }];
+  return sets.map((set) => readSet(set, names)).filter(({ unreadable, copies }) => copies || unreadable > 0);
+}
+
+/**
+ * @param {string} set
+ * @param {string[]} names of all that is kept for the page to grade, without `PREFIX`
+ * @returns {Former}
+ */
+function readSet(set, names) {
+  const head = readHead(PREFIX + set);
+  if (!head) {
+    const saved = names.filter((name) => name.startsWith(`${set}.`) && NUMBER.test(name.slice(set.length + 1)));
+    return { set, total: 0, unreadable: saved.length, copies: null };
+  }
+  const copies = makeCopies(PREFIX + set, () => {
+    const { answers, grades } = readGrades(PREFIX + set, head.total);
+    return writeNotes({ set, ...head }, answers, grades);
   });
+  const { unreadable } = readGrades(PREFIX + set, head.total);
+  return { set, total: head.total, unreadable, copies: copies.write().isEmpty ? null : copies };
 }
 
 /**

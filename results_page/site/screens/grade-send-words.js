@@ -69,6 +69,13 @@ export function writeUnreadable(count) {
   return count === 1 ? "Une autre est illisible." : `${count} autres sont illisibles.`;
 }
 
+/** @param {number} count those of a former set of which none can be copied */
+export function writeAllUnreadable(count) {
+  return count === 1
+    ? "De nouvelles réponses sont arrivées. Votre note sur une réponse d’avant est illisible\u00a0: elle ne peut pas être copiée."
+    : `De nouvelles réponses sont arrivées. Vos ${count} notes sur celles d’avant sont illisibles\u00a0: elles ne peuvent pas être copiées.`;
+}
+
 /** @param {number} graded */
 export function writeSaved(graded) {
   return `Fichier enregistré\u00a0: ${nameNotes(graded)}. Joignez-le à la conversation où l’on vous a demandé de noter.`;
