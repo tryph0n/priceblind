@@ -6,8 +6,9 @@ import re
 import tempfile
 from pathlib import Path
 
-from inspect_ai.log import bundle_log_dir, read_eval_log, write_eval_log
+from inspect_ai.log import bundle_log_dir, read_eval_log
 
+from benchmarks import logs
 from benchmarks.stop import Stop
 
 # What the page of the viewer lets a browser do, as it was read for this version of Inspect AI. The hashes of its own
@@ -31,6 +32,8 @@ LARGEST = 10_000_000
 def make_viewer(folder, names, out):
     """Write in `out` a static viewer of these logs only. It checks none of them: see `check_site` of check_site.py.
 
+    No log in it describes the machine that made it, also when the one in `folder` does.
+
     names: the logs, as the column log_file of the tables names them in `folder`.
 
     The viewer holds them as text. Hugging Face answers a request for a larger archive with a redirect to another host,
@@ -41,7 +44,7 @@ def make_viewer(folder, names, out):
             path = (folder / name).resolve()
             if not path.is_relative_to(folder.resolve()) or not path.is_file():
                 raise Stop(f"{name} is in the tables and not in {folder}")
-            content = convert(path.read_bytes(), "eval", "json")
+            content = logs.without_machine(path.read_bytes(), "json")
             if len(content) > LARGEST:
                 raise Stop(
                     f"{name} has more than {LARGEST // 1_000_000} MB as text. Hugging Face would keep it on another"
@@ -54,11 +57,12 @@ def make_viewer(folder, names, out):
 
 
 def convert(content, old, new):
-    """The bytes of a log in another form of Inspect AI: `eval` is an archive, and `json` a text."""
-    with tempfile.TemporaryDirectory(prefix="results-page-") as folder:
-        path = Path(folder, f"log.{new}")
-        write_eval_log(read_eval_log(io.BytesIO(content), format=old), str(path), format=new)
-        return path.read_bytes()
+    """The bytes of a log in another form of Inspect AI: `eval` is an archive, and `json` a text.
+
+    Only to check a log: it keeps the facts on the machine, or the check would not see them. `without_machine` of
+    benchmarks/logs.py writes a public one.
+    """
+    return logs.to_bytes(read_eval_log(io.BytesIO(content), format=old), new)
 
 
 def bundle(folder, out):
