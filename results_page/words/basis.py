@@ -32,8 +32,10 @@ WORDS = {
     "no_grade": "no grade for this yet",
     "no_grade_there": "no grade for this from the same source",
     "graded_none": "{source} graded none of these answers.",
+    # Who graded: a word for each `graded_by` of a source. "both": persons read the flagged and the drawn answers only.
     "persons": "Graded by persons.",
     "graders": "Graded by two AI graders.",
+    "both": "Graded by two AI graders, and by persons for a part of the test.",
     "one": "Graded by one AI alone, {grader}.",
     "one_same_company": "Graded by one AI alone, {grader}. Its company, {company}, also made a model that is tested"
     " here.",

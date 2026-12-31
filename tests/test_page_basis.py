@@ -9,6 +9,7 @@ from results_page.words.basis import WORDS as TEXTS
 WORDS = [{"key": f"basis.{name}", "text": text} for name, text in TEXTS.items()]
 MODELS = ["INVENTED/small", "maker/large"]
 SMALL, LARGE = "INVENTED/small", "INVENTED/large"
+BOTH = "Graded by two AI graders, and by persons for a part of the test."
 
 
 @pytest.mark.parametrize(
@@ -24,7 +25,7 @@ SMALL, LARGE = "INVENTED/small", "INVENTED/large"
         pytest.param(
             {"graded_by": "both", "grader": None},
             15,
-            "Graded by two AI graders. A person read 15 of these 92.",
+            f"{BOTH} A person read 15 of these 92.",
             id="the AI graders and a person",
         ),
         pytest.param(
@@ -116,13 +117,13 @@ COMPARED_LIST = "On the 2 questions that can be compared with the other rounds"
 def test_the_sentences_give_the_questions_behind_the_figures_and_how_many_a_person_read(
     choice, questions, other, graders
 ):
-    assert describe(choice) == [(questions, other, None, f"Graded by two AI graders. {graders}")]
+    assert describe(choice) == [(questions, other, None, f"{BOTH} {graders}")]
 
 
 def test_the_grades_are_named_for_a_list_and_for_a_figure_that_needs_them():
     chart, reading = describe({"models": [SMALL], "measure": "cost"}, READING | {"measure": "cost"})
     assert chart == (COMPARED, "use all 4", None, None)
-    assert reading == (COMPARED_LIST, "use all 4", None, "Graded by two AI graders. A person read 1 of these 2.")
+    assert reading == (COMPARED_LIST, "use all 4", None, f"{BOTH} A person read 1 of these 2.")
 
 
 def test_the_company_of_an_ai_that_graded_alone_is_compared_with_the_tested_ones():
@@ -328,8 +329,8 @@ def test_one_question_is_in_the_singular():
     data = make_file(a_round(0, Q1, an_answer("Q2", question_kind="need", **final(2, graded_by="persons"))))
     said = describe(*({"models": [SMALL], "filters": {"kind": [kind]}} for kind in ("price", "need")), data=data)
     assert said == [
-        ("On 1 question", None, None, "Graded by two AI graders. No person read the answer."),
-        ("On 1 question", None, None, "Graded by two AI graders. A person read the answer."),
+        ("On 1 question", None, None, f"{BOTH} No person read the answer."),
+        ("On 1 question", None, None, f"{BOTH} A person read the answer."),
     ]
 
 
