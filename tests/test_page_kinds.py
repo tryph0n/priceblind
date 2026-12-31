@@ -8,6 +8,7 @@ from results_page.invented.rows import a_failure, a_round, an_answer, final, mak
 
 SMALL, LARGE = "INVENTED/small", "INVENTED/large"
 FULL = final(2)
+WEAKEST_FIRST = "The kind with the weakest figure comes first, even when few questions give it."
 
 
 def list_kinds(*rounds, measure="right", places=("price",)):
@@ -57,11 +58,11 @@ def test_an_amount_and_more_than_sixty_questions_have_no_square(measure, questio
 @pytest.mark.parametrize(
     ("measure", "said"),
     [
-        ("right", "Round 1. One square for each question. The weakest kind first."),
+        ("right", f"Round 1. One square for each question. {WEAKEST_FIRST}"),
         (
             "price_or_rule",
             "Round 1. One square for each question: it shows the result of the answer, not this measure. "
-            "The weakest kind first.",
+            f"{WEAKEST_FIRST}",
         ),
     ],
 )

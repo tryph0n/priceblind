@@ -49,7 +49,7 @@ export function drawSummary(opened, state, found, sides) {
     ...(isTwoModels ? [drawModels(opened, state, found, sides)] : []),
     ...(found.counts === null
       ? [el("p", { class: "not-counted" }, explainNotCounted(opened, state, found, sides))]
-      : [drawCounts(words, found, sides), ...drawTest(words, found, sides)]),
+      : [drawCounts(words, found, sides), ...drawTest(words, found, sides), ...defineGroups(words, found)]),
     ...quiet([...nameGraders(opened, sides), ...describeFirstOnly(opened, state, sides)]),
     ...quiet([describeDifference(opened, compared)]),
     drawConditions(opened, compared),
@@ -88,8 +88,8 @@ function drawCounts(words, { counts, new_faults }, sides) {
 }
 
 /**
- * The answer of the test in words, with its numbers under it. Nothing when no question became right or stopped being so:
- * there is then nothing to test.
+ * The answer of the test in words, then its numbers. Nothing when no question became right or stopped being so: there
+ * is then nothing to test.
  * @param {Opened["data"]["words"]} words
  * @param {Comparison} found one that is counted
  * @param {Sides} sides
@@ -98,7 +98,7 @@ function drawTest(words, { sign_test, counts }, { first, against }) {
   if (sign_test === null || counts === null || counts.better + counts.worse === 0) return [];
   const { better, worse } = counts;
   const p = sign_test.p < 0.001 ? "<\u00a00.001" : `=\u00a0${sign_test.p.toFixed(3)}`;
-  // Then "worse" is not about the side that is read. Between two models, the line of the counts names it.
+  // Then the words are not about the side that is read. Between two models, the line of the counts names it.
   const isOlderFirst = first.model === against.model && first.place === "before";
   const numbers = say(words, "comparison.test", { better, worse, p });
   const after = isOlderFirst ? [say(words, "comparison.of_after", { after: against.name })] : [];
@@ -106,6 +106,16 @@ function drawTest(words, { sign_test, counts }, { first, against }) {
     el("p", { class: "test" }, say(words, `comparison.test_${sign_test.result.replaceAll(" ", "_")}`)),
     el("p", { class: "basis" }, [numbers, ...after].join(" ")),
   ];
+}
+
+/**
+ * What the words of the counts mean, when one of them has a question.
+ * @param {Opened["data"]["words"]} words
+ * @param {Comparison} found one that is counted
+ */
+function defineGroups(words, { counts }) {
+  if (counts === null || counts.better + counts.worse + counts.moved === 0) return [];
+  return [el("p", { class: "basis" }, say(words, "comparison.groups"))];
 }
 
 /**
