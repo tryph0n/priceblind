@@ -1,4 +1,6 @@
-/* What the last round that is not a repeat can show: how many questions it has, how well they tell a share, and their languages. */
+/* What the last round that is not a repeat can show: how many questions it has, how well they tell a share, and their
+ * languages.
+ */
 
 import { makeShare } from "./share.js";
 import { leaveRepeats } from "./view.js";
