@@ -185,12 +185,6 @@ prints. Real feeds are messier than demo shops.
 If you have a key for a paid model, [try it](benchmarks/README.md). One command asks 60 questions of a garden shop and
 stops at the limit in dollars that you give. Then a person grades the answers.
 
-To work on the code: clone the repository, then `uv run pytest`. Read the files
-[in this order](docs/how-it-works.md#the-code)
-and look at the [diagrams](docs/diagrams/README.md). It is a small program in plain Python. The
-search, the checks and the prices use the standard library only; FastAPI and uvicorn serve the chat box. We
-would like it to stay that small.
-
-To change the page of the test results: [how it works, with a recipe for each change](results_page/README.md).
+To change the code, the docs or the page of the test results, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 [MIT licence](LICENSE)
