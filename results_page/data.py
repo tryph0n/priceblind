@@ -84,6 +84,7 @@ def make_data(runs, answers, commit, *, grades, is_invented=False):
                 "started_at": round_runs[0]["started_at"],
                 "program_sha256": round_runs[0]["program_sha256"],
                 "program_commits": list(dict.fromkeys(run["program_commit"] for run in round_runs)),
+                "repeat": round_runs[0]["repeat"],
             }
         )
         final = rounds.find_final_sources(answer for run in round_runs for answer in of_run.get(run["run_id"], ()))

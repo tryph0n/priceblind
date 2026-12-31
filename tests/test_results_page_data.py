@@ -91,6 +91,7 @@ def test_the_tables_give_the_repeat_and_the_pinned_name_of_each_run(folder):
     runs = [a_run(repeat=1, model_pinned=True), a_run("run2", 1, program_sha256="e" * 64)]
     made = json.loads(data.write_json(data.read_data(folder(runs, [an_answer(), an_answer(run_id="run2")]), None)))
     assert [(run["repeat"], run["model_pinned"]) for run in made["runs"]] == [(1, True), (0, False)]
+    assert [one["repeat"] for one in made["rounds"]] == [1, 0]
 
 
 def test_the_invented_repeat_is_a_round_of_its_own_between_two_rounds_and_keeps_the_keys_of_the_others():
@@ -182,6 +183,7 @@ def test_the_form_of_data_json_changes_with_the_fields_that_describe_it():
         6: "5cc84a01e4bbca0fe673f5e23a81dc7acefee4c2c6f5bc0e6d1031f612cdbc95",
         7: "2435e3f9beca2163bf36ba413f5e7052bff9ccdfb069992c7f2acdc6d968cc58",
         8: "bef07a30922c0fe235c84c16d60bb228c4b57210f07f8c3c3e3d605ea498dc9a",
+        9: "945ff9165f6ad83b970d202580c38a9e4d2720f059c3b3eb5e543c9648c24323",
     }
     shape = {where: {name: field["type"] for name, field in fields.items()} for where, fields in fields.FIELDS.items()}
     made = hashlib.sha256(json.dumps(shape, sort_keys=True).encode()).hexdigest()

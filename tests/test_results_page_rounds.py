@@ -104,6 +104,7 @@ def shown(number, shop="tools", model="small", **changes):
     """A run as `make_data` writes it, for find_changes."""
     return {
         "round": number,
+        "repeat": 0,
         "model_id": model,
         "shop_id": shop,
         "program_sha256": "a" * 64,
@@ -186,6 +187,17 @@ def test_a_value_is_compared_with_the_last_earlier_one_that_exists():
     assert changed_in(2, *runs) == [("rule", None, "r" * 64, "s" * 64)]
     [_, between, last] = find_changes(runs, SOURCES)
     assert between["changed"] == [] and last["since"] == 1
+
+
+def test_nothing_is_compared_with_a_repeat_neither_the_next_round_nor_another_repeat():
+    repeats = [shown(1, repeat=1, sources=[2]), shown(2, repeat=2)]
+    entries = find_changes([shown(0), *repeats, shown(3)], SOURCES)
+    assert [(entry["since"], [one["word"] for one in entry["changed"]]) for entry in entries] == [
+        (None, []),
+        (0, ["graders"]),
+        (0, []),
+        (0, []),
+    ]
 
 
 def test_a_model_that_skipped_a_round_is_compared_with_the_last_one_that_asked_it():

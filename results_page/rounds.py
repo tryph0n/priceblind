@@ -126,6 +126,8 @@ def find_changes(runs, sources):
     When each shop of the round that was asked before gives the same change, there is one change with no shop; else one
     for each shop concerned: a shop with no grade before has no change of rule, also when the others have one.
     `since`: the last earlier round that asked this model, None for its first.
+    A repeat is compared with the rounds before it, but nothing is compared with a repeat: the next round would else
+    show a change, of grader for example, that comes only from the repeat.
     """
     asked = {}
     for run in runs:
@@ -138,6 +140,8 @@ def find_changes(runs, sources):
         now = {shop: describe_state(runs_of_shop, sources) for shop, runs_of_shop in of_shop.items()}
         changed = [change for word in WORDS for change in list_changed(word, model, now, known)]
         changes.append({"round": number, "model_id": model, "since": last.get(model), "changed": changed})
+        if some[0]["repeat"]:
+            continue
         last[model] = number
         for shop, state in now.items():
             known.setdefault((model, shop), {}).update({word: value for word, value in state.items() if value})
