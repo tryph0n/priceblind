@@ -95,7 +95,8 @@ def test_from_the_chart_two_rounds_are_compared_and_each_count_is_the_number_of_
     visitor.page.get_by_role("link", name="Compare with round 1").click()
 
     expect(visitor.page.locator(".seen")).to_have_text(
-        "7 worse, 1 better, 2 moved and still not right, 3 the same, of 13 questions."
+        f"For {SMALL}, round 2, the newer of the two: 7 worse, 1 better, 2 moved and still not right, 3 the same,"
+        " of 13 questions."
         " 3 with a new false or dangerous statement. "
     )
     expect(visitor.page.locator(".test")).to_have_text("Cannot tell: chance alone can give this.")
@@ -112,10 +113,11 @@ def test_from_the_chart_two_rounds_are_compared_and_each_count_is_the_number_of_
     ]
 
 
-def test_when_the_older_round_is_read_the_page_names_the_side_that_is_worse_or_better(open_comparison):
+def test_the_page_names_the_side_that_is_worse_or_better_when_the_older_round_is_read(open_comparison):
     visitor = open_comparison(TWO_ROUNDS, first=(SMALL, 1), against=(SMALL, 2))
-    expect(visitor.page.locator(".seen")).to_contain_text("7 worse, 1 better")
-    expect(visitor.page.locator(".result")).to_contain_text(f"speak of {SMALL}, round 2, the newer of the two.")
+    expect(visitor.page.locator(".seen")).to_contain_text(
+        f"For {SMALL}, round 2, the newer of the two: 7 worse, 1 better"
+    )
 
 
 def test_from_the_answers_two_models_of_one_round_are_compared_each_name_on_its_side(serve, visit):
