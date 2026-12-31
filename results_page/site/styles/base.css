@@ -1,3 +1,5 @@
+/* The base of the page: its fonts and the base of the elements. */
+
 @font-face {
   font-family: "Barlow";
   font-weight: 400;

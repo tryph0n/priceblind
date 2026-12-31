@@ -72,6 +72,7 @@ function copy(drawing, shift) {
   for (const [index, one] of [drawing, ...drawing.querySelectorAll("*")].entries()) {
     const look = getComputedStyle(one);
     copies[index].removeAttribute("style");
+    copies[index].removeAttribute("aria-hidden"); // the box that is read in its place is not in the file
     for (const name of LOOKS) copies[index].setAttribute(name, look.getPropertyValue(name));
     if (one instanceof SVGTextElement) keepWidth(copies[index], one.getComputedTextLength());
   }

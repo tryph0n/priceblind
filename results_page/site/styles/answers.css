@@ -19,6 +19,7 @@
     flex-wrap: wrap;
     gap: 0.25rem 1.75rem;
     margin: 0 0 0.75rem;
+    overflow-wrap: anywhere;
   }
   section#answer-list:focus {
     outline: none; /* it only holds the list. The links of an empty list have the same id and keep their outline */
