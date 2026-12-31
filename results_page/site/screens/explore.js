@@ -4,7 +4,7 @@
  */
 
 import { findLabel, findMeasure, KIND, MODEL, ROUND } from "../calc/view.js";
-import { keepChart, LOADING, NOT_DRAWN } from "../parts/chart.js";
+import { keepChart, LOADING, NOT_DRAWN, prepareChart } from "../parts/chart.js";
 import { el } from "../parts/dom.js";
 import { drawPickList } from "../parts/pick-list.js";
 import { joinWords, say } from "../parts/words.js";
@@ -15,10 +15,8 @@ import { describeBasis, drawBasis } from "./basis.js";
 import { makeFigures } from "./chart-figures.js";
 import { explainNoChart, listNotes } from "./chart-notes.js";
 import { drawPoint } from "./chosen-point.js";
-import { drawCosts } from "./cost-table.js";
 import { drawKinds } from "./kinds.js";
-import { drawMeasureTable } from "./measure-table.js";
-import { drawTab } from "./tab-content.js";
+import { drawTab, prepareTab } from "./tab-content.js";
 import { titleChart } from "./view-name.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -26,18 +24,23 @@ import { titleChart } from "./view-name.js";
 /** @typedef {import("../state/state.js").State} State */
 /** @typedef {import("../state/store.js").Show} Show */
 
-export { prepareChart as prepare } from "../parts/chart.js";
 export { sayQuestions } from "./basis.js";
 
 const drawLines = keepChart("lines");
 /** The screen of the shops, which comes the first time that a visitor chooses it. @type {typeof import("./shops.js").drawShops | undefined} */
 let drawShops;
 
+/** What a first model needs beside this module: the chart library, then the tables under the chart. */
+export function prepare() {
+  prepareChart();
+  prepareTab("tables");
+}
+
 /**
- * The ticked models: what is measured and what it stands on, the chart or its numbers, the box of one point, what each
- * round cost, then every measure. When no question can be compared, no line has a point, and the head says it. When the
- * lines cannot be drawn, no figure stands on anything, so a sentence says what to choose and takes the place of all the
- * rest.
+ * The ticked models: what is measured and what it stands on, the chart or its numbers, the box of one point, then the
+ * tables, which the page loads after the rest. When no question can be compared, no line has a point, and the head says
+ * it. When the lines cannot be drawn, no figure stands on anything, so a sentence says what to choose and takes the place
+ * of all the rest.
  * @param {Opened} opened
  * @param {State} state
  * @param {Show} show
@@ -74,9 +77,7 @@ export function draw(opened, state, show) {
     ...drawMissed(opened, state, chartView),
     ...drawView(),
     drawPoint(opened, state, chartView, changes, show),
-    ...drawCosts(opened, state, chartView, changes),
-    drawMeasureTable(opened, state, chartView),
-    ...drawTab("take_away", opened, state, show),
+    ...drawTab("tables", opened, state, show),
   ];
 }
 

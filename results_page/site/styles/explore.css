@@ -96,6 +96,10 @@
   .point p {
     margin: 0;
   }
+  /* What holds the place of the tables, or says that they did not come. */
+  .point + :is(.loading, [role="alert"]) {
+    margin-top: 1.25rem;
+  }
   .point :focus-visible {
     outline-color: var(--ink);
   }

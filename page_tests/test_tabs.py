@@ -53,7 +53,49 @@ def test_a_tab_that_comes_late_shows_the_newest_choice_and_never_covers_another_
     assert visitor.read_address() == chosen
 
 
-@pytest.mark.parametrize("file", ["explore.js", "explore.css"])
+def test_the_tables_that_come_late_move_nothing_and_keep_the_focus_and_the_newest_choice(page, visit, site):
+    held = []
+    page.route("**/screens/tables.js", held.append)
+    visitor = visit(site)
+    page.goto(site + EXPLORE)
+    shown = page.locator(".result")
+    waiting = shown.get_by_text("Loading this part of the page")
+    expect(waiting).to_be_visible()
+    visitor.pick("INVENTED/large")
+    expect(page.get_by_role("img", name="Shown: INVENTED/large")).to_be_visible()
+    waiting.scroll_into_view_if_needed()
+    numbers = page.get_by_role("link", name="Numbers", exact=True)
+    numbers.evaluate("link => link.focus({ preventScroll: true })")
+    *before, last = shown.evaluate(READ_BOXES)
+    assert last.startswith("p loading")
+
+    held[0].continue_()
+
+    expect(page.get_by_role("region", name="What each round cost")).to_contain_text("INVENTED/large")
+    expect(page.get_by_role("region", name="Every measure")).to_contain_text("INVENTED/large")
+    assert shown.evaluate(READ_BOXES)[: len(before)] == before
+    expect(numbers).to_be_focused()
+
+
+def test_the_tables_that_come_after_the_visitor_left_explore_change_nothing(page, visit, site):
+    held = []
+    page.route("**/screens/tables.js", held.append)
+    visitor = visit(site)
+    page.goto(site + EXPLORE)
+    expect(page.get_by_text("Loading this part of the page")).to_be_visible()
+    visitor.go_to_tab("Data")
+
+    with page.expect_response("**/screens/tables.js"):
+        held[0].continue_()
+    page.wait_for_load_state("networkidle")
+
+    expect(page.get_by_role("heading", level=1)).to_have_text("Data")
+    expect(page.get_by_role("region", name="Every measure")).to_have_count(0)
+    visitor.go_back()
+    expect(page.get_by_role("region", name="Every measure")).to_be_visible()
+
+
+@pytest.mark.parametrize("file", ["explore.js", "explore.css", "tables.js", "costs.css"])
 def test_a_tab_that_does_not_load_says_so_and_try_again_gives_the_same_view(page, site, file):
     page.route(f"**/{file}", lambda route: route.abort())
     visitor = Visitor(page, site)
@@ -71,6 +113,7 @@ def test_a_tab_that_does_not_load_says_so_and_try_again_gives_the_same_view(page
     expect(page.get_by_role("combobox", name="Measure")).to_be_visible()
     expect(page.get_by_role("alert")).to_have_count(0)
     expect(page.get_by_role("region", name="The point in words")).to_contain_text("INVENTED/small")
+    expect(page.get_by_role("region", name="Every measure")).to_be_visible()
 
 
 def test_a_tab_looks_the_same_alone_and_after_each_other_tab(page, visit, site):
