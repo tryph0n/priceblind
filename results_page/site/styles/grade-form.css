@@ -239,8 +239,8 @@
     font-size: 1rem;
   }
 }
-/* A text made twice bigger on a phone: the words stay whole. */
-@media (max-width: 17rem) {
+/* A text made bigger on a phone, from about 130 %: the words stay whole. */
+@media (max-width: 19.99rem) {
   .keys {
     grid-template: "six six" auto "back next" 2.75rem / 1fr 1fr;
   }

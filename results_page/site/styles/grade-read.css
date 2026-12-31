@@ -217,7 +217,7 @@ main.is-just-open * {
 }
 
 /* A low window, a phone on its side, or a text made bigger on a phone, which stacks the grades: nothing stays in front of the text. */
-@media (max-height: 30rem), (max-width: 17rem) {
+@media (max-height: 30rem), (max-width: 19.99rem) {
   html {
     scroll-padding: 0;
   }

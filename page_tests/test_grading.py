@@ -529,7 +529,8 @@ def test_each_question_opens_its_part_of_the_help_and_gets_the_keyboard_back(gra
     ]
 
 
-@pytest.mark.parametrize("width", [390, 1280])
+# In 223 px, the page is laid out like on a phone of 390 px with a text at 175 %.
+@pytest.mark.parametrize("width", [223, 390, 1280])
 def test_the_keyboard_grades_a_mistake_with_each_stop_in_view(grader, page, width):
     grader.resize(width)
     grader.open("#4")
@@ -539,7 +540,7 @@ def test_the_keyboard_grades_a_mistake_with_each_stop_in_view(grader, page, widt
 
     # On a phone the kinds are above the grades, and beside them on a desk: the keyboard follows the screen.
     for name in ("Un montant faux Un prix", "La moins chère est"):
-        way = "Shift+Tab" if width == 390 or name.startswith("La") else "Tab"
+        way = "Shift+Tab" if width < 1280 or name.startswith("La") else "Tab"
         grader.tab_until(page.get_by_role("checkbox", name=name), key=way)
         page.keyboard.press("Space")
     grader.tab_until(page.get_by_role("button", name="Continuer"))

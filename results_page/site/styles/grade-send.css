@@ -77,7 +77,7 @@
 }
 
 /* A low window, or a text made bigger: nothing stays in front of the numbers. */
-@media (max-height: 34rem), (max-width: 17rem) {
+@media (max-height: 34rem), (max-width: 19.99rem) {
   .of-send {
     position: static;
   }

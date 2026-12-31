@@ -159,10 +159,11 @@ p > .link,
   outline-offset: -3px;
 }
 
-/* From 48rem the expected answer is beside the grades. In a low window nothing stays in front of the text. */
+/* From 48rem the expected answer is beside the grades. In a low window, or with a text made bigger on a phone, nothing
+ * stays in front of the text. */
 @media (max-width: 22rem) {
   .where {
-    gap: 0.45rem; /* the help then stays on the line of the number */
+    gap: 0.35rem; /* the help then stays on the line of the number */
     padding-right: 0.2rem;
   }
   .where::after {
@@ -174,12 +175,12 @@ p > .link,
     display: none; /* the same one is beside the title of the grades */
   }
 }
-@media (min-width: 48rem), (max-height: 30rem) {
+@media (min-width: 48rem), (max-height: 30rem), (max-width: 19.99rem) {
   .peek {
     display: none;
   }
 }
-@media (max-height: 30rem) {
+@media (max-height: 30rem), (max-width: 19.99rem) {
   .place {
     position: static;
   }
