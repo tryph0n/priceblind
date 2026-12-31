@@ -1,5 +1,6 @@
 """The rows of the view "Numbers": site/screens/numbers.js, run in Node."""
 
+import pytest
 from page_bridge import call, run_page
 from test_page_point import FULL, SMALL, WRONG, ask, ask_need, open_chart
 
@@ -30,16 +31,29 @@ def test_each_round_has_the_figure_of_each_model_or_why_the_chart_has_no_point()
 
     assert list(rows) == [(f"run{number}", SMALL) for number in (1, 2, 3, 4)]
     assert list(rows.values()) == [
-        ["100%", None, "84% to 100%", 20, []],
-        ["80%", None, "58% to 92%", 20, ["program"]],
-        [None, "not graded", None, None, ["program"]],
-        ["5 of 5", "fewer than 6 graded questions", "57% to 100%", 5, ["program", "15 questions"]],
+        ["100%", None, "84% to 100%", 20, None],
+        ["80%", None, "58% to 92%", 20, "program"],
+        [None, "not graded", None, None, "program"],
+        ["5 of 5", "fewer than 6 graded questions", "57% to 100%", 5, "program, 15 questions"],
     ]
+
+
+@pytest.mark.parametrize(
+    ("between", "changed"),
+    [
+        pytest.param([a_round(2, *ask(range(6), **FULL))], "since round 2: program", id="another program before it"),
+        pytest.param([], None, id="nothing changed since its round"),
+    ],
+)
+def test_the_changes_of_a_repeat_name_the_round_before_it(between, changed):
+    again = a_round(3, *ask(range(6), **FULL), repeat=1, program_sha256="1" * 64)
+    rows = list_numbers(a_round(1, *ask(range(6), **FULL)), *between, again)
+    assert rows["run3", SMALL][4] == changed
 
 
 def test_an_amount_has_no_range():
     [row] = list_numbers(a_round(1, *ask(range(6), cost_usd=0.002)), measure="cost").values()
-    assert row == ["$2.00", None, None, 6, []]
+    assert row == ["$2.00", None, None, 6, None]
 
 
 def test_a_kind_of_a_few_questions_has_its_count_and_misses_no_point():
@@ -55,6 +69,6 @@ def test_the_line_of_a_kind_has_the_changes_of_its_own_questions():
     rounds = [a_round(day, *ask(range(6), **FULL), *ask_need(5 + day, **FULL)) for day in (1, 2)]
     rows = list_numbers(*rounds, split_by="kind", all_questions=True)
     assert {line: row[4] for (at, line), row in rows.items() if at == "run2"} == {
-        "need": ["program", "1 question"],
-        "price": ["program"],
+        "need": "program, 1 question",
+        "price": "program",
     }

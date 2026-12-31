@@ -2,7 +2,7 @@
 
 import { writeFigure, writeRange } from "../calc/figure.js";
 import { findPoint } from "../calc/points.js";
-import { findFilter, findMeasure, KIND, ROUND } from "../calc/view.js";
+import { findFilter, findMeasure, isRepeat, KIND, ROUND } from "../calc/view.js";
 import { el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
 import { listLineChanges, openChart } from "../state/chart.js";
@@ -19,7 +19,8 @@ import { titleChart } from "./view-name.js";
 /** @typedef {import("../state/state.js").State} State */
 
 /**
- * One line at one place, in words. `why`: why the chart draws no point there. `changed`: since the round before.
+ * One line at one place, in words. `why`: why the chart draws no point there. `changed`: since the round before, which it names
+ * for a repeat, because the page compares a repeat with the round that it asks again.
  * @typedef {object} NumbersRow
  * @property {string} at
  * @property {string} line
@@ -27,7 +28,7 @@ import { titleChart } from "./view-name.js";
  * @property {string | null} why
  * @property {string | null} range
  * @property {number | null} questions
- * @property {string[]} changed
+ * @property {string | null} changed
  */
 
 /**
@@ -57,10 +58,23 @@ export function listNumbers(data, state, chartView, changes) {
         why: isMissing ? nameReason(data, state, gap.why) : null,
         range: range && say(data.words, "explore.from_to", { first: range.low, last: range.high }),
         questions: isFigure ? point.total : null,
-        changed: nameChanges(data, ofLine, at),
+        changed: describeChanges(data, ofLine, at),
       };
     }),
   );
+}
+
+/**
+ * "program, 15 questions", or "since round 2: program" for a repeat.
+ * @param {Data} data
+ * @param {LineChange[]} changes of one line
+ * @param {string} at
+ */
+function describeChanges(data, changes, at) {
+  const [found, named] = [changes.find((one) => one.at === at), nameChanges(data, changes, at).join(", ")];
+  if (!found || named === "") return null;
+  if (!isRepeat(data, at)) return named;
+  return say(data.words, "explore.changed_of_repeat", { place: namePlace(data, ROUND, found.since), changes: named });
 }
 
 /**
@@ -133,7 +147,7 @@ function drawRow(data, state, { shown }, names, { at, line, value, why, range, q
     ],
     range: range === null ? [] : [range],
     questions: questions === null ? [] : [String(questions)],
-    changed: changed.length === 0 ? [] : [changed.join(", ")],
+    changed: changed === null ? [] : [changed],
   };
   const drawn = Object.entries(cells).filter(([key]) => key in names);
   return el(
