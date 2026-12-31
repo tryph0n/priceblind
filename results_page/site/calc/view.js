@@ -27,7 +27,7 @@ export const KIND = "kind";
 export const SOURCE = "source";
 
 /** The value of a filter for an empty list. */
-const NOTHING = "none";
+export const NOTHING = "none";
 
 /**
  * @template {{ key: string }} T

@@ -1,7 +1,7 @@
 /* A share of the questions, with its range. */
 
 /** The normal quantile of a range at 95%. */
-const Z = 1.959963984540054;
+export const Z = 1.959963984540054;
 
 /**
  * A part of the questions, from 0 to 1. `low` and `high` are its Wilson range at 95%, as the NIST handbook gives it:

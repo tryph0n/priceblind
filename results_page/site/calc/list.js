@@ -1,6 +1,6 @@
 /* The list of the answers, the number beside each value of a filter, and the list that a figure opens. */
 
-import { listFaultGroups, listOf, makeLines, pickLines } from "./lines.js";
+import { listOf, makeLines, pickLines } from "./lines.js";
 import { findFilter, findMeasure } from "./view.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -30,11 +30,8 @@ export function listQuestions(opened, view) {
  * @returns {T[]}
  */
 export function sortWorstFirst(data, lines) {
-  /** @type {(string | null)[]} */
-  const groups = [...listFaultGroups(data), "none"];
-  /** @type {(string | null)[]} */
-  const results = ["failed", ...listOf(data, "result").filter((key) => key !== "failed")];
-  const rank = (/** @type {(string | null)[]} */ order, /** @type {string | null} */ value) =>
+  const { groups, results } = rankWorstFirst(data);
+  const rank = (/** @type {string[]} */ order, /** @type {string | null} */ value) =>
     value === null ? order.length : order.indexOf(value);
   const findGroup = (/** @type {T} */ { fault_group, result }) => fault_group ?? (result === null ? null : "none");
   return [...lines].sort(
@@ -43,6 +40,17 @@ export function sortWorstFirst(data, lines) {
       rank(results, one.result) - rank(results, other.result) ||
       one.index - other.index,
   );
+}
+
+/**
+ * The groups of faults and the results, each from the worst to the best.
+ * @param {Data} data
+ */
+export function rankWorstFirst(data) {
+  return {
+    groups: [...listOf(data, "fault_group"), "none"],
+    results: ["failed", ...listOf(data, "result").filter((key) => key !== "failed")],
+  };
 }
 
 /**
