@@ -13,6 +13,7 @@ from urllib.parse import unquote_plus
 
 from priceblind.catalog import CURRENCY, Catalog, Product, currencies_in, to_price
 from priceblind.guard import only_amount
+from priceblind.llm import WRITTEN
 from priceblind.safety import TYPES
 
 LABELS = {
@@ -211,7 +212,11 @@ KNOWN_SETTINGS: dict[str, dict[str, Rule]] = {
             lambda value: is_number(value) and value > 0,
             "a number of seconds without quotes, more than 0",
         ),
-        "options": (lambda value: isinstance(value, dict), "names and values, like { max_tokens = 600 }"),
+        "options": (
+            lambda value: isinstance(value, dict) and not value.keys() & set(WRITTEN),
+            "names and values, like { max_tokens = 600 }, but not what the program writes itself"
+            f" ({', '.join(WRITTEN)})",
+        ),
     },
     "delivery": {
         "carrier": TEXT,

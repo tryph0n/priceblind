@@ -38,6 +38,7 @@ BACK_END = REPOSITORY / "docs/back-end.md"
         ("days = 3", 'days = 3\n[model]\nurl = "localhost:1/v1"', "url must be an address"),
         ("days = 3", 'days = 3\n[model]\ntimeout = "60"', "timeout must be a number"),
         ("days = 3", "days = 3\n[model]\ntimeout = 0", "timeout must be a number"),
+        ("days = 3", "days = 3\n[model]\noptions = { messages = [] }", "options must be names and values"),
         ('name = "Test shop"', 'name = "Test shop"\nsite = "www.example.com"', "site must be like"),
         ('name = "Test shop"', 'name = "Test shop"\nsite = "https://example.com/shop"', "site must be like"),
         ('name = "Test shop"', 'name = "Test shop"\nsite = "https://example.com?x"', "site must be like"),

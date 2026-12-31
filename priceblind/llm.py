@@ -21,6 +21,8 @@ TIMEOUT = 90
 # When [model] has no `options`. Without a limit of tokens, a small model can loop and write for minutes.
 OPTIONS = {"max_tokens": 600}
 LIMITS = ("max_tokens", "max_completion_tokens")  # the two names of this limit: each provider has its own
+# What the program writes in each request. An option with one of these names would replace it.
+WRITTEN = ("model", "messages", "tools")
 TOO_LATE = "the model did not finish its answer in time, see `timeout` in the [model] section"
 
 log = logging.getLogger(__name__)

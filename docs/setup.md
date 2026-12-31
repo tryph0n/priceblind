@@ -914,7 +914,7 @@ the right names. Write the settings without a section first, above `[model]` and
 | `[model]` `name` | the program stops | The name that the provider gives to the model |
 | `[model]` `key_env` | no key is used | The name of the environment variable that holds your key. Never the key itself |
 | `[model]` `timeout` | `90` | The seconds that a customer waits at most for one answer |
-| `[model]` `options` | `{ max_tokens = 600 }` | What is sent to the model with each question. Yours replace the default ones |
+| `[model]` `options` | `{ max_tokens = 600 }` | What is sent to the model with each question. Yours replace the default ones. The program refuses to start with `model`, `messages` or `tools` in them: it writes these itself |
 | `[[delivery]]` `carrier` | the program stops | The name of a delivery option. Write one `[[delivery]]` block for each |
 | `[[delivery]]` `cost` | the program stops | Its price, as a number: `5.90`, or `0` when it is free |
 | `[[delivery]]` `days` | the program stops | Its delay: `2`, or a range between quotes, `"3-5"` |
