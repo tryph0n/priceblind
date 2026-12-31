@@ -86,29 +86,6 @@ def test_each_model_has_one_line_with_the_first_tries_of_its_runs_that_are_not_w
     assert [line[2] for line in read_table(page, "Table")] == ["7", "4", "0"]
 
 
-@pytest.mark.parametrize(
-    ("options", "effort", "others"),
-    [
-        pytest.param(
-            {"max_tokens": 9, "output_config": {"effort": "high"}},
-            "high",
-            {"max_tokens": 9},
-            id="the form of Anthropic",
-        ),
-        pytest.param(
-            {"output_config": {"effort": "low", "x": 1}},
-            "low",
-            {"output_config": {"x": 1}},
-            id="beside another setting",
-        ),
-        pytest.param({"reasoning_effort": "none"}, "none", {}, id="the form of OpenAI, none is a value"),
-        pytest.param({"max_tokens": 9}, None, {"max_tokens": 9}, id="not set"),
-    ],
-)
-def test_the_effort_of_a_run_is_told_from_its_other_options_in_the_form_of_each_provider(options, effort, others):
-    assert card.split_effort(options) == (effort, others)
-
-
 def test_each_effort_of_a_model_has_its_own_line_and_a_repeat_counts_for_its_effort_only(write):
     runs = [
         RUN,

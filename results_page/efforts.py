@@ -2,7 +2,7 @@
 
 import json
 
-from benchmarks import card
+from benchmarks import models
 
 NOT_SET = "not_set"  # the value of a run that did not set its effort: a filter keeps no empty value
 # In the order of the page, from the least work. A name that is not here goes last, as the provider writes it.
@@ -27,7 +27,7 @@ DEFAULTS = {
 
 def split_options(run):
     """(the effort of a run, or NOT_SET, and its other options as JSON text)."""
-    effort, others = card.split_effort(json.loads(run["model_options"]))
+    effort, others = models.split_effort(json.loads(run["model_options"]))
     if effort is None:
         return NOT_SET, run["model_options"]
     return effort, json.dumps(others, sort_keys=True, separators=(",", ":"))

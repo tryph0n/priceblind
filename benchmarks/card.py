@@ -19,6 +19,7 @@ from pathlib import Path
 from string import Template
 
 from benchmarks import credit, figures, final, graders, rounds, schema
+from benchmarks.models import split_effort
 from benchmarks.stop import Stop, read
 
 FOLDER = Path(__file__).with_name("dataset_card")
@@ -125,20 +126,6 @@ def keep_answers_of(runs, answers):
     """The answers of these runs."""
     names = {run["run_id"] for run in runs}
     return [answer for answer in answers if answer["run_id"] in names]
-
-
-def split_effort(options):
-    """(the effort that a run asked of its model, as `medium` or `none`, and its other options).
-
-    options: those of the model, as `options` of models.toml. The effort is None when the run did not set one. Each
-    provider has its own place for it: only this function knows them.
-    """
-    # Anthropic: https://platform.claude.com/docs/en/build-with-claude/effort
-    # OpenAI, and those that copy its API: https://developers.openai.com/api/docs/guides/reasoning
-    others = dict(options)
-    config = dict(others.pop("output_config", {}))
-    effort = config.pop("effort", None) or others.pop("reasoning_effort", None)
-    return effort, others | ({"output_config": config} if config else {})
 
 
 def count(runs, answers, repeats):

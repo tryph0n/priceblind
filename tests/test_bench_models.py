@@ -128,3 +128,26 @@ def test_the_day_of_the_prices_must_be_a_date(tmp_path, monkeypatch, day):
     models.SETTINGS.write_text(f"prices_read = {day}\ndollars_for_a_euro = 1.25\n[models]\n", encoding="utf-8")
     with pytest.raises(Stop, match="prices_read must be a date without quotes"):
         models.load()
+
+
+@pytest.mark.parametrize(
+    ("options", "effort", "others"),
+    [
+        pytest.param(
+            {"max_tokens": 9, "output_config": {"effort": "high"}},
+            "high",
+            {"max_tokens": 9},
+            id="the form of Anthropic",
+        ),
+        pytest.param(
+            {"output_config": {"effort": "low", "x": 1}},
+            "low",
+            {"output_config": {"x": 1}},
+            id="beside another setting",
+        ),
+        pytest.param({"reasoning_effort": "none"}, "none", {}, id="the form of OpenAI, none is a value"),
+        pytest.param({"max_tokens": 9}, None, {"max_tokens": 9}, id="not set"),
+    ],
+)
+def test_the_effort_of_a_run_is_told_from_its_other_options_in_the_form_of_each_provider(options, effort, others):
+    assert models.split_effort(options) == (effort, others)

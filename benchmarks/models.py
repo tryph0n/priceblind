@@ -117,6 +117,20 @@ def find_api(block):
     return block.get("api", DEFAULT_API)
 
 
+def split_effort(options):
+    """(the effort that a run asked of its model, as `medium` or `none`, and its other options).
+
+    options: those of the model, as `options` of models.toml. The effort is None when the run did not set one. Each
+    provider has its own place for it: only this function knows them.
+    """
+    # Anthropic: https://platform.claude.com/docs/en/build-with-claude/effort
+    # OpenAI, and those that copy its API: https://developers.openai.com/api/docs/guides/reasoning
+    others = dict(options)
+    config = dict(others.pop("output_config", {}))
+    effort = config.pop("effort", None) or others.pop("reasoning_effort", None)
+    return effort, others | ({"output_config": config} if config else {})
+
+
 def host(block):
     """The name of the machine only: the rest of an address can hold the ID of an account."""
     return urlsplit(block["url"]).hostname
