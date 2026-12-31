@@ -108,6 +108,17 @@ half in French and half in English. `--country` is where your machine is: the wa
   They come in the same list as the others, and nothing tells you which of them are from the repeat. Your grades are
   then the final ones for these answers. `benchmarks.second_look` and the decisions do not use them.
 
+  `benchmarks.grade` says what a repeat shows, and changes nothing else. Under the round of a model, a line names each
+  of its repeats, with its series (those in the folder that the command was not given too), and a line begins with
+  DANGER when a repeat has a question with a mistake of that kind, also a repeat asked with `--ways tags` or `given`
+  (the line then says "prices tags"). A repeat whose answers have no grade yet says so: a
+  danger can still be in them. A repeat that you give to the command also gets a section of its own, with its figures,
+  in place of a verdict: it says that a repeat gives none. A repeat given alone gives this section and the sentence
+  "Give the series of their round, or ask it again if it is withdrawn", and the command ends as for any report. A repeat is not listed under the other tests,
+  and `--page` writes nothing from it in `docs/modeles.js`. The grade of an answer of a repeat is the one of a person
+  when there is one, else that of the AI graders. The sheet of a reader and `benchmarks.waiting` print no
+  word on a repeat or a danger, so that a reader learns no result before the grades are kept.
+
 The answers go to `~/.local/share/priceblind/runs`, one file for each model and shop, the grades to `grades` beside it,
 and what the AI graders say to `graders`. All are outside this repository: deleting a copy of it does not delete them.
 When the variable `XDG_DATA_HOME` is set, its folder takes the place of `~/.local/share`, here and in the queries below.
