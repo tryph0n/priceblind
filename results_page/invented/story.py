@@ -48,7 +48,13 @@ EFFORT_ROUNDS = (
     ("2", {THINKER: 1}, 4000, "graders", "r"),
     ("2", {THINKER: 1}, 4000, "graders", "r"),
 )
-EFFORTS = {1: "medium", 2: "high", 3: "xhigh"}  # the number of the round, and the effort that its runs set
+# The number of the round: the effort that its runs set, the factors of its cost and of its wait, and the grades to draw
+# from. The last step costs a lot and brings little.
+EFFORTS = {
+    1: ("medium", 1, 0.6, (0, 1, 2, 2)),
+    2: ("high", 1.8, 1, (0, 1, 2, 2, 2)),
+    3: ("xhigh", 4, 2.2, (1, 2, 2, 2, 2)),
+}
 WORST = 10  # the index of a round without one full answer: clearly worse than the one before and than the next one
 LEFT_OUT = ({"finished": False}, {"mark": "uncommitted"}, {"withdrawn_on": None, "withdrawn_reason": "INVENTED"})
 
@@ -77,7 +83,7 @@ def tell(story, repeated=None, pinned=(), danger=None, faults=FAULTS, efforts=No
     """(runs, answers) of a story. repeated: {round: number of repeat}. pinned: the models with a pinned name.
 
     danger: the (round, model, series) whose first answer in the first shop is a danger. faults: those that a drawn
-    grade can name. efforts: {round: the effort that its runs set, in the form of the API of Anthropic}.
+    grade can name. efforts: those of EFFORTS, set in the form of the API of Anthropic.
     """
     luck, runs, answers = random.Random(14), [], []
     for number, (program, models, options, grader, rule) in enumerate(story):
@@ -88,7 +94,8 @@ def tell(story, repeated=None, pinned=(), danger=None, faults=FAULTS, efforts=No
                         continue
                     run_id = f"{number}-{model}-{time}-{shop}"
                     sent = {"max_tokens": options[shop] if isinstance(options, dict) else options}
-                    if effort := (efforts or {}).get(number):
+                    effort, *factors, drawn = (efforts or {}).get(number, (None, 1, 1, (0, 1, 2, 2, 2)))
+                    if effort:
                         sent["output_config"] = {"effort": effort}
                     runs.append(
                         a_run(
@@ -107,11 +114,10 @@ def tell(story, repeated=None, pinned=(), danger=None, faults=FAULTS, efforts=No
                     )
                     for question in choose_questions(number, shop, size):
                         who = (grader.get(model) or grader[shop]) if isinstance(grader, dict) else grader
-                        grades = (0, 1) if number == WORST else (0, 1, 2, 2, 2)
+                        grades = (0, 1) if number == WORST else drawn
                         is_danger = (number, model, time) == danger and (shop, question["question_id"]) == (TOOLS, "Q0")
-                        answers += make_answers(
-                            luck, question | {"run_id": run_id}, who, rule, grades, faults, is_danger
-                        )
+                        tries = make_answers(luck, question | {"run_id": run_id}, who, rule, grades, faults, is_danger)
+                        answers += [at_effort(answer, *factors) for answer in tries] if effort else tries
     return add_runs_left_out(runs, answers)
 
 
@@ -152,6 +158,12 @@ def make_answers(luck, question, grader, rule, grades, faults=FAULTS, is_danger=
             facts |= grade(luck, grader, rule, grades, faults)
         tries.append(an_answer(**facts))
     return tries
+
+
+def at_effort(answer, times_cost, times_wait):
+    """The answer of a run that set its effort. One that failed keeps the cost of its first call, which gave a count."""
+    cost = 0.001 if answer["cost_usd"] is None else answer["cost_usd"]
+    return answer | {"cost_usd": cost * times_cost, "wait_seconds": answer["wait_seconds"] * times_wait}
 
 
 def grade(luck, grader, rule, grades, faults=FAULTS):
