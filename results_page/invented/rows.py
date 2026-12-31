@@ -46,7 +46,7 @@ def a_run(run_id="run1", day=0, **changes):
 def an_answer(question_id="Q1", run_id="run1", removed_sentences=(), reason="amount of money", languages=(), **changes):
     """An answer without a grade. removed_sentences: the sentences that the program took away, for this reason.
 
-    languages: the language of the lines of the program for each message, as the log gives it (none: before 1.8.2).
+    languages: the language of the lines of the program for each message, as the log gives it (none: before 1.9.0).
 
     The columns of meaning (`*_result`, `*_fault_group`, `removed_reasons`) follow from the others, as in the tables;
     a change can still set one.

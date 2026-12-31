@@ -343,7 +343,7 @@ def test_in_the_frame_of_hugging_face_a_refused_copy_gives_the_address_of_the_pa
         (("fr",), ["Prix sur devis", "En stock", "Moins cher des 2", "Livraison", re.compile("Relais.*3 jours")]),
         ((), []),
     ],
-    ids=["the program wrote in French in an English shop", "a run before 1.8.2 keeps the language of the shop"],
+    ids=["the program wrote in French in an English shop", "a run before 1.9.0 keeps the language of the shop"],
 )
 def test_the_lines_of_the_program_have_the_language_it_wrote_them_in_and_the_rest_that_of_the_shop(
     open_list, languages, read_in_french

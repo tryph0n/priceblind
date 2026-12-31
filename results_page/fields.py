@@ -233,8 +233,7 @@ FIELDS = {
             "VARCHAR[]",
             "The language of the lines that the program wrote for each message, en or fr, in the order of the messages."
             " A message with no answer has null",
-            "no message says it: a run before schema 1.8.2, or tables made before 1.9.0."
-            " The lines are then taken as the shop's",
+            "no message says it: a run or tables made before schema 1.9.0. The lines are then taken as the shop's",
         ),
         "removed_sentences": describe_field(
             "VARCHAR[][]",

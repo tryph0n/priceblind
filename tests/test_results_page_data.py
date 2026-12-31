@@ -123,7 +123,7 @@ def test_each_grade_holds_its_own_result_and_fault_group_of_the_tables():
         (("en",), ["en"]),
         (("fr", None, "en"), ["fr", None, "en"]),
     ],
-    ids=["a run before 1.8.2 says none", "one message", "a conversation, one message with no answer"],
+    ids=["a run before 1.9.0 says none", "one message", "a conversation, one message with no answer"],
 )
 def test_an_answer_gives_the_language_of_the_lines_of_the_program_for_each_message(languages, expected):
     assert of_one_answer(languages=languages)["message_languages"] == expected

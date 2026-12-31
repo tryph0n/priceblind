@@ -10,7 +10,7 @@ import { writeHead } from "./answer-words.js";
 
 /**
  * The languages of a screen. program: that of the lines that the program wrote for each message, null when the log does
- * not say (a run before schema 1.8.2: it is that of the shop); the list is empty when no message says.
+ * not say (a run before schema 1.9.0: it is that of the shop); the list is empty when no message says.
  * @typedef {{ question: string, shop: string, program: (string | null)[] }} Languages
  */
 
