@@ -128,7 +128,7 @@
       color: var(--quiet);
       font-size: 0.9375rem;
     }
-    .compared [aria-current] .whose {
+    .compared tr:has([aria-current]) .whose {
       color: inherit;
     }
   }
