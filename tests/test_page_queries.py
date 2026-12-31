@@ -13,7 +13,7 @@ import pytest
 from page_bridge import call, run_page
 
 from results_page.data import read_data, write_json
-from results_page.invented.rows import a_run, an_answer, provisional
+from results_page.invented.rows import a_run, an_answer, final, provisional
 from results_page.invented.story import tell_story
 
 if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide these tests
@@ -95,6 +95,19 @@ def run_query(query, base=duckdb):
             "#answers?model=INVENTED/small&round={4}&filter.removed=none&filter.removed=price_or_amount",
             id="a list with a removed sentence or none",
         ),
+        pytest.param(
+            "#answers?model=INVENTED/small&round={8}&against_model=INVENTED/small&against_round={3}",
+            id="a comparison with renamed, changed and new questions",
+        ),
+        pytest.param(
+            "#answers?model=INVENTED/large&round={9}&against_model=INVENTED/small&against_round={9}"
+            "&filter.kind=price&filter.result=wrong",
+            id="a comparison with filters",
+        ),
+        pytest.param(
+            "#answers?model=INVENTED/small&round={7}&against_model=INVENTED/small&against_round={5}",
+            id="a comparison that no grade counts for",
+        ),
     ],
 )
 def test_the_query_gives_the_rows_of_the_page_in_their_order(story, monkeypatch, address):
@@ -105,6 +118,33 @@ def test_the_query_gives_the_rows_of_the_page_in_their_order(story, monkeypatch,
 
     assert table["rows"] != []
     assert run_query(query) == (table["columns"], table["rows"])
+
+
+def test_two_questions_with_the_same_words_keep_their_pairs_in_a_comparison(tmp_path, monkeypatch):
+    twins = {"question": "Is it safe?", "question_key": "Yes"}
+    older = [
+        an_answer("A", "run1", **twins, **final(2)),
+        an_answer("B", "run1", **twins, **final(0, ["danger"])),
+        an_answer("C", "run1", **final(2)),
+    ]
+    newer = [
+        an_answer("A", "run2", **twins, **final(0, ["price"])),
+        an_answer("B", "run2", **twins, **final(2)),
+        an_answer("C", "run2", attempt=2, **final(0, ["danger"])),  # its first try is after it in the table
+        an_answer("C", "run2", **final(2)),
+    ]
+    data = publish(tmp_path, [a_run("run1"), a_run("run2", 1, program_sha256="2" * 64)], [*older, *newer])
+    monkeypatch.chdir(tmp_path)
+
+    table, query = take(data, "#answers?model=INVENTED/small&round={1}&against_model=INVENTED/small&against_round={0}")
+
+    columns, rows = run_query(query)
+    assert [[row[columns.index(name)] for name in ("group", "question_id", "result_after")] for row in rows] == [
+        ["worse", "A", "wrong"],
+        ["better", "B", "right"],
+        ["same", "C", "right"],
+    ]
+    assert rows == table["rows"]
 
 
 def test_a_quote_in_a_name_stays_in_the_name_in_sql_and_in_python(tmp_path, monkeypatch):

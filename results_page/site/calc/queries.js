@@ -4,6 +4,7 @@
  */
 
 import { keepCells } from "./cells.js";
+import { GROUPS } from "./compare.js";
 import { isShare } from "./figure.js";
 import {
   keep,
@@ -11,16 +12,18 @@ import {
   orderWorstFirst,
   QUESTION,
   quote,
+  quoteAll,
   rank,
   writeAmount,
   writeQuestions,
   writeShare,
 } from "./sql.js";
-import { findFilter, findLabel, findMeasure, ROUND } from "./view.js";
+import { findFilter, findLabel, findMeasure, MODEL, ROUND, SHOP } from "./view.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Cell} Cell */
 /** @typedef {import("../data/opened.js").Opened} Opened */
+/** @typedef {import("./compare.js").Comparison} Comparison */
 /** @typedef {import("./lines.js").Asked} Asked */
 /** @typedef {import("./sql.js").Wanted} Wanted */
 /** @typedef {import("./view.js").View} View */
@@ -65,6 +68,47 @@ SELECT round, model_id, shop_id, question_id, question_kind, question, result, f
 FROM questions
 WHERE ${kept.join("\n  AND ")}
 ORDER BY ${orderWorstFirst(data)};`;
+}
+
+/**
+ * The query of `listCompared`. The pairs of questions are made as in pairs.js, in the same three steps.
+ * @param {Opened} opened
+ * @param {Comparison} found
+ * @param {View["filters"]} filters
+ */
+export function queryCompared(opened, found, filters) {
+  const { data } = opened;
+  const isCounted = found.not_counted === null;
+  const other = found.first === "after" ? "before" : "after";
+  const kinds = keep(data, filters, "question", (column) => `coalesce(${found.first}.${column}, ${other}.${column})`);
+  const kept = [...kinds, ...keep(data, filters, "answer", (column) => `${found.first}.${column}`)];
+  const hasNewFault = `"group" IN (${quoteAll(GROUPS.slice(0, GROUPS.indexOf("not_compared")))})
+           AND NOT before.is_unread AND NOT list_has_all(before.harms, after.harms)`;
+  return `${writeQuestions(opened, findSides(opened, found))},
+before AS (FROM questions WHERE side = 'before'),
+after AS (FROM questions WHERE side = 'after'),
+same AS (
+  SELECT b.position AS before_at, a.position AS after_at, true AS is_same
+  FROM before b JOIN after a USING (${QUESTION})
+),
+renamed AS (${pairLeft("question_id", ["same"])}),
+reworded AS (${pairLeft("question", ["same", "renamed"])}),
+pairs AS (FROM same UNION ALL FROM renamed UNION ALL FROM reworded),
+compared AS (
+  SELECT ${writeGroup(isCounted)} AS "group",
+         CASE WHEN after.position IS NULL THEN before ELSE after END AS asked,
+         before.result AS result_before, before.fault_group AS fault_group_before,
+         after.result AS result_after, after.fault_group AS fault_group_after,
+         ${isCounted ? hasNewFault : "false"} AS has_new_fault
+  FROM before LEFT JOIN pairs ON before_at = before.position FULL JOIN after ON after_at = after.position${
+    kept.length > 0 ? `\n  WHERE ${kept.join("\n    AND ")}` : ""
+  }
+)
+SELECT "group", asked.shop_id, asked.question_id, asked.question_kind, asked.question,
+       result_before, fault_group_before, result_after, fault_group_after, has_new_fault
+FROM compared
+ORDER BY ${rank(GROUPS, '"group"')}, has_new_fault DESC,
+         ${orderWorstFirst(data, "asked.")};`;
 }
 
 /**
@@ -113,6 +157,34 @@ function findRuns(opened, view, { source, series, round }) {
 }
 
 /**
+ * The runs of the two sides of a comparison. Each side can have its own source of grades.
+ * @param {Opened} opened
+ * @param {Comparison} found
+ * @returns {Wanted}
+ */
+function findSides(opened, { before, after, shops, series }) {
+  const sides = Object.entries({ before, after });
+  const isOneSource = before.source === after.source;
+  return {
+    by: "side",
+    runs: sides.flatMap(([side, { model, round, source }]) => {
+      const cells = keepCells(opened, { [MODEL]: [model], [ROUND]: [round], [SHOP]: shops });
+      return nameRuns(opened, cells, { source, series }, () => quote(side));
+    }),
+    grades: (isOneSource ? sides.slice(0, 1) : sides).flatMap(([side, { source }]) =>
+      source === null ? [] : [{ source, when: isOneSource ? "" : `side = ${quote(side)} AND ` }],
+    ),
+    own: isOneSource && before.source !== null ? HARMS : [],
+  };
+}
+
+/** The faults of the counted tries of a question, and if nobody named those of one of them. */
+const HARMS = [
+  "flatten(list(harm) FILTER (WHERE graded) OVER tries) AS harms",
+  "bool_or(fault_group IS NULL) FILTER (WHERE graded) OVER tries AS is_unread",
+];
+
+/**
  * The faults of a question are those of as many series in each cell.
  * @param {Opened} opened
  * @param {Cell[]} cells
@@ -129,4 +201,39 @@ function nameRuns(opened, cells, { source, series }, namePart) {
       graded: isGraded && index < (series ?? cell.runs.length),
     }));
   });
+}
+
+/**
+ * What became of a question, as in `findGroup` of compare.js. It reads the results, and does not make them.
+ * @param {boolean} isCounted
+ */
+function writeGroup(isCounted) {
+  const alone = `CASE WHEN before.position IS NULL THEN 'only_after' WHEN after.position IS NULL THEN 'only_before'
+              WHEN NOT is_same THEN 'changed'`;
+  if (!isCounted) return `${alone} ELSE 'not_compared' END`;
+  return `${alone}
+              WHEN before.result IS NULL OR after.result IS NULL THEN 'not_compared'
+              WHEN before.result = 'right' AND after.result = 'right' THEN 'same'
+              WHEN after.result = 'right' THEN 'better' WHEN before.result = 'right' THEN 'worse'
+              WHEN before.result <> after.result THEN 'moved'
+              WHEN before.fault_group IS NULL OR after.fault_group IS NULL THEN 'not_compared'
+              WHEN before.fault_group = after.fault_group THEN 'same' ELSE 'moved' END`;
+}
+
+/**
+ * The first question of each side with the same value of a column in the same shop, among those that have no pair yet.
+ * @param {string} column
+ * @param {string[]} earlier the steps that already made pairs
+ */
+function pairLeft(column, earlier) {
+  const isLeft = earlier.flatMap((step) => [
+    `b.position NOT IN (SELECT before_at FROM ${step})`,
+    `a.position NOT IN (SELECT after_at FROM ${step})`,
+  ]);
+  return `
+  SELECT b.position AS before_at, a.position AS after_at, false AS is_same
+  FROM before b JOIN after a USING (shop_id, ${column})
+  WHERE ${isLeft.join("\n    AND ")}
+  QUALIFY row_number() OVER (PARTITION BY shop_id, ${column} ORDER BY b.position, a.position) = 1
+`;
 }
