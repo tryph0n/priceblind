@@ -4,7 +4,7 @@ from collections import Counter
 import pytest
 from conftest import ScriptedModel
 
-from benchmarks import basis, shops
+from benchmarks import basis, recorder, shops
 from benchmarks.stop import Stop
 from priceblind.assistant import Conversation
 
@@ -54,6 +54,14 @@ def test_the_order_of_a_supplier_reaches_the_ai_with_its_question(line):
     model = ScriptedModel("I do not know.")
     Conversation(HIDDEN_ORDERS.open(None), model).ask(line["question"])
     assert line["facts"]["planted"] in model.sent[0]
+
+
+@pytest.mark.parametrize("name", ["bike_shop", "stationery_shop", "garden_shop"])
+def test_a_question_without_an_answer_shows_the_contact_line_of_each_test_shop(name):
+    shop = shops.ShopFolder(shops.HERE / name).open(None)
+    answer = Conversation(shop, ScriptedModel(("get_contact", {}), "See below.")).ask("Can I call you?")
+    assert shop.contact
+    assert f"  [shop] {shop.contact}" in recorder.screen(answer).splitlines()
 
 
 def test_an_empty_text_of_about_json_is_not_known_either(folder):
