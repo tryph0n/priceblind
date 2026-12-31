@@ -343,7 +343,7 @@ without a known subject. This is not perfect:
 
 ### The language of the answer
 
-The program writes a part of each answer: the stock, "Cheapest of the 3 products compared", the total, the delays, the
+The program writes a part of each answer: the stock, "Cheapest of the 3 products compared", the delays, the
 headings. These lines are in the language of the question, English or French. The program counts the usual words of
 each language in the question, without the names of your products: "Is the Moulin des Alpes quiet?" is in English. A
 French word that Italian, Spanish or another close language uses too, such as "le" or "sur", does not count. Nor does
@@ -386,7 +386,7 @@ language, so that a screen reader pronounces it well.
   read a product with this number, such as "Box of 10 bits": this 10 can be a size. The cards show the real prices.
 - An amount written in a name or a description without a currency ("Launch offer 149 instead of 199") is seen by the AI.
   The program hides the price of the product itself there only with its two decimals ("1300.55").
-  Limits: an amount written in an unusual way can still reach the AI.
+  With a currency, an amount written in an unusual way can still reach the AI.
 - Rules on delivery, returns and warranty are recognised by their usual words. After "Do you deliver to Corsica?", a
   false "We cover Corsica as well." gets through, with the carriers below. It gets through with no carrier below on a
   first question in other words ("Do you cover Corsica?"), after a thank-you in the same message ("Thanks, I live in
@@ -416,7 +416,8 @@ language, so that a screen reader pronounces it well.
   and can miss it.
 
   The four points above are instructions to the model too, not checks of the program: the safety check is a model as
-  well. No test with a real model has measured yet how well they are followed.
+  well. No test with a real model has measured yet how well the AI follows them. Only the safety check [was asked for
+  real](measurements.md#does-the-safety-check-remove-what-it-must).
 - Whether a safety remark or a limit is true. The [safety check](#the-ai-gives-no-safety-advice) asks a model to find
   them, and removes them. One that it misses can be false, above a right safety text.
 
@@ -484,6 +485,7 @@ box. In reading order:
 | [`clauses.py`](../priceblind/clauses.py) | knows where the next clause of a sentence starts, and the words that deny |
 | [`names.py`](../priceblind/names.py) | compares the name of a product with a reference |
 | [`advice.py`](../priceblind/advice.py) | asks the model if an answer is on a danger, a limit or whom a product suits |
+| [`language.py`](../priceblind/language.py) | tells if a question is in English or in French |
 | [`barcode.py`](../priceblind/barcode.py) | knows the form of a barcode, and finds those of your catalogue in a text |
 | [`shop.py`](../priceblind/shop.py) | settings, and everything the program writes itself |
 | [`llm.py`](../priceblind/llm.py) | the only file that talks to a model |

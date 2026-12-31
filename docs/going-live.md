@@ -174,7 +174,8 @@ The 100, the four and the 50 are our choice.
 - **Safety advice.** The program shows the [safety text of a
   product](setup.md#warnings-and-safety-information) when the catalogue has one, and [asks the model
   again](how-it-works.md#the-ai-gives-no-safety-advice) to find and remove its own advice. The same model does this
-  check, so it can miss some. Nobody has measured how often: no real model has been tried with it. The limit on danger
+  check, so it can miss some. With Claude Haiku 5.5, [none of 60 answers that must go
+  passed](measurements.md#does-the-safety-check-remove-what-it-must); another model can do worse. The limit on danger
   and the two conditions above stay.
 - **Reading.** The log of the program keeps neither the question nor the answer, and no setting closes one
   subject.

@@ -152,7 +152,8 @@ reply of the three lets it through. A good one is kept only when all three do.
 | Good answers kept, out of 30 | 22 | 28 |
 
 It took 360 calls, none failed, and cost $0.03: $0.0001 for each check with the present rules. Before the trial, we had
-decided to keep the rules of before if one answer that must go passed, or if fewer good answers were kept.
+decided what to do if one answer that must go passed, or if fewer good answers were kept: correct the rules once, then
+ask again with 60 new answers that must go.
 
 The two good answers that the present rules lose are "See below.", when the question before was on a danger, and advice
 on a padlock against burglars, lost in one reply of the three.

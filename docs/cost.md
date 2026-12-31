@@ -52,8 +52,9 @@ the top of this page too. It adds one call per question: about 1,000 tokens read
 that thinks first. [Asked for real](measurements.md#does-the-safety-check-remove-what-it-must), it cost $0.0001 with
 Haiku 5.5: $0.31 a month for the 3,000 questions above, about a fifth more. With Sonnet 5.6, as many tokens would make
 $6, about a quarter more. The instructions of the AI are longer too: the latest ones, on the use and the limits of a
-product and on what a supplier says of the shop, add about 355 tokens to each question by the same estimate, $0.11 and
-$2.10 a month for the same questions. `priceblind check` counts all this: it now gives about 3,500 for the coffee shop.
+product and on what a supplier says of the shop, add about 355 tokens to each question by the estimate of
+`priceblind check`, $0.11 and $2.10 a month for the same questions. This command counts all this, with about 740 tokens
+for the safety check: it now gives about 3,500 for the coffee shop.
 
 ## Model by model
 

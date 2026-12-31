@@ -3,7 +3,8 @@
 import re
 import unicodedata
 
-# Usual words of a question to a shop. In doubt, a word is in neither list: "not clear" keeps the language of the shop.
+# Usual words of a question to a shop. In doubt, a word is in neither list: "not clear" keeps the language of the
+# question before, or of the shop.
 # English: no word that French uses often too ("on", "or", "me", "comment"), alone or in a borrowed phrase (made in
 # France, mug to go, best of), nor "the", which is "thé" without its accent. A word that a third language has does
 # no harm there, because the AI then answers in English.
