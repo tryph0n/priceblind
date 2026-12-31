@@ -78,6 +78,22 @@ export function explainRepeat(data, key, models) {
 }
 
 /**
+ * "8 rounds", or "2 rounds and 1 repeat": a repeat is no new round of the program.
+ * @param {Data["words"]} words
+ * @param {Pick<Data["rounds"][number], "repeat">[]} rounds
+ */
+export function countRounds(words, rounds) {
+  const repeats = rounds.filter(({ repeat }) => repeat > 0).length;
+  const own = rounds.length - repeats;
+  const write = (/** @type {number} */ number, /** @type {"round" | "repeat"} */ name) =>
+    number === 1 ? say(words, `choices.one_${name}`) : say(words, `choices.${name}s`, { number });
+  return joinWords([
+    ...(own > 0 || repeats === 0 ? [write(own, "round")] : []),
+    ...(repeats > 0 ? [write(repeats, "repeat")] : []),
+  ]);
+}
+
+/**
  * That a repeat asked some of these models fewer times than its round did: a fault of one try in three is then missed
  * more often, and the lower share looks like an improvement.
  * @param {Data} data

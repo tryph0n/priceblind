@@ -5,7 +5,7 @@ WORDS = {
     "invented": "Invented rounds:",
     "invented_why": "nothing here was measured",
     "one_round": "One round so far, {day}, and {models}.",
-    "rounds": "{rounds} rounds so far, from {first} to {last}, and {models}.",
+    "rounds": "{rounds} so far, from {first} to {last}, and {models}.",
     "one_model": "1 model",
     "models": "{number} models",
     "tab_loading": "Loading this part of the page",

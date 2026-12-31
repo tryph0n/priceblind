@@ -104,6 +104,12 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* "2 rounds and 1 repeat" goes on two lines: the name of the model keeps its width. */
+.row .note {
+  max-width: 6rem;
+  text-align: right;
+  white-space: normal;
+}
 .sign {
   display: flex;
   gap: 0.3rem;

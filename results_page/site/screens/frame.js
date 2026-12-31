@@ -6,6 +6,7 @@ import { el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
 import { goToTab } from "../state/change.js";
+import { countRounds } from "./rounds.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../state/state.js").State} State */
@@ -61,9 +62,10 @@ export function drawBand({ is_invented, words }) {
  * @param {import("../data/load.js").Data} data
  */
 export function describeSize(data) {
-  const { rounds, models: number, first, last } = summarise(data);
+  const { models: number, first, last } = summarise(data);
   const models = countModels(data, number);
-  if (rounds === 1) return say(data.words, "frame.one_round", { day: first, models });
+  if (data.rounds.length === 1) return say(data.words, "frame.one_round", { day: first, models });
+  const rounds = countRounds(data.words, data.rounds);
   return say(data.words, "frame.rounds", { rounds, first, last, models });
 }
 

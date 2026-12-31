@@ -16,6 +16,8 @@ WORDS = {
     "against": "against {side}",
     "rounds": "{number} rounds",
     "one_round": "1 round",
+    "repeats": "{number} repeats",
+    "one_repeat": "1 repeat",
     "most": "{most} at most",
     "locked": "{most} models at most. Untick one to tick another.",
     "not_asked": "not asked",
