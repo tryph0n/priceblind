@@ -8,6 +8,14 @@ import { READ } from "./grade-words.js";
 const UNDER_THE_BAR = { rootMargin: "-64px 0px 0px" };
 
 /**
+ * Fold the line again: open, it can hide the place that the page leads to.
+ * @param {HTMLElement} place where the line is
+ */
+export function closePeek(place) {
+  place.querySelector("button")?.setAttribute("aria-expanded", "false");
+}
+
+/**
  * @param {string} key the expected answer
  * @param {HTMLElement} drawn where the page shows it
  */
@@ -22,7 +30,6 @@ export function drawPeek(key, drawn) {
     if (!peek.isConnected) watch.disconnect();
     else peek.hidden = isIntersecting || boundingClientRect.top > 0;
   }, UNDER_THE_BAR);
-  // The observer calls once at the start, when the line is in the page already.
-  queueMicrotask(() => watch.observe(drawn));
+  watch.observe(drawn);
   return peek;
 }

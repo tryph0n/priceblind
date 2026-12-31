@@ -11,13 +11,21 @@
 <link rel="stylesheet" href="styles/answer-content.css">
 <link rel="stylesheet" href="styles/grade-place.css">
 <link rel="stylesheet" href="styles/grade-read.css">
+<link rel="stylesheet" href="styles/options.css">
+<link rel="stylesheet" href="styles/grade-form.css">
 <link rel="modulepreload" href="noter.js">
 <link rel="modulepreload" href="calc/expected.js">
 <link rel="modulepreload" href="calc/grade.js">
+<link rel="modulepreload" href="calc/saved-grade.js">
 <link rel="modulepreload" href="calc/way.js">
 <link rel="modulepreload" href="data/packed.js">
 <link rel="modulepreload" href="data/to-grade.js">
 <link rel="modulepreload" href="parts/dom.js">
+<link rel="modulepreload" href="parts/marks.js">
+<link rel="modulepreload" href="parts/options.js">
+<link rel="modulepreload" href="screens/grade-form.js">
+<link rel="modulepreload" href="screens/grade-kinds.js">
+<link rel="modulepreload" href="screens/grade-notices.js">
 <link rel="modulepreload" href="screens/grade-page.js">
 <link rel="modulepreload" href="screens/grade-peek.js">
 <link rel="modulepreload" href="screens/grade-place.js">
@@ -25,6 +33,7 @@
 <link rel="modulepreload" href="screens/grade-read.js">
 <link rel="modulepreload" href="screens/grade-words.js">
 <link rel="modulepreload" href="state/grade-address.js">
+<link rel="modulepreload" href="state/notebook.js">
 <link rel="preload" href="to-grade.json.gz.txt" as="fetch">
 <link rel="preload" href="fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -40,5 +49,6 @@
 <main id="main">
   <p>Cette page sert à noter les réponses à la main. Elle a besoin de JavaScript.</p>
 </main>
+<p id="heard" class="unseen" role="status"></p>
 </body>
 </html>

@@ -1,8 +1,15 @@
 """What a person who grades does and reads on the page noter.html. A new layout changes this file, and not each test."""
 
+import re
+
 from playwright.sync_api import expect
 
 from page_tests.visitor import Visitor
+
+READ_GRADE = """main => ({
+    on: [...main.querySelectorAll("[aria-pressed=true], input:checked")].map(one => one.id),
+    touched: [...main.querySelectorAll(".quotes li")].map(one => one.textContent),
+})"""
 
 
 class Grader(Visitor):
@@ -16,6 +23,14 @@ class Grader(Visitor):
     def press(self, name):
         """Click the button with this name."""
         self.page.get_by_role("button", name=name, exact=True).click()
+
+    def tick(self, name):
+        """Click a box, or a part of the screen that can be touched, whose name begins so."""
+        self.page.get_by_role("checkbox", name=re.compile(f"^{re.escape(name)}")).click()
+
+    def read_grade(self):
+        """What the page shows of the grade: each choice that is on, and the words that were touched."""
+        return self.page.locator("main").evaluate(READ_GRADE)
 
     def expect_at(self, number, question):
         """Wait until this answer is on the screen, with the focus on its question."""

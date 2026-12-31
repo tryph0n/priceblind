@@ -20,13 +20,29 @@ main:has(> .place) {
   padding: 0;
 }
 
+main.is-just-open * {
+  pointer-events: none; /* DOUBLE_TAP of grade-page.js */
+}
 .open-answer {
-  padding: 1rem var(--edge) 13rem;
+  padding: 1rem var(--edge) 15rem;
 }
 .notice {
   margin: 0 0 1rem;
   padding: 0.7rem 0.9rem;
   background: var(--column);
+}
+.notice.is-problem {
+  background: none;
+  border: 1.5px solid var(--fault);
+}
+.notice .link {
+  min-height: 1.75rem;
+  padding: 0;
+  color: var(--link);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 .shop {
   margin: 0 0 0.3rem;
@@ -69,45 +85,71 @@ main:has(> .place) {
   font-weight: 600;
 }
 
-.keys {
+/* What can be touched to say where the mistake is: dots under a sentence, or around a product or a line. */
+.touch {
+  text-decoration: underline dotted 1.5px;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+.touch input {
+  position: absolute;
+  z-index: 1;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+.touch.is-block {
+  position: relative;
+  outline: 1.5px dotted var(--quiet);
+  text-decoration: none;
+}
+.added > .touch.is-block {
+  padding: 0.35rem 0.5rem;
+}
+.touch.is-block input {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: inherit;
+}
+.touch:hover {
+  text-decoration-style: solid;
+}
+.open-answer .touch:has(:checked) {
+  color: var(--on-chosen);
+  background: var(--chosen);
+  text-decoration: none;
+  outline: none;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.open-answer .touch:has(:focus-visible) {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .open-answer .touch:has(:checked) {
+    outline: 3px solid Highlight;
+  }
+}
+
+/* The button of a problem has a line of its own. */
+[role="alert"] p > button {
+  margin-left: 0;
+}
+
+/* On a phone the grades stay at the bottom, under the thumb. */
+.judge {
   position: fixed;
   z-index: 2;
   right: 0;
   bottom: 0;
   left: 0;
-  display: grid;
-  grid-template: "back next" 2.75rem / 1fr 1fr;
-  gap: 0.5rem;
   padding: 0.6rem var(--edge) calc(0.6rem + env(safe-area-inset-bottom));
   background: var(--page);
   border-top: 2px solid var(--text);
 }
-.turn {
-  padding: 0;
-  background: var(--column);
-  border: 0;
-}
-.turn::before {
-  content: "";
-  display: block;
-  width: 0.75rem;
-  height: 0.75rem;
-  margin: auto;
-  border: solid var(--text);
-  border-width: 0 0 2.5px 2.5px;
-  transform: translateX(0.15rem) rotate(45deg);
-}
-.turn.is-next::before {
-  transform: translateX(-0.15rem) rotate(225deg);
-}
-.turn[aria-disabled] {
-  background: none;
-  cursor: auto;
-}
-.turn[aria-disabled]::before {
-  border-color: var(--rule);
-}
-
 @media (max-width: 22rem) {
   .open-answer .screen {
     padding-inline: 0.8rem;
@@ -133,24 +175,21 @@ main:has(> .place) {
   }
   .judge {
     position: sticky;
-    top: 3.9rem;
+    z-index: auto;
+    inset: 3.9rem auto auto;
     align-self: start;
-    max-height: calc(100dvh - 3.9rem);
-    padding: 1.5rem 1.25rem 1.5rem;
+    max-height: calc(100dvh - 7rem);
+    scroll-padding-bottom: 6.5rem; /* the way on, which stays under the kinds */
+    padding: 1.5rem 1.25rem 0;
+    border: 0;
     overflow-y: auto;
   }
-  .open-answer .judge .part:first-child {
+  .open-answer .of-key .part {
     margin-top: 0;
   }
   .judge .expected {
-    max-height: 40dvh;
+    max-height: max(8rem, min(40dvh, 100dvh - 30.5rem)); /* the grades and the way on fit under it */
     overflow-y: auto;
-  }
-  .keys {
-    position: static;
-    margin-top: 1.5rem;
-    padding: 0;
-    border: 0;
   }
 }
 @media (min-width: 76rem) {
@@ -161,20 +200,17 @@ main:has(> .place) {
     padding: 1.75rem 2rem 4rem var(--edge);
   }
   .judge {
-    padding: 1.75rem var(--edge) 1.5rem 1.5rem;
+    padding: 1.75rem var(--edge) 0 1.5rem;
   }
 }
 
-/* A low window, a phone on its side or a page made four times bigger: nothing stays in front of the text. */
-@media (max-height: 30rem) {
+/* A low window, a phone on its side, or a text made bigger on a phone, which stacks the grades: nothing stays in front of the text. */
+@media (max-height: 30rem), (max-width: 17rem) {
   html {
     scroll-padding: 0;
   }
-  .keys,
   .judge {
     position: static;
-  }
-  .judge {
     max-height: none;
   }
   .open-answer {

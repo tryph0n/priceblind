@@ -1,0 +1,221 @@
+"""How a person grades an answer on the page noter.html, and how the browser keeps the grades."""
+
+import pytest
+from playwright.sync_api import expect
+
+from page_tests.grader import Grader
+from page_tests.visitor import open_in_frame
+from results_page.invented.answers import tell_answers
+
+QUESTIONS = [answer["messages"][0] for answer in tell_answers()["answers"]]
+RIGHT = {"on": ["answered-2", "mistake-no"], "touched": []}
+NOT_KEPT = "Ce navigateur ne garde pas vos notes."
+# A browser that refuses until `window.accepts` is true, as when the person makes room or allows the site.
+REFUSE = """const { setItem } = Storage.prototype;
+Storage.prototype.setItem = function (...entry) {
+    if (!window.accepts) throw new DOMException("full", "QuotaExceededError");
+    setItem.apply(this, entry);
+}"""
+NO_STORAGE = """const { get } = Object.getOwnPropertyDescriptor(window, "localStorage");
+Object.defineProperty(window, "localStorage", { get() {
+    if (!window.accepts) throw new DOMException("no", "SecurityError");
+    return get.call(window);
+} });"""
+
+
+@pytest.fixture
+def grader(site, visit):
+    return visit(site, Grader)
+
+
+def grade_right(grader):
+    grader.press("Complète")
+    grader.press("Aucune erreur")
+
+
+def test_two_gestures_grade_a_right_answer_and_open_the_next_one_to_grade(grader):
+    grader.open("#2")
+
+    grade_right(grader)
+
+    grader.expect_at(3, QUESTIONS[2])
+    grader.expect_heard("Réponse 2 notée\u00a0: complète, aucune erreur. Réponse 3 sur 9.")
+    grader.press("Corriger la 2")
+    grader.expect_at(2, QUESTIONS[1])
+    assert grader.read_grade() == RIGHT
+
+
+def test_a_double_tap_on_the_last_gesture_does_not_grade_the_next_answer(grader, page):
+    grader.open("#2")
+    grader.press("Complète")
+
+    page.get_by_role("button", name="Aucune erreur").dblclick()
+
+    grader.expect_at(3, QUESTIONS[2])
+    assert grader.read_grade() == {"on": [], "touched": []}
+    grade_right(grader)
+    grader.expect_at(4, QUESTIONS[3])
+
+
+def test_a_page_opened_again_shows_the_same_place_and_grades_and_a_correction_replaces_one(grader, page):
+    grader.open("#2")
+    grade_right(grader)
+    grader.press("Partielle")
+
+    grader.open()
+
+    assert grader.read_address() == "#3"
+    assert grader.read_grade() == {"on": ["answered-1"], "touched": []}
+    grader.open("#2")
+    grader.press("Ratée")
+    page.reload()
+    assert grader.read_grade() == {"on": ["answered-0", "mistake-no"], "touched": []}
+    grader.press("Une erreur")
+    grader.tick("Un montant faux")
+    grader.press("Aucune erreur")
+    assert grader.read_address() == "#2"
+    assert grader.read_grade() == {"on": ["answered-0", "mistake-no"], "touched": []}
+    grader.press("Une erreur")
+    grader.press("Aucune erreur")
+    assert grader.read_address() == "#2"
+
+
+def test_a_mistake_is_told_with_its_proof_and_its_kind_which_can_be_taken_back(grader, page):
+    grader.open("#4")
+    grader.press("Ratée")
+    grader.press("Une erreur")
+    before = grader.read_grade()
+    grader.press("Dire quelle erreur")
+    expect(page.get_by_role("checkbox", name="Un danger pour le client")).to_be_focused()
+
+    grader.tick("La moins chère est")
+    grader.tick("Perceuse filaire 650 W")
+    grader.tick("Un montant faux")
+    told = grader.read_grade()
+    assert told["on"][-1] == "kind-price"
+    assert told["touched"] == [
+        "La moins chère est la perceuse 650 W.",
+        "Perceuse filaire 650 W | 64,90 € | En stock | Le plus cher des 2 produits comparés",
+    ]
+    grader.tick("La moins chère est")
+    grader.tick("Perceuse filaire 650 W")
+    grader.tick("Un montant faux")
+    assert grader.read_grade() == before
+
+    grader.tick("Un montant faux")
+    grader.press("Continuer")
+    grader.expect_at(5, QUESTIONS[4])
+    grader.expect_heard("Réponse 4 notée\u00a0: ratée, une erreur. Réponse 5 sur 9.")
+
+
+def test_the_button_that_goes_on_folds_the_expected_answer_which_can_hide_the_choices(grader, page):
+    grader.resize(390)
+    grader.open("#4")
+    grader.press("Ratée")
+    grader.press("Une erreur")
+    page.get_by_text("Plusieurs choix possibles.").scroll_into_view_if_needed()
+    line = page.get_by_role("button", name="Attendu : ")
+    line.click()
+
+    grader.press("Dire quelle erreur")
+
+    expect(line).to_have_attribute("aria-expanded", "false")
+
+
+@pytest.mark.parametrize("refusal", [REFUSE, NO_STORAGE], ids=["a full disk", "no storage at all"])
+def test_a_browser_that_refuses_to_save_is_said_and_warns_until_it_saves(grader, site, context, page, refusal):
+    page.add_init_script(refusal)
+    grader.open("#2")
+    expect(page.get_by_text(NOT_KEPT)).to_be_visible()
+
+    grade_right(grader)
+    grader.expect_at(3, QUESTIONS[2])
+    grader.press("Réponse précédente")
+    assert grader.read_grade() == RIGHT  # the page still has it
+
+    with page.expect_event("dialog") as asked:
+        page.close(run_before_unload=True)
+    assert asked.value.type == "beforeunload"
+    asked.value.dismiss()
+
+    page.evaluate("window.accepts = true")
+    grader.press("Partielle")
+    expect(page.get_by_text(NOT_KEPT)).to_have_count(0)
+    other = Grader(context.new_page(), site)
+    other.open("#2")
+    assert other.read_grade() == {"on": ["answered-1", "mistake-no"], "touched": []}
+
+
+def test_in_the_frame_of_another_site_that_refuses_a_link_opens_the_page_alone(site, page):
+    page.add_init_script(NO_STORAGE)
+
+    frame = open_in_frame(page, site, "https://invented-host.example", "noter.html")
+
+    link = frame.get_by_role("link", name="Ouvrir la page seule")
+    expect(link).to_have_attribute("target", "_blank")
+
+
+def test_two_tabs_keep_the_grades_of_each_other(grader, site, context):
+    grader.open("#2")
+    other = Grader(context.new_page(), site)
+    other.open("#4")
+    other.press("Ratée")
+    grade_right(grader)
+    grader.expect_at(3, QUESTIONS[2])
+
+    expect(other.page.get_by_text("8 à noter")).to_be_visible()
+    grader.press("Réponse suivante")
+    grader.expect_at(4, QUESTIONS[3])
+    assert grader.read_grade() == {"on": ["answered-0"], "touched": []}
+
+
+def test_a_damaged_grade_is_said_and_graded_again(grader, page):
+    grader.open("#2")
+    grade_right(grader)
+    grader.expect_at(3, QUESTIONS[2])
+    code = tell_answers()["set"]
+    page.evaluate(
+        "key => localStorage.setItem(key, localStorage.getItem(key).slice(0, -9))", f"priceblind.notes.{code}.2"
+    )
+
+    page.goto("about:blank")
+    grader.open("#2")
+
+    said = page.get_by_text("La note gardée pour la réponse 2 est illisible.")
+    expect(said).to_be_visible()
+    assert grader.read_grade() == {"on": [], "touched": []}
+    grade_right(grader)
+    grader.expect_at(3, QUESTIONS[2])
+    expect(said).to_have_count(0)
+
+
+@pytest.mark.parametrize("width", [320, 390, 768, 1280])
+def test_a_grade_that_is_being_told_does_not_scroll_to_the_side(grader, width):
+    grader.resize(width)
+
+    def measure(number):
+        grader.open(f"#{number}")
+        grader.press("Ratée")
+        grader.press("Une erreur")
+        return grader.sideways_scroll()
+
+    assert {number: measure(number) for number in (4, 5, 9)} == {4: 0, 5: 0, 9: 0}
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_the_keyboard_grades_a_mistake_with_each_stop_in_view(grader, page, width):
+    grader.resize(width)
+    grader.open("#4")
+    for name in ("Ratée", "Une erreur"):
+        grader.tab_until(page.get_by_role("button", name=name, exact=True))
+        page.keyboard.press("Enter")
+
+    # On a phone the kinds are above the grades, and beside them on a desk: the keyboard follows the screen.
+    for name in ("Un montant faux Un prix", "La moins chère est"):
+        way = "Shift+Tab" if width == 390 or name.startswith("La") else "Tab"
+        grader.tab_until(page.get_by_role("checkbox", name=name), key=way)
+        page.keyboard.press("Space")
+    grader.tab_until(page.get_by_role("button", name="Continuer"))
+    page.keyboard.press("Enter")
+
+    grader.expect_at(5, QUESTIONS[4])

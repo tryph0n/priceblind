@@ -85,6 +85,21 @@ export function toggleProof(grade, piece) {
 }
 
 /**
+ * The words of a piece of the screen, as a proof quotes them.
+ * @param {Exclude<import("../data/to-grade.js").Piece, { kind: "no_answer" }>} piece
+ */
+export function quotePiece(piece) {
+  if (piece.kind === "card") return joinFilled([piece.title, piece.price, piece.stock, piece.note]);
+  if (piece.kind === "delivery") return joinFilled([piece.carrier, piece.cost, piece.days]);
+  return piece.text.trim();
+}
+
+/** @param {string[]} parts */
+function joinFilled(parts) {
+  return parts.filter((part) => part !== "").join(" | ");
+}
+
+/**
  * Say that a sentence of the AI is a true rule or a false one. The same choice again takes it back.
  * @param {Grade} grade
  * @param {Answer} answer

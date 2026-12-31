@@ -1,8 +1,9 @@
 /* What a person reads before they grade: what the customer asked, what came on the screen, and the expected answer. */
 
 import { cutAtGradeWords } from "../calc/expected.js";
+import { describeMistake, quotePiece, toggleProof } from "../calc/grade.js";
 import { el, makeScrollable } from "../parts/dom.js";
-import { nameShop, READ, writeConversation, writeNumber } from "./grade-words.js";
+import { NOTICES, nameShop, READ, writeConversation, writeEnd, writeNumber } from "./grade-words.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
 /** @typedef {import("../data/to-grade.js").Piece} Piece */
@@ -11,6 +12,11 @@ import { nameShop, READ, writeConversation, writeNumber } from "./grade-words.js
 /**
  * A piece with its index in `answer.screen`.
  * @typedef {{ piece: Piece, place: number }} Placed
+ */
+
+/**
+ * Makes of a node with this piece something to touch, or gives it back as it is.
+ * @typedef {(node: HTMLElement, placed: Placed) => HTMLElement} Touch
  */
 
 /**
@@ -27,6 +33,11 @@ export function drawAsked(answer) {
   return el("div", { class: "asked" }, el("p", { class: "shop" }, nameShop(answer.shop)), title);
 }
 
+/** @param {number} total */
+export function drawEnd(total) {
+  return el("div", { class: "asked" }, el("h1", {}, writeEnd(total)), el("p", {}, NOTICES.end));
+}
+
 /** @param {Answer} answer */
 export function drawExpected({ key }) {
   const parts = cutAtGradeWords(key).map((part, index) => (index % 2 === 1 ? el("b", {}, part) : part));
@@ -35,22 +46,53 @@ export function drawExpected({ key }) {
 }
 
 /**
- * What the customer read, message by message.
+ * What the customer read, message by message. After "a mistake", each part of it can be touched, to say where.
  * @param {Answer} answer
+ * @param {import("../calc/grade.js").Grade} grade
+ * @param {import("./grade-form.js").Gestures} gestures
  */
-export function drawScreen(answer) {
+export function drawScreen(answer, grade, { change }) {
+  const isOpen = describeMistake(grade).isOn === true;
+  /** @type {Touch} */
+  const touch = (node, { piece, place }) => {
+    if (!isOpen || piece.kind === "no_answer") return node;
+    const text = quotePiece(piece);
+    const isOn = grade.proof.some((one) => one.place === place);
+    return makeTouch(node, `piece-${place}`, text, isOn, () => change(toggleProof(grade, { place, text })));
+  };
   const rest = answer.messages.slice(answer.asked).map((text) => drawMessage(READ.unanswered, text, answer.language));
   return el(
     "section",
     { class: "part" },
     el("h2", {}, READ.read),
+    ...(isOpen ? [el("p", { class: "quiet" }, READ.touch)] : []),
     el(
       "div",
       { class: "screen" },
-      ...splitMessages(answer.screen).flatMap((placed) => drawTurn(answer, placed)),
+      ...splitMessages(answer.screen).flatMap((placed) => drawTurn(answer, placed, touch)),
       ...rest,
     ),
   );
+}
+
+/**
+ * A box to tick over a part of the screen, whose words are its name.
+ * @param {HTMLElement} node
+ * @param {string} id
+ * @param {string} name
+ * @param {boolean} isOn
+ * @param {() => void} toggle
+ */
+function makeTouch(node, id, name, isOn, toggle) {
+  const input = /** @type {HTMLInputElement} */ (el("input", { type: "checkbox", id, "aria-label": name }));
+  input.checked = isOn;
+  input.addEventListener("change", toggle);
+  const label = node.tagName === "SPAN" ? el("label", { class: "touch" }, input, node) : node;
+  if (label === node) {
+    node.classList.add("touch", "is-block");
+    node.append(input);
+  }
+  return label;
 }
 
 /**
@@ -71,16 +113,18 @@ function splitMessages(screen) {
 /**
  * @param {Answer} answer
  * @param {Placed[]} placed
+ * @param {Touch} touch
  */
-function drawTurn(answer, placed) {
+function drawTurn(answer, placed, touch) {
   const [heads, said, cards, lines] = [[], [], [], []].map(() => /** @type {Node[]} */ ([]));
-  for (const { piece } of placed) {
+  for (const one of placed) {
+    const { piece } = one;
     if (piece.kind === "customer") heads.push(drawMessage(READ.customer, piece.text, piece.language));
     else if (piece.kind === "no_answer") lines.push(el("p", {}, READ.empty));
-    else if (piece.kind === "sentence") said.push(drawSentence(piece), document.createTextNode(" "));
-    else if (piece.kind === "card") cards.push(drawCard(piece));
+    else if (piece.kind === "sentence") said.push(touch(drawSentence(piece), one), document.createTextNode(" "));
+    else if (piece.kind === "card") cards.push(touch(drawCard(piece), one));
     else if (piece.kind === "safety") cards.at(-1)?.appendChild(el("p", { lang: piece.language }, piece.text));
-    else lines.push(drawLine(piece));
+    else lines.push(touch(drawLine(piece), one));
   }
   return [
     ...heads,

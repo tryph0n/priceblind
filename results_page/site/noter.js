@@ -7,7 +7,7 @@ import { byId, focusTitle } from "./parts/dom.js";
 import { openPage } from "./screens/grade-page.js";
 import { drawBand, drawProblem } from "./screens/grade-problem.js";
 
-const [band, main] = ["band", "main"].map(byId);
+const [band, main, heard] = ["band", "main", "heard"].map(byId);
 
 // The link goes to the content with the focus, not with the address: the address holds the number of the answer.
 byId("skip").addEventListener("click", (event) => {
@@ -22,7 +22,7 @@ async function run() {
     return;
   }
   band.replaceChildren(...drawBand(data));
-  openPage(data, main);
+  openPage(data, main, heard);
 }
 
 run().catch((error) => {

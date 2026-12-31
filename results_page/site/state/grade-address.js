@@ -1,33 +1,17 @@
-/* The address of an answer on the page to grade: "noter.html#12". */
+/* The address of the page to grade: "noter.html#12" is the answer 12, and "noter.html#fin" the end. */
 
-/** @typedef {import("../data/to-grade.js").Answer} Answer */
-
-/**
- * The answer that the address names, or null: it names none, or one that is not in the set.
- * @param {Answer[]} answers
- */
-export function readAnswer(answers) {
-  return answers.find(({ number }) => location.hash === writeAddress(number)) ?? null;
-}
-
-/** Does the address name something? */
-export function hasAddress() {
-  return location.hash !== "";
+/** What the address names, or "". */
+export function readAddress() {
+  return location.hash.slice(1);
 }
 
 /**
- * Put the number of an answer in the address, as one step of Back. The first one that the page shows by itself is no step.
- * @param {number} number
+ * Put a place in the address, as one step of Back. The one that the page shows by itself at the opening is no step.
+ * @param {string} place
  * @param {{ isStep?: boolean }} [options]
  */
-export function putAddress(number, { isStep = true } = {}) {
-  const address = writeAddress(number);
-  if (address === location.hash) return;
-  if (isStep) history.pushState(null, "", address);
-  else history.replaceState(null, "", address);
-}
-
-/** @param {number} number */
-function writeAddress(number) {
-  return `#${number}`;
+export function putAddress(place, { isStep = true } = {}) {
+  if (place === readAddress()) return;
+  if (isStep) history.pushState(null, "", `#${place}`);
+  else history.replaceState(null, "", `#${place}`);
 }

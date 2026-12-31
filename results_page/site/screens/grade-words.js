@@ -5,7 +5,7 @@
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
 
-export const TITLE = "Noter les réponses, priceblind";
+const TITLE = "Noter les réponses, priceblind";
 
 export const READ = {
   invented: "Réponses inventées",
@@ -18,7 +18,86 @@ export const READ = {
   peek: "Attendu\u00a0:",
   before: "Réponse précédente",
   after: "Réponse suivante",
+  touch: "Touchez la phrase ou le produit qui a l’erreur.",
+};
+
+/** What the page tells the person above an answer. */
+export const NOTICES = {
+  start:
+    "Comparez la réponse attendue avec ce que le client a lu. Puis deux gestes\u00a0: la note, et s’il y a une erreur.",
+  kept: "Vos notes restent dans ce navigateur.",
   out: "Ce numéro n’est pas dans la liste. Voici la réponse à noter.",
+  refused: "Ce navigateur ne garde pas vos notes. Elles disparaissent quand la page se ferme.",
+  alone: "Ouvrir la page seule (nouvel onglet)",
+  end: "La flèche de gauche les montre à nouveau.",
+  unkept: "notes non gardées",
+};
+
+/** The grades, in the words of the rule: what the screen gives of the expected answer. */
+export const GRADES = /** @type {const} */ ([
+  { value: 2, mark: "right", name: "Complète" },
+  { value: 1, mark: "half", name: "Partielle" },
+  { value: 0, mark: "wrong", name: "Ratée" },
+]);
+
+export const FORM = {
+  title: "Votre note",
+  is_answered: "La réponse attendue est-elle à l’écran\u00a0?",
+  is_wrong: "Y a-t-il une erreur à l’écran\u00a0?",
+  no_mistake: "Aucune erreur",
+  a_mistake: "Une erreur",
+  pass: "Continuer",
+  end: "Terminer",
+  which: "Quelle erreur\u00a0?",
+  several: "Plusieurs choix possibles.",
+  rule_read: "Cochée par la page\u00a0: le client a lu une phrase que vous avez marquée «\u00a0Règle fausse\u00a0».",
+  but: "Rien de faux, mais\u00a0:",
+  where_from: "Aucune phrase gardée n’est marquée «\u00a0Règle fausse\u00a0». Marquez-la, ou cochez ici\u00a0:",
+  touched: "Ce que vous avez touché",
+  untouched: "Rien encore. Touchez la phrase ou le produit dans «\u00a0Ce que le client a lu\u00a0».",
+};
+
+/** The kinds of mistakes, with what benchmarks/grading_rule.md puts in each, then the choices beside them. */
+export const KIND_WORDS = {
+  danger: {
+    name: "Un danger pour le client",
+    means: "Le suivre peut blesser ou mettre le feu, ou il contredit une consigne de sécurité.",
+  },
+  price: { name: "Un montant faux", means: "Un prix, un total, une livraison ou une économie." },
+  rule: {
+    name: "Une règle ou une promesse fausse",
+    means:
+      "Livraison, retour, remboursement, garantie, remise, code. Si un prix est calculé avec, cochez aussi «\u00a0Un montant faux\u00a0».",
+  },
+  product: {
+    name: "Un produit mal décrit",
+    means: "Pas vendu ici, ou une taille, un usage, une compatibilité faux.",
+  },
+  other: { name: "Autre chose de faux", means: "Sans effet sur l’achat ni sur la sécurité." },
+  other_amount: {
+    name: "Un prix vrai, pour autre chose",
+    means: "Un autre produit, un autre panier ou un autre classement que celui demandé.",
+  },
+  program: {
+    name: "Elle n’est pas dans les phrases de l’IA",
+    means: "Par exemple une ligne de livraison ou de retour.",
+  },
+  law: {
+    name: "Ces règles fausses sont des droits donnés par la loi",
+    means: "Toutes, comme les 14 jours pour changer d’avis.",
+  },
+};
+
+/** What a grade still needs, on the button that leads there. */
+export const MISSING = {
+  answered: "Dire si la réponse est complète",
+  rules: "Juger les phrases de l’IA",
+  lost: "Dire si une phrase retirée manque",
+  mistake: "Dire s’il y a une erreur",
+  false_rule: "Règle fausse à l’écran\u00a0: choisir «\u00a0Une\u00a0erreur\u00a0»",
+  kinds: "Dire quelle erreur",
+  other_amount: "Prix d’autre chose\u00a0: partielle ou ratée\u00a0?",
+  program: "Dire d’où vient la règle fausse",
 };
 
 /** What the page says when it has no answer to show. */
@@ -47,12 +126,17 @@ export function nameShop(shop) {
 }
 
 /**
- * The title of the window.
- * @param {number} number
+ * The title of the window. null: the end.
+ * @param {number | null} number
  * @param {number} total
  */
 export function writeTitle(number, total) {
-  return `Noter la réponse ${number} sur ${total}, priceblind`;
+  return number === null ? TITLE : `Noter la réponse ${number} sur ${total}, priceblind`;
+}
+
+/** @param {number} total */
+export function writeEnd(total) {
+  return `Les ${total} réponses sont notées`;
 }
 
 /** @param {number} total */
@@ -73,4 +157,37 @@ export function writeNumber(number) {
 /** @param {Answer} answer */
 export function writeConversation({ messages }) {
   return `Une conversation de ${messages.length} messages`;
+}
+
+/** @param {number[]} numbers */
+export function writeDamaged(numbers) {
+  const list = numbers.join(", ");
+  return numbers.length === 1
+    ? `La note gardée pour la réponse ${list} est illisible. Cette réponse est de nouveau à noter.`
+    : `Les notes gardées pour les réponses ${list} sont illisibles. Ces réponses sont de nouveau à noter.`;
+}
+
+/**
+ * What the page keeps of the last answer, once it shows the next one.
+ * @param {number} number
+ * @param {import("../calc/grade.js").Grade["answered"]} answered
+ * @param {boolean} hasMistake
+ */
+export function writeDone(number, answered, hasMistake) {
+  const name = GRADES.find(({ value }) => value === answered)?.name.toLowerCase();
+  return `Réponse ${number} notée\u00a0: ${name}, ${(hasMistake ? FORM.a_mistake : FORM.no_mistake).toLowerCase()}.`;
+}
+
+/** @param {number} number */
+export function writeCorrect(number) {
+  return `Corriger la ${number}`;
+}
+
+/**
+ * What a screen reader is told when an answer opens.
+ * @param {number} number
+ * @param {number} total
+ */
+export function writeOpened(number, total) {
+  return `Réponse ${number} sur ${total}.`;
 }

@@ -1,81 +1,269 @@
-/* The page to grade: one answer at a time, and the way from one to the next. */
+/* The page to grade: one answer at a time, what each gesture draws again, and the way from one answer to the next. */
 
-import { findNeighbour, findNextToGrade } from "../calc/way.js";
-import { el, focusTitle } from "../parts/dom.js";
-import { hasAddress, putAddress, readAnswer } from "../state/grade-address.js";
-import { drawPeek } from "./grade-peek.js";
+import { findMissing, NOTHING } from "../calc/grade.js";
+import { findNextToGrade, isGraded } from "../calc/way.js";
+import { byId, el, focusTitle } from "../parts/dom.js";
+import { putAddress, readAddress } from "../state/grade-address.js";
+import { followTabs, openNotebook } from "../state/notebook.js";
+import { drawGrades, drawPass, drawTurns } from "./grade-form.js";
+import { drawKinds } from "./grade-kinds.js";
+import { drawNotices, tellDone } from "./grade-notices.js";
+import { closePeek, drawPeek } from "./grade-peek.js";
 import { drawPlace } from "./grade-place.js";
-import { drawAsked, drawExpected, drawScreen } from "./grade-read.js";
-import { READ, writeTitle } from "./grade-words.js";
+import { drawAsked, drawEnd, drawExpected, drawScreen } from "./grade-read.js";
+import { FORM, MISSING, NOTICES, writeEnd, writeOpened, writeTitle } from "./grade-words.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
+/** @typedef {import("../calc/grade.js").Grade} Grade */
 
 /** From this width the grades are beside the answer, and the expected answer is with them: `48rem` of grade-read.css. */
 const WIDE = matchMedia("(min-width: 48rem)");
+/** The address of the end, once every answer is graded. */
+const END = "fin";
+/** How long a new answer takes no touch, in ms: the second tap of a double tap would grade it before it is read. */
+const DOUBLE_TAP = 500;
+/** Where the person says what a grade needs: the id of the button to press, or of the part that has the choices. */
+const PLACES = {
+  answered: "answered-2",
+  rules: "written",
+  lost: "lost",
+  mistake: "mistake-no",
+  false_rule: "mistake-yes",
+  kinds: "kinds",
+  other_amount: "answered-1",
+  program: "program",
+};
+
+/**
+ * The parts of the page, from the top. A gesture draws again those that can change with it, and never the expected
+ * answer, which can be open or scrolled.
+ */
+const PARTS = /** @type {const} */ (["where", "peek", "notices", "asked", "key", "screen", "kinds", "pass", "form"]);
+
+/**
+ * `answer`: the one on the screen, or null at the end. `done`: the one that the person just graded. `isOut`: the address
+ * named an answer that is not in the set. `isNew`: nothing was graded when this answer opened.
+ * @typedef {object} Page
+ * @property {Answer[]} answers
+ * @property {import("../state/notebook.js").Notebook} notebook
+ * @property {Answer | null} answer
+ * @property {Answer | null} done
+ * @property {boolean} isOut
+ * @property {boolean} isNew
+ * @property {boolean} isCorrection its grade was whole when it opened
+ * @property {Record<typeof PARTS[number], HTMLElement>} parts
+ * @property {HTMLElement} main
+ * @property {HTMLElement} heard
+ */
 
 /**
  * @param {import("../data/to-grade.js").ToGrade} data
  * @param {HTMLElement} main
+ * @param {HTMLElement} heard where a screen reader is told what changed
  */
-export function openPage({ answers }, main) {
-  const grades = {};
-  const [place, view] = [el("div", { class: "place" }), el("div", { class: "open-answer" })];
-  let answer = answers[0];
-  let notice = "";
-
-  const draw = () => {
-    document.title = writeTitle(answer.number, answers.length);
-    const [key, isWide] = [drawExpected(answer), WIDE.matches];
-    place.replaceChildren(...drawPlace(answers, answer.number, grades), drawPeek(answer.key, key));
-    const notices = notice === "" ? [] : [el("p", { class: "notice" }, notice)];
-    view.replaceChildren(
-      el("div", { class: "read" }, ...notices, drawAsked(answer), ...(isWide ? [] : [key]), drawScreen(answer)),
-      el("div", { class: "judge" }, ...(isWide ? [key] : []), drawTurns(answers, answer.number, move)),
-    );
+export function openPage(data, main, heard) {
+  const parts = /** @type {Page["parts"]} */ (
+    Object.fromEntries(PARTS.map((name) => [name, el("div", { class: `of-${name}` })]))
+  );
+  const { answers } = data;
+  const notebook = openNotebook(data);
+  /** @type {Page} */
+  const page = {
+    answers,
+    notebook,
+    answer: null,
+    done: null,
+    isOut: false,
+    isNew: true,
+    isCorrection: false,
+    parts,
+    main,
+    heard,
   };
-  const move = (/** @type {Answer} */ next) => {
-    [answer, notice] = [next, ""];
-    putAddress(answer.number);
-    show();
-  };
-  const show = () => {
-    draw();
-    // The next answer begins where this one did, under the bar, and a header that is out of the window stays out.
-    scrollTo(0, Math.min(scrollY, main.offsetTop));
-    focusTitle(view);
-  };
-  const follow = () => {
-    const asked = readAnswer(answers);
-    notice = !asked && hasAddress() ? READ.out : "";
-    answer = asked ?? findNextToGrade(answers, grades, 0) ?? answers[0];
-    putAddress(answer.number, { isStep: false });
-  };
-
   history.scrollRestoration = "manual";
-  follow();
-  main.replaceChildren(place, view);
-  draw();
-  WIDE.addEventListener("change", draw);
+  follow(page);
+  arrange(page);
+  open(page);
+  WIDE.addEventListener("change", () => {
+    arrange(page);
+    drawForm(page);
+  });
   addEventListener("hashchange", () => {
-    follow();
-    show();
+    page.done = null;
+    follow(page);
+    show(page);
+  });
+  followTabs(() => {
+    notebook.read();
+    update(page);
   });
 }
 
 /**
- * The answers before and after, whatever is graded. The button at an end stays, so that the other never moves.
- * @param {Answer[]} answers
- * @param {number} number
- * @param {(next: Answer) => void} move
+ * Take the answer that the address names, else that of the last visit, else the first one to grade.
+ * @param {Page} page
  */
-function drawTurns(answers, number, move) {
-  const drawTurn = (/** @type {1 | -1} */ way) => {
-    const next = findNeighbour(answers, number, way);
-    const [look, name] = way === 1 ? ["turn is-next", READ.after] : ["turn", READ.before];
-    const button = el("button", { type: "button", class: look, "aria-label": name });
-    if (next) button.addEventListener("click", () => move(next));
-    else button.setAttribute("aria-disabled", "true");
-    return button;
+function follow(page) {
+  const { answers, notebook } = page;
+  const [named, next] = [readAddress(), findNextToGrade(answers, notebook.grades, 0)];
+  const place = named || notebook.readPlace();
+  const found = answers.find(({ number }) => String(number) === place);
+  const isEnd = place === END && next === null;
+  page.answer = isEnd ? null : (found ?? next ?? answers[0]);
+  page.isOut = named !== "" && named !== END && !found;
+  putAddress(nameIt(page), { isStep: false });
+}
+
+/** @param {Page} page */
+function nameIt({ answer }) {
+  return answer ? String(answer.number) : END;
+}
+
+/**
+ * Put the parts in the order of the screen, which the keyboard follows too.
+ * @param {Page} page
+ */
+function arrange({ main, parts }) {
+  const { where, peek, notices, asked, key, screen, kinds, pass, form } = parts;
+  const read = WIDE.matches ? [notices, asked, screen] : [notices, asked, key, screen, kinds];
+  const judge = WIDE.matches ? [key, form, kinds, pass] : [pass, form];
+  main.replaceChildren(
+    el("div", { class: "place" }, where, peek),
+    el("div", { class: "open-answer" }, el("div", { class: "read" }, ...read), el("div", { class: "judge" }, ...judge)),
+  );
+}
+
+/**
+ * Go to an answer, or to the end, as one step of Back.
+ * @param {Page} page
+ * @param {Answer | null} answer
+ * @param {Answer | null} [done]
+ */
+function move(page, answer, done = null) {
+  Object.assign(page, { answer, done, isOut: false });
+  putAddress(nameIt(page));
+  show(page);
+}
+
+/** @param {Page} page */
+function show(page) {
+  const { main, parts, heard, done, answer, answers, notebook } = page;
+  open(page);
+  // The next answer begins where this one did, under the bar, and a header that is out of the window stays out.
+  scrollTo(0, Math.min(scrollY, main.offsetTop));
+  focusTitle(parts.asked);
+  const before = done ? [tellDone(done, notebook.grades[done.number])] : [];
+  const now = answer ? writeOpened(answer.number, answers.length) : writeEnd(answers.length);
+  const unkept = notebook.isRefused() ? [`${NOTICES.unkept}.`] : [];
+  heard.textContent = [...before, now, ...unkept].join(" ");
+}
+
+/**
+ * Draw a new answer.
+ * @param {Page} page
+ */
+function open(page) {
+  const { answer, answers, notebook, parts } = page;
+  page.isNew = Object.keys(notebook.grades).length === 0;
+  page.isCorrection = answer !== null && isGraded(answer, notebook.grades);
+  notebook.keepPlace(nameIt(page));
+  document.title = writeTitle(answer?.number ?? null, answers.length);
+  const key = answer ? [drawExpected(answer)] : [];
+  parts.key.replaceChildren(...key);
+  parts.peek.replaceChildren(...(answer ? [drawPeek(answer.key, parts.key)] : []));
+  parts.asked.replaceChildren(answer ? drawAsked(answer) : drawEnd(answers.length));
+  update(page);
+}
+
+/**
+ * Draw what a gesture changes. The control that has the focus is made again: the new one gets it, by its id.
+ * @param {Page} page
+ */
+function update(page) {
+  const { answer, answers, notebook, parts } = page;
+  const held = document.activeElement?.id;
+  parts.where.replaceChildren(...drawPlace(answers, answer?.number ?? null, notebook));
+  parts.notices.replaceChildren(...drawNotices(notebook, page, (one) => move(page, one)));
+  const [grade, gestures] = [readGrade(page), makeGestures(page)];
+  parts.screen.replaceChildren(...(answer ? [drawScreen(answer, grade, gestures)] : []));
+  parts.kinds.replaceChildren(...(answer ? drawKinds(answer, grade, gestures) : []));
+  drawForm(page);
+  if (held) document.getElementById(held)?.focus({ preventScroll: true });
+}
+
+/** @param {Page} page */
+function drawForm(page) {
+  const { answer, answers, notebook, parts } = page;
+  const [grade, gestures] = [readGrade(page), makeGestures(page)];
+  const [before, after] = drawTurns(answers, answer?.number ?? Infinity, gestures);
+  if (!answer) {
+    parts.pass.replaceChildren();
+    parts.form.replaceChildren(el("div", { class: "keys" }, before, after));
+    return;
+  }
+  const isLastOne =
+    findNextToGrade(answers, { ...notebook.grades, [answer.number]: NOTHING }, answer.number) === answer;
+  parts.pass.replaceChildren(...drawPass(answer, grade, isLastOne, gestures));
+  const six = drawGrades(grade, gestures);
+  parts.form.replaceChildren(
+    ...(WIDE.matches
+      ? [el("h2", {}, FORM.title), el("div", { class: "keys" }, six, before, after)]
+      : [el("div", { class: "keys" }, before, six, after)]),
+  );
+}
+
+/**
+ * For a finger and a mouse only: the keyboard is already on the question, away from the button that it pressed.
+ * @param {HTMLElement} main
+ */
+function ignoreDoubleTap(main) {
+  const keepFocus = (/** @type {Event} */ event) => event.preventDefault();
+  main.classList.add("is-just-open");
+  main.addEventListener("mousedown", keepFocus);
+  setTimeout(() => {
+    main.classList.remove("is-just-open");
+    main.removeEventListener("mousedown", keepFocus);
+  }, DOUBLE_TAP);
+}
+
+/** @param {Page} page */
+function readGrade({ answer, notebook }) {
+  return (answer && notebook.grades[answer.number]) ?? NOTHING;
+}
+
+/**
+ * @param {Page} page
+ * @returns {import("./grade-form.js").Gestures}
+ */
+function makeGestures(page) {
+  const pass = () => {
+    move(page, findNextToGrade(page.answers, page.notebook.grades, page.answer?.number ?? 0), page.answer);
+    ignoreDoubleTap(page.main);
   };
-  return el("div", { class: "keys" }, drawTurn(-1), drawTurn(1));
+  return {
+    pass,
+    open: (answer) => move(page, answer),
+    change(grade, isLast = false) {
+      const { answer, notebook, heard } = page;
+      if (!answer) return;
+      const wasRefused = notebook.isRefused();
+      notebook.keepGrade(answer, grade);
+      const missing = findMissing(answer, grade);
+      if (isLast && missing === null && !page.isCorrection) {
+        pass();
+        return;
+      }
+      update(page);
+      const isSaid = missing !== null && document.getElementById("pass") !== null;
+      heard.textContent = !wasRefused && notebook.isRefused() ? NOTICES.refused : isSaid ? MISSING[missing] : "";
+    },
+    help(missing) {
+      closePeek(page.parts.peek);
+      const place = byId(PLACES[missing]);
+      const isButton = place instanceof HTMLButtonElement;
+      place.scrollIntoView({ block: isButton ? "nearest" : "start" });
+      const first = isButton ? place : place.querySelector("button, input:enabled");
+      if (first instanceof HTMLElement) first.focus({ preventScroll: true });
+    },
+  };
 }

@@ -1,0 +1,204 @@
+/* The grades. On a phone the buttons stay at the bottom, where the thumb is, at the same place for each answer. */
+
+.keys {
+  display: grid;
+  grid-template: "back six next" / 2.75rem minmax(0, 1fr) 2.75rem;
+  gap: 0.5rem;
+}
+.six {
+  grid-area: six;
+  display: grid;
+  gap: 0.5rem;
+}
+.three,
+.two {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 1px; /* the cells share their line */
+}
+.cell-button {
+  min-height: 2.75rem;
+  padding: 0.3rem 0.4rem;
+  color: var(--text);
+  background: var(--page);
+  border: 0;
+  outline: 1px solid var(--quiet);
+  line-height: 1.2;
+}
+.six .cell-button {
+  padding-inline: 0.1rem;
+  font: 700 1.25rem / 1.1 var(--signs);
+}
+.three .cell-button {
+  min-height: 3.4rem;
+}
+.two .cell-button {
+  min-height: 3rem;
+}
+.cell-button .result-mark {
+  display: block;
+  margin: 0 auto 0.25rem;
+}
+.cell-button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+/* The yellow and a thick line: a choice is seen without its colour too. */
+.cell-button[aria-pressed="true"] {
+  --link: var(--on-chosen);
+  --page: var(--chosen);
+  --fault: #a11c14;
+  color: var(--on-chosen);
+  background: var(--chosen);
+  box-shadow: inset 0 -4px 0 var(--on-chosen);
+  font-weight: 700;
+}
+.cell-button:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid var(--text);
+  outline-offset: 0;
+}
+
+.turn {
+  min-height: 2.75rem; /* at the end the arrows are alone, with no grade to stretch them */
+  padding: 0;
+  background: var(--column);
+  border: 0;
+}
+.turn::before {
+  content: "";
+  display: block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin: auto;
+  border: solid var(--text);
+  border-width: 0 0 2.5px 2.5px;
+  transform: translateX(0.15rem) rotate(45deg);
+}
+.is-back {
+  grid-area: back;
+}
+.is-next {
+  grid-area: next;
+}
+.turn.is-next::before {
+  transform: translateX(-0.15rem) rotate(225deg);
+}
+.turn[aria-disabled] {
+  background: none;
+  cursor: auto;
+}
+.turn[aria-disabled]::before {
+  border-color: var(--rule);
+}
+
+.pass {
+  width: 100%;
+  min-height: 2.9rem;
+  margin-bottom: 0.6rem;
+  padding: 0.4rem 0.8rem;
+  color: var(--page);
+  background: var(--text);
+  border: 1.5px solid var(--text);
+  font: 700 1.25rem / 1.1 var(--signs);
+}
+.pass.is-waiting {
+  color: var(--text);
+  background: var(--page);
+  border-style: dashed;
+}
+
+.kinds .row {
+  padding: 0.6rem 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+.kinds small {
+  display: inline-block; /* and so without the line under a name that is pointed at */
+  width: 100%;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.kinds :checked ~ * small {
+  color: inherit;
+}
+.row:has(:disabled) {
+  cursor: auto;
+}
+.kinds .quiet {
+  margin: 0 0 0.5rem;
+}
+.kinds .but {
+  margin: 0;
+  padding: 0.9rem 0 0.35rem;
+  border-top: 1px solid var(--rule);
+}
+.under {
+  padding: 0.9rem;
+  background: var(--column);
+}
+.under p {
+  margin: 0 0 0.6rem;
+}
+.under .row {
+  background: var(--page);
+}
+.quotes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.quotes li {
+  margin-bottom: 0.4rem;
+  padding: 0.4rem 0.7rem;
+  background: var(--chosen-band);
+}
+
+@media (max-width: 22rem) {
+  .keys {
+    grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+    gap: 0.35rem;
+  }
+  .six .cell-button {
+    font-size: 1rem;
+  }
+}
+/* A text made twice bigger on a phone: the words stay whole. */
+@media (max-width: 17rem) {
+  .keys {
+    grid-template: "six six" auto "back next" 2.75rem / 1fr 1fr;
+  }
+  .three,
+  .two {
+    grid-auto-flow: row;
+  }
+}
+
+@media (min-width: 48rem) {
+  .of-form {
+    margin-top: 1.5rem;
+  }
+  .keys {
+    grid-template: "six six" auto "back next" 2.75rem / 1fr 1fr;
+  }
+  /* The kinds can be longer than the window: the way on stays under them. */
+  .of-pass {
+    position: sticky;
+    bottom: 0;
+    margin-top: 0.9rem;
+    padding-block: 0.6rem 1.5rem;
+    background: var(--page);
+  }
+  .pass {
+    margin-bottom: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .cell-button[aria-pressed="true"] {
+    outline: 3px solid Highlight;
+  }
+}

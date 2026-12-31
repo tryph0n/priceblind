@@ -227,6 +227,26 @@ def test_no_rule_takes_the_marks_away_and_a_mark_takes_it_away():
 
 
 @pytest.mark.parametrize(
+    ("piece", "quoted"),
+    [
+        pytest.param({"kind": "sentence", "text": " Il coupe tout.\n"}, "Il coupe tout.", id="a sentence"),
+        pytest.param(
+            {"kind": "card", "title": "Scie", "price": "24,90 €", "stock": "En stock", "note": ""},
+            "Scie | 24,90 € | En stock",
+            id="a card without a note",
+        ),
+        pytest.param(
+            {"kind": "delivery", "carrier": "Point relais", "cost": "3,90 €", "days": "3 jours"},
+            "Point relais | 3,90 € | 3 jours",
+            id="a delivery",
+        ),
+    ],
+)
+def test_a_proof_quotes_the_words_that_the_customer_read(piece, quoted):
+    assert run_page([call(GRADE, "quotePiece", piece)]) == [quoted]
+
+
+@pytest.mark.parametrize(
     ("key", "words"),
     [
         pytest.param(

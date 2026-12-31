@@ -168,9 +168,9 @@ class Visitor:
                 return
         raise AssertionError(f"the focus did not reach the element in {limit} presses of Tab")
 
-    def resize(self, width):
-        """Give the window this width, with a height of a phone."""
-        self.page.set_viewport_size({"width": width, "height": 800})
+    def resize(self, width, height=800):
+        """Give the window this width, and this height, which is that of a phone by default."""
+        self.page.set_viewport_size({"width": width, "height": height})
 
     def sideways_scroll(self):
         """How many pixels the page is wider than the window: 0 when it does not scroll to the side."""

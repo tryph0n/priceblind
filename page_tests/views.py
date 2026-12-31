@@ -44,6 +44,17 @@ def open_to_grade(visitor):
     Grader(visitor.page, visitor.base).open("#5")
 
 
+def open_mistake(visitor):
+    """The page to grade, with a mistake that is being told."""
+    grader = Grader(visitor.page, visitor.base)
+    grader.open("#4")
+    grader.press("Partielle")
+    grader.press("Une erreur")
+    grader.tick("La moins chère")
+    grader.tick("Perceuse filaire 650 W")
+    grader.tick("Un montant faux")
+
+
 def open_data(visitor):
     """Data."""
     visitor.open("#data")
