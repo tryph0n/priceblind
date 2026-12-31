@@ -1,9 +1,10 @@
 /* Reads data.json for the page: the data, or the reason why there are none. It never touches the page. */
 
+import { loadPacked } from "./packed.js";
+
 /** The number of the form of data.json that this page reads: `FORMAT` of results_page/fields.py. */
 export const FORMAT = 10;
 
-/** data.json, made small with gzip and written as text in base64: `pack` of results_page/data.py says why. */
 const FILE = "data.json.gz.txt";
 
 /**
@@ -79,43 +80,11 @@ export const PROBLEMS = {
 };
 
 /**
- * The data in the file of the site. It fails when the file is cut or damaged: gzip holds a sum of what it packs.
- * @param {Response} response
- */
-async function unpack(response) {
-  const text = atob(await response.text());
-  const bytes = new Uint8Array(text.length);
-  for (let index = 0; index < text.length; index += 1) bytes[index] = text.charCodeAt(index);
-  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
-}
-
-/**
- * Asks for a file of the site in the way of the preload of index.html, so that a browser takes the file that already
- * comes. With the usual way of `fetch` and `crossorigin` on the preload, WebKit downloads it twice.
- * @param {string} address
- */
-function takePreloaded(address) {
-  return fetch(address, { mode: "no-cors", credentials: "include" });
-}
-
-/**
- * @param {(address: string) => Promise<Response>} fetchFile
+ * @param {import("./packed.js").Fetch} [fetchFile]
  * @returns {Promise<{ data: Data, problem?: undefined } | { problem: keyof typeof PROBLEMS, data?: undefined }>}
  */
-export async function loadData(fetchFile = takePreloaded) {
-  let response;
-  try {
-    response = await fetchFile(FILE);
-  } catch {
-    return { problem: "missing" };
-  }
-  if (!response.ok) return { problem: "missing" };
-  /** @type {any} */
-  let data;
-  try {
-    data = await unpack(response);
-  } catch {
-    return { problem: "unreadable" };
-  }
-  return data?.format === FORMAT ? { data } : { problem: "mismatch" };
+export async function loadData(fetchFile) {
+  const { data, problem } = await loadPacked(FILE, FORMAT, fetchFile);
+  if (!problem) return { data };
+  return { problem: problem === "absent" ? "missing" : problem };
 }

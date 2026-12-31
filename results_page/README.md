@@ -73,7 +73,7 @@ for you to look at. The CI keeps those of each run.
 | [invented/](invented/story.py) | The invented rounds of `see` and of the tests, an invented repeat and invented efforts apart from them, [invented answers to grade](invented/answers.py), and a page with only the charts |
 | [site/index.html](site/index.html), [site/early.js](site/early.js), [site/main.js](site/main.js) | What the browser opens first, and the header with its texts |
 | [site/README.md](site/README.md) | The card of the site on Hugging Face |
-| [site/data/](site/data/load.js) | Loads the data file, and describes it for the JavaScript |
+| [site/data/](site/data/load.js) | Loads the data files, and describes them for the JavaScript |
 | [site/calc/](site/calc/lines.js) | The counts, with no page: a test runs them in Node.js |
 | [site/state/](site/state/state.js) | What the visitor chose, and the address that holds it |
 | [site/screens/](site/screens/tab-content.js) | What each tab shows |
