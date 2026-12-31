@@ -2,8 +2,8 @@
 
 import pytest
 from playwright.sync_api import expect
-from visitor import Visitor
 
+from page_tests.visitor import Visitor
 from results_page import check_site
 
 FIRST_FILE = "**/vendor/vega.min.js"

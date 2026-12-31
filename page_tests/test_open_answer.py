@@ -5,8 +5,8 @@ from urllib.parse import quote
 
 import pytest
 from playwright.sync_api import expect
-from visitor import FRAMED, Visitor, open_in_frame
 
+from page_tests.visitor import FRAMED, Visitor, open_in_frame
 from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file, provisional
 
 RIGHT, WRONG = final(2), final(0)

@@ -7,9 +7,9 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from playwright.sync_api import expect
-from test_comparison import link
-from visitor import Visitor
 
+from page_tests.test_comparison import link
+from page_tests.visitor import Visitor
 from results_page.invented.rows import a_round, an_answer, final, make_file
 from results_page.invented.story import LARGE, SMALL
 

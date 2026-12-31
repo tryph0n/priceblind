@@ -2,7 +2,8 @@
 
 import pytest
 from playwright.sync_api import expect
-from visitor import FRAMED, open_in_frame
+
+from page_tests.visitor import FRAMED, open_in_frame
 
 VIEW = "?measure=cost&models=INVENTED%2Fsmall&mark.0=INVENTED%2Fsmall"
 LISTEN = "window.got = []; addEventListener('message', ({ data }) => got.push(data))"

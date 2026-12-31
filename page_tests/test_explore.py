@@ -4,8 +4,8 @@ import re
 
 import pytest
 from playwright.sync_api import expect
-from visitor import READ_POINTS, READ_TEXTS, Visitor, find_covered, find_outside
 
+from page_tests.visitor import READ_POINTS, READ_TEXTS, Visitor, find_covered, find_outside
 from results_page.invented.rows import a_round, an_answer, final, make_file
 
 SMALL, LARGE = "INVENTED/small", "INVENTED/large"

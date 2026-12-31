@@ -5,8 +5,8 @@ The page draws them itself: a browser lets a script of a test do what the policy
 
 import pytest
 from playwright.sync_api import expect
-from visitor import ChartsVisitor, find_covered, find_outside
 
+from page_tests.visitor import ChartsVisitor, find_covered, find_outside
 from results_page import charts as forms
 
 pytestmark = pytest.mark.webkit
