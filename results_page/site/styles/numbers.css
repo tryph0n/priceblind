@@ -32,6 +32,10 @@
     padding-left: 1.6rem;
     text-indent: -1.4rem;
   }
+  /* The cells beside it give way before a word of the name is cut. */
+  th .of-line {
+    overflow-wrap: break-word;
+  }
 
   /* A narrow page: each round, then a block for each line, with the name of the column before each cell. */
   @container (max-width: 47.99rem) {

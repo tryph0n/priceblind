@@ -68,3 +68,18 @@ def test_the_list_of_rounds_names_the_round_that_the_repeat_of_the_chosen_model_
         rounds = visitor.page.get_by_role("group", name="Round")
         expect(rounds.get_by_label(f"Round 3, 8 Jan 2027, a repeat of {repeated}")).to_be_visible()
         expect(rounds.get_by_text(f"Round 3 is a repeat of {repeated}.", exact=True)).to_be_visible()
+
+
+def test_the_changes_of_a_repeat_in_numbers_cut_no_word_of_the_name_of_the_model(visit, repeat_site):
+    visitor = visit(repeat_site)
+    visitor.open("#explore?models=INVENTED%2Fsmall&numbers=yes")
+    expect(visitor.page.get_by_role("cell", name="since round 2: program, graders")).to_be_visible()
+    lines_of_each_part = visitor.page.locator(".numbers th .of-line").evaluate_all(
+        """names => names.flatMap(name => [...name.childNodes]).filter(node => node.nodeType === Node.TEXT_NODE)
+        .map(part => {
+            const range = document.createRange();
+            range.selectNode(part);
+            return range.getClientRects().length;
+        })"""
+    )
+    assert set(lines_of_each_part) == {1}  # of "INVENTED/" and of "small"
