@@ -428,6 +428,7 @@ class Conversation:
         if not found:
             return {"facts": "No product found.", "products": []}
         shown = found[:RESULTS]
+        before = len(turn.products)
         turn.products += shown
 
         note = self.nothing_was_excluded(words)
@@ -444,7 +445,9 @@ class Conversation:
         if not beyond_limits and self.budget_is_real(asked) and not self.shop.prices_are_old():
             facts += self.check_budget(turn, asked, shown)
             facts += self.name_the_first(turn, asked, found) if exact else []
-        return {"facts": " ".join(facts), "products": self.for_ai(shown, 300)}
+        # With the first one in stock, which can come after those shown: the facts name it.
+        named = {product.id: product for product in turn.products[before:]}
+        return {"facts": " ".join(facts), "products": self.for_ai(list(named.values()), 300)}
 
     def found_by_barcode(self, turn: Turn, words: str, found: list[Product], has_limits: bool) -> dict[str, Any]:
         """The barcode says which product it is, so the other limits of the search leave none out."""

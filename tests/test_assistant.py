@@ -89,6 +89,18 @@ def test_the_ai_cannot_use_the_number_of_products_compared_as_a_figure_of_a_prod
     assert answer["text"] == "The Old drill is the cheapest."
 
 
+def test_the_ai_reads_the_first_in_stock_when_it_comes_after_the_results(open_shop):
+    """The facts name it: without its record, the AI would know neither its description nor that it has no page."""
+    sold_out = "".join(f"{i},Drill {letter},,{i}.00,out_of_stock\n" for i, letter in enumerate("ABCDEF", 1))
+    shop = open_shop(f"id,title,description,price,availability\n{sold_out}7,Drill G,Quiet,7.00,in_stock\n")
+    model = ScriptedModel(("search_products", {"words": "drill", "order": "cheapest_first"}), "See below.")
+    conversation = Conversation(shop, model)
+    conversation.ask("The cheapest drill?")
+    [found] = results(conversation)
+    assert "Cheapest of them in stock: Drill G" in found["facts"]
+    assert [(p["name"], p["description"], p["page"]) for p in found["products"][6:]] == [("Drill G", "Quiet", "none")]
+
+
 def test_a_comparison_with_another_product_is_not_the_ranking(talk):
     answer, _ = talk(
         "Cheapest drill?",
