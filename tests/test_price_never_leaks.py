@@ -177,6 +177,8 @@ def test_the_numbers_beside_a_currency_or_a_cost_are_hidden(text, hidden):
         ("Set of 4 (€12.99)", "Set of 4 ([price hidden])"),
         ("Drill 149 € 18V", "Drill [price hidden] 18V"),
         ("Table £149 - 60 x 40 cm", "Table [price hidden] - 60 x 40 cm"),
+        ("Drill 149 € 5.0Ah battery", "Drill [price hidden] 5.0Ah battery"),
+        ("Drill 149 € 20 % off", "Drill [price hidden] 20 % off"),
     ],
     ids=[
         "before a dash",
@@ -185,6 +187,8 @@ def test_the_numbers_beside_a_currency_or_a_cost_are_hidden(text, hidden):
         "before a bracket",
         "with its unit",
         "a size after a dash",
+        "a unit that is not a length or a weight",
+        "a percent sign",
     ],
 )
 def test_a_number_that_is_not_the_price_stays_beside_an_amount(text, hidden):

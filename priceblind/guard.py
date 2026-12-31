@@ -58,9 +58,11 @@ WITH_CURRENCY = (
 # To hide amounts, too much is the safe side: a currency hides the numbers on both its sides, because nothing tells
 # which one is the price in "Pack of 5 € 149" and "149 € 99". Numbers that are joined go together: "99 / 149 - 199 €",
 # "1'299 €", "149 ,99 €" (the cents had their own tag). Ten at most, so that a long row of them takes no time.
-# After an amount, a number with its unit stays: "149 € 18V", "£149 - 60 x 40 cm". Not when it touches the currency, as
-# in "5 €99 m": it is the price.
-NOT_A_MEASURE = rf"(?!(?<=[\s|/–—-])\d+(?:[.,]\d+)*(?: ?[x×] ?\d+(?:[.,]\d+)*)*[ -]?{UNIT})"
+# After an amount, a number with a common unit stays: "149 € 18V", "£149 - 60 x 40 cm", "149 € 20 %". Not when it
+# touches the currency, as in "5 €99 m": it is the price. The units of the second group are only for this: the
+# measures of the customer (UNIT) do not change.
+MORE_UNITS = r"(?:m?ah|rpm|nm|[kmgt][bo]|[km]?hz|db)\b|%"
+NOT_A_MEASURE = rf"(?!(?<=[\s|/–—-])\d+(?:[.,]\d+)*(?: ?[x×] ?\d+(?:[.,]\d+)*)*[ -]?(?:{UNIT}|{MORE_UNITS}))"
 JOINED = rf"(?:['’]|(?:\s*[-–—/]\s*|\s+[.,]\s*| to | and | or | à | et | ou ){NOT_A_MEASURE})"
 NUMBERS = rf"{START}(?>{NUMBER}(?:[.,][-–—]+)?(?:{JOINED}{NUMBER}(?:[.,][-–—]+)?){{0,9}})"
 # "149, 99 €", "£149. 99": the cents had their own tag. Two digits alone, so "42, 149 €" keeps its 42.
