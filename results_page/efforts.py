@@ -19,7 +19,10 @@ NAMES = {
 # What a provider uses when a request sets no effort, for the models that were asked in this way. A model that is not
 # here has no known one, and the page says none. "Default effort level" of
 # https://platform.claude.com/docs/en/build-with-claude/effort gives this one.
-DEFAULTS = {"anthropic/claude-haiku-5-5": "medium"}
+DEFAULTS = {
+    "anthropic/claude-haiku-5-5": "medium",
+    "INVENTED/thinker": "medium",  # the model of the invented rounds with efforts, in invented/story.py
+}
 
 
 def split_options(run):

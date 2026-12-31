@@ -19,7 +19,7 @@ from pathlib import Path
 from benchmarks.stop import Stop
 from results_page import charts, check_site, viewer, weights
 from results_page.data import make_data, pack, read_data, write_json
-from results_page.invented.story import tell_repeat_story, tell_story
+from results_page.invented.story import tell_effort_story, tell_repeat_story, tell_story
 from results_page.rounds import PERSONS
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -79,10 +79,18 @@ def invented_repeat_data():
     return make_invented(*tell_repeat_story())
 
 
+def invented_effort_data():
+    """The data file of the invented efforts of one model, apart from the other rounds too."""
+    return make_invented(*tell_effort_story())
+
+
 def make_invented(runs, answers):
     """The data file of invented rows. Its table of grades has one row for each grade of a person, as the real one."""
     grades = sum(answer["final_by"] == PERSONS for answer in answers)
     return make_data(runs, answers, None, is_invented=True, grades=grades)
+
+
+INVENTED = {"rounds": invented_data, "repeat": invented_repeat_data, "efforts": invented_effort_data}
 
 
 def stop_as_ctrl_c(*_):
@@ -90,9 +98,9 @@ def stop_as_ctrl_c(*_):
     raise KeyboardInterrupt
 
 
-def see(tables_folder, port):
-    """Show the page on this machine until the person stops it. Without tables, it shows invented rounds."""
-    data = invented_data() if tables_folder is None else read_data(tables_folder, None)
+def see(tables_folder, port, invented="rounds"):
+    """Show the page on this machine until the person stops it. Without tables, it shows this story of INVENTED."""
+    data = INVENTED[invented]() if tables_folder is None else read_data(tables_folder, None)
     with tempfile.TemporaryDirectory(prefix="results-page-see-") as folder:
         site = Path(folder, "site")
         make_site(site, data)

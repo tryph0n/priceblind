@@ -1,14 +1,16 @@
-"""An INVENTED story of twelve rounds, as rows of the tables. Nothing here was measured, and nothing here is published.
+"""INVENTED stories, the first of twelve rounds, as rows of the tables. Nothing was measured, nor is published.
 
-It holds each case that a figure treats in its own way. The answers are drawn with a fixed seed.
+The first one holds each case that a figure treats in its own way. The answers are drawn with a fixed seed.
 """
 
+import json
 import random
 
 from results_page.invented.rows import a_failure, a_run, an_answer, final, provisional
 
 TOOLS, FLOWERS = "INVENTED_tool_shop", "INVENTED_flower_shop"
 SMALL, LARGE, MEDIUM = "INVENTED/small", "INVENTED/large", "INVENTED/medium"
+THINKER = "INVENTED/thinker"  # efforts.py gives what its provider uses when a run sets no effort
 KINDS = ("price", "need", "shop rule", "safety")
 FAULTS = ("price", "rule", "danger", "product", "other")
 # (program, series: how many times each model is asked, options and who grades, or those of each shop or model, rule)
@@ -38,6 +40,15 @@ REPEATED = {2: 1}  # the number of the round that is a repeat, and its number of
 PINNED = {LARGE}
 NO_DANGER = tuple(fault for fault in FAULTS if fault != "danger")  # the only danger is that of DANGER
 DANGER = (0, SMALL, 2)  # the round, the model and the series that hold the danger
+# The efforts of one model: an old round whose runs set none, then the same questions with three efforts, one after the
+# other, asked of one other program.
+EFFORT_ROUNDS = (
+    ("1", {THINKER: 1}, 4000, "graders", "r"),
+    ("2", {THINKER: 1}, 4000, "graders", "r"),
+    ("2", {THINKER: 1}, 4000, "graders", "r"),
+    ("2", {THINKER: 1}, 4000, "graders", "r"),
+)
+EFFORTS = {1: "medium", 2: "high", 3: "xhigh"}  # the number of the round, and the effort that its runs set
 WORST = 10  # the index of a round without one full answer: clearly worse than the one before and than the next one
 LEFT_OUT = ({"finished": False}, {"mark": "uncommitted"}, {"withdrawn_on": None, "withdrawn_reason": "INVENTED"})
 
@@ -57,11 +68,16 @@ def tell_repeat_story():
     return tell(REPEAT_ROUNDS, repeated=REPEATED, pinned=PINNED, danger=DANGER, faults=NO_DANGER)
 
 
-def tell(story, repeated=None, pinned=(), danger=None, faults=FAULTS):
+def tell_effort_story():
+    """(runs, answers) of the rounds of EFFORT_ROUNDS, as `tell_story` gives them. They are apart, as the repeat is."""
+    return tell(EFFORT_ROUNDS, efforts=EFFORTS)
+
+
+def tell(story, repeated=None, pinned=(), danger=None, faults=FAULTS, efforts=None):
     """(runs, answers) of a story. repeated: {round: number of repeat}. pinned: the models with a pinned name.
 
     danger: the (round, model, series) whose first answer in the first shop is a danger. faults: those that a drawn
-    grade can name.
+    grade can name. efforts: {round: the effort that its runs set, in the form of the API of Anthropic}.
     """
     luck, runs, answers = random.Random(14), [], []
     for number, (program, models, options, grader, rule) in enumerate(story):
@@ -71,7 +87,9 @@ def tell(story, repeated=None, pinned=(), danger=None, faults=FAULTS):
                     if shop == FLOWERS and (number == 0 or number in (repeated or {})):  # it came after round 0
                         continue
                     run_id = f"{number}-{model}-{time}-{shop}"
-                    most = options[shop] if isinstance(options, dict) else options
+                    sent = {"max_tokens": options[shop] if isinstance(options, dict) else options}
+                    if effort := (efforts or {}).get(number):
+                        sent["output_config"] = {"effort": effort}
                     runs.append(
                         a_run(
                             run_id,
@@ -80,7 +98,8 @@ def tell(story, repeated=None, pinned=(), danger=None, faults=FAULTS):
                             shop_id=shop,
                             program_sha256=program * 64,
                             program_commit=str(number) * 40,
-                            model_options=f'{{"max_tokens":{most}}}',
+                            api="anthropic" if effort else "openai",
+                            model_options=json.dumps(sent, separators=(",", ":")),
                             repeat=(repeated or {}).get(number, 0),
                             model_pinned=model in pinned,
                             provider="INVENTED other provider" if model == LARGE else "INVENTED provider",

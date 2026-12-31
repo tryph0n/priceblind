@@ -89,6 +89,7 @@ A field that is not a column of the tables is made in [data.py](data.py) and des
 - A count or a sentence: one more `pytest.param` in `tests/test_page_*.py`, with the rows of
   [invented/rows.py](invented/rows.py). To run one file: `uv run --group page pytest tests/test_page_figures.py`.
 - A case to look at with `see`: [invented/story.py](invented/story.py). The tests in a browser read the same rounds.
+  `see --invented efforts` shows those of one model with several efforts, `see --invented repeat` those of a repeat.
 - A click, a key, a width: `page_tests/`. These tests are slow: only for what the others cannot see.
 
 ## Update Altair, vl-convert-python and Vega
