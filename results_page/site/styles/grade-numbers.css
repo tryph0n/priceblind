@@ -185,6 +185,12 @@ html:has(.sheet[open]) {
 .of-keys dd {
   margin: 0;
 }
+/* A phone has no such keys. The setting stays, for a keyboard that is added to it. */
+@media (hover: none) and (pointer: coarse) {
+  .of-keys dl {
+    display: none;
+  }
+}
 kbd {
   font: 700 1em / 1 var(--signs);
 }
