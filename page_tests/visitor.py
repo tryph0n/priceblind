@@ -148,10 +148,12 @@ class Visitor:
         """The element with the focus: its name, whether a ring is on it, whether it is covered or out of the window."""
         return self.page.evaluate(READ_FOCUS)
 
-    def tab_until(self, found, limit=80):
-        """Press Tab until the focus is on this element. Each stop on the way must show a ring and not be covered."""
+    def tab_until(self, found, key="Tab", limit=80):
+        """Press Tab, or `key`, until the focus is on this element.
+
+        Each stop on the way must show a ring, not be covered by something else and be in the window."""
         for _ in range(limit):
-            self.page.keyboard.press("Tab")
+            self.page.keyboard.press(key)
             seen = self.read_focus()
             assert seen["ring"], f"no ring on {seen['name']!r}"
             assert not seen["covered"], f"{seen['name']!r} is under something else"

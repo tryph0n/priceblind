@@ -97,6 +97,7 @@
 
   .show-others {
     margin-top: 1rem;
+    scroll-margin-top: calc(var(--legend, 0px) + var(--heads, 0px) + 1rem);
     padding: 0.35rem 0;
     color: var(--link);
     background: none;

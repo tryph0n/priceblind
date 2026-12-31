@@ -328,3 +328,16 @@ def test_on_a_phone_a_comparison_and_an_open_answer_do_not_scroll_to_the_side(op
     find_table(visitor).get_by_role("link", name="INVENTED question better", exact=True).click()
     expect(visitor.page.locator(".open-answer")).to_be_visible()
     assert visitor.sideways_scroll() == 0
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_going_back_with_the_keyboard_the_buttons_that_show_more_rows_are_never_under_the_legend(
+    open_comparison, width
+):
+    visitor = open_comparison(TWO_ROUNDS, width=width)
+    buttons = visitor.page.locator(".show-others")
+    assert buttons.count() == 2
+    visitor.page.locator("summary").last.focus()
+
+    for button in reversed(buttons.all()):
+        visitor.tab_until(button, key="Shift+Tab")
