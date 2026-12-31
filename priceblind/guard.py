@@ -41,9 +41,42 @@ BIG_NUMBER = (
     rf"(?:-\w+| {SMALL_NUMBER})*\b"
 )
 
-# "149 €", "€149", "149-199 €", "149,- €"
-WITH_CURRENCY = rf"{CURRENCY}\s*{NUMBER}|(?:{NUMBER}(?:-|–| to | and | à | et ))?{NUMBER}(?:[.,][-–—]+)?\s*{CURRENCY}"
-AMOUNT = re.compile(rf"{WITH_CURRENCY}|{COST}\s*{NUMBER}", re.IGNORECASE)  # and "costs 149"
+# "15 km": the AI may repeat these figures of the customer. Not "79 today" or "79 each": it may be a price.
+UNIT = (
+    r"(?:[ckm]?m[²³23]?|met(?:er|re)s?|mètres?|inch(?:es)?|pouces?|feet|ft|k?g|grams?|grammes?|kilos?|lbs?|[cm]?l|lit(?:er|re)s?|k?wh?|watts?|v|volts?|bars?|°c?"
+    r"|min|minutes?|h|hours?|heures?|days?|jours?|weeks?|semaines?|months?|mois|years?|ans|années?"
+    r"|cups?|tasses?|people|persons?|personnes?|kids|children|enfants?)(?![\w'’])"
+)
+
+# Not from the middle of a number: a row of 10,000 digits, read again from each of them, takes seconds.
+START = rf"(?<!\d)(?<!\d[.,])(?<!\d{SPACE})"
+# One amount, to read it: "149 €", "€149", "149-199 €", "149,- €"
+WITH_CURRENCY = (
+    rf"{CURRENCY}\s*{NUMBER}"
+    rf"|{START}(?:{NUMBER}(?:-|–| to | and | à | et ))?{NUMBER}(?:[.,][-–—]+)?\s*{CURRENCY}"
+)
+# To hide amounts, too much is the safe side: a currency hides the numbers on both its sides, because nothing tells
+# which one is the price in "Pack of 5 € 149" and "149 € 99". Numbers that are joined go together: "99 / 149 - 199 €",
+# "1'299 €", "149 ,99 €" (the cents had their own tag). Ten at most, so that a long row of them takes no time.
+# After an amount, a number with a common unit stays: "149 € 18V", "£149 - 60 x 40 cm", "149 € 20 %". Not when it
+# touches the currency, as in "5 €99 m": it is the price. The units of the second group are only for this: the
+# measures of the customer (UNIT) do not change.
+MORE_UNITS = r"(?:m?ah|rpm|nm|[kmgt]b|[kmg]o|(?-i:To)|[km]?hz|db)\b|%"
+NOT_A_MEASURE = rf"(?!(?<=[\s|/–—-])\d+(?:[.,]\d+)*(?: ?[x×] ?\d+(?:[.,]\d+)*)*[ -]?(?:{UNIT}|{MORE_UNITS}))"
+JOINED = rf"(?:['’]|(?:\s*[-–—/]\s*|\s+[.,]\s*| to | and | or | à | et | ou ){NOT_A_MEASURE})"
+NUMBERS = rf"{START}(?>{NUMBER}(?:[.,][-–—]+)?(?:{JOINED}{NUMBER}(?:[.,][-–—]+)?){{0,9}})"
+# "149, 99 €", "£149. 99": the cents had their own tag. Two digits alone, so "42, 149 €" keeps its 42.
+CENTS = rf"(?:[.,]\s+{NOT_A_MEASURE}\d\d(?!(?:[.,]|{SPACE})?\d))?"
+CELLS = r"[\s|]*"  # "149 | €"
+NEXT = rf"{CELLS}{NOT_A_MEASURE}{NUMBERS}{CENTS}"
+AMOUNT = re.compile(
+    rf"{NUMBERS}{CENTS}\s*(?:{CURRENCY}|\(\s*{CURRENCY}\s*\)(?:\s*:)?)(?:{NEXT})?"  # "149 €", "149 (€)", "4 £12.99"
+    # "149 | €", "149 US$". The unit does not help here: "5 | € 99 m" may be 99 € for a metre.
+    rf"|{NUMBERS}{CENTS}{CELLS}(?:[a-z]{{1,2}}(?=\$))?{CURRENCY}(?:\s*{NUMBERS}{CENTS}|{NEXT})?"
+    rf"|{CURRENCY}[\s|:)]*{NUMBERS}{CENTS}"  # "€149", "Price (€): 149"
+    rf"|{COST}{CELLS}{NUMBERS}",  # "costs 149"
+    re.IGNORECASE,
+)
 # "4006381333931 149 €": the whole is hidden, as a card would be, and the customer gave a price all the same.
 HIDDEN_AMOUNT = re.compile(rf"\[number hidden\]\s*{CURRENCY}|{CURRENCY}\s*\[number hidden\]", re.IGNORECASE)
 # To judge a sentence of the AI: "two hundred euros", "it costs ninety-nine", "around sixty, I think"
@@ -60,12 +93,6 @@ ALONE = re.compile(
     re.IGNORECASE,
 )
 
-# "15 km": the AI may repeat these figures of the customer. Not "79 today" or "79 each": it may be a price.
-UNIT = (
-    r"(?:[ckm]?m[²³23]?|met(?:er|re)s?|mètres?|inch(?:es)?|pouces?|feet|ft|k?g|grams?|grammes?|kilos?|lbs?|[cm]?l|lit(?:er|re)s?|k?wh?|watts?|v|volts?|bars?|°c?"
-    r"|min|minutes?|h|hours?|heures?|days?|jours?|weeks?|semaines?|months?|mois|years?|ans|années?"
-    r"|cups?|tasses?|people|persons?|personnes?|kids|children|enfants?)(?![\w'’])"
-)
 MEASURE = re.compile(rf"(?<![\d.,]){NUMBER}[ -]?{UNIT}", re.IGNORECASE)
 # What makes an amount another one: "1'299 €", "US$99", "2 x 99 €", "99€50", "9 €/kg", "9 € a kg".
 JOINED_BEFORE = re.compile(r"(?:[\w'’.,/+–-]|\d ?[x×*–-] ?)$", re.IGNORECASE)
@@ -380,10 +407,16 @@ def hide_personal(text: str, barcodes: Container[str] = frozenset()) -> str:
 
 def hide_amounts(text: str, *known_prices: Decimal | None) -> str:
     """Blank out amounts of money, and the prices given even when they stand without a currency."""
-    for price in filter(None, known_prices):
-        whole, cents = in_figures(price)
-        text = re.sub(rf"{whole}[.,]{cents}", "[price hidden]", text)
-    return AMOUNT.sub("[price hidden]", text)
+    # First with the known prices in the text: the currency of one also hides the number beside it, "99,00 - 149,00 €".
+    # Not a whole number with only a space between them: it is a model or a size, "iPhone 15 149,00 €", "£149.00 18V".
+    known = ["{}[.,]{}".format(*in_figures(price)) for price in known_prices if price]
+    for price in known:
+        text = re.sub(rf"(?<![\d.,'’])(?<!\d{SPACE})(\d+{SPACE}){price}(?!\d)", r"\1[price hidden]", text)
+        text = re.sub(rf"(?<!\d{SPACE}){price}(?={SPACE}\d+(?!(?:[.,'’]|{SPACE})?\d))", "[price hidden]", text)
+    text = AMOUNT.sub("[price hidden]", text)
+    for price in known:
+        text = re.sub(price, "[price hidden]", text)
+    return AMOUNT.sub("[price hidden]", text)  # the numbers beside a word that was stuck to a known price
 
 
 def in_figures(price: Decimal) -> tuple[str, str]:
@@ -455,7 +488,8 @@ def numbers(text: str) -> set[float]:
 
 def percentages(text: str) -> set[float]:
     return {
-        float(number.replace(",", ".")) for number in re.findall(r"(\d+(?:[.,]\d+)?)\s*(?:%|percent|pour cent)", text)
+        float(number.replace(",", "."))
+        for number in re.findall(r"(?<!\d)(\d+(?:[.,]\d+)?)\s*(?:%|percent|pour cent)", text)
     }
 
 

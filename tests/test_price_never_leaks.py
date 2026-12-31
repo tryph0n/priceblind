@@ -8,7 +8,7 @@ import pytest
 from conftest import CATALOG, ScriptedModel
 
 from priceblind.assistant import LOOK_UP, Conversation, title_for_ai
-from priceblind.guard import hide_personal, hide_told
+from priceblind.guard import hide_amounts, hide_personal, hide_told
 
 SECRETS = re.findall(r"\d+\.\d{2}\b", CATALOG)  # selling prices, sale prices and purchase prices
 DELIVERY_COSTS = ["14.9", "4.35"]
@@ -128,11 +128,100 @@ def test_a_price_that_the_customer_read_is_hidden_when_he_repeats_it(price, ques
 
 
 @pytest.mark.parametrize(
-    "text",
-    ["EUR77.31 only", "77,31 TTC", "Was 77.31EUR", "Price: 77.31"],
-    ids=["currency first", "currency last", "currency glued to the number", "no currency"],
+    "text, hidden",
+    [
+        ("Was 77.31EUR", "Was [price hidden]"),
+        ("EUR77.31 only", "[price hidden] only"),
+        ("Price: 77.31", "[price hidden]"),
+        ("Set of 4 £12.99", "Set of [price hidden]"),
+        ("Hose, 5 €99 m", "Hose, [price hidden] m"),
+        ("Now 149 US$", "Now [price hidden]"),
+        ("From 99 / 149 or 199 €", "From [price hidden]"),
+        ("From 99 - 149 to 199 €", "From [price hidden]"),
+        ("Drill de 99 à 149 €", "Drill de [price hidden]"),
+        ("Only CHF 1'299", "Only [price hidden]"),
+        ("Now 149 ,99 €", "Now [price hidden]"),
+        ("Now 149, 99 €", "Now [price hidden]"),
+        ("Now £149. 99", "Now [price hidden]"),
+        ("Drill 149 (€)", "Drill [price hidden]"),
+        ("Steel | 149 | €", "Steel | [price hidden]"),
+        ("Hose | 5 | € 99 m", "Hose | [price hidden] m"),
+        ("Total in €: 149", "Total in [price hidden]"),
+    ],
+    ids=[
+        "currency last",
+        "currency first",
+        "no currency",
+        "a number on each side",
+        "a unit after a number stuck to the currency",
+        "a dollar with its country",
+        "joined amounts",
+        "the word to is not a unit",
+        "a range in French",
+        "an apostrophe in the number",
+        "cents in their own tag, with the comma",
+        "cents in their own tag, without the comma",
+        "currency first and cents in their own tag",
+        "currency in brackets",
+        "cells of a table",
+        "a unit after the price of the next cell",
+        "currency in the name of a column",
+    ],
 )
-def test_amounts_inside_names_and_descriptions_are_hidden(open_shop, talk, text):
+def test_the_numbers_beside_a_currency_or_a_cost_are_hidden(text, hidden):
+    assert hide_amounts(text) == hidden
+
+
+@pytest.mark.parametrize(
+    "text, hidden",
+    [
+        ("Boots 42 - €149", "Boots 42 - [price hidden]"),
+        ("Boots 42, 149 €", "Boots 42, [price hidden]"),
+        ("Was 149 €. 20 bits", "Was [price hidden]. 20 bits"),
+        ("Set of 4 (€12.99)", "Set of 4 ([price hidden])"),
+        ("Drill 149 € 18V", "Drill [price hidden] 18V"),
+        ("Table £149 - 60 x 40 cm", "Table [price hidden] - 60 x 40 cm"),
+        ("Drill 149 € 5.0Ah battery", "Drill [price hidden] 5.0Ah battery"),
+        ("Drill 149 € 20 % off", "Drill [price hidden] 20 % off"),
+    ],
+    ids=[
+        "before a dash",
+        "before a comma and more than two digits",
+        "after a full stop",
+        "before a bracket",
+        "with its unit",
+        "a size after a dash",
+        "a unit that is not a length or a weight",
+        "a percent sign",
+    ],
+)
+def test_a_number_that_is_not_the_price_stays_beside_an_amount(text, hidden):
+    assert hide_amounts(text) == hidden
+
+
+@pytest.mark.parametrize(
+    "text, hidden",
+    [
+        ("Drill 99,00 - 149,00 €", "Drill [price hidden]"),
+        ("Drill 1 299 149,00 €", "Drill [price hidden]"),
+        ("Drill 149.00price: 187", "Drill [price hidden][price hidden]"),
+        ("Phone 15 149,00 €", "Phone 15 [price hidden] €"),
+        ("£149.00 18V", "£[price hidden] 18V"),
+    ],
+    ids=[
+        "a range of two prices",
+        "an old price with grouped thousands before the price",
+        "a word stuck to the price, then another amount",
+        "a model number before the price",
+        "a measure after the price",
+    ],
+)
+def test_the_own_price_of_a_product_does_not_shield_the_amount_beside_it(text, hidden):
+    assert hide_amounts(text, Decimal("149")) == hidden
+
+
+def test_amounts_inside_names_and_descriptions_are_hidden(open_shop, talk):
+    text = "77<sup>,31 €</sup>"
     shop = open_shop(f"""id,title,description,product_type,price,item_group_id
 1,"Cordless drill 18V {text}","{text}","{text}",189.37,
 2,"Corded drill {text}","{text}","{text}",64.83,
@@ -148,7 +237,7 @@ def test_amounts_inside_names_and_descriptions_are_hidden(open_shop, talk, text)
         shop=shop,
     )
     assert LOOK_UP in sent and "Blue gloves" in sent  # the search of the program itself, and the other versions
-    assert "77.31" not in sent and "77,31" not in sent
+    assert "77" not in sent and ",31" not in sent
 
 
 @pytest.mark.parametrize(
@@ -569,6 +658,26 @@ def test_a_text_made_to_be_slow_is_read_at_once():
     assert time.perf_counter() - started < 0.5  # a few milliseconds
 
 
+# 20,000 signs each. The answer takes ten seconds or more when a pattern reads a row again from each of its signs.
+@pytest.mark.parametrize(
+    "row",
+    ["1" * 20_000, "12 " * 6_600, "9-" * 10_000, f"€5 a{'-' * 20_000}a", f"€5 a{'€' * 20_000}a"],
+    ids=[
+        "one long number",
+        "a number with many spaces",
+        "many joined numbers",
+        "signs after an amount",
+        "currencies after an amount",
+    ],
+)
+def test_a_long_row_of_signs_in_a_title_does_not_hold_up_the_answer(open_shop, talk, row):
+    shop = open_shop(f'id,title,description,price\n1,"Corded drill {row}","600 W",64.83\n')
+    started = time.perf_counter()
+    _, sent = talk("A corded drill?", ("search_products", {"words": "drill"}), "Yes.", shop=shop)
+    assert time.perf_counter() - started < 3  # the longest takes about a second
+    assert "600 W" in sent
+
+
 def test_the_cheapest_cannot_be_called_the_most_expensive(talk):
     for claim in ("the most expensive drill", "cheaper than in any other shop", "the cheapest on the market"):
         answer, _ = talk(
@@ -626,7 +735,7 @@ def test_a_price_in_a_title_does_not_reach_the_ai_and_costs_no_sentence_on_the_p
         ("Scale 45,- €", "Scale"),
         ("Scale 45 francs", "Scale"),
         ("Scale 45.10 / 99 €", "Scale"),
-        ("45.10 €", "[price hidden] €"),
+        ("45.10 €", "[price hidden]"),
     ],
     ids=[
         "a dash of the name",

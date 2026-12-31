@@ -809,4 +809,4 @@ def comparable(text: str) -> str:
     # The letters come first and what precedes them last: four times faster on the descriptions of a large shop.
     text = re.sub(r"aux\b(?<=\w[^\Wey]aux)", "al", text, flags=re.IGNORECASE)  # animaux -> animal
     text = re.sub(r"x\b(?<=[aeo]ux)", "", text, flags=re.IGNORECASE)  # couteaux, tuyaux, bijoux, jeux
-    return re.sub(r"(?<![^\W\d])(\d+)(mm|cm|ml|cl|kg|g|l|m|w|v|ah|bar|inch|in)\b", r"\1 \2", text, flags=re.IGNORECASE)
+    return re.sub(r"(?<![^\W\d])(\d)(mm|cm|ml|cl|kg|g|l|m|w|v|ah|bar|inch|in)\b", r"\1 \2", text, flags=re.IGNORECASE)
