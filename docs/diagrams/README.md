@@ -35,7 +35,7 @@ A white box inside a grey one is a part of it. The colour of a diamond, a state 
 
 <img src="question-readme.drawio.png" width="520" alt="Sequence: the customer asks priceblind, the AI asks for a search and gets the grinders with no price, it writes a sentence, priceblind checks it and adds the price of the catalogue">
 
-- **Shown on:** [README.md](../../README.md#how-it-works) (planned)
+- **Shown on:** [README.md](../../README.md#how-it-works)
 - **Code:** [`priceblind/server.py`](../../priceblind/server.py),
   [`priceblind/assistant.py`](../../priceblind/assistant.py),
   [`priceblind/guard.py`](../../priceblind/guard.py),

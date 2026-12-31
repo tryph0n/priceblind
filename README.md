@@ -12,7 +12,26 @@ the customer reads: the program gives the real price, beside the one in the ques
 given, and the sentence that the program removed. The check for safety advice came after this recording: its result was
 written by hand for the demo.
 
-**Status:** version 0.1.0, tested on real shop software with demo products.
+**Status:** version 0.1.0, tested on real shop software with demo products. [Try it freely](#try-it). Before
+customers use it, read [when an AI model is good enough to open](docs/going-live.md).
+
+## How it works
+
+**Who does what when a customer asks a question, and who sees the price?**
+
+<img src="docs/diagrams/question-readme.drawio.png" width="520" alt="Sequence: the customer asks priceblind, the AI asks for a search and gets the grinders with no price, it writes a sentence, priceblind checks it and adds the price of the catalogue">
+
+1. The customer asks a question.
+2. The AI asks for a search.
+3. The program searches the catalogue and gives the AI the products, with no price.
+4. The AI writes its words.
+5. The program checks each sentence and removes some, for example "It costs only 49 €." Then it asks the AI if what is
+   left is safety advice.
+6. The program adds the price from the catalogue.
+7. The customer reads both: the words of the AI, then the card with the price.
+
+The program keeps back more than the price: the AI never gets the costs of your carriers, nor your line `contact`, which
+says how to reach you. [How it works](docs/how-it-works.md) says what the AI gets, what is guaranteed and what is not.
 
 ## The business questions behind it
 
@@ -69,16 +88,9 @@ Without uv, you need Python 3.11 or later: clone the repository, type `pip insta
 environment, then `priceblind demo`.
 
 The answers were recorded with two open models. The search, the prices and the checks on the text are live.
-The result of the safety check was written by hand.
 
-Then take the place of the AI: at the end of the back room, write a wrong price or a false discount yourself, and see
-if the filter lets it through.
-
-## How it works
-
-![The customer sees prices. The program writes them. The AI gets everything but the price.](docs/img/who-sees-what.svg)
-
-[Follow one question through the back room](docs/how-it-works.md), and see what is guaranteed and what is not.
+Then take the place of the AI. Go to the end of the back room: the right side of the demo page, or the part below the
+chat box on a phone. Write a wrong price or a false discount yourself, and see if the program lets it through.
 
 ## What it does not do
 
@@ -119,8 +131,9 @@ PrestaShop and WooCommerce.
 ## Put it on your shop
 
 1. **Catalogue:** the product feed you already send to Google Shopping, one SQL file for PrestaShop or
-   WooCommerce, or a spreadsheet. Nothing is installed in the shop, and the program has no access to its
-   database.
+   WooCommerce, or a spreadsheet. The program has no access to the database of the shop. The page of the shop gets two
+   lines or a small module. With the SQL file, a task on your server reads the database each hour, outside the
+   program ([how](docs/setup.md#keep-it-fresh)).
 2. **Model:** Mistral, OpenAI, or one on your own machine. Your developer can connect
    [others](docs/setup.md#2-give-it-a-model). The figures of this page come from two small open models: no paid
    model was graded.
@@ -166,7 +179,9 @@ prints. Real feeds are messier than demo shops.
 If you have a key for a paid model, [try it](benchmarks/README.md). One command asks 60 questions of a garden shop and
 stops at the limit in dollars that you give. Then a person grades the answers.
 
-To work on the code: clone the repository, then `uv run pytest`. It is a small program in plain Python. The
+To work on the code: clone the repository, then `uv run pytest`. Read the files
+[in this order](docs/how-it-works.md#the-code)
+and look at the [diagrams](docs/diagrams/README.md). It is a small program in plain Python. The
 search, the checks and the prices use the standard library only; FastAPI and uvicorn serve the chat box. We
 would like it to stay that small.
 
