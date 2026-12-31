@@ -5,13 +5,14 @@
 import { makeAxis } from "../calc/axis.js";
 import { writeFigure } from "../calc/figure.js";
 import { findPoint } from "../calc/points.js";
-import { findLabel, findMeasure, ROUND } from "../calc/view.js";
+import { findLabel, findMeasure } from "../calc/view.js";
 import { keepChart } from "../parts/chart.js";
 import { el } from "../parts/dom.js";
 import { nameQuestions } from "../parts/question-set.js";
 import { say } from "../parts/words.js";
 import { listNotes } from "./chart-notes.js";
 import { drawLineName } from "./figure-table.js";
+import { introduceRound } from "./rounds.js";
 
 /** @typedef {import("../calc/points.js").Point} Point */
 /** @typedef {import("../data/load.js").Data} Data */
@@ -32,12 +33,11 @@ export function drawShops(data, state, chartView, title) {
   const { chart, lines } = chartView;
   const drawn = makeShopFigures(data, state, chartView, title);
   const top = drawn?.isCut ? (drawn.figures.axis.steps.at(-1)?.text ?? null) : null;
-  const round = say(data.words, "explore.one_round_of", { round: findLabel(data, ROUND, chart.round ?? "") });
   const names = lines.map((line) => el("li", {}, ...drawLineName(data, state, line)));
   return el(
     "div",
     { class: "shops" },
-    el("p", { class: "aside" }, round),
+    el("p", { class: "aside" }, introduceRound(data, chart.round ?? "", state.models)),
     ...(drawn ? [el("ul", { class: "of-lines" }, ...names), drawChart(drawn.figures)] : []),
     ...listNotes(data, state, chartView, top).map((note) => el("p", { class: "aside" }, note)),
   );

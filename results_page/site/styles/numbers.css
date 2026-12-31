@@ -20,7 +20,8 @@
   }
   .of-place .quiet {
     display: block;
-    white-space: nowrap;
+    width: max-content; /* a day stays on one line */
+    max-width: 8rem; /* and "a repeat of round 1" goes under it */
   }
   :is(.of-range, .of-questions) {
     text-align: right;

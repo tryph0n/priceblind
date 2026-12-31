@@ -7,9 +7,9 @@ import { el } from "../parts/dom.js";
 import { say } from "../parts/words.js";
 import { listLineChanges, openChart } from "../state/chart.js";
 import { nameChanges } from "./chart-figures.js";
-import { nameReason } from "./chart-notes.js";
+import { describeRepeats, nameReason } from "./chart-notes.js";
 import { drawLineName, markShown } from "./figure-table.js";
-import { findDay, namePlace } from "./rounds.js";
+import { describeDay, namePlace } from "./rounds.js";
 import { titleChart } from "./view-name.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -97,7 +97,8 @@ export function draw(opened, state) {
     el("thead", { role: "rowgroup" }, el("tr", { role: "row" }, ...heads)),
     ...groups,
   );
-  return [el("div", { class: "numbers" }, table)];
+  const notes = describeRepeats(data, state, chartView.places);
+  return [el("div", { class: "numbers" }, table), ...notes.map((note) => el("p", { class: "aside" }, note))];
 }
 
 /**
@@ -107,8 +108,8 @@ export function draw(opened, state) {
  * @param {string} at
  * @param {number} count of its lines
  */
-function drawPlace(data, { along }, at, count) {
-  const day = along === ROUND ? [" ", el("span", { class: "quiet" }, findDay(data, at))] : [];
+function drawPlace(data, { along, models }, at, count) {
+  const day = along === ROUND ? [" ", el("span", { class: "quiet" }, describeDay(data, at, models))] : [];
   const spans = { scope: "rowgroup", rowspan: String(count) };
   return el("th", { role: "rowheader", class: "of-place", ...spans }, namePlace(data, along, at), ...day);
 }

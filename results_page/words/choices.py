@@ -6,6 +6,10 @@ WORDS = {
     "round": "Round",
     "round_number": "round {number}",
     "round_day": "Round {number}, {day}",
+    "repeat_of": "a repeat of round {round}",
+    "repeat": "a repeat of an older round",  # which is not in the data
+    "is_repeat": "Round {number} is {repeat}.",
+    "why_repeat": "It asks the same questions with the same program and settings, to see if the answers change.",
     "side": "{model}, round\u00a0{round}",
     "of_side": "{filter}, {side}",
     "against": "against {side}",

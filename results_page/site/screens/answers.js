@@ -13,7 +13,7 @@ import { describeLanguages, describeResult } from "./answer-words.js";
 import { describeBasis, drawBasis } from "./basis.js";
 import { drawOpening } from "./compare-link.js";
 import { describeFilters, drawLink, drawMissed, drawNothing, drawPhrase } from "./list-notes.js";
-import { findDay } from "./rounds.js";
+import { explainRepeat, findDay } from "./rounds.js";
 import { drawTab } from "./tab-content.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -60,6 +60,7 @@ export function draw(opened, state, show) {
   leavePanel(LIST);
   if (listed.lines.length > 0) prepareAnswer();
   const { phrases, notes } = describeResult(opened, all);
+  const repeat = explainRepeat(data, round, [String(state.model)]);
   const basis = describeBasis(opened, state);
   const isEmpty = basis.isNoneCompared && all.lines.length === 0; // the basis says why, with its link
   const language = describeLanguages(data, all.lines);
@@ -67,6 +68,7 @@ export function draw(opened, state, show) {
     title,
     ...(isMissed ? [drawMissed(data, state)] : []),
     ...(phrases.length > 0 ? [el("p", { class: "seen" }, ...phrases.flatMap(drawPhrase))] : []),
+    ...(repeat.length > 0 ? [el("p", { class: "basis" }, repeat.join(" "))] : []),
     ...(notes.length > 0 ? [el("p", { class: "basis" }, notes.join(" "))] : []),
     el("p", { class: "basis" }, ...drawBasis(data, state, basis)),
     el(

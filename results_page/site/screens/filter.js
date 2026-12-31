@@ -99,8 +99,8 @@ function buildValues(data, { key, reads, values }) {
       const day = findDay(data, values[0].key);
       return { nodes: [el("p", { class: "only" }, say(words, "choices.only_round", { day }))], list: [] };
     }
-    const { node, cells } = makeStrip(data, "checkbox", key);
-    return { nodes: [node], list: cells };
+    const { nodes, cells } = makeStrip(data, "checkbox", key);
+    return { nodes, list: cells };
   }
   const isOne = reads === "grade";
   const list = values.map((value) => {

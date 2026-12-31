@@ -1,11 +1,11 @@
 /* What a chart does not show by itself, in sentences: why it has no line, a line has a hole or breaks, an axis is short. */
 
 import { findFewest } from "../calc/points.js";
-import { findLabel, findMeasure, ROUND } from "../calc/view.js";
+import { findLabel, findMeasure, isRepeat, ROUND } from "../calc/view.js";
 import { el } from "../parts/dom.js";
 import { joinWords, say } from "../parts/words.js";
 import { leadToFilter } from "./filters.js";
-import { namePlace } from "./rounds.js";
+import { explainRepeat, namePlace } from "./rounds.js";
 
 /** @typedef {import("../calc/gaps.js").Reason} Reason */
 /** @typedef {import("../data/load.js").Data} Data */
@@ -46,7 +46,19 @@ export function listNotes(data, state, { chart, gaps, lines, places }, top) {
     ...(top === null ? [] : [say(words, "explore.cut_axis", { top })]),
     ...(breaks ? [say(words, "explore.breaks")] : []),
     ...listGapsOf(data, state, gaps, lines, places),
+    ...describeRepeats(data, state, places),
   ];
+}
+
+/**
+ * What each repeat is, among the rounds of the chart or of its numbers.
+ * @param {Data} data
+ * @param {State} state
+ * @param {string[]} places
+ */
+export function describeRepeats(data, { along, models }, places) {
+  if (along !== ROUND) return [];
+  return places.filter((at) => isRepeat(data, at)).map((at) => explainRepeat(data, at, models).join(" "));
 }
 
 /**

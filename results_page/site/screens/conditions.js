@@ -7,6 +7,7 @@ import { breakAfterSlashes, el, loadInHead } from "../parts/dom.js";
 import { nameQuestions } from "../parts/question-set.js";
 import { describeGrader } from "../parts/who-graded.js";
 import { joinWords, say } from "../parts/words.js";
+import { sayRepeat } from "./rounds.js";
 import { nameSide } from "./view-name.js";
 
 /** @typedef {import("../calc/conditions.js").Condition} Condition */
@@ -42,7 +43,9 @@ export function describeDifference(opened, sides) {
   const { differ } = sortConditions(one, other);
   const isSame = sides[0].model === sides[1].model && !SETTINGS.some((name) => differ.includes(name));
   const names = differ.map((name) => say(words, `conditions.${name}`).toLowerCase());
+  const repeats = new Set(sides.flatMap(({ model, round }) => sayRepeat(opened.data, round, [model])));
   return [
+    ...repeats,
     ...(isSame ? [say(words, "conditions.same_settings")] : []),
     ...(names.length > 0 ? [say(words, "conditions.what_differs", { conditions: joinWords(names) })] : []),
   ].join(" ");

@@ -83,7 +83,7 @@ export function buildReading(data, { choose }) {
   for (const { key, input } of strip.cells) {
     input.addEventListener("change", () => choose({ round: key }, (next) => describeReading(data, next, next)));
   }
-  const rounds = makeGroup(el("h2", {}, say(words, "choices.round")), strip.node);
+  const rounds = makeGroup(el("h2", {}, say(words, "choices.round")), ...strip.nodes);
   const update = (/** @type {State} */ { model, round }) => {
     list.update(model === null ? [] : [model]);
     const asked = model === null ? null : listAsked(data, model);

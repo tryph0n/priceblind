@@ -5,7 +5,7 @@
 import { isShare, writeFigure, writeRange } from "../calc/figure.js";
 import { findPoint } from "../calc/points.js";
 import { findRepeated } from "../calc/repeats.js";
-import { findLabel, findMeasure, isRepeat, KIND, ROUND } from "../calc/view.js";
+import { findLabel, findMeasure, isRepeat, KIND, MODEL, ROUND } from "../calc/view.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
 import { drawMark } from "../parts/marks.js";
 import { drawPickList } from "../parts/pick-list.js";
@@ -16,7 +16,7 @@ import { change } from "../state/change.js";
 import { openPoint } from "../state/chart.js";
 import { compareWith, listSides } from "../state/sides.js";
 import { nameReason } from "./chart-notes.js";
-import { findDay, namePlace } from "./rounds.js";
+import { findDay, namePlace, sayRepeat } from "./rounds.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
@@ -104,10 +104,12 @@ export function describePoint(data, state, chartView, changes) {
   const isKind = state.along === KIND;
   const why = holes ? [say(words, "explore.gap", { holes })] : [];
   const changed = describeChange(data, state, shown, changes);
-  const asked = state.along === ROUND ? [say(words, "explore.asked_on", { day: findDay(data, shown.at) })] : [];
+  const isRound = state.along === ROUND;
+  const asked = isRound ? [say(words, "explore.asked_on", { day: findDay(data, shown.at) })] : [];
+  const repeat = isRound ? sayRepeat(data, shown.at, state.split_by === MODEL ? [shown.line] : state.models) : [];
   const point = findPoint(chartView.chart, shown);
   const see = point ? nameList(data, measure, point) : null;
-  if (!point || point.value === null) return { figure: null, count: null, more: [...why, ...changed], see };
+  if (!point || point.value === null) return { figure: null, count: null, more: [...why, ...repeat, ...changed], see };
   return {
     figure: writeFigure(measure, limits, point),
     count: countPoint(data, measure, point),
@@ -116,6 +118,7 @@ export function describePoint(data, state, chartView, changes) {
       ...describeRest(data, measure, point),
       ...(isKind ? [] : why), // the table has a figure for each kind, also of a few questions
       ...asked,
+      ...repeat,
       ...changed,
     ],
     see,

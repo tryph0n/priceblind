@@ -1,4 +1,4 @@
-"""What the page chooses by itself when a round was asked again: `leaveRepeats` of site/calc/view.js, run in Node."""
+"""What the page chooses by itself when a round was asked again, and what it says of it, run in Node."""
 
 import pytest
 from page_bridge import a_view, call, run_page
@@ -154,3 +154,38 @@ def test_a_repeat_opens_against_its_round_with_the_counts_of_the_series_that_bot
         "better": 1,
     }
     assert not any(row["has_fault_in_another_try"] for row in found["rows"])
+
+
+@pytest.mark.parametrize(
+    ("changes", "day"),
+    [
+        pytest.param({}, "8 Jan 2027, a repeat of round 1", id="of a round of the data"),
+        pytest.param(
+            {"model_options": "{}"}, "8 Jan 2027, a repeat of an older round", id="of a round not in the data"
+        ),
+    ],
+)
+def test_the_day_of_a_repeat_names_the_round_that_it_asks_again(changes, day):
+    again = a_round(3, an_answer(), run_id=AGAIN, repeat=1, program_sha256="1" * 64, **changes)
+    data = make_file(a_round(1, an_answer(), run_id=ONE), a_round(2, an_answer()), again)
+    said = run_page([call("screens/rounds.js", "describeDay", data, key) for key in (ONE, AGAIN)])
+    assert said == ["6 Jan 2027", day]
+
+
+@pytest.mark.parametrize("graded_by", [pytest.param("persons", id="a figure"), pytest.param("graders", id="no figure")])
+def test_the_box_and_the_notes_of_the_chart_name_the_round_that_a_repeat_asks_again(graded_by):
+    data = make_file(a_series(1, "one"), a_series(2, "other program"), a_repeat(graded_by=graded_by))
+    [opening] = run_page([call("state/state.js", "openPage", data)])
+    state = opening | {"models": [SMALL], "point": {"line": SMALL, "at": AGAIN}}
+    [opened] = run_page([call("state/chart.js", "openChart", state, opened=True)], data)
+    [changes] = run_page([call("state/chart.js", "listLineChanges", opened, opened=True)], data)
+    box, notes = run_page(
+        [
+            call("screens/chosen-point.js", "describePoint", data, state, opened, changes),
+            call("screens/chart-notes.js", "listNotes", data, state, opened, None),
+        ]
+    )
+    named = "Round 3 is a repeat of round 1."
+    assert (box["figure"] is None) is (graded_by == "graders")
+    assert box["more"][-2] == named and box["more"][-1].startswith("Changed since round 2: program")
+    assert notes[-1].startswith(named)
