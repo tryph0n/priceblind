@@ -51,6 +51,16 @@ def test_a_page_of_local_tables_says_so_and_links_no_version(open_data):
     assert read_versions(page) == {f"{DATASET}/blob/main/LICENSE.md"}
 
 
+def test_its_last_link_opens_the_page_to_grade_in_a_tab_of_its_own(open_data):
+    page, _ = open_data()
+    link = page.get_by_role("main").get_by_role("link").last
+
+    with page.expect_popup() as opened:
+        link.click()
+
+    expect(opened.value.get_by_role("heading", name="Rien à noter")).to_be_visible()
+
+
 def test_on_a_phone_the_files_need_no_scroll_and_keep_the_heads_of_their_table(open_data):
     page, _ = open_data()
     page.set_viewport_size({"width": 320, "height": 800})

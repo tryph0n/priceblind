@@ -76,7 +76,7 @@ for you to look at. The CI keeps those of each run.
 | [site/README.md](site/README.md) | The card of the site on Hugging Face |
 | [site/data/](site/data/load.js) | Loads the data files, and describes them for the JavaScript |
 | [site/calc/](site/calc/lines.js) | The counts, and [what a grade given by hand needs](site/calc/grade.js), with no page: a test runs them in Node.js |
-| [site/state/](site/state/state.js) | What the visitor chose, and the address that holds it |
+| [site/state/](site/state/state.js) | What the visitor chose, and the address that holds it. [notebook.js](site/state/notebook.js) keeps in the browser the grades given by hand |
 | [site/screens/](site/screens/tab-content.js) | What each tab shows. The files `grade-*.js` draw the page to grade, with [its French words](site/screens/grade-words.js) |
 | [site/parts/](site/parts/dom.js) | The pieces that several screens use: a chart, a list, a mark |
 | [site/styles/](site/styles/tokens.css) | The look. Each colour and size is in `tokens.css` |
@@ -108,6 +108,8 @@ in `page_tests/`.
 | --- | --- |
 | "This page and its data do not go together" | The two numbers `FORMAT`, in `fields.py` and in `site/data/load.js`, differ |
 | "The rounds came in a form that this page cannot read" | The console of the browser: it names a word or a value that is missing |
+| "Ce navigateur ne garde pas vos notes", on the page to grade | The browser refuses to save: a private window, a frame of another site or a full disk. The page still holds the grades until it closes |
+| "La note gardée pour la réponse 12 est illisible", on the page to grade | The entry `priceblind.notes.<set>.12` of `localStorage`, then `site/calc/saved-grade.js` |
 | "Le fichier des réponses est abîmé", on the page to grade | The console of the browser, then `site/data/to-grade.js` |
 | Your change is not on the page | Start `see` again |
 | The page is right with `see` and old online | It was not sent again, or your browser keeps the old files: reload |

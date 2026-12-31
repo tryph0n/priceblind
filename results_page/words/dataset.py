@@ -83,4 +83,5 @@ WORDS = {
     "left_out": "Runs left out of the figures",
     "none_left_out": "None: the figures count each run of the files.",
     "left_out_run": "{model}, {shop}, {day}. {reason}",
+    "by_hand": "Grade the answers by hand (in French)",
 }
