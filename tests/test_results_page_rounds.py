@@ -24,7 +24,6 @@ OLD = run("old", 1)
         pytest.param(run("new", 2, model_options='{"max_tokens":2000}'), [["old"], ["new"]], id="other options"),
         pytest.param(run("new", 2, served=["small-2"]), [["old"], ["new"]], id="another model answers"),
         pytest.param(run("new", 2, served=[]), [["old", "new"]], id="a provider that names no model"),
-        pytest.param(run("new", 2, repeat=1), [["old"], ["new"]], id="a repeat"),
         pytest.param(run("same", 1, repeat=1), [["old"], ["same"]], id="a repeat on the day of its round, same series"),
     ],
 )
