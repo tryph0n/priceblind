@@ -236,7 +236,7 @@ def refuse_second_try(facts, questions, tried, most):
     tried: the runs of the folder. most: how many of them can be of this test.
     """
     again, apart = basis.find_tries(facts, {line["question"] for line in questions}, tried)
-    who, begun = f"{facts['model']} in {facts['shop_id']}", [run for run, _ in again]
+    who, begun = name_who(facts), [run for run, _ in again]
     series = ", ".join(basis.name_series(again))
     choice = f"{basis.NEW_TEST}. For a trial, give another folder to --runs"
     changed = {words for run in begun for words in basis.find_changes(run, facts, basis.SAME_TEST)}

@@ -495,6 +495,14 @@ def test_a_run_after_which_no_model_goes_on_is_refused_before_any_call(
     assert (status is None) == bool(calls)
 
 
+def test_a_second_try_of_another_way_names_the_way_in_its_refusal(command, settings, provider):
+    command("new", "--ways", "tags", series="morning")
+    provider.sent.clear()
+    replace(settings.with_name("advice.toml"), "at_most = 1", "at_most = 2")
+    status, _ = command("new", "--ways", "tags", series="noon")
+    assert "new in tools, prices tags: the limits in advice.toml changed since" in status and not provider.sent
+
+
 def test_a_run_too_many_is_refused_and_a_stopped_one_can_be_finished(command, provider, tmp_path):
     def number(series):
         return logs.read_series(tmp_path / "runs" / series)[0][0]["run_id"]
