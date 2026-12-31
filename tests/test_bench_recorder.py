@@ -6,6 +6,9 @@ import urllib.error
 
 import pytest
 from conftest import ScriptedModel
+from false_messages_api import text
+from test_messages_api import PRIVATE, TWO_CALLS
+from test_messages_api import SEARCH as SEARCH_WITH_THINKING
 
 from benchmarks.recorder import Budget, Recorder, join, screen
 from benchmarks.stop import Stop
@@ -82,6 +85,16 @@ def test_the_record_holds_what_the_customer_saw_and_each_reply_as_it_came(record
     ]
     assert [call["reply"] for call in record["calls"][:2]] == [reply(SEARCH), reply(text)]
     assert [message["role"] for message in record["messages"]] == ["system", "user", "assistant", "tool"]
+
+
+def test_the_thinking_goes_back_to_the_provider_and_not_in_the_record(claude_shop, messages_api):
+    """The false provider refuses a request without the thinking of the calls before."""
+    claude_shop.model |= {"read": 1, "written": 5}
+    messages_api.steps += [SEARCH_WITH_THINKING, TWO_CALLS, [text("It is a good one.")], [text("Yes.")]]
+    record = Recorder(claude_shop, Budget(100)).ask("Which drill is good?", "Is it delivered?")
+    assert (record["error"], len(messages_api.sent)) == (None, 4)
+    assert "Signature2" in messages_api.sent[2]
+    assert [word for word in PRIVATE if word in json.dumps(record)] == []
 
 
 def test_the_record_holds_the_contact_of_the_shop_that_the_customer_saw(shop, recorder):

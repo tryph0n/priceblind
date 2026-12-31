@@ -1,6 +1,7 @@
 """Asks a question through the whole program, and keeps what cannot be found again later.
 
-It keeps facts, not figures: a count or a cost that these facts give is made by the module that reads the log.
+It keeps facts, not figures: a count or a cost that these facts give is made by the module that reads the log. It never
+keeps the thinking of a model, because a log can be published.
 """
 
 import copy
@@ -125,13 +126,14 @@ class Caller:
         finally:
             this["seconds"] = round(time.monotonic() - started, 3)
         this["status"], tokens = 200, models.count_tokens(reply)
+        if tokens:
+            self.budget.give_back(worst - models.dollars(self.prices, tokens["input_tokens"], tokens["output_tokens"]))
         if isinstance(reply, dict) and reply.get("choices"):
-            this["reply"] = copy.deepcopy(reply)
+            this["reply"] = copy.deepcopy(reply)  # the program still needs, in its own, what this copy forgets
+            llm.forget_as_given([choice["message"] for choice in this["reply"]["choices"]])
         else:  # its words are not kept: they can hold a part of the key
             this["error"] = f"no answer in the reply, {llm.error_codes(json.dumps(reply))}"
             this["reply"] = {"model": reply.get("model"), "usage": reply["usage"]} if tokens else None
-        if tokens:
-            self.budget.give_back(worst - models.dollars(self.prices, tokens["input_tokens"], tokens["output_tokens"]))
         return reply
 
     def to_put_right(self, error):
@@ -215,6 +217,7 @@ class Recorder(Caller):
         """What the program calls in place of `llm.ask`, around it."""
         if not advice.is_check(messages):  # it is no part of the conversation, and its call is in the tries
             self.messages = copy.deepcopy(messages)
+            llm.forget_as_given(self.messages)
         try:
             return self.ask_provider(model, messages, tools)
         except Stop as stop:
