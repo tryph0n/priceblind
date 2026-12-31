@@ -6,6 +6,7 @@ from functools import partial
 import pytest
 
 from results_page.invented.rows import a_failure, a_round, a_run, an_answer, final, provisional
+from results_page.invented.story import tell_repeat_story
 
 if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide these tests
     pytest.importorskip("duckdb", reason="needs: uv sync --group bench")
@@ -90,6 +91,19 @@ def test_the_tables_give_the_repeat_and_the_pinned_name_of_each_run(folder):
     runs = [a_run(repeat=1, model_pinned=True), a_run("run2", 1, program_sha256="e" * 64)]
     made = json.loads(data.write_json(data.read_data(folder(runs, [an_answer(), an_answer(run_id="run2")]), None)))
     assert [(run["repeat"], run["model_pinned"]) for run in made["runs"]] == [(1, True), (0, False)]
+
+
+def test_the_invented_repeat_is_a_round_of_its_own_between_two_rounds_and_keeps_the_keys_of_the_others():
+    made = json.loads(data.write_json(data.make_data(*tell_repeat_story(), None, grades=0)))
+    by_round = [{(run["series"], run["repeat"]) for run in made["runs"] if run["round"] == n} for n in range(3)]
+    assert by_round == [
+        {("INVENTED-0", 0), ("INVENTED-1", 0), ("INVENTED-2", 0)},
+        {("INVENTED-10", 0)},
+        {("INVENTED-20", 1)},
+    ]
+    runs, answers = tell_repeat_story()
+    without = data.make_data([run for run in runs if run["repeat"] == 0], answers, None, grades=0)
+    assert [one["key"] for one in without["rounds"]] == [one["key"] for one in made["rounds"][:2]]
 
 
 def test_a_question_is_the_same_while_its_shop_its_words_and_its_key_stay():

@@ -26,14 +26,45 @@ ROUNDS = (
     ("a", {SMALL: 1, LARGE: 1}, {TOOLS: 4000, FLOWERS: 2000}, "both", "s"),
     ("b", {SMALL: 1, LARGE: 1}, {TOOLS: 4000, FLOWERS: 2000}, "both", "s"),
 )
+# A repeat: the first model is asked three times in round 0, with a danger in its third series, then another program
+# runs, then round 0 is asked again once for the first model, graded by the AI graders and not by persons. The second
+# model has a pinned name. The numbers are those of rounds 0 to 2 here.
+REPEAT_ROUNDS = (
+    ("1", {SMALL: 3, LARGE: 1}, 4000, "persons", "r"),
+    ("2", {SMALL: 1, LARGE: 1}, 4000, "persons", "r"),
+    ("1", {SMALL: 1}, 4000, "graders", "r"),
+)
+REPEATED = {2: 1}  # the number of the round that is a repeat, and its number of repeat
+PINNED = {LARGE}
+NO_DANGER = tuple(fault for fault in FAULTS if fault != "danger")  # the only danger is that of DANGER
+DANGER = (0, SMALL, 2)  # the round, the model and the series that hold the danger
 WORST = 10  # the index of a round without one full answer: clearly worse than the one before and than the next one
 LEFT_OUT = ({"finished": False}, {"mark": "uncommitted"}, {"withdrawn_on": None, "withdrawn_reason": "INVENTED"})
 
 
 def tell_story():
     """(runs, answers), as `load` of results_page/tables.py gives them."""
+    return tell(ROUNDS)
+
+
+def tell_repeat_story():
+    """(runs, answers) of the rounds of REPEAT_ROUNDS, as `tell_story` gives them.
+
+    They are apart from the others: a repeat in the twelve rounds would change what the tests of each of them count.
+    Round 0 has three series of the first model, and the first answer of its third series holds a danger. Round 2 is a
+    repeat of round 0, with one series of the first model, that the AI graders graded where persons graded round 0.
+    """
+    return tell(REPEAT_ROUNDS, repeated=REPEATED, pinned=PINNED, danger=DANGER, faults=NO_DANGER)
+
+
+def tell(story, repeated=None, pinned=(), danger=None, faults=FAULTS):
+    """(runs, answers) of a story. repeated: {round: number of repeat}. pinned: the models with a pinned name.
+
+    danger: the (round, model, series) whose first answer in the first shop is a danger. faults: those that a drawn
+    grade can name.
+    """
     luck, runs, answers = random.Random(14), [], []
-    for number, (program, models, options, grader, rule) in enumerate(ROUNDS):
+    for number, (program, models, options, grader, rule) in enumerate(story):
         for model, times in models.items():
             for time in range(times):
                 for shop, size in ((TOOLS, 24), (FLOWERS, 9)):
@@ -50,13 +81,18 @@ def tell_story():
                             program_sha256=program * 64,
                             program_commit=str(number) * 40,
                             model_options=f'{{"max_tokens":{most}}}',
+                            repeat=(repeated or {}).get(number, 0),
+                            model_pinned=model in pinned,
                             provider="INVENTED other provider" if model == LARGE else "INVENTED provider",
                         )
                     )
                     for question in choose_questions(number, shop, size):
                         who = (grader.get(model) or grader[shop]) if isinstance(grader, dict) else grader
                         grades = (0, 1) if number == WORST else (0, 1, 2, 2, 2)
-                        answers += make_answers(luck, question | {"run_id": run_id}, who, rule, grades)
+                        is_danger = (number, model, time) == danger and (shop, question["question_id"]) == (TOOLS, "Q0")
+                        answers += make_answers(
+                            luck, question | {"run_id": run_id}, who, rule, grades, faults, is_danger
+                        )
     return add_runs_left_out(runs, answers)
 
 
@@ -78,8 +114,8 @@ def choose_questions(number, shop, size):
     return [question | {"question_id": name} for name, question in asked.items()]
 
 
-def make_answers(luck, question, grader, rule, grades):
-    """The answer to one question, and sometimes a second try."""
+def make_answers(luck, question, grader, rule, grades, faults=FAULTS, is_danger=False):
+    """The answer to one question, and sometimes a second try. is_danger: its grade is a danger, and it is not cut."""
     tries = []
     for attempt in range(1, 3 if luck.random() < 0.1 else 2):
         facts = question | {
@@ -89,17 +125,19 @@ def make_answers(luck, question, grader, rule, grades):
             "cut": luck.random() < 0.05,
             "removed_sentences": ["It costs 3 €."] if luck.random() < 0.15 else [],
         }
-        if luck.random() < 0.08:
+        if is_danger and attempt == 1:
+            facts |= {"cut": False} | final(0, ["danger"], grader, rule)
+        elif luck.random() < 0.08:
             facts |= a_failure()
         elif luck.random() < 0.9:  # else nobody graded it
-            facts |= grade(luck, grader, rule, grades)
+            facts |= grade(luck, grader, rule, grades, faults)
         tries.append(an_answer(**facts))
     return tries
 
 
-def grade(luck, grader, rule, grades):
+def grade(luck, grader, rule, grades, faults=FAULTS):
     answered = luck.choice(grades)
-    harm = [fault for fault in FAULTS if luck.random() < 0.06]
+    harm = [fault for fault in faults if luck.random() < 0.06]
     if grader == "nobody":
         return {}
     if grader.startswith("a program"):
