@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The policy of index.html comes here: make_site.add_charts_page -->
+<meta name="color-scheme" content="light dark">
+<title>Charts with invented figures</title>
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/base.css">
+<script type="module" src="charts.js"></script>
+</head>
+<body>
+<div class="band"><p><b>Invented figures:</b> nothing here was measured</p></div>
+<main>
+  <h1>The two forms of chart</h1>
+  <form>
+    <label>Models <select name="models"></select></label>
+    <label>Rounds <select name="rounds"></select></label>
+    <label>Shops <select name="shops"></select></label>
+    <label>Chosen <select name="chosen">
+      <option value="shown">the last round, by the page</option>
+      <option value="first">the first round, by the reader</option>
+      <option value="none">nothing</option>
+    </select></label>
+  </form>
+  <h2>Over the rounds</h2>
+  <div id="lines"></div>
+  <h2>Along the shops</h2>
+  <div id="shops"></div>
+</main>
+</body>
+</html>

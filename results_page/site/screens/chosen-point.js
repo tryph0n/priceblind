@@ -1,0 +1,204 @@
+/* The box under the chart: one point in words, a list for its line and two arrows for its place. It gives with the
+ * keyboard, and without the drawing, each figure that the chart shows.
+ */
+
+import { isShare, writeFigure, writeShare } from "../calc/figure.js";
+import { findPoint } from "../calc/points.js";
+import { findLabel, findMeasure, MODEL, ROUND } from "../calc/view.js";
+import { breakAfterSlashes, el } from "../parts/dom.js";
+import { drawMark } from "../parts/marks.js";
+import { drawPickList } from "../parts/pick-list.js";
+import { nameQuestions } from "../parts/question-set.js";
+import { say } from "../parts/words.js";
+import { write } from "../state/address.js";
+import { change } from "../state/change.js";
+import { openPoint } from "../state/chart.js";
+import { nameReason } from "./chart-notes.js";
+import { findDay, namePlace } from "./rounds.js";
+
+/** @typedef {import("../calc/changes.js").Change} Change */
+/** @typedef {import("../data/load.js").Data} Data */
+/** @typedef {import("../data/opened.js").Opened} Opened */
+/** @typedef {import("../state/chart.js").ChartView} ChartView */
+/** @typedef {import("../state/state.js").State} State */
+
+const SAID = "point-said"; // the id of the sentences, which each control reads after it moves the point
+
+/**
+ * @param {Opened} opened
+ * @param {State} state
+ * @param {ChartView} chartView
+ * @param {Change[]} changes those of the models of the chart
+ * @param {import("../state/store.js").Show} show
+ */
+export function drawPoint(opened, state, chartView, changes, show) {
+  const { data } = opened;
+  const { words } = data;
+  const { shown } = chartView;
+  const choose = (/** @type {Partial<typeof shown>} */ part) =>
+    show(change(data, state, { point: { ...shown, ...part } }));
+  const { figure, count, more, see } = describePoint(data, state, chartView, changes);
+  const href = write(data, openPoint(opened, state, chartView, shown));
+  return el(
+    "section",
+    { class: state.point ? "point is-chosen" : "point", "aria-label": say(words, "explore.point") },
+    el("p", { class: figure === null ? "figure is-none" : "figure" }, figure ?? say(words, "explore.no_figure")),
+    el(
+      "div",
+      { class: "of" },
+      ...drawLines(data, state, chartView, choose),
+      ...drawPlaces(data, state, chartView, choose),
+    ),
+    el("p", { class: "said", id: SAID }, ...(count === null ? [] : [el("b", {}, count), " "]), more.join(" ")),
+    el(
+      "div",
+      { class: "actions" },
+      ...(see === null ? [] : [el("a", { class: "action", id: "see-answers", href }, see)]),
+    ),
+  );
+}
+
+/**
+ * The words of the shown point: its figure, its count, what else a reader needs, and those of the link to its answers.
+ * Without a figure, they say why.
+ * @param {Data} data
+ * @param {State} state
+ * @param {ChartView} chartView
+ * @param {Change[]} changes
+ * @returns {{ figure: string | null, count: string | null, more: string[], see: string | null }}
+ */
+export function describePoint(data, state, chartView, changes) {
+  const { words, limits } = data;
+  const { gaps, shown } = chartView;
+  const measure = findMeasure(data, state.measure);
+  const gap = gaps.find(({ line, at }) => line === shown.line && at === shown.at);
+  const places = namePlace(data, state.along, shown.at);
+  const holes = gap && say(words, "explore.hole", { places, why: nameReason(data, state, gap.why) });
+  const why = holes ? [say(words, "explore.gap", { holes })] : [];
+  const changed = describeChange(data, state, shown, changes);
+  const asked = state.along === ROUND ? [say(words, "explore.asked_on", { day: findDay(data, shown.at) })] : [];
+  const point = findPoint(chartView.chart, shown);
+  const see = point ? nameList(data, measure, point) : null;
+  if (!point || point.value === null) return { figure: null, count: null, more: [...why, ...changed], see };
+  return {
+    figure: writeFigure(measure, limits, point),
+    count: countPoint(data, measure, point),
+    more: [...describeRest(data, measure, point), ...why, ...asked, ...changed],
+    see,
+  };
+}
+
+/**
+ * The words of the link to the list of the point, which has one line for each question. An amount can come from several
+ * answers to a question: the link then counts the questions.
+ * @param {Data} data
+ * @param {import("../data/load.js").Measure} measure
+ * @param {import("../calc/points.js").Point} point
+ */
+function nameList({ words }, measure, { questions, answers, total }) {
+  if (questions === 0) return null;
+  const isRepeated = !isShare(measure) && Number(answers) > total;
+  const what = `${isRepeated ? "question" : "answer"}${questions === 1 ? "" : "s"}`;
+  return say(words, `explore.see_${what}`, { number: questions });
+}
+
+/**
+ * @param {Data} data
+ * @param {import("../data/load.js").Measure} measure
+ * @param {import("../calc/points.js").Point} point
+ */
+function countPoint({ words }, measure, { seen, total, answers }) {
+  if (!isShare(measure)) {
+    const given = answers === 1 ? "explore.one_answer" : "explore.answers";
+    const values = { answers: say(words, given, { number: Number(answers) }), questions: nameQuestions(words, total) };
+    return say(words, "explore.measured", values);
+  }
+  return say(words, `explore.seen_${measure.key}`, { seen: Number(seen), total });
+}
+
+/**
+ * The range of a share, what a person read of it, and the questions that are not in the figure.
+ * @param {Data} data
+ * @param {import("../data/load.js").Measure} measure
+ * @param {import("../calc/points.js").Point} point
+ */
+function describeRest({ words }, measure, { low, high, persons, total, left_out }) {
+  const isRange = low !== null && high !== null;
+  const left = isShare(measure) ? "explore.left_out" : "explore.left_out_amount";
+  return [
+    ...(isRange
+      ? [say(words, "explore.range", { low: writeShare(measure, low), high: writeShare(measure, high) })]
+      : []),
+    ...(persons ? [say(words, "basis.read_questions", { persons, total })] : []),
+    ...(left_out > 0 ? [say(words, left, { number: left_out })] : []),
+  ];
+}
+
+/**
+ * What changed for the model of the point since the round before: the words, then the questions. Nothing for its first.
+ * @param {Data} data
+ * @param {State} state
+ * @param {import("../state/chart.js").Place} shown
+ * @param {Change[]} changes
+ */
+function describeChange(data, { split_by, along, models }, { line, at }, changes) {
+  const { words } = data;
+  const model = split_by === MODEL ? line : models[0];
+  const found = changes.find((one) => one.model === model && one.at === at);
+  if (!found) return [];
+  const { changed, added, removed } = found.questions;
+  const parts = [
+    ...found.words.map((word) => say(words, `explore.change_${word}`)),
+    ...(changed.length === 1 ? [say(words, "explore.changed_1")] : []),
+    ...(changed.length > 1 ? [say(words, "explore.changed_n", { number: changed.length })] : []),
+    ...(added.length > 0 ? [say(words, "explore.added_n", { number: added.length })] : []),
+    ...(removed.length > 0 ? [say(words, "explore.removed_n", { number: removed.length })] : []),
+  ];
+  const place = namePlace(data, along, found.since);
+  if (parts.length === 0) return [say(words, "explore.since_nothing", { place })];
+  return [say(words, "explore.since", { place, changes: parts.join(", ") })];
+}
+
+/**
+ * The line of the point, with its mark: a list when there are several.
+ * @param {Data} data
+ * @param {State} state
+ * @param {ChartView} chartView
+ * @param {(part: { line: string }) => void} choose
+ */
+function drawLines(data, { split_by, marks }, { lines, shown }, choose) {
+  const name = (/** @type {string} */ line) => findLabel(data, split_by, line);
+  const mark = drawMark(marks[shown.line]);
+  if (lines.length === 1)
+    return [el("p", { class: "line" }, mark, el("span", {}, ...breakAfterSlashes(name(shown.line))))];
+  const options = lines.map((line) => ({ value: line, name: name(line) }));
+  const label = say(data.words, "explore.line_of");
+  const { node, list } = drawPickList("point-line", label, options, shown.line, (line) => choose({ line }));
+  list.setAttribute("aria-describedby", SAID);
+  return [el("div", { class: "line" }, mark, node)];
+}
+
+/**
+ * The place of the point between two arrows. An arrow with nothing after it stays, so that it keeps the focus.
+ * @param {Data} data
+ * @param {State} state
+ * @param {ChartView} chartView
+ * @param {(part: { at: string }) => void} choose
+ */
+function drawPlaces(data, { along }, { places, shown }, choose) {
+  const { words } = data;
+  const place = namePlace(data, along, shown.at);
+  const here = el("span", { class: "at" }, place);
+  if (places.length === 1) return [here];
+  const index = places.indexOf(shown.at);
+  const drawArrow = (/** @type {"before" | "after"} */ side, /** @type {string | undefined} */ at) => {
+    const label = say(words, `explore.${side}`, { place });
+    const arrow = el("button", { type: "button", id: `point-${side}`, "aria-label": label, "aria-describedby": SAID });
+    if (at === undefined) arrow.setAttribute("aria-disabled", "true");
+    else arrow.addEventListener("click", () => choose({ at }));
+    return arrow;
+  };
+  return [
+    el("div", { class: "steps" }, drawArrow("before", places[index - 1]), here, drawArrow("after", places[index + 1])),
+  ];
+}

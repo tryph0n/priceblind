@@ -1,5 +1,6 @@
 """Which grade counts for a screen, from a last round of the graders and their replies on disk."""
 
+import hashlib
 import json
 import os
 
@@ -298,4 +299,30 @@ def test_the_report_and_the_tables_count_the_same_grade_and_say_which_answers_ha
         ("Small, bits.", None, None),
         ("Small, cash.", 2, []),
         ("Small, rule.", None, None),
+    ]
+
+
+def test_the_tables_say_who_gave_each_grade_and_under_which_rule_although_the_run_is_older(
+    folder, answered, make, ask, monkeypatch
+):
+    block = GRADERS + '[first_test.filter]\nvoters = ["small"]\nreaders = 1\nlines = []\n[month]'
+    grading.replace(folder / "advice.toml", "[month]", block)
+    answered("morning", "small", "Small, bits.", "Small, cash.")
+    answered("morning", "large", "Large, bits.", "Large, cash.")
+    (folder / "rule.md").write_text("A stricter rule", encoding="utf-8")
+    monkeypatch.setattr(sheet, "RULE", folder / "rule.md")
+    answers = {one["screen"]: one for _, some in logs.read_others(folder / "runs", []) for one in some}
+    forms = {"Small, bits.": [RIGHT, FALSE_PRICE], "Large, bits.": [RIGHT, FALSE_PRICE]}
+    pairs = [(answer, forms.get(screen, [RIGHT, RIGHT])) for screen, answer in answers.items()]
+    keep_graders(folder, pairs, PASSED_ALL, shops.ShopFolder(folder / "tools").facts["shop_sha256"])
+    half = HALF | dict.fromkeys(("wrong_amount", "false_statement", "other_amount"), False)
+    half |= {name: answers["Large, cash."][name] for name in ("screen_sha256", "question_key")}
+    sheet.save_session(folder / "grades", "reader-1", "2027-07-02T08:00:00.000Z", [half])
+    make()
+    stricter = hashlib.sha256(b"A stricter rule").hexdigest()
+    assert ask("SELECT screen, final_answered, final_by, final_rule_sha256 FROM {answers} ORDER BY screen") == [
+        ("Large, bits.", 1, "graders", stricter),
+        ("Large, cash.", 1, "persons", stricter),
+        ("Small, bits.", None, None, None),
+        ("Small, cash.", 2, "graders", stricter),
     ]

@@ -1,0 +1,98 @@
+/* Reads data.json for the page: the data, or the reason why there are none. It never touches the page. */
+
+/** The number of the form of data.json that this page reads: `FORMAT` of results_page/fields.py. */
+export const FORMAT = 7;
+
+/**
+ * What an answer became, as `final_result` of the table answers says. Null on an answer: it has a grade that holds it,
+ * or it came and has none. Null in a grade: a full answer, not cut, whose grader did not name the faults.
+ * @typedef {"failed" | "right" | "flawed" | "half" | "wrong" | null} Result
+ */
+
+/**
+ * The worst group of faults, as `final_fault_group` of the table answers says. Null on an answer: as for a result. Null
+ * in a grade: the grader did not name the faults.
+ * @typedef {"danger" | "price_or_rule" | "other" | "none" | null} FaultGroup
+ */
+
+/**
+ * One grade of an answer.
+ * @typedef {{ source: number, answered: number, harm: string[] | null, graded_by: string, result: Result, fault_group: FaultGroup }} Grade
+ */
+
+/**
+ * One list for each column: the entry at an index is one answer.
+ * @typedef {{ run: number[], question_index: number[], question_id: string[], attempt: number[], question_kind: string[], screen: (string | null)[], error: (string | null)[], cut: boolean[], cost_usd: (number | null)[], wait_seconds: (number | null)[], result: Result[], fault_group: FaultGroup[], removed_sentences: string[][][], removed_reasons: string[][], grades: Grade[][] }} Answers
+ */
+
+/**
+ * What changed for a model in a round since `since`, the last earlier round that asked it (null for its first).
+ * @typedef {{ round: number, model_id: string, since: number | null, changed: { word: string, shop_id: string | null, before: string, after: string }[] }} Change
+ */
+
+/**
+ * One measure, from results_page/measures.py, where `CALCULATIONS` says what each calculation is.
+ * @typedef {{ key: string, label: string, unit: string, form: string, decimals: number, better: "higher" | "lower", needs_grade: boolean, calculation: "share_of_first" | "share_of_worst" | "mean_of_1000" | "middle" | "slowest_tenth", how: string, column: string, values: string[] }} Measure
+ */
+
+/**
+ * What a chart can draw: `filter` is the key of the filter that gives the values, their words and their order.
+ * @typedef {{ filter: string, label: string }} Way
+ */
+
+/**
+ * With fewer questions than `fewest`, no point; than `few`, no percentage. `luck` is the limit of the sign test.
+ * @typedef {{ fewest: number, few: number, most_lines: number, luck: number }} Limits
+ */
+
+/**
+ * One filter, from results_page/measures.py. `reads` says what a choice changes: which questions are counted (run,
+ * question), which answers are picked (answer), or which source of grades is read (grade, one value at a time).
+ * @typedef {{ key: string, label: string, reads: "run" | "question" | "answer" | "grade", column: string, tabs: string[], is_more: boolean, values: { key: string, label: string }[] }} Filter
+ */
+
+/**
+ * One run: one model, one shop, one series. `round` and `sources` are indexes in the lists of the data.
+ * @typedef {{ run_id: string, round: number, model_id: string, shop_id: string, program_sha256: string, model_options: string, provider: string, log_file: string, shop_language: string, sources: number[] }} Run
+ */
+
+/**
+ * Who gave some of the grades. Two sources never share a figure.
+ * @typedef {{ key: string, graded_by: "persons" | "graders" | "both" | "provisional", rule_sha256: string | null, grader: string | null }} Source
+ */
+
+/**
+ * What the page reads of the data, for now. All the fields are described in `FIELDS` of results_page/fields.py.
+ * @typedef {{ format: number, is_invented?: boolean, rounds: { key: string, started_at: string }[], runs: Run[], sources: Source[], questions: { shop_id: string, question: string, question_key: string, language: string }[], answers: Answers, changes: Change[], measures: Measure[], filters: Filter[], along: (Way & { is_weakest_first: boolean })[], split_by: Way[], limits: Limits, words: { key: string, text: string }[] }} Data
+ */
+
+export const DATASET = "https://huggingface.co/datasets/sam-bot/priceblind-runs";
+
+/** The sentence for each reason. A sentence that is not about a mismatch is followed by a link to the dataset. */
+export const PROBLEMS = {
+  mismatch: "This page and its data do not go together. Reload the page.",
+  missing: "The rounds did not come.",
+  unreadable: "The rounds came in a form that this page cannot read.",
+};
+
+/**
+ * @param {(address: string) => Promise<Response>} fetchFile
+ * @returns {Promise<{ data: Data, problem?: undefined } | { problem: keyof typeof PROBLEMS, data?: undefined }>}
+ */
+export async function loadData(fetchFile = (address) => fetch(address)) {
+  let response;
+  try {
+    response = await fetchFile("data.json");
+  } catch {
+    return { problem: "missing" };
+  }
+  if (!response.ok) return { problem: "missing" };
+  /** @type {any} */
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    return { problem: "unreadable" };
+  }
+  return data?.format === FORMAT ? { data } : { problem: "mismatch" };
+}

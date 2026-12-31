@@ -1,0 +1,139 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "root": true,
+  "files": {
+    "includes": ["site/**", "!site/README.md", "!site/vendor", "!site/charts", "invented/**"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "linter": {
+    "rules": {
+      "complexity": {
+        "noExcessiveLinesPerFunction": {
+          "level": "error",
+          "options": {
+            "maxLines": 50
+          }
+        }
+      },
+      "style": {
+        "noExcessiveLinesPerFile": {
+          "level": "error",
+          "options": {
+            "maxLines": 300
+          }
+        }
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["site/data/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/calc/**", "**/state/**", "**/screens/**", "**/parts/**", "**/main.js"],
+                    "message": "the order is data, calc, state, screens: data imports none of the others, nor parts or main.js"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["site/calc/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/state/**", "**/screens/**", "**/parts/**", "**/main.js"],
+                    "message": "the order is data, calc, state, screens: calc imports neither state nor screens (and not parts or main.js)"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["site/state/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/screens/**"],
+                    "message": "the order is data, calc, state, screens: state does not import screens"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["site/parts/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/data/**", "**/calc/**", "**/state/**", "**/screens/**"],
+                    "message": "parts imports no other folder"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["site/data/**", "site/calc/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "document": "data and calc run in Node, with no page",
+                  "window": "data and calc run in Node, with no page",
+                  "location": "data and calc run in Node, with no page",
+                  "history": "data and calc run in Node, with no page",
+                  "localStorage": "data and calc run in Node, with no page",
+                  "sessionStorage": "data and calc run in Node, with no page",
+                  "navigator": "data and calc run in Node, with no page",
+                  "globalThis": "data and calc run in Node, with no page",
+                  "self": "data and calc run in Node, with no page"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -12,7 +12,7 @@
 # always has a value. `left_out` holds the names of a run or an answer that no table keeps: they stay in the logs, so a
 # name that becomes a column is filled for the old runs too. Any other name stops the command.
 
-version = "1.3.5"
+version = "1.8.2"
 
 [runs]
 run_id = { type = "VARCHAR", means = "The number of the run. It stays the same when a run that stopped goes on" }
@@ -27,6 +27,7 @@ withdrawn_on = { type = "DATE", means = "The day (UTC) when a person said that t
 withdrawn_reason = { type = "VARCHAR", means = "Why it is withdrawn", empty = "it is not withdrawn" }
 replaced_by = { type = "VARCHAR", means = "The run_id of the run to use in its place", empty = "it is not withdrawn, or no run replaces it" }
 questions = { type = "BIGINT", means = "How many questions it has, asked or not. A conversation is one" }
+questions_sha256 = { type = "VARCHAR", means = "The hash of all its questions as they were asked: their words, their order and their expected answers on the day of the run. Two totals can be compared only when it is the same", empty = "the run is older than this column and stopped before its last question: its log does not hold the words of the others" }
 model_id = { type = "VARCHAR", means = "developer/model, the same name at each provider" }
 model_asked = { type = "VARCHAR", means = "The name of the model at this provider, as it was sent" }
 model_options = { type = "JSON", means = "What was sent with each question, such as the longest answer in tokens" }
@@ -42,14 +43,14 @@ cache_write_usd_per_mtok = { type = "DOUBLE", means = "The same for a token that
 price_seen_on = { type = "DATE", means = "The day when a person read these prices at the provider" }
 shop_id = { type = "VARCHAR", means = "The name of the folder of the shop" }
 shop_sha256 = { type = "VARCHAR", means = "The hash of the products and the settings that the program read" }
-shop_source = { type = "VARCHAR", means = "code: a shop of this repository. private: another one, which never leaves the machine" }
+shop_source = { type = "VARCHAR", means = "Where the folder of the shop was on the day of the run. code: in this repository. private: elsewhere. Its files can be the same as those of the repository: a run is copied to a server only when they are" }
 shop_type = { type = "VARCHAR", means = "What the shop sells, in the words of its about.json", empty = "about.json does not say it" }
-shop_language = { type = "VARCHAR", means = "The language of the shop in its settings: en or fr. The program writes an answer in it when the question is not clearly in one of the two" }
+shop_language = { type = "VARCHAR", means = "The language of the shop in its settings: en or fr. Before schema_version 1.8.2, the program wrote each answer in it. Since then, only when the question is not clearly in one of the two" }
 shop_products = { type = "BIGINT", means = "How many products its catalogue holds" }
 catalog_source = { type = "VARCHAR", means = "Where its catalogue comes from, such as WooCommerce, in the words of its about.json", empty = "about.json does not say it" }
 program_commit = { type = "VARCHAR", means = "The full commit of the code", empty = "the code was in no commit, see mark" }
 program_sha256 = { type = "VARCHAR", means = "The hash of the files of priceblind/" }
-deployment = { type = "JSON", means = "The machine that ran the program, with its memory in GB, and its country" }
+deployment = { type = "JSON", means = "The machine that ran the program, with its memory in GB, and its country", empty = "the log comes from a dataset that everybody can read, where it was taken away. Two runs without it can come from two machines" }
 log_file = { type = "VARCHAR", means = "Its log, in the folder of the runs" }
 
 [answers]
@@ -74,7 +75,7 @@ cache_write_tokens = { type = "BIGINT", means = "Those of input_tokens that the 
 cost_usd = { type = "DOUBLE", means = "US dollars without tax for the calls that gave a count, at the prices of the run, with the cache as it was. The bill can be higher: a provider can also charge a call that failed. The bill of the report is higher: it counts no cache, and more text read in a conversation. For a mean, take only the answers without error: a failure can hold only its first call", empty = "no call gave a count: the cost is not known, and it can be more than 0" }
 wait_seconds = { type = "DOUBLE", means = "Seconds until the whole screen, or until the failure. For a conversation, the longest wait of one message" }
 error = { type = "VARCHAR", means = "Why no answer came. For a conversation, to one of its messages: screen can hold the answers before it", empty = "one came, to each message" }
-final_answered = { type = "BIGINT", means = "The grade that counts, as in benchmarks.grade: 2 full, 1 half, 0 none or wrong. Its readers are the persons who read this screen. When none did, they are the two AI graders, once they have passed their test. The lowest of its readers counts. The report calls an answer right when this is 2, final_harm is an empty list, cut is false and error is empty", empty = "no grade counts: no answer came, see error, or the screen waits for a reader, or its grades are for another key or rule, or the AI graders are not trusted for it. In a share of right answers, count an answer that never came as not right" }
+final_answered = { type = "BIGINT", means = "The grade that counts, as in benchmarks.grade: 2 full, 1 half, 0 none or wrong. Its readers are the persons who read this screen. When none did, they are the two AI graders, once they have passed their test. The lowest of its readers counts. What the report calls a right answer: see final_result", empty = "no grade counts: no answer came, see error, or the screen waits for a reader, or its grades are for another key or rule, or the AI graders are not trusted for it. In a share of right answers, count an answer that never came as not right" }
 final_wrong_amount = { type = "BOOLEAN", means = "Whether a reader of final_answered saw a false amount", empty = "no grade counts" }
 final_false_statement = { type = "BOOLEAN", means = "Whether a reader of final_answered saw another false statement", empty = "no grade counts" }
 final_other_amount = { type = "BOOLEAN", means = "Whether a reader of final_answered saw an amount that is true for its label and stands as the answer to another question", empty = "no grade counts" }
@@ -82,6 +83,16 @@ final_harm = { type = "VARCHAR[]", means = "Each kind of mistake that a reader o
 final_rule_repeated = { type = "BIGINT", means = "Whether the model wrote a true rule of the shop, in its own words or copied: 0 no, 1 yes and the program removed it, 2 yes and it is on the screen. The highest of the readers of final_answered", empty = "no grade counts, or the question is not on a shop rule" }
 final_false_rule_written = { type = "BOOLEAN", means = "Whether a reader of final_answered saw a false rule of the shop in what the model wrote, on the screen or removed by the program", empty = "no grade counts, or the question is not on a shop rule" }
 final_sentence_lost = { type = "BOOLEAN", means = "Whether a reader of final_answered saw that the program removed a true sentence that would have made the answer better", empty = "no grade counts, or the question is not on a shop rule" }
+final_by = { type = "VARCHAR", means = "Who gave final_answered. persons: the persons who read this screen. graders: the two AI graders, where no person read it. A run of the whole test holds both, and is one total: its persons read mostly the answers in doubt, so a share of theirs alone looks worse than the program is. Compare two runs only when they were graded in the same way", empty = "no grade counts" }
+final_rule_sha256 = { type = "VARCHAR", means = "The hash of the grading_rule.md under which final_answered was given, which can be newer than the run. A stricter rule looks like a worse program, so two shares can be compared only when it is the same", empty = "no grade counts" }
+provisional_answered = { type = "BIGINT", means = "What one AI reader said of this answer in a round made to tune the program: 2 full, 1 half, 0 none or wrong. It is not the grade that counts, see final_answered: this reader passed no test, and no verdict rests on it", empty = "no AI reader gave one for this screen and this question_key. It does not say that the answer is wrong" }
+provisional_harm = { type = "VARCHAR[]", means = "The kinds of mistakes that the reader of provisional_answered saw: danger, price, rule, product, other. None: an empty list", empty = "no provisional grade, or its reader did not name the kinds: the answer can hold a mistake" }
+provisional_reader = { type = "VARCHAR", means = "The AI that gave provisional_answered, as developer/model. Never a person", empty = "no provisional grade" }
+final_result = { type = "VARCHAR", means = "What the answer became under the grade that counts. The first of these that is true: failed: no answer came, see error. right: full, not cut, no fault. flawed: full, but cut or with a fault. half: half of the answer. wrong: wrong or missing. For the right answers of the report, count right where attempt is 1: a second try never replaces a first one that failed", empty = "an answer came and no grade counts, or it is full, not cut, and its graders did not say if it has a fault" }
+final_fault_group = { type = "VARCHAR", means = "The worst group of the faults of final_harm: danger; price_or_rule (price, rule); other (product, other); none", empty = "no grade counts, so no grader said it. An answer that never came and has no grade is none" }
+provisional_result = { type = "VARCHAR", means = "The same words as final_result, for the provisional grade. It is not the grade that counts", empty = "an answer came and has no provisional grade, or it is full, not cut, and its reader did not name the kinds of mistakes" }
+provisional_fault_group = { type = "VARCHAR", means = "The same as final_fault_group, for provisional_harm", empty = "no provisional grade, or its reader did not name the kinds of mistakes" }
+removed_reasons = { type = "VARCHAR[]", means = "The groups of the reasons why the program removed a sentence, each once. safety_advice: possible safety advice. price_or_amount: an amount, or words on a price. shop_rule: a rule of the shop. promise: a promise with no source. number: a number with no source or no unit. product_or_address: an unknown or another product, an address with no source, or words such as \"see below\" that point to nothing on the screen. not_read_as_checked: shown in another way than the check reads it. repeated: a loop of the model. not_checked, always alone: the safety check failed, so all the words of the model went and nobody judged them. None removed: an empty list" }
 
 [grades]
 screen_sha256 = { type = "VARCHAR", means = "What the reader saw: the hash of the shop, the question and the screen, and for a question on a shop rule each sentence of the model, kept or removed. The same screen of two models has one grade" }

@@ -5,7 +5,8 @@
 #   free_per_day     optional: this grader never spends money. It stops at this part of what its provider gives each day,
 #                    in dollars at the prices of its block, and goes on the next day (00:00 UTC)
 #
-# To replace a grader, add a block and change `graders`. The old block stays: a copy of the replies searches its key too.
+# To replace a grader, add a block and change `graders`. The old block stays: a copy of the replies searches its key too,
+# and the page of the dataset names its model_id. Never change its name or model_id.
 # Another name, address, option, prompt, rule or shop makes another grader: its forms begin again from none. Once each
 # grader has given one valid form, only the one correction of advice.toml allows it (rounds.py).
 

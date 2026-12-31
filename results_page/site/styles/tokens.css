@@ -1,0 +1,30 @@
+/* Every colour and every size of the page. The theme is that of the system: light-dark() picks the first or the second. */
+
+:root {
+  color-scheme: light dark;
+
+  --page: light-dark(#fff, #141b2e);
+  --text: light-dark(#16213e, #e9edf6);
+  --quiet: light-dark(#46557f, #aab6d0);
+  --link: light-dark(#25418f, #a9bff5);
+  --column: light-dark(#e9eef8, #1d2740);
+  --rule: light-dark(#c9d3e8, #35415f);
+  --grid: light-dark(#dbe2f0, #2b3652);
+  --line-1: light-dark(#3b5fc4, #6f8fea);
+  --line-2: light-dark(#0a8f78, #1fa58c);
+  --line-3: light-dark(#b86a00, #d9853b);
+  --chosen: light-dark(#ffd500, #f2cc1d);
+  --on-chosen: #16213e;
+  --chosen-band: light-dark(rgb(255 213 0 / 0.3), rgb(255 213 0 / 0.2));
+  --shown: light-dark(#d3ddf0, #34425f);
+  --shown-band: light-dark(#e3eaf6, #232e4a);
+  --fault: light-dark(#b3261e, #ff938a);
+  --top: light-dark(#16213e, #0b101d);
+  --on-top: #fff;
+  --on-top-quiet: light-dark(#ccd7ec, #b9c4dc);
+
+  --body: "Barlow", system-ui, sans-serif;
+  --signs: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --edge: clamp(1rem, 4vw, 2.5rem);
+  --side: clamp(18rem, 26vw, 21rem); /* the column at the left of each tab */
+}

@@ -3,42 +3,13 @@
 Its tables are made from its own files, never from the local tables: those can hold a run that must stay here.
 """
 
-from benchmarks import history, logs, replies, withdrawals
+from benchmarks import card, history, logs, replies, withdrawals
 from benchmarks.stop import Stop
 
 REPLIES = f"{replies.PLACE}/"
 TABLES = {name: f"tables/{name}.parquet" for name in history.TABLES}
 CARD = "README.md"
-SUBSETS = "\n".join(f"- config_name: {name}\n  data_files: {path}" for name, path in TABLES.items())
-CARD_TEXT = f"""---
-configs:
-{SUBSETS}
----
-# Answers of language models to the customers of a shop
-
-- `runs`: one row for each test of a model in a shop.
-- `answers`: one row for each question of a run, and for each new try, with the screen that the customer would see.
-- `grades`: what a person said of a screen. One screen can have several grades.
-
-The columns of `answers` that begin with `final_` hold the grade that counts. It is the grade of a person when one read
-the screen, the lowest one of several. When none did, it is the lower grade of two AI graders, with each mistake that
-one of them saw, once they have passed a test on planted faults and on a sample that a person graded. They are empty
-when no grade counts.
-
-A run with a date in `withdrawn_on` is wrong: leave it out of each count. The keys of the questions are those of the day
-of each run. `program_commit` is the commit of the program that made the run, and `benchmarks/schema.toml` in this
-program says what each column means.
-
-The folder `runs/ways` holds the answers of two other ways to give the prices to the model. No customer saw them, and no
-table has them or their grades. The other files of `runs` and `grades` are those that the tables are made from. Each
-copy writes the tables and this page again: a change made here by hand is lost.
-
-The folder `graders` holds each reply of the AI graders, as it came, with the grade read from it. No table has them. A
-line with a name in `planted` is about an answer that was written to test the graders: no tested model gave it. Its file
-`rounds.json` says what this test was, the kind of each planted fault, and if the graders passed. `drawn.json` names the
-screens that were drawn for a person among those where the graders saw nothing wrong, and `second-look.json` those that
-the person saw again beside the words of the graders.
-"""
+LICENCE = "LICENSE.md"
 
 
 def compare(held, files, data):
@@ -49,7 +20,7 @@ def compare(held, files, data):
 
     held: the names of the files of the dataset. files: those to send.
     """
-    made = {".gitattributes", CARD, *TABLES.values()}
+    made = {".gitattributes", CARD, LICENCE, *TABLES.values()}
     if absent := [path for path in held if path not in made and not (data / path).is_file()]:
         shown = "\n".join(absent)
         raise Stop(
@@ -65,19 +36,30 @@ def compare(held, files, data):
         )
 
 
-def compare_logs(folder, data):
+def compare_logs(folder, data, is_public):
     """Stop at a log that is not the same in the dataset and here. folder: the files of the dataset.
 
     This comes before anything reads it: the tables would take its answers, and a damaged one would get the advice for a
     log of this machine, which is to ask, and pay, its questions again.
     """
     names = [path.relative_to(folder).as_posix() for path in sorted(folder.glob("runs/**/*.eval"))]
-    if other := [name for name in names if (folder / name).read_bytes() != (data / name).read_bytes()]:
+    if other := [name for name in names if not is_copy((folder / name).read_bytes(), data / name, is_public)]:
         shown = "\n".join(other)
+        why = (
+            ". Or it was sent while the dataset was private: it then describes your machine, and so does the history of"
+            " the dataset. Make a new public dataset in that case"
+        )
         raise Stop(
             f"{shown}\n\nThese files are not the same in the dataset and on this machine: one of the two was changed or"
             " damaged, and nothing here says which. benchmarks/README.md says how to look at both"
+            f"{why if is_public else ''}"
         )
+
+
+def is_copy(held, path, is_public):
+    """Is this what a copy of this log gives? held: the bytes in the dataset. path: the log of this machine."""
+    content = path.read_bytes()
+    return logs.is_public_copy(held, content) if is_public else held == content
 
 
 def read_held(folder, name):
@@ -97,13 +79,13 @@ def merge(name, held, content):
     return b"".join(line + b"\n" for line in lines)
 
 
-def fill(folder, files):
+def fill(folder, files, dataset_name, is_public):
     """Put the checked files with those that the dataset holds, and make its tables again.
 
-    folder: its files. Give all that changes in it: {name: bytes}. It can be the tables only, after a person deleted a
-    file there, or nothing.
+    folder: its files. dataset_name: OWNER/NAME. Give all that changes in it: {name: bytes}. It can be the tables only,
+    after a person deleted a file there, or nothing.
     """
-    old = {name: read_held(folder, name) for name in (*files, *TABLES.values(), CARD)}
+    old = {name: read_held(folder, name) for name in (*files, *TABLES.values(), CARD, LICENCE)}
     new = {name: merge(name, old[name], content) for name, content in files.items()}
     for name, content in new.items():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
@@ -116,6 +98,9 @@ def fill(folder, files):
     if not runs:
         raise Stop("The dataset holds no run of the program yet. Name a series that has one")
     others = [one for place, found in places.items() for one in withdrawals.leave_out(found, withdrawn[place])]
-    history.write_tables(folder, runs, withdrawn[folder / "runs"], others, is_whole=False)
-    new |= {path: (folder / path).read_bytes() for path in TABLES.values()} | {CARD: CARD_TEXT.encode()}
+    tables = history.write_tables(folder, runs, withdrawn[folder / "runs"], others, is_whole=False)
+    new |= {path: (folder / path).read_bytes() for path in TABLES.values()}
+    new[CARD] = card.write(dataset_name, is_public, tables, folder).encode()
+    if is_public:
+        new[LICENCE] = card.write_licence().encode()
     return {name: content for name, content in new.items() if content != old[name]}

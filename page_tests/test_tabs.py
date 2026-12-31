@@ -1,0 +1,99 @@
+"""What each tab shows comes when the tab opens: early for a link, never over a newer choice, and with a way out."""
+
+from urllib.parse import quote
+
+import pytest
+from playwright.sync_api import expect
+from visitor import Visitor
+
+EXPLORE, ANSWERS = "#explore?models=INVENTED%2Fsmall", "#answers?model=INVENTED%2Fsmall"
+READ_BOXES = """main => [...main.querySelectorAll("*:not(svg *)")].map(node => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return [node.localName, node.className, x, y, width, height].join(" ");
+})"""
+
+
+@pytest.mark.parametrize(
+    ("address", "file"), [(EXPLORE, "explore.js"), (ANSWERS, "answers.js"), ("#data", "dataset.js")]
+)
+def test_a_link_to_a_view_loads_its_tab_beside_the_data_and_only_this_one(page, site, address, file):
+    asked = []
+    page.on("request", lambda request: asked.append(request.url.split("/")[-1]))
+    page.route("**/data.json", lambda route: route.abort())  # the tab does not wait for it
+    page.goto(site + address, wait_until="networkidle")
+    assert {"explore.js", "answers.js", "dataset.js"} & set(asked) == {file}
+
+
+def test_a_tab_that_comes_late_shows_the_newest_choice_and_never_covers_another_tab(page, site):
+    held = []
+    page.route("**/screens/explore.js", held.append)
+    visitor = Visitor(page, site)
+    visitor.open()
+    result = page.locator(".result")
+    visitor.pick("INVENTED/small")
+    expect(result).to_have_text("Loading this tab")
+    visitor.pick("INVENTED/large")
+    visitor.pick("INVENTED/small")
+    expect(result).to_have_text("Loading this tab")
+    visitor.expect_heard("INVENTED/small removed. 1 model, 10 rounds.")
+    chosen = visitor.read_address()
+
+    visitor.go_to_tab("Data")
+    held[0].continue_()
+    page.wait_for_load_state("networkidle")
+    expect(page.get_by_role("heading", level=1)).to_have_text("Data")
+    expect(page.get_by_role("combobox", name="Measure")).to_have_count(0)
+
+    visitor.go_back()
+    expect(page).to_have_title("INVENTED/large, Right answers over the rounds, Explore - priceblind tests")
+    assert visitor.read_address() == chosen
+
+
+@pytest.mark.parametrize("file", ["explore.js", "explore.css"])
+def test_a_tab_that_does_not_load_says_so_and_try_again_gives_the_same_view(page, site, file):
+    page.route(f"**/{file}", lambda route: route.abort())
+    visitor = Visitor(page, site)
+    visitor.open(EXPLORE)
+    problem = page.locator(".result").get_by_role("alert")
+    expect(problem).to_contain_text("This tab could not be loaded.")
+    visitor.go_to_tab("Answers")
+    expect(page.get_by_role("alert")).to_have_count(0)
+    visitor.go_back()
+    expect(problem).to_be_visible()
+    page.unroute(f"**/{file}")
+
+    problem.get_by_role("button", name="Try again").click()
+
+    expect(page.get_by_role("combobox", name="Measure")).to_be_visible()
+    expect(page.get_by_role("alert")).to_have_count(0)
+    expect(page.get_by_role("region", name="The point in words")).to_contain_text("INVENTED/small")
+
+
+def test_a_tab_looks_the_same_alone_and_after_each_other_tab(page, visit, site):
+    visitor = visit(site)
+    key = quote(page.request.get(f"{site}data.json").json()["rounds"][-1]["key"], safe="")
+    answer = f"{ANSWERS}&round={key}&answer_shop=INVENTED_tool_shop&answer=Q2"
+    main = page.locator("main")
+    views = {
+        EXPLORE: ".point",
+        answer: ".other-rounds",
+        "#data": "table",
+    }
+
+    def read_boxes(address):
+        expect(main.locator(views[address]).first).to_be_visible()
+        expect(main.locator(".loading")).to_have_count(0)
+        page.evaluate("document.fonts.ready.then(() => scrollTo(0, 0))")
+        return main.evaluate(READ_BOXES)
+
+    alone = {}
+    for address in views:
+        page.goto("about:blank")
+        visitor.open(address)
+        alone[address] = read_boxes(address)
+    for walk in (list(views), list(views)[::-1]):
+        page.goto("about:blank")
+        visitor.open(walk[0])
+        for address in [*walk[1:], walk[0]]:
+            page.evaluate("address => { location.hash = address; }", address)
+            assert read_boxes(address) == alone[address], address

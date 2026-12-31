@@ -17,7 +17,7 @@ from test_bench_sample import GRADERS
 
 from benchmarks import confirm, logs, sheet, shops, waiting
 
-answered, command = grading.answered, grading.command
+answered, command, read_as = grading.answered, grading.command, grading.read_as
 FILTER = '[first_test.filter]\nvoters = ["small"]\nreaders = 1\nlines = ["1", "2", "3", "Keep it."]\n[month]'
 CASH, MORE = "It is not said.", "It is not said, really."
 BLOCK = {"planted": REFUSED, "sample": REFUSED}

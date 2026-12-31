@@ -11,3 +11,5 @@ dist/
 .DS_Store
 .env
 .doc/
+node_modules/
+test-results/
