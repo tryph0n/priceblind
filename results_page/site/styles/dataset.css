@@ -79,6 +79,24 @@
 .dataset .wide {
   overflow-x: auto;
 }
+/* A shade at an edge of a table that scrolls says that there is more beyond it, on the sides that hide something and on
+ * no other one (`data-more`, set by makeScrollable). It is a shadow of the box and not a background image: axe cannot
+ * measure the contrast of a text over an image. */
+.dataset div.wide[data-more~="left"] {
+  box-shadow: inset 0.75rem 0 0.5rem -0.5rem var(--rule);
+}
+.dataset div.wide[data-more~="right"] {
+  box-shadow: inset -0.75rem 0 0.5rem -0.5rem var(--rule);
+}
+.dataset div.wide[data-more~="left"][data-more~="right"] {
+  box-shadow:
+    inset 0.75rem 0 0.5rem -0.5rem var(--rule),
+    inset -0.75rem 0 0.5rem -0.5rem var(--rule);
+}
+/* The first letters are not under the shade of the left side. */
+.dataset div.wide[tabindex] :is(th, td):first-child {
+  padding-left: 0.5rem;
+}
 .dataset .files .wide + p {
   margin-top: 0.75rem;
 }
@@ -95,6 +113,10 @@
 .dataset td {
   border-bottom: 1px solid var(--rule);
   vertical-align: baseline;
+}
+/* A name of a model stays on one line, and the table scrolls: it is not cut in four pieces. */
+.dataset td[data-head="model_id"] {
+  white-space: nowrap;
 }
 .dataset :is(th, td) {
   padding: 0.6rem 1.25rem 0.6rem 0;
@@ -199,5 +221,13 @@
   }
   .dataset .of-dataset {
     padding: 2rem var(--edge) 2.5rem;
+  }
+}
+
+/* On a phone, a line of code goes on the next line: no part of it is cut by the window. */
+@media (max-width: 47.99rem) {
+  .dataset pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 }

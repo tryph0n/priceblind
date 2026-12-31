@@ -58,7 +58,9 @@ def test_on_a_phone_the_files_need_no_scroll_and_keep_the_heads_of_their_table(o
     assert files.evaluate("frame => frame.scrollWidth - frame.clientWidth") <= 0
     expect(files.get_by_role("table").get_by_role("columnheader")).to_have_count(4)
     expect(files).not_to_have_attribute("tabindex", "0")  # nothing to scroll, so no stop of the keyboard
-    expect(page.get_by_role("region", name="Load them")).to_have_attribute("tabindex", "0")  # its code scrolls
+    code = page.get_by_role("region", name="Load them")
+    assert code.evaluate("frame => frame.scrollWidth - frame.clientWidth") <= 0  # a long line goes on, not cut
+    expect(page.get_by_role("region", name="What it prints")).to_have_attribute("tabindex", "0")  # this one scrolls
 
 
 def test_a_table_that_stops_scrolling_keeps_the_focus_until_it_leaves(open_data):
@@ -73,6 +75,22 @@ def test_a_table_that_stops_scrolling_keeps_the_focus_until_it_leaves(open_data)
     expect(region).to_have_attribute("tabindex", "-1")
     page.get_by_role("radio", name="SQL").focus()
     expect(region).not_to_have_attribute("tabindex", re.compile(".*"))
+
+
+def test_a_table_that_scrolls_names_the_sides_that_hide_something_and_none_when_it_stops(open_data):
+    page, _ = open_data()
+    page.set_viewport_size({"width": 320, "height": 800})
+    region = page.get_by_role("region", name="What it prints")
+    expect(region).to_have_attribute("data-more", "right")  # at rest, nothing is hidden at the left
+
+    region.evaluate("table => { table.scrollLeft = 20 }")
+    expect(region).to_have_attribute("data-more", "left right")
+    region.evaluate("table => { table.scrollLeft = table.scrollWidth }")
+    expect(region).to_have_attribute("data-more", "left")
+    region.evaluate("table => { table.scrollLeft = 0 }")
+    expect(region).to_have_attribute("data-more", "right")
+    page.set_viewport_size({"width": 1280, "height": 800})  # all of it is in view now
+    expect(region).to_have_attribute("data-more", "")
 
 
 def test_the_code_changes_to_sql_and_back(open_data):

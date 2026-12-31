@@ -38,6 +38,12 @@
     font-size: 0.9375rem;
     line-height: 1.45;
   }
+  @media (max-width: 47.99rem) {
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  }
   /* One click takes all of it: the text is long, and only the whole of it runs. */
   code {
     user-select: all;

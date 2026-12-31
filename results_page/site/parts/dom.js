@@ -135,6 +135,7 @@ export function focusTitle(part, hasToScroll = false) {
  * A part that scrolls on its own, as a code block or a wide table does: a keyboard stops there while there is
  * something to scroll, and never when all is in view. While it has the focus and no longer scrolls, it keeps a stop that
  * the keyboard cannot reach, until the focus leaves: the focus is not lost under the fingers of the visitor.
+ * `data-more` names the sides where more of it is out of view ("left", "right"), for the shade of its edges.
  * @param {HTMLElement} part
  * @returns {HTMLElement}
  */
@@ -144,7 +145,11 @@ export function makeScrollable(part) {
     if (isScrolling) part.setAttribute("tabindex", "0");
     else if (part === document.activeElement) part.setAttribute("tabindex", "-1");
     else part.removeAttribute("tabindex");
+    const hidden = part.scrollWidth - part.clientWidth - part.scrollLeft;
+    const sides = [part.scrollLeft > 1 ? "left" : "", hidden > 1 ? "right" : ""];
+    part.setAttribute("data-more", sides.filter(Boolean).join(" "));
   };
+  part.addEventListener("scroll", follow, { passive: true });
   part.addEventListener("blur", follow);
   const watch = new ResizeObserver(follow);
   watch.observe(part);
