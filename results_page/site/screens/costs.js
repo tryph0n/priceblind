@@ -6,7 +6,7 @@ import { weigh } from "../calc/compare.js";
 import { compareCosts, listCostSides } from "../calc/costs.js";
 import { NOT_SET, readEffort } from "../calc/efforts.js";
 import { fillForm, writeCount, writeFigure } from "../calc/figure.js";
-import { findFilter, findLabel, findMeasure, isRepeat, MODEL, ROUND, SOURCE } from "../calc/view.js";
+import { findFilter, findLabel, findMeasure, isRepeat, MODEL, ROUND } from "../calc/view.js";
 import { nameQuestions } from "../parts/question-set.js";
 import { describeGraders } from "../parts/who-graded.js";
 import { say } from "../parts/words.js";
@@ -19,6 +19,7 @@ import { describeDay, namePlace } from "./rounds.js";
 /** @typedef {import("../calc/sides.js").Side} Side */
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/load.js").Measure} Measure */
+/** @typedef {import("../data/load.js").Source} Source */
 /** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("../state/chart.js").ChartView} ChartView */
 /** @typedef {import("../state/chart.js").LineChange} LineChange */
@@ -67,7 +68,7 @@ export function describeCosts(opened, { view }, changes) {
       describeWeighed(data, row),
       describeBill(data, bill, row),
       describeAmount(data, cost, row.cost, costs.questions),
-      describeRight(data, right, row, isGradedAlike(costs.rows)),
+      describeRight(data, right, row, listGivers(data, costs.rows)),
       describeAmount(data, wait, row.wait, costs.questions),
     ],
   }));
@@ -108,28 +109,35 @@ function introduce(data, { questions, series, hasMoreSeries, rows }, left_out) {
 }
 
 /**
- * Who graded, when it is the same for all the rows. Else each row says its own.
+ * Who graded, when it is the same for all the rows. Else each row says its own. Two grading rules have no name that a
+ * reader knows, so the sentence only says that they differ, and a row that cannot be compared says it too.
  * @param {Data} data
  * @param {CostRow[]} rows
  */
 function nameGraders(data, rows) {
   const { words } = data;
-  if (!isGradedAlike(rows)) return [say(words, "costs.other_graders")];
-  const graded = rows.find(({ source }) => source !== null);
-  const giver = data.sources.find(({ key }) => key === graded?.source);
-  if (!giver) return [];
+  const givers = listGivers(data, rows);
+  if (givers.length === 0) return [];
+  if (!hasSameGraders(givers)) return [say(words, "costs.other_graders")];
   const add = (/** @type {"persons" | "total"} */ key) => rows.reduce((sum, { right }) => sum + Number(right[key]), 0);
   const read = { persons: add("persons"), total: add("total"), isOneEach: false };
   const models = findFilter(data, MODEL).values.map(({ key }) => key);
-  return [describeGraders(words, giver, read, models)];
+  const graders = describeGraders(words, givers[0], read, models);
+  return [graders, ...(givers.length > 1 ? [say(words, "costs.other_rule")] : [])];
 }
 
 /**
- * A row without a grade says so itself, and does not make the others graded in another way.
+ * The sources of the grades of the rows. A row without a grade has none and says so itself.
+ * @param {Data} data
  * @param {CostRow[]} rows
  */
-function isGradedAlike(rows) {
-  return new Set([null, ...rows.map(({ source }) => source)]).size <= 2;
+function listGivers(data, rows) {
+  return data.sources.filter(({ key }) => rows.some(({ source }) => source === key));
+}
+
+/** @param {Source[]} givers */
+function hasSameGraders(givers) {
+  return new Set(givers.map(({ graded_by, grader }) => `${graded_by} ${grader}`)).size <= 1;
 }
 
 /**
@@ -191,23 +199,22 @@ function describeAmount({ words, limits }, measure, figure, questions) {
  * @param {Data} data
  * @param {Measure} measure
  * @param {CostRow} row
- * @param {boolean} isAlike did the same graders grade all the rows? The introduction names them then
+ * @param {Source[]} givers of all the rows. When their graders are the same, the introduction names them
  * @returns {Told}
  */
-function describeRight(data, measure, { right, failed, source }, isAlike) {
+function describeRight(data, measure, { right, failed, source }, givers) {
   const { words, limits } = data;
   const written = writeFigure(measure, limits, right);
   if (written === null) return { figure: say(words, "costs.none_graded"), notes: [], isNone: true };
   const count = writeCount(right);
+  const giver = hasSameGraders(givers) ? undefined : givers.find(({ key }) => key === source);
   return {
     figure: written,
     notes: [
       ...(count === written ? [] : [count]),
       ...(right.left_out > 0 ? [say(words, "costs.not_graded", { number: right.left_out })] : []),
       ...(failed > 0 ? [say(words, "costs.failed", { number: failed })] : []),
-      ...(isAlike || source === null
-        ? []
-        : [say(words, "costs.graded_by", { source: findLabel(data, SOURCE, source) })]),
+      ...(giver ? [say(words, `costs.by_${giver.graded_by}`, { grader: String(giver.grader) })] : []),
     ],
   };
 }

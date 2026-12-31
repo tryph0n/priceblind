@@ -16,11 +16,12 @@ WORDS = {
     "left_out_one": "1 older round is not here. The filter Round can bring it back.",
     "left_out": "{number} older rounds are not here. The filter Round can bring them back.",
     "other_graders": "Not all were graded in the same way, so not all the right answers can be compared.",
+    "other_rule": "Not all were graded with the same grading rule, so not all the right answers can be compared.",
     # The heads. Those of the figures are the names of their measures.
     "effort": "Effort",
     "of_round": "Round",
     "bill": "Cost of these questions",
-    "against": "Next to the cheapest",
+    "against": "Compared with the cheapest",
     # Under the name of a row.
     "name_round": "Round {number}",
     "place": "{place}, {day}",
@@ -37,8 +38,12 @@ WORDS = {
     "not_graded": "{number} not graded",
     "none_graded": "not graded",
     "failed": "{number} failed, so wrong",
-    "graded_by": "who graded: {source}",
-    # Next to the cheapest one.
+    # Who graded: a word for each `graded_by` of a source.
+    "by_persons": "graded by persons",
+    "by_graders": "graded by two AI graders",
+    "by_both": "graded by two AI graders and by persons",
+    "by_provisional": "graded by one AI alone, {grader}",
+    # Compared with the cheapest one.
     "cheapest": "The cheapest",
     "times": "{times} times the cost",
     "same_cost": "About the same cost",

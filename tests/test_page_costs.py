@@ -7,7 +7,7 @@ from page_bridge import call, run_page
 from test_page_efforts import an_effort
 from test_page_point import FULL, WRONG, ask, open_chart
 
-from results_page.invented.rows import a_failure, a_round, an_answer, make_file, provisional
+from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file, provisional
 from results_page.invented.story import THINKER, tell_effort_story
 
 if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide these tests
@@ -226,7 +226,7 @@ def test_next_to_its_price_a_round_says_how_many_more_right_answers_it_gave(righ
 
     told = describe(a_round(1, *give(right_before, 0.01)), a_round(2, *give(right_after, 0.025)))
 
-    assert read_column(told, "Next to the cheapest") == [["The cheapest"], ["2.5 times the cost", said]]
+    assert read_column(told, "Compared with the cheapest") == [["The cheapest"], ["2.5 times the cost", said]]
 
 
 def test_who_graded_is_said_for_each_row_when_it_differs_and_missing_grades_are_counted():
@@ -238,10 +238,18 @@ def test_who_graded_is_said_for_each_row_when_it_differs_and_missing_grades_are_
 
     assert "Not all were graded in the same way, so not all the right answers can be compared." in told["notes"]
     assert read_column(told, "Right answers") == [
-        ["2 of 3", "1 not graded", "1 failed, so wrong", "who graded: Two AI graders, rule rrrrrrr"],
-        ["4 of 4", "who graded: INVENTED/reader (provisional)"],
+        ["2 of 3", "1 not graded", "1 failed, so wrong", "graded by two AI graders"],
+        ["4 of 4", "graded by one AI alone, INVENTED/reader"],
     ]
-    assert read_column(told, "Next to the cheapest")[1][1] == "right answers not compared: graded in another way"
+    assert read_column(told, "Compared with the cheapest")[1][1] == "right answers not compared: graded in another way"
+
+
+def test_two_grading_rules_are_said_in_words_and_the_graders_once():
+    told = describe(*[a_round(day, *ask((1, 2), **final(2, rule=rule))) for day, rule in ((1, "a"), (2, "b"))])
+
+    said = "Not all were graded with the same grading rule, so not all the right answers can be compared."
+    assert told["notes"][-2:] == ["Graded by two AI graders. A person read none of the 4 answers.", said]
+    assert read_column(told, "Right answers") == [["2 of 2"], ["2 of 2"]]
 
 
 @pytest.mark.parametrize(
