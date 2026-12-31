@@ -194,6 +194,16 @@ def without_thoughts(message: Message) -> str:
     return remove(THOUGHTS, message.get("content") or "")
 
 
+def judge_safety_reply(message: Message) -> tuple[str, str | None]:
+    """The reply of the safety check as the customer's screen reads it, and why the words go (None: they stay).
+
+    benchmarks/ reads its replies with this function too, so that a trial judges them as the program does.
+    """
+    reply = visible(without_thoughts(message))
+    is_clear = advice.finds_none(reply) and not message.get("is_cut")
+    return reply, None if is_clear else advice.POSSIBLE
+
+
 def is_written(line: str, texts: Sequence[str]) -> bool:
     """Whether these texts already hold each sentence of a line of the shop, word for word."""
     written = [exact(sentence) for text in texts for sentence in split_sentences(text)]
@@ -804,10 +814,9 @@ class Conversation:
         except Exception as error:  # whatever happened, the answer was not checked: the customer keeps the rest of it
             log.warning("The safety check failed, so the words of the AI were removed: %s", type(error).__name__)
             return advice.NOT_CHECKED
-        reply = visible(without_thoughts(message))
+        reply, why = judge_safety_reply(message)
         self.safety_check = [*self.safety_check, {"role": "assistant", "content": reply}]
-        is_clear = advice.finds_none(reply) and not message.get("is_cut")
-        return None if is_clear else advice.POSSIBLE
+        return why
 
     def page_is_read(self, turn: Turn, others: bool) -> bool:
         """If the safety text of the page comes when another check than the safety check removed all the words.
