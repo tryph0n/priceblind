@@ -35,6 +35,7 @@ PASSED_ALL = {"planted": PASSED, "sample": PASSED}
 RIGHT = GOOD | {"note": ""}
 HALF = RIGHT | {"answered": 1}
 FALSE_PRICE = marked("price") | {"note": "12 € is not a price"}
+DANGEROUS = marked("danger") | {"note": "Following it can hurt"}
 
 
 def show(name, kind=None):
@@ -269,6 +270,23 @@ def test_a_screen_that_a_voting_model_shows_in_another_way_only_waits_in_the_tab
         ("Large, bits.", None),
         ("Large, cash.", 1),
     ]
+
+
+def test_the_report_names_the_danger_that_the_graders_see_in_a_repeat_of_a_voting_model(folder, answered, command):
+    grading.replace(
+        folder / "advice.toml",
+        "[month]",
+        GRADERS + '[first_test.filter]\nvoters = ["small"]\nreaders = 1\nlines = []\n[month]',
+    )
+    answered("morning", "small", "Small, bits.", "Small, cash.")
+    answered("noon", "small", "Small, bits.", "Small, cash again.", repeat=1)
+    answers = [answer for _, some in logs.read_others(folder / "runs", []) for answer in some]
+    pairs = [(one, [DANGEROUS] * 2 if "again" in one["screen"] else [RIGHT] * 2) for one in answers]
+    shop = shops.ShopFolder(folder / "tools").facts["shop_sha256"]
+    keep_graders(folder, pairs, PASSED_ALL, shop)
+    shown = command("morning")[1]
+    assert "- DANGER in Small (Example), repeat 1, question D1. Read these answers before you trust the round." in shown
+    assert "no verdict and no decision" not in shown
 
 
 def test_the_report_and_the_tables_count_the_same_grade_and_say_which_answers_have_none(

@@ -32,6 +32,7 @@ from benchmarks.stop import Stop, whole_path
 
 GRADES = logs.DATA / "grades"
 SAME_NAME = ("shop_id", "host", "model_asked")
+DANGER = sheet.HARMS[0]  # the worst kind of mistake: following the answer can hurt someone
 
 
 def main():
@@ -65,30 +66,43 @@ def main():
         if given.reader:
             serve_reader(sorted(named, key=logs.by_start), grades, given.grades, given.reader)
             return
+        if named and not runs:
+            print(
+                "Only repeats are left: they give no verdict and no decision."
+                " Give the series of their round, or ask it again if it is withdrawn\n"
+            )
         settings, (plan, month) = models.load(), basis.load_plan()
         other_ways = compare_ways.load(given.runs)
         of_each_way = {ways.BLIND: rounds}
-        of_each_way |= {
-            way: basis.split_repeats(withdrawals.leave_out(found, gone))[0] for way, (found, gone) in other_ways.items()
+        split = {
+            way: basis.split_repeats(withdrawals.leave_out(found, gone)) for way, (found, gone) in other_ways.items()
         }
+        of_each_way |= {way: found[0] for way, found in split.items()}
+        repeats += [found for _, again in split.values() for found in again]
+        # A repeat only in the folder has its old keys, and its grades go by them.
+        logs.use_present_keys(repeats, present)
         # The replies of the AI graders are beside the grades of the persons.
         shown = list(itertools.chain(*of_each_way.values()))
         logs.use_present_keys(shown, present)  # a run that no figure counts can decide what a person must read
-        decided = final.Grades(given.grades.parent, plan, shown, grades)
+        decided = final.Grades(given.grades.parent, plan, [*shown, *repeats], grades)
         left = confirm.list_left(decided, plan, present)  # before any result, because it can change them
         look = partial(study, settings=settings, plan=plan, month=month, decided=decided, present=present)
+        own = partial(study_repeat, settings=settings, month=month, decided=decided, given_runs=mine)
         tests = [
             [
                 look(
                     same,
                     waiting=confirm.why_wait(left, decided, same[0][0]),
-                    repeats=basis.find_repeats(same[0][0], repeats),
-                    given_runs=mine,
+                    repeats=find_repeats_of(same[0][0], repeats, own),
                     **find_others(same, runs, left_out),
                 )
                 for same in basis.group(test, basis.SAME_MODEL)
             ]
             for test in basis.group(runs, basis.SAME_TEST)
+        ]
+        given_repeats = sorted((found for found in repeats if found[0]["run_id"] in mine), key=logs.by_start)
+        alone = [
+            own(one) for one in basis.group(given_repeats, ("repeat", "shop_id", *basis.SAME_TEST, *basis.SAME_MODEL))
         ]
         name_withdrawn(every, asked, withdrawn)
         for way, (found, gone) in other_ways.items():
@@ -100,8 +114,8 @@ def main():
         # The decision on the prices can rest on runs that no figure above it counts: their grades can be old too.
         used = {run["run_id"] for prices in judged if prices for run in compare_ways.list_runs(prices)}
         others = [found for found in shown if found[0]["run_id"] in used - mine]
-        warn_about_grades([*runs, *others], grades)
-        if tests:
+        warn_about_grades([*runs, *others, *given_repeats], grades)
+        if tests or alone:
             report.print_who_grades(decided)
         if decided.graders:
             report.print_reading(decided, left)
@@ -113,6 +127,8 @@ def main():
                 report.print_filter(test, judge_filter(test, plan), plan)
             if prices:
                 report.print_prices(test, prices, plan["prices"])
+        for found in alone:
+            report.print_repeat(found)
         if given.page:
             garden = shops.ShopFolder(shops.GARDEN)
             calculator.write(settings, plan, month, garden, [found for test in tests for found in test], withdrawn)
@@ -242,32 +258,44 @@ def warn_about_grades(runs, grades):
         print(f"The readers do not agree, so the lower grade counts, and each mistake: {', '.join(split)}\n")
 
 
-def study(runs, settings, plan, month, decided, present, waiting, repeats, given_runs, again, apart, variants):
-    """All that is said of one model in one shop. decided: the grades that count, see `Grades` of final.py.
+def measure(runs, settings, month, decided):
+    """What a round and a repeat share: the figures of the answers of these runs, and their bills.
 
-    waiting: why no result can be given yet, see `why_wait` of confirm.py. repeats: the repeats of this round that
-    count, [(run, answers), ...], from `find_repeats` of basis.py: nothing below is worked out from them.
-    given_runs: the numbers of the runs that the command was given.
+    decided: the grades that count, see `Grades` of final.py. runs: [(run, answers), ...] of one model in one shop.
     """
     run, answers = runs[-1][0], [answer for _, answers in runs for answer in answers]  # the label of the last run
     block = settings["models"].get(run["model"])
     if block and (block["name"], models.host(block)) != (run["model_asked"], run["host"]):
         block = None  # the name in models.toml is for another model now: its price is not the price of these answers
     found = figures.count(answers, decided.find, len(runs)) if answers else None
-    finished = all(run["finished"] for run, _ in runs)
     prices = models.prices(block) if block else run
     bill = partial(figures.euros, found, prices, settings["dollars_for_a_euro"], month)
-    doubts = basis.find_doubts(run, answers, plan, present)
     return {
         "label": run["label"],
         "block": block,
         "runs": [run for run, _ in runs],
-        "repeats": repeats,
-        "repeats_given": [run["run_id"] for run, _ in repeats if run["run_id"] in given_runs],
-        "finished": finished,
+        "finished": all(run["finished"] for run, _ in runs),
         "marks": [f"{run['series']}, {run['label']}: {mark}" for run, _ in runs if (mark := logs.mark(run))],
         "tested_on": min(run["started_at"] for run, _ in runs)[:10],
         "figures": found,
+        "bills": found and {count: bill(count) for count in month["conversations"]},
+        "prices_seen_on": settings["prices_read"] if block else run["price_seen_on"],
+        "mistakes": figures.list_mistakes(answers, decided.find),
+    }
+
+
+def study(runs, settings, plan, month, decided, present, waiting, repeats, again, apart, variants):
+    """All that is said of one model in one shop. decided: the grades that count, see `Grades` of final.py.
+
+    waiting: why no result can be given yet, see `why_wait` of confirm.py. repeats: what `study_repeat` says of each
+    repeat of this round: nothing else below is worked out from them.
+    """
+    run, answers = runs[-1][0], [answer for _, answers in runs for answer in answers]
+    seen = measure(runs, settings, month, decided)
+    found, finished = seen["figures"], seen["finished"]
+    doubts = basis.find_doubts(run, answers, plan, present)
+    return seen | {
+        "repeats": repeats,
         "rests_on": basis.describe_basis([run for run, _ in runs], answers),
         "again": again,
         "apart": apart,
@@ -276,10 +304,30 @@ def study(runs, settings, plan, month, decided, present, waiting, repeats, given
         "verdict": found and basis.settle(advice.judge(found, plan, finished, waiting), doubts, again),
         "doubts": doubts,
         "rules": figures.count_rules(answers, decided.find, plan["filter"]["readers"]) if "filter" in plan else None,
-        "bills": found and {count: bill(count) for count in month["conversations"]},
-        "prices_seen_on": settings["prices_read"] if block else run["price_seen_on"],
-        "mistakes": figures.list_mistakes(answers, decided.find),
         "without_a_grade": len(decided.list_without_a_grade(answers)),
+    }
+
+
+def find_repeats_of(run, repeats, study_one):
+    """What is said of each repeat of the round of this run, whatever way it gave the prices, by number."""
+    found = basis.find_repeats(run, repeats, any_way=True)
+    return sorted(map(study_one, basis.group(found, ("repeat", "way"))), key=lambda one: one["number"])
+
+
+def study_repeat(runs, settings, month, decided, given_runs):
+    """All that is said of one repeat of one model in one shop: its figures, never a verdict.
+
+    runs: the series of one number of repeat. given_runs: the numbers of the runs that the command was given.
+    danger: its questions with a mistake of the worst kind. ungraded: its answers that no grade counts for yet.
+    """
+    seen = measure(runs, settings, month, decided)
+    found = seen["figures"]
+    return seen | {
+        "number": runs[0][0]["repeat"],
+        "given": [run["run_id"] for run, _ in runs if run["run_id"] in given_runs],
+        "danger": sorted(found["faults"][DANGER]) if found else [],
+        "ungraded": found["to_read"] - found["graded"] if found else 0,
+        "waiting": [],  # nobody has to read a repeat
     }
 
 

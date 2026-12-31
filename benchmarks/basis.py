@@ -114,9 +114,12 @@ def split_repeats(runs):
     return rounds, repeats
 
 
-def find_repeats(run, repeats):
-    """The repeats of the round of this run: those of the same shop, test and model. repeats: from `split_repeats`."""
-    same = ("shop_id", *SAME_TEST, *SAME_MODEL)
+def find_repeats(run, repeats, any_way=False):
+    """The repeats of the round of this run: those of the same shop, test and model. repeats: from `split_repeats`.
+
+    any_way: also those that gave the prices another way, which the rules of the way alone tell apart.
+    """
+    same = ("shop_id", *(SAME_TEST.keys() - {"way_sha256"} if any_way else SAME_TEST), *SAME_MODEL)
     return [found for found in repeats if all(found[0].get(name) == run.get(name) for name in same)]
 
 

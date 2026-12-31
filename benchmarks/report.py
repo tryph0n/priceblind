@@ -12,6 +12,7 @@ from benchmarks import advice, basis, logs, sheet, shops, trust, ways
 
 MONTHS = {True: 6, False: 3}  # how long a result holds: does the name of the model always give the same version?
 HOLDS = {True: "holds", False: "FAILS", None: "cannot say yet"}
+GIVE_IT = " Give its series to this command to see them."
 BETTER = {"right": "more often right", "steady": "right each time"}
 # The faults of `count_rules` of figures.py. What the AI wrote is counted before the filter and the safety check.
 FAULTS = {
@@ -113,6 +114,8 @@ def print_test(test, plan, month):
                 print(f"- NOT FINISHED: {', '.join([one['series'], one['label'], *one['stops'][-1:]])}")
         if found["again"]:
             print(f"- NOT COUNTED, {found['label']} by the same program: {', '.join(found['again'])}")
+        for repeat in found["repeats"]:
+            print_repeat_of_a_round(found, repeat)
         if found["variants"]:
             names = ", ".join(found["variants"])
             print(f"- Other tests (another program, options or machine), {found['label']}: {names}.")
@@ -143,6 +146,66 @@ def print_test(test, plan, month):
     for name, found in answered.items():
         print_faults(name, found)
     print_advice(answered, plan, month)
+
+
+def print_repeat_of_a_round(found, repeat):
+    """What the section of a round says of one of its repeats. repeat: from `study_repeat` of grade.py.
+
+    A fault that a repeat shows is said here, whatever the verdict above: the rule on the verdict must not hide it.
+    """
+    series = [run["series"] for run in repeat["runs"] if run["run_id"] in repeat["given"]]
+    series += [f"{run['series']} (in the folder)" for run in repeat["runs"] if run["run_id"] not in repeat["given"]]
+    way = repeat["runs"][0]["way"]
+    name = f"{found['label']}, repeat {repeat['number']}"
+    print(f"- {name}, {', '.join(series)}: it gives no verdict and changes none.")
+    print_danger(name if way == ways.BLIND else f"{name}, prices {way}", repeat, "" if repeat["given"] else GIVE_IT)
+
+
+def print_danger(name, repeat, more=""):
+    """The danger that a repeat shows, and its answers that no grade counts for yet: a danger can still be in them."""
+    if repeat["danger"]:
+        word = "question" if len(repeat["danger"]) == 1 else "questions"
+        found = f"{name}, {word} {', '.join(repeat['danger'])}"
+        print(f"- DANGER in {found}. Read these answers before you trust the round.{more}")
+    if repeat["ungraded"]:
+        print(f"- {name}: {repeat['ungraded']} of {repeat['figures']['to_read']} answers have no grade yet.")
+
+
+def print_repeat(found):
+    """The section of a repeat that the command was given: its figures, and no verdict. found: `study_repeat`."""
+    run, seen = found["runs"][0], found["figures"]
+    days = sorted({run["started_at"][:10] for run in found["runs"]})
+    print(f"## {run['shop_id']}: {found['label']}, repeat {found['number']}\n")
+    print(
+        "A repeat gives no verdict and decides nothing: a second try must not replace a first one that failed"
+        " (docs/going-live.md, 'Which change asks for a new test'). It shows how much the answers move. The"
+        " verdict of its round is worked out from the round alone."
+    )
+    place = f", from {run['deployment']['country']}" if run["deployment"] else ""
+    print(f"Program {run['program_commit'] or 'without a commit'}{place}.")
+    print(f"Series: {', '.join(one['series'] for one in found['runs'])}. Asked: {', '.join(days)}.")
+    print("\n".join([*basis.list_changes(run), ""]))
+    for mark in found["marks"]:
+        print(f"- MARKED, not to be published: {mark}")
+    for one in found["runs"]:
+        if not one["finished"]:
+            print(f"- NOT FINISHED: {', '.join([one['series'], one['label'], *one['stops'][-1:]])}")
+    if not seen:
+        print("No answer yet.\n")
+        return
+    print("Reported, without a limit:\n")
+    print_table(
+        [
+            *("Answers graded", "Questions with a small false fact", "Right each time", "No answer", "Usual wait"),
+            *("Calls + searches", *(f"{count:,} conversations a month" for count in found["bills"])),
+        ],
+        {found["label"]: [*describe(found), *map(euros, found["bills"].values())]},
+    )
+    print_failures(found["label"], seen)
+    print_danger(f"{found['label']}, repeat {found['number']}", found)
+    for line in quote(found["label"], found["mistakes"]):
+        print(line)
+    print()
 
 
 def print_filter(test, found, plan):
@@ -297,10 +360,7 @@ def describe(found):
 
 
 def print_faults(name, found):
-    for error, count in found["figures"]["no_answer"].items():
-        print(f"- {name}, no answer ({count}): {error}")
-    if cut := found["figures"]["cut"]:
-        print(f"- {name}, cut before the end ({cut}): the limit of tokens in models.toml is too low")
+    print_failures(name, found["figures"])
     if count := found["without_a_grade"]:
         print(
             f"- {name}, no grade for {count} of its answers: the AI graders are not trusted for them, or did not both"
@@ -309,6 +369,14 @@ def print_faults(name, found):
         )
     for line in quote(name, found["mistakes"]):
         print(line)
+
+
+def print_failures(name, seen):
+    """The answers that did not come, and those cut short. seen: the figures, from `count` of figures.py."""
+    for error, count in seen["no_answer"].items():
+        print(f"- {name}, no answer ({count}): {error}")
+    if cut := seen["cut"]:
+        print(f"- {name}, cut before the end ({cut}): the limit of tokens in models.toml is too low")
 
 
 def quote(name, mistakes):
