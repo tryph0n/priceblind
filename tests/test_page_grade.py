@@ -408,6 +408,7 @@ def test_the_arrows_stop_at_both_ends_of_a_list():
         pytest.param({"key": "ArrowLeft"}, "radio", None, id="an arrow in a list to choose from"),
         pytest.param({"key": "Enter"}, "page", "pass", id="Enter"),
         pytest.param({"key": "Enter"}, "control", None, id="Enter on a button, which it presses"),
+        pytest.param({"key": "Enter"}, "chosen", "pass", id="Enter on a choice that is on"),
     ],
 )
 def test_a_key_presses_one_control_or_none(pressed, focus, control):

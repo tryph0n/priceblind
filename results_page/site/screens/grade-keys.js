@@ -51,6 +51,7 @@ function findFocus(target) {
   if (!(target instanceof Element)) return "page";
   if (target.matches("textarea, input:not([type=checkbox], [type=radio])")) return "text";
   if (target.matches("[type=radio]")) return "radio";
+  if (target.matches(".open-answer :is([aria-pressed=true], :checked)")) return "chosen";
   return target.closest("button, a, input, summary") ? "control" : "page";
 }
 

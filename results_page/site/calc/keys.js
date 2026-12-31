@@ -5,8 +5,9 @@
 import { KINDS } from "./grade.js";
 
 /**
- * What has the focus: a field to type in, a radio button, another control, or none of them.
- * @typedef {"text" | "radio" | "control" | "page"} Focus
+ * What has the focus: a field to type in, a radio button, a choice of the grade that is on, another control, or none of
+ * them.
+ * @typedef {"text" | "radio" | "chosen" | "control" | "page"} Focus
  */
 /**
  * @typedef {Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "altKey" | "metaKey" | "repeat" | "isComposing">} Key
@@ -29,7 +30,8 @@ const CHOICES = [...KINDS.map((kind) => `kind-${kind}`), "is-other-amount"];
  */
 export function findControl({ key, code, ctrlKey, altKey, metaKey, repeat, isComposing }, focus) {
   if (ctrlKey || altKey || metaKey || repeat || isComposing || focus === "text") return null;
-  if (key === "Enter") return focus === "page" ? "pass" : null; // on a control, the browser presses that one
+  // On a control, the browser presses that one. On a choice that is on, this would take it back: Space does that.
+  if (key === "Enter") return focus === "page" || focus === "chosen" ? "pass" : null;
   if (key in ARROWS) return focus === "radio" ? null : ARROWS[key];
   // The row of the digits gives "&", "é" and so on on a French keyboard: there, the place of the key says the digit.
   const digit = /^[1-6]$/.test(key) ? key : /^Digit([1-6])$/.exec(code)?.[1];

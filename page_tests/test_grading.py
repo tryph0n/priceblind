@@ -428,6 +428,35 @@ def test_the_keys_grade_an_answer_of_each_kind(grader, page):
     assert grader.read_grade() == RIGHT
 
 
+def test_enter_on_a_choice_that_is_on_goes_on_and_space_takes_it_back(grader, page):
+    grader.open("#9")
+    grader.type_keys("c", "a", "Enter")
+    grader.judge("Un pot ouvert", "Règle vraie")
+    grader.judge("Refermé", "Règle fausse")
+    grader.type_keys("Enter")  # on "Règle fausse", which has the focus
+    grader.expect_at(1, QUESTIONS[0])
+
+    grader.open("#9")
+    judged = ["rule-1-true", "rule-2-false", "answered-2", "mistake-no"]
+    assert grader.read_grade()["on"] == judged
+    grader.tab_until(page.locator("#rule-2-false"))
+    grader.type_keys("Space")
+    assert grader.read_grade()["on"] == ["rule-1-true", "answered-2", "mistake-no"]
+
+
+def test_enter_on_a_part_of_the_screen_that_is_touched_goes_on(grader):
+    grader.open("#4")
+    grader.type_keys("r", "u", "2")
+    grader.tick("La moins chère est")
+    touched = grader.read_grade()["touched"]
+    grader.type_keys("Enter")
+    grader.expect_at(5, QUESTIONS[4])
+
+    grader.open("#4")
+    assert len(touched) == 1
+    assert grader.read_grade()["touched"] == touched
+
+
 def test_a_held_key_says_one_thing_and_does_not_begin_the_next_answer(grader, page):
     grader.open("#9")
     grader.type_keys("p", "a")
