@@ -145,6 +145,8 @@ async function openForm(name, box) {
   const view = new vega.View(parsed, { expr: expressionInterpreter, renderer: "svg", container: box, logger });
   box.setAttribute("role", "img");
   box.removeAttribute("aria-roledescription");
+  // The box is the image and has its label. Vega gives the parts of the drawing the role of an image too, with no name.
+  box.querySelector("svg")?.setAttribute("aria-hidden", "true");
   return {
     view,
     lay,

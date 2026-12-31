@@ -158,6 +158,7 @@ def test_the_picture_opens_alone_with_the_shapes_the_names_the_colours_and_the_s
     assert f"Asked: {days}. {visitor.base}" in texts
     assert "priceblind tests" not in texts  # the name of the window, which says nothing on a picture
     assert "var(--" not in file.read_text(encoding="utf-8")
+    expect(picture.locator("[aria-hidden]")).to_have_count(0)  # on the page, the box of the chart is read in its place
 
 
 @pytest.mark.parametrize("way", ["round", "shop"])
