@@ -245,6 +245,21 @@ def test_on_a_phone_the_answer_takes_the_place_of_the_list_and_gives_it_back(ope
     expect(link).to_be_in_viewport()
 
 
+def test_on_a_phone_the_skip_link_gives_the_focus_to_the_open_answer_that_hides_the_title(open_list):
+    visitor = open_list(MANY, 320)
+    visitor.page.set_viewport_size({"width": 320, "height": 256})
+    visitor.find_answers().get_by_role("link").nth(15).click()
+    expect(find_panel(visitor)).to_be_visible()
+
+    visitor.page.get_by_role("link", name="Skip to the content").focus()
+    visitor.page.keyboard.press("Enter")
+
+    panel = find_panel(visitor)
+    expect(panel).to_be_focused()
+    assert -1 <= visitor.read_place(panel)[0] < 256  # its top is in the window; the panel itself is taller
+    assert visitor.read_focus()["height"] > 1
+
+
 def test_each_try_has_its_grade_and_its_record_and_the_other_rounds_their_result(open_list):
     name = "Été 1/2"
     tries = [

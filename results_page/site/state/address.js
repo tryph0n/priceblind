@@ -14,6 +14,8 @@ import { openPage } from "./state.js";
 
 const YES = "yes";
 const OTHER_SIDE = "against";
+/** Where the skip link goes without the script: the page that it leads to has no tab of this name. */
+const SKIP_ADDRESS = "#main";
 
 /**
  * The address of a state, from its "#". What is as on a page that just opened is not in it, but for what a chart draws:
@@ -62,7 +64,7 @@ export function write(data, state) {
  */
 export function read(data, hash) {
   const usual = openPage(data);
-  const [tab, ...rest] = hash.replace(/^#/, "").split("?");
+  const [tab, ...rest] = (hash === SKIP_ADDRESS ? "" : hash).replace(/^#/, "").split("?");
   const query = openQuery(rest.join("?"));
 
   const series = query.take("series");

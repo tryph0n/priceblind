@@ -58,9 +58,7 @@ export function keepFocus(part, draw) {
   queueMicrotask(() => {
     const now = document.activeElement;
     if (now !== document.body && !(isWaiting && now === held)) return;
-    const title = part.querySelector("h1") ?? part;
-    title.setAttribute("tabindex", "-1");
-    title.focus({ preventScroll: true });
+    focusTitle(part);
   });
 }
 
@@ -112,4 +110,23 @@ export function byId(id) {
   const node = document.getElementById(id);
   if (!node) throw new Error(`The page has no element #${id}`);
   return node;
+}
+
+/**
+ * Give the focus to the title of a part, or to the part itself without a title: a keyboard and a screen reader go on
+ * from there. The title of a phone is a line of one pixel while an open answer takes the place of the list: a visitor
+ * cannot see where the focus is, so the open answer gets it.
+ * @param {HTMLElement} part
+ * @param {boolean} [hasToScroll] a visitor asked for this place, so it comes into the window; a drawing does not scroll
+ */
+export function focusTitle(part, hasToScroll = false) {
+  const isSeen = (/** @type {HTMLElement} */ one) => one.getBoundingClientRect().height > 1;
+  const title =
+    [.../** @type {NodeListOf<HTMLElement>} */ (part.querySelectorAll("h1, .open-answer"))].find(isSeen) ??
+    part.querySelector("h1") ??
+    part;
+  title.setAttribute("tabindex", "-1");
+  // The scroll of focus() centres a part taller than the window, so its top would be out of view.
+  title.focus({ preventScroll: true });
+  if (hasToScroll) title.scrollIntoView({ block: "start" });
 }

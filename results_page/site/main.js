@@ -2,7 +2,7 @@
 
 import { loadData } from "./data/load.js";
 import { openData } from "./data/opened.js";
-import { byId, keepFocus, setChildren } from "./parts/dom.js";
+import { byId, focusTitle, keepFocus, setChildren } from "./parts/dom.js";
 import { say } from "./parts/words.js";
 import { drawBand, drawLinkProblems, drawLoading, drawProblem, drawTabs } from "./screens/frame.js";
 import { SCREENS } from "./screens/tabs.js";
@@ -10,6 +10,12 @@ import { describeView } from "./screens/view-name.js";
 import { start } from "./state/store.js";
 
 const [nav, band, main] = ["tabs", "band", "main"].map(byId);
+
+// The link goes to the content with the focus, not with the address: the address holds the choices of the page.
+byId("skip").addEventListener("click", (event) => {
+  event.preventDefault();
+  focusTitle(main, true);
+});
 
 async function run() {
   main.replaceChildren(...drawLoading());
