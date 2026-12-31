@@ -48,8 +48,17 @@ def test_a_verdict_is_only_given_for_the_limits_and_the_questions_of_its_test(ru
         ({"program_sha256": "p2"}, ["Can I pay in cash?"], [], []),
         ({"model_options": {"temperature": 0}}, ["Can I pay in cash?"], [], []),
         ({"shop_id": "garden"}, ["Can I pay in cash?"], [], []),
+        ({"repeat": 1}, ["Can I pay in cash?"], [], []),
     ],
-    ids=["one same question", "only others", "no answer", "another program", "other options", "another shop"],
+    ids=[
+        "one same question",
+        "only others",
+        "no answer",
+        "another program",
+        "other options",
+        "another shop",
+        "another number of repeat",
+    ],
 )
 def test_a_second_try_shares_the_program_the_model_the_shop_and_a_question(change, asked, again, apart):
     others = [(RUN | change, [{"question": question} for question in asked])]

@@ -89,14 +89,21 @@ def find_decision_doubts(runs, plan, name):
 def find_tries(run, questions, others):
     """What this program already asked this model in this shop: (runs with one of these questions, runs with none).
 
-    Another program or other options make another candidate. Other limits, files or another country do not.
+    Another program, other options or another number of repeat make another candidate. Other limits, files or another
+    country do not: a repeat is compared with its round by `find_changes`, which sees them.
     """
     again, apart = [], []
     for other, answers in others:
-        if answers and all(other.get(name) == run.get(name) for name in ("shop_id", "program_sha256", *SAME_MODEL)):
+        same = ("shop_id", "program_sha256", "repeat", *SAME_MODEL)
+        if answers and all(other.get(name) == run.get(name) for name in same):
             known = any(answer["question"] in questions for answer in answers)
             (again if known else apart).append((other, answers))
     return again, apart
+
+
+def find_changes(run, facts, names=SAME_TEST | SAME_MODEL):
+    """What is another one in these facts than in this run, in words. names: facts to compare, from this file."""
+    return [words for name, words in names.items() if run.get(name) != facts[name]]
 
 
 def group(runs, names):

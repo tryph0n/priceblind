@@ -67,6 +67,41 @@ half in French and half in English. `--country` is where your machine is: the wa
   command refuses the next run before its first call, and says what to do. A changed program is another one for the tool:
   its test starts again at the first run. [The rule](../docs/going-live.md#which-change-asks-for-a-new-test) says which
   change asks for a new test.
+- **A repeat** is a round asked again on purpose, to see how much a model drifts: the same program, model and settings
+  can give other answers another day, and a provider can change what it serves under one name. Say it when you start
+  it, with a number, because nothing in a run shows it. 0 is the round itself, 1 its first repeat, 2 the next:
+
+  ```bash
+  uv run --env-file FILE --group bench python -m benchmarks.run 2027-03-morning --country FR \
+      --models claude-haiku-5-5 --repeat 1
+  ```
+
+  A repeat has one to three series, as the round has, and the three series of the round stay without `--repeat`: a
+  fourth one is still refused. Each series belongs to one number, for each model, shop and way: the same name under
+  another number is refused. The column `repeat` of [the table of the runs](#compare-with-an-older-test) holds the
+  number, 0 for a run made before this option. The command refuses, before its first call:
+  - a number without the one before it, for each model, shop and way of the command: the number before needs a
+    finished run that is not [withdrawn](#withdraw-a-wrong-run);
+  - a repeat where something changed since the round: the limits, the questions, the keys or the files of the shop, the
+    code of `priceblind/`, the options of the model, the time limit or the machine. It names what changed. It is
+    accepted when one run of the number before has none of these changes, so an older round can be repeated after a
+    newer program ran;
+  - a negative number, or one that is not whole.
+
+  To repeat a round after a change of the program, do these steps:
+  1. `git switch --detach COMMIT`, with the commit of the round (the column `program_commit` of the table of the runs),
+     or a later one with the same files. This commit must already have `--repeat`: if the one of the round does not, a
+     later one with the same files is the only way, and a round of an older program cannot be repeated.
+  2. Use the same machine and the same `--country`.
+  3. Do not put old files back by hand: a run with changed files is marked, and a marked run is not published nor
+     counted on the page.
+  4. Type the command. A refusal costs nothing, so a later commit with the same files can be tried first.
+  5. An old commit counts `--limit` at its old prices: read the sum that the command prints.
+
+  A repeat gives no verdict on a model and does not change the one of its round. At its end, the command does not send
+  to the sheet of a reader: the AI graders and the provisional grades grade it. A repeat is paid as any run, and so are
+  the AI graders. A number given by mistake is corrected as any wrong run: [withdraw it](#withdraw-a-wrong-run) without
+  a replacement, and ask again.
 
 The answers go to `~/.local/share/priceblind/runs`, one file for each model and shop, the grades to `grades` beside it,
 and what the AI graders say to `graders`. All are outside this repository: deleting a copy of it does not delete them.

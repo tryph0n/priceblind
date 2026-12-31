@@ -18,7 +18,7 @@ if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide t
 from conftest import CATALOG, SETTINGS
 from inspect_ai.log import read_eval_log
 
-from benchmarks import basis, grade, logs, models, run, shops, ways
+from benchmarks import basis, grade, logs, models, run, shops, ways, withdrawals
 from benchmarks.repository import FOLDER
 from priceblind import advice, llm
 from priceblind.assistant import TOOLS, Conversation
@@ -509,6 +509,153 @@ def test_a_run_too_many_is_refused_and_a_stopped_one_can_be_finished(command, pr
     assert command("new", series="evening")[0] is None and 0 < len(provider.sent) < 9
     assert number("evening") == stopped  # the same run after the stop on --limit
     assert len({number("morning"), number("noon"), stopped}) == 3  # two series of one model are two runs
+
+
+def test_a_fourth_series_needs_a_repeat_and_each_number_has_three_series(command, provider, tmp_path):
+    for series in ("morning", "noon", "evening"):
+        command("new", series=series)
+    provider.sent.clear()
+    status, _ = command("new", series="night")
+    assert "began all the runs of the test already" in status and not provider.sent
+    for series in ("again-1", "again-2", "again-3"):
+        assert command("new", "--repeat", "1", series=series)[0] is None
+    asked = len(provider.sent)
+    status, _ = command("new", "--repeat", "1", series="again-4")
+    assert "began all the runs of the test already, in again-1, again-2, again-3" in status
+    assert len(provider.sent) == asked
+    numbers = {name: logs.read_series(tmp_path / "runs" / name)[0][0]["repeat"] for name in ("morning", "again-2")}
+    assert numbers == {"morning": 0, "again-2": 1}
+
+
+def move_option(settings, folder):
+    replace(settings, "max_tokens = 600", "max_tokens = 700")
+
+
+def move_timeout(settings, folder):
+    replace(settings, "pinned = true", "pinned = true\ntimeout = 90")
+
+
+def move_question(settings, folder):
+    replace(folder / "questions.json", "cash", "gold")
+
+
+@pytest.mark.parametrize(
+    "words, change, said",
+    [
+        (["new", "--repeat", "2"], None, "repeat 2 needs repeat 1, and this model was never asked it in this shop"),
+        (
+            ["gpt-6-luna", "--repeat", "1"],
+            None,
+            "gpt-6-luna in tools: repeat 1 needs the round, and this model was never",
+        ),
+        (["new", "--repeat", "1"], move_option, "options changed since the round, in round"),
+        (["new", "--repeat", "1"], move_timeout, "timeout changed since the round, in round"),
+        (["new", "--repeat", "1"], move_question, "the files of the shop changed since the round, in round"),
+        (
+            ["new", "--repeat", "1", "--ways", "blind", "tags"],
+            None,
+            "new in tools, prices tags: repeat 1 needs the round, and this model was never asked it in this shop.",
+        ),
+    ],
+    ids=[
+        "number before missing",
+        "model never asked",
+        "option changed",
+        "time limit changed",
+        "shop file changed",
+        "way never asked",
+    ],
+)
+def test_a_repeat_without_its_round_or_after_a_change_is_refused_before_any_call(
+    command, settings, folders, provider, words, change, said
+):
+    command("new", series="round")
+    provider.sent.clear()
+    if change:
+        change(settings, folders[0])
+    status, _ = command(*words, series="again")
+    assert said in status and not provider.sent
+
+
+def test_a_repeat_after_another_program_names_the_program_and_is_refused(command, provider, monkeypatch):
+    monkeypatch.setattr(basis, "hash_program", lambda: "p1")
+    command("new", series="round")
+    provider.sent.clear()
+    monkeypatch.setattr(basis, "hash_program", lambda: "p2")
+    status, _ = command("new", "--repeat", "1", series="again")
+    assert "the code of priceblind/ changed since the round" in status and "the commit of the round is " in status
+    assert not provider.sent
+
+
+def test_an_older_round_is_repeated_after_a_newer_program_ran(command, provider, monkeypatch):
+    monkeypatch.setattr(basis, "hash_program", lambda: "p1")
+    command("new", series="old-round")
+    monkeypatch.setattr(basis, "hash_program", lambda: "p2")
+    command("new", series="new-round")
+    monkeypatch.setattr(basis, "hash_program", lambda: "p1")
+    provider.sent.clear()
+    assert command("new", "--repeat", "1", series="again")[0] is None and provider.sent
+
+
+@pytest.mark.parametrize(
+    "stop, said",
+    [("not finished", "Not finished: round"), ("withdrawn", "Withdrawn: round")],
+)
+def test_a_repeat_needs_a_finished_run_of_its_round_that_is_not_withdrawn(command, provider, tmp_path, stop, said):
+    command("new", "--limit", "0.012", series="round")
+    if stop == "withdrawn":
+        command("new", series="round")
+        found = logs.read_others(tmp_path / "runs", [])
+        withdrawals.write(tmp_path / "runs", found, found[0][0]["run_id"], "wrong shop file", None)
+    provider.sent.clear()
+    status, _ = command("new", "--repeat", "1", series="again")
+    assert said in status and "needs a finished run of the round" in status and not provider.sent
+
+
+@pytest.mark.parametrize(
+    "ask, kept, second_shop, said",
+    [
+        (["gpt-6-luna", "--repeat", "1"], ["new"], False, "holds a run of new in tools that is the round,"),
+        (["new", "--repeat", "1"], ["new"], True, "holds a run of new in tools that is the round,"),
+        (
+            ["new", "--repeat", "1"],
+            ["new", "--ways", "tags"],
+            False,
+            "holds a run of new in tools, prices tags that is",
+        ),
+    ],
+    ids=["another model", "another shop", "another way"],
+)
+def test_a_series_that_goes_on_under_another_number_is_refused(
+    command, provider, folders, ask, kept, second_shop, said
+):
+    command(*kept, series="round")
+    provider.sent.clear()
+    status, _ = command(*ask, shops=folders[1:] if second_shop else folders[:1], series="round")
+    assert said in status and "give another name of series" in status and not provider.sent
+
+
+@pytest.mark.parametrize("number", ["-1", "1.5", "one"])
+def test_a_repeat_that_is_not_a_whole_number_is_refused(command, provider, number):
+    _, shown = command("new", "--repeat", number)
+    assert "a whole number, 0 or more" in shown and not provider.sent
+
+
+def test_a_repeat_that_stopped_goes_on_with_the_same_command_and_asks_only_what_is_left(command, provider, tmp_path):
+    command("new", series="round")
+    assert "Not finished" in command("new", "--repeat", "1", "--limit", "0.012", series="again")[0]
+    stopped = logs.read_series(tmp_path / "runs/again")[0][0]["run_id"]
+    provider.sent.clear()
+    assert command("new", "--repeat", "1", series="again")[0] is None and 0 < len(provider.sent) < 9
+    [(found, _)] = logs.read_series(tmp_path / "runs/again")
+    assert (found["run_id"], found["repeat"], found["finished"]) == (stopped, 1, True)
+
+
+def test_the_end_of_a_repeat_names_the_graders_and_sends_nobody_to_the_sheet_of_a_reader(command):
+    command("new", series="round")
+    shown = command("new", "--repeat", "1", series="again")[1]
+    assert "benchmarks.graders" in shown and "benchmarks.provisional" in shown
+    assert "--reader" not in shown and "benchmarks.grade " not in shown
 
 
 def test_the_next_command_that_is_shown_is_for_a_reader_and_finds_the_series_and_the_keys_of_the_shop(
