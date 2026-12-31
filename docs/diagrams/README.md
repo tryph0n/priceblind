@@ -125,7 +125,7 @@ nginx, cron and systemd are not in the code: `docs/setup.md` says how to set the
 
 ![Activity: from an invented shop to the public dataset and the results page, with what a person, the programs and the AI graders do](test-chain.drawio.png)
 
-- **Shown on:** [benchmarks/README.md](../../benchmarks/README.md#the-whole-test-in-order) (planned)
+- **Shown on:** [benchmarks/README.md](../../benchmarks/README.md#the-whole-test-in-order)
 - **Code:** [`benchmarks/planted_answers.py`](../../benchmarks/planted_answers.py),
   [`benchmarks/graders.py`](../../benchmarks/graders.py),
   [`benchmarks/advice.py`](../../benchmarks/advice.py),
