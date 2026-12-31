@@ -13,6 +13,7 @@ from priceblind.shop import KNOWN_SETTINGS, LABELS, Shop
 REPOSITORY = Path(__file__).resolve().parents[1]
 GUIDE = REPOSITORY / "docs/setup.md"
 BACK_END = REPOSITORY / "docs/back-end.md"
+CLAUDE = '[model]\napi = "anthropic"\nurl = "http://localhost:1/v1"\nname = "test"'
 
 
 @pytest.mark.parametrize(
@@ -38,7 +39,9 @@ BACK_END = REPOSITORY / "docs/back-end.md"
         ("days = 3", 'days = 3\n[model]\nurl = "localhost:1/v1"', "url must be an address"),
         ("days = 3", 'days = 3\n[model]\ntimeout = "60"', "timeout must be a number"),
         ("days = 3", "days = 3\n[model]\ntimeout = 0", "timeout must be a number"),
+        ("days = 3", 'days = 3\n[model]\napi = "claude"', "api must be one of openai, anthropic"),
         ("days = 3", "days = 3\n[model]\noptions = { messages = [] }", "options must be names and values"),
+        ("days = 3", f"days = 3\n{CLAUDE}\noptions = {{ max_tokens = 0 }}", "must hold max_tokens"),
         ('name = "Test shop"', 'name = "Test shop"\nsite = "www.example.com"', "site must be like"),
         ('name = "Test shop"', 'name = "Test shop"\nsite = "https://example.com/shop"', "site must be like"),
         ('name = "Test shop"', 'name = "Test shop"\nsite = "https://example.com?x"', "site must be like"),

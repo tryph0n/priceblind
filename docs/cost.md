@@ -78,7 +78,8 @@ Two things make a model cost more than its price says:
 
 - **It thinks before it answers.** These hidden words are billed as written tokens. Turn the reasoning off
   where the provider allows it, with the options of `models.toml`. Mistral Large 4 always thinks. So does
-  Claude at the address used by priceblind: its page gives no way to turn this off there.
+  Claude Sonnet 5.6, and [its effort](setup.md#claude) sets how much. The figures of Claude on this page come from
+  its OpenAI-style address, which takes no effort.
 - **It cuts text in smaller pieces.** Anthropic says that its recent models count about 30 % more tokens than
   its older ones.
 

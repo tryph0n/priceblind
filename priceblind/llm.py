@@ -1,7 +1,12 @@
-"""The only file that talks to a model. Any provider with an OpenAI-style address works."""
+"""The only file that talks to a model, and the only one that knows how a provider speaks.
+
+The rest of the program writes and reads one form of messages, tools, answers and tokens: the one of an OpenAI-style
+address, which most providers have. Another way to speak has its line in `WAYS`, which translates to this form and back.
+"""
 
 import http.client
 import io
+import itertools
 import json
 import logging
 import os
@@ -12,7 +17,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 from concurrent.futures import Future
-from typing import Any
+from typing import Any, NamedTuple
 
 LONGEST_PAUSE = 5  # seconds: a customer is waiting
 # Seconds for one question, all its calls together, when [model] has no `timeout`. It must stay below the limits of the
@@ -22,7 +27,15 @@ TIMEOUT = 90
 OPTIONS = {"max_tokens": 600}
 LIMITS = ("max_tokens", "max_completion_tokens")  # the two names of this limit: each provider has its own
 # What the program writes in each request. An option with one of these names would replace it.
-WRITTEN = ("model", "messages", "tools")
+WRITTEN = ("model", "messages", "system", "tools")
+# In a message of the model that calls tools: all that the provider sent, when it wants it back unchanged with the
+# results. Its thinking is in it, so nobody else reads it, and `forget_as_given` removes it at the end of the question.
+AS_GIVEN = "as_given"
+# How the result of a tool starts when the tool failed or the call was wrong. A way that has a mark for it reads this.
+FAILED = "error: "
+# The version of the Messages API of Anthropic: the last one, as it advises, and the one of its examples. A version
+# keeps its form of requests and answers (https://platform.claude.com/docs/en/api/versioning).
+ANTHROPIC_VERSION = "2026-10-21"
 TOO_LATE = "the model did not finish its answer in time, see `timeout` in the [model] section"
 
 log = logging.getLogger(__name__)
@@ -134,8 +147,19 @@ def read_answer(body: dict[str, Any]) -> tuple[dict[str, Any], tuple[int, int]]:
 def longest_answer(model: dict[str, Any]) -> int | None:
     """The limit of tokens that is sent with each question. None: nothing stops the model but the time."""
     options = model.get("options", OPTIONS)
-    limits = [options[name] for name in LIMITS if type(options.get(name)) is int and options[name] > 0]
+    limits = [options[name] for name in way_of(model).limits if type(options.get(name)) is int and options[name] > 0]
     return max(limits, default=None)
+
+
+def lacks_its_limit(model: dict[str, Any]) -> bool:
+    """Whether the provider will refuse each question, because it asks for a limit of tokens and gets none."""
+    return way_of(model).needs_limit and longest_answer(model) is None
+
+
+def forget_as_given(messages: list[dict[str, Any]]) -> None:
+    """Remove what only the calls of one question need: see `AS_GIVEN`."""
+    for message in messages:
+        message.pop(AS_GIVEN, None)
 
 
 def read_key(model: dict[str, Any]) -> str:
@@ -151,18 +175,182 @@ def read_key(model: dict[str, Any]) -> str:
 
 
 def send(model: dict[str, Any], messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> dict[str, Any]:
-    """Send the conversation, return the whole answer of the provider. A TimeoutError after `timeout` seconds."""
-    end = deadline(model)
-    content = {"model": model["name"], "messages": messages, **model.get("options", OPTIONS)}
+    """Send the conversation, return the whole answer of the provider, in the form of an OpenAI-style address.
+
+    A TimeoutError after `timeout` seconds.
+    """
+    end, way = deadline(model), way_of(model)
+    content = {"model": model["name"], **way.write_messages(messages), **model.get("options", OPTIONS)}
     if tools:  # some providers refuse an empty list
-        content["tools"] = tools
+        content["tools"] = [way.write_tool(tool) for tool in tools]
     request = urllib.request.Request(
-        model["url"].rstrip("/") + "/chat/completions",
+        model["url"].rstrip("/") + way.path,
         data=json.dumps(content).encode(),
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {read_key(model)}"},
+        headers={"Content-Type": "application/json", **way.write_key(read_key(model))},
     )
-    answer: dict[str, Any] = json.loads(stop_waiting_at(end, lambda: fetch(request, end)))
-    return answer
+    return way.read_body(json.loads(stop_waiting_at(end, lambda: fetch(request, end))))
+
+
+def to_anthropic_messages(messages: list[dict[str, Any]]) -> dict[str, Any]:
+    """The rules apart, and the results of all the calls of one message together in the next one.
+
+    https://platform.claude.com/docs/en/api/messages/create
+    """
+    written: list[dict[str, Any]] = []
+    for role, group in itertools.groupby(messages, key=lambda message: message["role"]):
+        if role == "tool":
+            written.append({"role": "user", "content": [to_result(message) for message in group]})
+        elif role == "assistant":
+            written += [{"role": role, "content": message.get(AS_GIVEN) or to_blocks(message)} for message in group]
+        elif role != "system":
+            written += [{"role": role, "content": message["content"]} for message in group]
+    rules = "\n\n".join(message["content"] for message in messages if message["role"] == "system")
+    return {**({"system": rules} if rules else {}), "messages": written}
+
+
+def to_result(message: dict[str, Any]) -> dict[str, Any]:
+    """https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"""
+    result = {"type": "tool_result", "tool_use_id": message["tool_call_id"], "content": message["content"]}
+    failed = message["content"].startswith(f'"{FAILED}')  # the content is JSON, and a failure is a text in it
+    return {**result, "is_error": True} if failed else result
+
+
+def to_blocks(message: dict[str, Any]) -> list[dict[str, Any]]:
+    """What the assistant said and called, without its thinking: a message of an old question, or a call of the program.
+
+    An answer is kept after the filter, so the thinking that came with it no longer fits, and the provider would refuse
+    it. It accepts messages without any.
+    """
+    text = message.get("content") or ""
+    return [
+        *([{"type": "text", "text": text}] if text.strip() else []),  # an empty one is refused
+        *(
+            {
+                "type": "tool_use",
+                "id": call["id"],
+                "name": call["function"]["name"],
+                "input": read_arguments(call["function"]["arguments"]),
+            }
+            for call in message.get("tool_calls") or []
+        ),
+    ]
+
+
+def read_arguments(written: str) -> dict[str, Any]:
+    """The arguments of a call as an object. Those of a call that was cut are lost: its result already said so."""
+    try:
+        arguments = json.loads(written)
+    except ValueError:
+        return {}
+    return arguments if isinstance(arguments, dict) else {}
+
+
+def to_anthropic_tool(tool: dict[str, Any]) -> dict[str, Any]:
+    function = tool["function"]
+    return {
+        "name": function["name"],
+        "description": function["description"],
+        "input_schema": function["parameters"],
+    }
+
+
+def from_anthropic(body: dict[str, Any]) -> dict[str, Any]:
+    """An answer of the Messages API in the form of the other providers.
+
+    Its thinking goes nowhere but in `AS_GIVEN`: not in the text, and not in a log.
+    """
+    blocks, reason = body.get("content"), body.get("stop_reason") or ""
+    if not isinstance(blocks, list):
+        return body  # an error: `ask` logs its codes
+    if reason in ("refusal", "schema_enforcement_failed"):  # what came before the stop is not an answer
+        why = {"type": reason, "code": (body.get("stop_details") or {}).get("category")}
+        log.warning("The provider stopped the answer: %s", error_codes(json.dumps(why)))
+        blocks = []
+    message: dict[str, Any] = {
+        "role": "assistant",
+        "content": "\n".join(block["text"] for block in blocks if block["type"] == "text"),
+    }
+    calls = [to_call(block) for block in blocks if block["type"] == "tool_use"]
+    if calls:
+        message |= {"tool_calls": calls, AS_GIVEN: blocks}
+        if FINISHED.get(reason) == "length" and blocks[-1]["type"] == "tool_use":
+            # The provider closes the arguments that the limit cut. Open again, they are refused as elsewhere: the model
+            # reads an error, and no search is made with half of its words.
+            calls[-1]["function"]["arguments"] = calls[-1]["function"]["arguments"][:-1]
+    return {
+        "id": body.get("id"),
+        "model": body.get("model"),
+        "choices": [{"index": 0, "message": message, "finish_reason": FINISHED.get(reason, reason)}],
+        "usage": from_anthropic_usage(body.get("usage") or {}),
+    }
+
+
+def to_call(block: dict[str, Any]) -> dict[str, Any]:
+    arguments = json.dumps(block["input"], ensure_ascii=False)
+    return {"id": block["id"], "type": "function", "function": {"name": block["name"], "arguments": arguments}}
+
+
+def from_anthropic_usage(usage: dict[str, Any]) -> dict[str, Any]:
+    """`input_tokens` leaves out what a cache wrote or gave, and the provider bills the three."""
+    fresh, saved, reused = (
+        usage.get(name) or 0 for name in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+    )
+    return {
+        "prompt_tokens": fresh + saved + reused,
+        "completion_tokens": usage.get("output_tokens") or 0,  # with all the thinking
+        "prompt_tokens_details": {"cached_tokens": reused, "cache_write_tokens": saved},
+    }
+
+
+# Why the Messages API stopped, in the words of the other providers. Another reason stays as it is.
+FINISHED = {
+    "end_turn": "stop",
+    "stop_sequence": "stop",
+    "tool_use": "tool_calls",
+    "max_tokens": "length",
+    "model_context_window_exceeded": "length",
+    "refusal": "content_filter",
+}
+
+
+class Way(NamedTuple):
+    """How a kind of provider speaks."""
+
+    path: str  # after the `url` of the model
+    limits: tuple[str, ...]  # the names that it knows for the limit of tokens
+    needs_limit: bool  # it refuses a request without one
+    write_key: Callable[[str], dict[str, str]]
+    write_messages: Callable[[list[dict[str, Any]]], dict[str, Any]]
+    write_tool: Callable[[dict[str, Any]], dict[str, Any]]
+    read_body: Callable[[dict[str, Any]], dict[str, Any]]
+
+
+# The values of `api` in [model].
+WAYS = {
+    "openai": Way(
+        path="/chat/completions",
+        limits=LIMITS,
+        needs_limit=False,
+        write_key=lambda key: {"Authorization": f"Bearer {key}"},
+        write_messages=lambda messages: {"messages": messages},
+        write_tool=lambda tool: tool,
+        read_body=lambda body: body,
+    ),
+    "anthropic": Way(
+        path="/messages",
+        limits=("max_tokens",),
+        needs_limit=True,
+        write_key=lambda key: {"x-api-key": key, "anthropic-version": ANTHROPIC_VERSION},
+        write_messages=to_anthropic_messages,
+        write_tool=to_anthropic_tool,
+        read_body=from_anthropic,
+    ),
+}
+
+
+def way_of(model: dict[str, Any]) -> Way:
+    """Never guessed from the address: a provider can have both."""
+    return WAYS[model.get("api", "openai")]
 
 
 def stop_waiting_at(end: float, work: Callable[[], bytes]) -> bytes:

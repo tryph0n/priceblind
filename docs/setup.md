@@ -346,7 +346,8 @@ your site gives none, the file gets the time of the download, and only a downloa
 
 ## 2. Give it a model
 
-Any model with an OpenAI-style address that can call tools. In `shop.toml`, turn on the `[model]` section:
+Any model that can call tools, at an OpenAI-style address or at [the address of Claude](#claude). In `shop.toml`, turn
+on the `[model]` section:
 
 ```toml
 [model]
@@ -364,7 +365,7 @@ Its [reasoning](https://docs.mistral.ai/inference/conversations/reasoning) is `"
 | --- | --- | --- | --- |
 | Mistral | `https://api.mistral.ai/v1` | no | the block above, for Mistral Small 4 |
 | OpenAI | `https://api.openai.com/v1` | no | use `gpt-6-luna` with `options = { max_completion_tokens = 600, reasoning_effort = "none" }`. At this address, [it calls tools only that way](https://developers.openai.com/api/docs/models/gpt-6-luna) |
-| Claude | `https://api.anthropic.com/v1` | yes, a few questions to `claude-haiku-5-5` and `claude-sonnet-5-6` | tried with `options = { max_tokens = 2000 }`. They think first, and these hidden words count in the limit, so [the benchmarks](../benchmarks/README.md) now give them 4000. Anthropic calls this address [a way to test, not for production](https://platform.claude.com/docs/en/api/openai-sdk) |
+| Claude | `https://api.anthropic.com/v1` | no | [its own block](#claude), with `api = "anthropic"` |
 | Cloudflare Workers AI | `https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai/v1` | yes, one question to `@cf/mistralai/mistral-small-3.1-24b-instruct` | tried with `options = { max_tokens = 1000 }`. The key is an API token: [the benchmarks](../benchmarks/README.md) read it from `CLOUDFLARE_API_TOKEN`. [A part is free each day](https://developers.cloudflare.com/workers-ai/platform/pricing/) |
 | Your own machine | `http://localhost:11434/v1` (Ollama) or your llama.cpp or vLLM address | yes, [30 questions to each of two small models](measurements.md) | no `key_env`, nothing leaves your server |
 
@@ -375,11 +376,12 @@ that the address and the options come from the documentation of the provider, an
 only from this file. Do not put the file in a public repository, nor in a message where you ask for help.
 
 **Turn the reasoning off.** Many recent models think before they answer, and you pay for these hidden words.
-This work does not need them. [What it costs, model by model](cost.md), and [how to try a model
-yourself](../benchmarks/README.md).
+This work does not need them. For Claude, choose [its effort](#claude) instead. [What it costs, model by
+model](cost.md), and [how to try a model yourself](../benchmarks/README.md).
 
 **Keep a limit of tokens in `options`.** Without `options`, the program sends `max_tokens = 600`. The `options` that you
 write replace it: with `options = { temperature = 0 }`, nothing limits the length of an answer, nor its cost.
+[Claude](#claude) refuses a request without `max_tokens`, so there the program does not start.
 
 **A customer waits 90 seconds at most.** This is for the whole question: each call to the model, the second try
 after a failure, the searches. Then the box says that the assistant is not available, shows your `contact`, and
@@ -402,6 +404,33 @@ uv run priceblind chat shop.toml
 ```
 
 Ask it the twenty questions your customers really ask, before anyone else does.
+
+### Claude
+
+Claude has [its own form of requests](https://platform.claude.com/docs/en/api/messages/create), the Messages API. The
+line `api = "anthropic"` chooses it: the program does not guess it from the address.
+
+```toml
+[model]
+api = "anthropic"
+url = "https://api.anthropic.com/v1"
+name = "claude-haiku-5-5"
+key_env = "ANTHROPIC_API_KEY"
+options = { max_tokens = 4000, output_config = { effort = "medium" } }
+```
+
+- **`effort`** sets how much the model thinks and writes, so what it costs and how long it takes: `"low"`, `"medium"`,
+  `"high"`, `"xhigh"` or `"max"`. Without it, [this model takes
+  `"medium"`](https://platform.claude.com/docs/en/build-with-claude/effort).
+- **`max_tokens`** also counts the hidden words, in each call to the model: 600 would cut answers. A higher effort needs
+  more. When the log says that an answer was cut, raise this limit or lower the effort.
+- **No `temperature`, `top_p` or `top_k`** in `options`: [this version of the API refuses
+  them](https://platform.claude.com/docs/en/api/versioning), so each question would fail.
+- **The key** needs one workspace as its scope: [a key for the whole
+  organization](https://platform.claude.com/docs/en/get-api-key) asks for a header that the program does not send.
+- **A `shop.toml` written before this setting** still works without `api`, in the form of OpenAI. Add the line: Anthropic
+  calls the other form [a way to test, not for
+  production](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk), and it takes no effort.
 
 ## 3. Put it on your page
 
@@ -784,6 +813,7 @@ address](#3-put-it-on-your-page).
 | `The provider sent no answer` | Often no credit left. The code of the provider follows |
 | `No answer from the model` | The customer read that the assistant is not available, and your `contact`. The line above it, or the error below it, gives the reason. `TimeoutError`: too slow, see [`timeout`](#2-give-it-a-model) |
 | `The answer of the model was cut at max_tokens` | The limit in `options` is too low, or the model thinks before it answers: turn its reasoning off, or raise the limit |
+| `The provider stopped the answer` | Its own rules refused this question: the reason follows. The customer read only what the program writes. Rare: nothing to do. Often: try another model |
 | `The model wrote no answer` | The customer read only what the program writes. Same causes as the line above |
 | `The safety check failed` | The customer read the products and your lines, without the words of the AI. Rare: nothing to do. Often: the model is too slow or refuses, see the lines around |
 | `A tool failed` | The AI used a tool in a wrong way, and was told so. Rare: nothing to do. At each question: try another model, or [report the line](https://github.com/tryph0n/priceblind/issues) |
@@ -912,9 +942,10 @@ the right names. Write the settings without a section first, above `[model]` and
 | `notice` | "The shop writes the prices, not the AI." | The words after the two fixed sentences ("You are talking to an AI. Do not write sensitive data, such as your health.") at the top of the box |
 | `[model]` `url` | the program stops | The address of the provider of the model |
 | `[model]` `name` | the program stops | The name that the provider gives to the model |
+| `[model]` `api` | `"openai"` | How the provider speaks: `"openai"` for an OpenAI-style address, `"anthropic"` for [the one of Claude](#claude) |
 | `[model]` `key_env` | no key is used | The name of the environment variable that holds your key. Never the key itself |
 | `[model]` `timeout` | `90` | The seconds that a customer waits at most for one answer |
-| `[model]` `options` | `{ max_tokens = 600 }` | What is sent to the model with each question. Yours replace the default ones. The program refuses to start with `model`, `messages` or `tools` in them: it writes these itself |
+| `[model]` `options` | `{ max_tokens = 600 }` | What is sent to the model with each question. Yours replace the default ones. The program refuses to start with `model`, `messages`, `system` or `tools` in them: it writes these itself |
 | `[[delivery]]` `carrier` | the program stops | The name of a delivery option. Write one `[[delivery]]` block for each |
 | `[[delivery]]` `cost` | the program stops | Its price, as a number: `5.90`, or `0` when it is free |
 | `[[delivery]]` `days` | the program stops | Its delay: `2`, or a range between quotes, `"3-5"` |

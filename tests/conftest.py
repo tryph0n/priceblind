@@ -1,6 +1,10 @@
 import json
+import re
+import threading
+from pathlib import Path
 
 import pytest
+from false_messages_api import KEY, MessagesApi
 
 from priceblind import advice
 from priceblind.assistant import Conversation
@@ -60,8 +64,8 @@ class ScriptedModel:
         return {"role": "assistant", "content": None, "tool_calls": [call]}, (0, 0)
 
 
-def shop_in(folder, catalog):
-    (folder / "shop.toml").write_text(SETTINGS, encoding="utf-8")
+def shop_in(folder, catalog, settings=SETTINGS):
+    (folder / "shop.toml").write_text(settings, encoding="utf-8")
     (folder / "catalog.csv").write_text(catalog, encoding="utf-8")
     return Shop(folder / "shop.toml")
 
@@ -86,3 +90,24 @@ def talk(shop):
         return Conversation(shop, model).ask(question), "\n".join(model.sent + model.checks)
 
     return run
+
+
+@pytest.fixture
+def messages_api(monkeypatch):
+    """The false provider of the Messages API, with its key in the variable that the guide names."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", KEY)
+    server = MessagesApi()
+    threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
+    yield server
+    server.stopped.set()
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.fixture
+def claude_shop(tmp_path, messages_api):
+    """The test shop with the [model] block of the guide for the Messages API, whose address is the false provider."""
+    guide = (Path(__file__).resolve().parents[1] / "docs/setup.md").read_text(encoding="utf-8")
+    block = next(block for block in re.findall(r"```toml\n(.+?)```", guide, re.S) if 'api = "anthropic"' in block)
+    settings = SETTINGS + block.replace("https://api.anthropic.com/v1", messages_api.url)
+    return shop_in(tmp_path, CATALOG, settings)
