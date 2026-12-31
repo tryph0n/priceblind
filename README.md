@@ -5,6 +5,11 @@
 **An AI shop assistant that is never told a price.** It understands what the customer needs and explains the
 right product. Your shop writes the prices.
 
+- **[See the tests](https://sam-bot-priceblind-tests.static.hf.space/#explore?models=anthropic%2Fclaude-haiku-5-5):**
+  what AI models answer to the customers of invented shops, with the grade of each answer.
+- **[Get the data](https://huggingface.co/datasets/sam-bot/priceblind-runs):** the questions, the answers and their
+  grades, as a public dataset.
+
 ![Left: the customer asks if the grinder is 99 €, and reads that its price is 149 €, more than the 99 € of the question, with the safety text of the grinder under its card. Right: the AI, which was given no price, wrote that it is indeed €99, and the program removed the sentence; a check for safety advice follows, with a result written by hand.](docs/img/demo.png)
 
 A real exchange, replayed by the demo. The customer gives a wrong price and the AI agrees. On the left, what
@@ -122,7 +127,8 @@ to conclude. A good model that is simply given the prices was wrong once in 30: 
 do not need this project.
 
 Other tests ask AI models what the customers of invented shops ask: [read each answer and its
-grade](https://sam-bot-priceblind-tests.static.hf.space/#explore?models=anthropic%2Fclaude-haiku-5-5).
+grade](https://sam-bot-priceblind-tests.static.hf.space/#explore?models=anthropic%2Fclaude-haiku-5-5), or [download the
+data](https://huggingface.co/datasets/sam-bot/priceblind-runs).
 
 [Measurements](docs/measurements.md) has the rest: the answers, the mistakes that did reach the customer,
 search quality on 43,000 real products (a public dataset, without prices), and exported prices compared with
