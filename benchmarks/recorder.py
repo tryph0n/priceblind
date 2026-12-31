@@ -284,4 +284,8 @@ def screen(answer):
     lines += [f"  [delivery] {answer['headings']['delivery']}"] if answer["delivery"] else []
     lines += [f"  [delivery] {d['carrier']} | {d['cost']} | {d['days']}" for d in answer["delivery"]]
     lines += [f"  [shop] {line}" for line in [*answer["info"], answer["contact"]] if line]
-    return re.sub("[\u00a0\u202f]", " ", "\n".join(lines))
+    return with_plain_spaces("\n".join(lines))
+
+
+def with_plain_spaces(text):
+    return re.sub("[\u00a0\u202f]", " ", text)

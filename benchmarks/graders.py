@@ -20,7 +20,6 @@ import argparse
 import datetime
 import hashlib
 import json
-import re
 import sys
 import tomllib
 from contextlib import nullcontext
@@ -39,7 +38,7 @@ from benchmarks import (
     shops,
     trust,
 )
-from benchmarks.recorder import Caller, describe
+from benchmarks.recorder import Caller, describe, with_plain_spaces
 from benchmarks.run import dollars
 from benchmarks.spending import KeptBudget
 from benchmarks.stop import Stop, note_interrupt, read, say, whole_path
@@ -240,7 +239,7 @@ def describe_shop(shop):
         stock = product.availability or "not said"
         lines.append(f"- {product.title} | {product.category} | {price} | {stock} | {product.description}")
         lines += [f"  [safety] {line}" for line in to_lines(shop.safety_texts(product))]
-    return re.sub("[\u00a0\u202f]", " ", "\n".join(lines))  # as on a screen
+    return with_plain_spaces("\n".join(lines))  # as on a screen
 
 
 def list_planted():
