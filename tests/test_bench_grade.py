@@ -339,6 +339,18 @@ def test_a_corrected_key_is_named_and_given_to_the_reader(answered, command, rea
     assert "KEY: Yes, it is on the page." in sheet_of(folder, 1).read_text(encoding="utf-8")
 
 
+def test_a_repeat_given_to_a_reader_gets_the_corrected_key_and_its_screens_count_once(
+    answered, command, read_as, folder
+):
+    answered("morning", "small", BITS, NO_IDEA)
+    answered("noon", "small", BITS, NO_IDEA, repeat=1)
+    read_as("1", ALL_RIGHT, "morning")
+    replace(folder / "tools/questions.json", "The shop does not say.", "Yes, it is on the page.")
+    assert "1 of 2 screens to grade" in command("morning", "noon", "--reader", "1")[1]
+    text = sheet_of(folder, 1).read_text(encoding="utf-8")
+    assert "KEY: Yes, it is on the page." in text and "KEY: The shop does not say." not in text
+
+
 def test_a_marked_run_is_said_and_still_gives_an_advice_to_who_made_it(answered, command, read_as):
     answered("morning", "small", BITS, NO_IDEA, changed_files=["benchmarks/new.py"])
     answered("evening", "small", BITS, NO_IDEA)

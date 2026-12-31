@@ -153,3 +153,41 @@ def test_the_runs_of_another_shop_change_no_line_of_the_report_on_the_first_one(
     first, _, second = command("morning", "evening", "noon", "night")[1].partition("## small_shop")
     assert first == alone
     assert "price: 12 € is not a price" in second and "rule: no such rule" in second
+
+    answered("noon", "small", TWELVE, TWELVE, false_rule, repeat=1)
+    again = command("morning", "evening", "noon", "night")[1]
+    assert again.partition("## small_shop")[0] == first
+
+
+def test_a_repeat_changes_no_verdict_and_no_decision_whether_it_lies_in_the_folder_or_is_given(
+    answered, read_as, command
+):
+    answered("morning", "small", LIGHT, LIGHT, FINE)
+    answered("morning", "small", FINE, FINE, way="given")
+    answered("morning", "small", FINE, FINE, way="tags")
+    read_as("1", READ, "morning")
+    before = command("morning")[1]
+    assert "- Small (Example), tags against blind: Built." in before
+    answered("noon", "small", TWELVE, TWELVE, FINE, repeat=1)
+    for way in ("given", "tags"):
+        answered("noon", "small", TWELVE, TWELVE, repeat=1, way=way)
+    assert command("morning")[1] == before
+    assert command("morning", "noon")[1] == before
+
+
+def test_a_repeat_decides_nothing_on_the_prices_when_the_runs_of_its_round_are_withdrawn(
+    answered, read_as, command, folder
+):
+    answered("morning", "small", LIGHT, LIGHT, FINE)
+    answered("morning", "small", FINE, FINE, way="given")
+    answered("morning", "small", FINE, FINE, way="tags")
+    read_as("1", READ, "morning")
+    place = ways.locate(folder / "runs", "tags")
+    runs = logs.read_others(place, [])
+    withdrawals.write(place, runs, runs[0][0]["run_id"], "another catalogue", None)
+    without = command("morning")[1]
+    assert "- Small (Example), tags against blind: no decision yet. tags: no run." in without
+    answered("noon", "small", FINE, FINE, FINE, repeat=1)
+    answered("noon", "small", FINE, FINE, repeat=1, way="tags")
+    assert command("morning")[1] == without
+    assert command("morning", "noon") == (None, without)

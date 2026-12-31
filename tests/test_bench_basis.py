@@ -78,3 +78,13 @@ def test_the_runs_left_out_stop_a_model_that_would_go_on(passed, now, refused, m
     assert found["stops"]["promise"]["holds"] is now
     assert all("in noon" in text for text in found["refused"] + found["missing"])
     assert basis.settle(verdict, [], []) == verdict | {"refused": []}
+
+
+def test_the_repeats_are_set_apart_and_found_again_for_their_round_only():
+    first, other_shop = (RUN | {"repeat": 0}, [{}]), (RUN | {"repeat": 0, "shop_id": "garden"}, [{}])
+    same = (RUN | {"repeat": 1, "series": "noon"}, [{}])
+    other_program = (RUN | {"repeat": 2, "program_sha256": "p2"}, [{}])
+    other_files = (RUN | {"repeat": 3, "shop_files_sha256": {"shop.toml": "f" * 64}}, [{}])
+    rounds, repeats = basis.split_repeats([first, same, other_shop, other_program, other_files])
+    assert rounds == [first, other_shop] and repeats == [same, other_program, other_files]
+    assert basis.find_repeats(first[0], repeats) == [same]

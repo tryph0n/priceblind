@@ -49,22 +49,28 @@ def main():
         withdrawn = withdrawals.load_for(places, every) if given.reader else withdrawals.load(given.runs, every)
         # For all that counts runs below, a withdrawn run is a run that is not there.
         counted = withdrawals.leave_out(every, withdrawn)
-        runs = [found for found in counted if found[0]["run_id"] in mine]
-        left_out = [found for found in counted if found[0]["run_id"] not in mine]
-        if asked and not runs:
+        named = [found for found in counted if found[0]["run_id"] in mine]
+        if asked and not named:
             print("Each run of these series is withdrawn: nothing to grade, and no verdict\n")
+        # The repeats are set apart here, once, before anything counts the runs: they decide nothing. `repeats` is what
+        # the report says of them, given or only in the folder.
+        rounds, repeats = basis.split_repeats(counted)
+        runs = [found for found in rounds if found[0]["run_id"] in mine]
+        left_out = [found for found in rounds if found[0]["run_id"] not in mine]
         runs.sort(key=logs.by_start)
         present = shops.load_questions(given.shops)
-        if corrected := logs.use_present_keys(runs, present):
+        if corrected := logs.use_present_keys(named, present):
             print(f"Keys corrected since these answers, to be graded with the new ones: {', '.join(corrected)}\n")
         grades = sheet.by_screen(sheet.load_grades(given.grades))
         if given.reader:
-            serve_reader(runs, grades, given.grades, given.reader)
+            serve_reader(sorted(named, key=logs.by_start), grades, given.grades, given.reader)
             return
         settings, (plan, month) = models.load(), basis.load_plan()
         other_ways = compare_ways.load(given.runs)
-        of_each_way = {ways.BLIND: counted}
-        of_each_way |= {way: withdrawals.leave_out(found, gone) for way, (found, gone) in other_ways.items()}
+        of_each_way = {ways.BLIND: rounds}
+        of_each_way |= {
+            way: basis.split_repeats(withdrawals.leave_out(found, gone))[0] for way, (found, gone) in other_ways.items()
+        }
         # The replies of the AI graders are beside the grades of the persons.
         shown = list(itertools.chain(*of_each_way.values()))
         logs.use_present_keys(shown, present)  # a run that no figure counts can decide what a person must read
@@ -73,7 +79,13 @@ def main():
         look = partial(study, settings=settings, plan=plan, month=month, decided=decided, present=present)
         tests = [
             [
-                look(same, waiting=confirm.why_wait(left, decided, same[0][0]), **find_others(same, runs, left_out))
+                look(
+                    same,
+                    waiting=confirm.why_wait(left, decided, same[0][0]),
+                    repeats=basis.find_repeats(same[0][0], repeats),
+                    given_runs=mine,
+                    **find_others(same, runs, left_out),
+                )
                 for same in basis.group(test, basis.SAME_MODEL)
             ]
             for test in basis.group(runs, basis.SAME_TEST)
@@ -230,10 +242,12 @@ def warn_about_grades(runs, grades):
         print(f"The readers do not agree, so the lower grade counts, and each mistake: {', '.join(split)}\n")
 
 
-def study(runs, settings, plan, month, decided, present, waiting, again, apart, variants):
+def study(runs, settings, plan, month, decided, present, waiting, repeats, given_runs, again, apart, variants):
     """All that is said of one model in one shop. decided: the grades that count, see `Grades` of final.py.
 
-    waiting: why no result can be given yet, see `why_wait` of confirm.py.
+    waiting: why no result can be given yet, see `why_wait` of confirm.py. repeats: the repeats of this round that
+    count, [(run, answers), ...], from `find_repeats` of basis.py: nothing below is worked out from them.
+    given_runs: the numbers of the runs that the command was given.
     """
     run, answers = runs[-1][0], [answer for _, answers in runs for answer in answers]  # the label of the last run
     block = settings["models"].get(run["model"])
@@ -248,6 +262,8 @@ def study(runs, settings, plan, month, decided, present, waiting, again, apart, 
         "label": run["label"],
         "block": block,
         "runs": [run for run, _ in runs],
+        "repeats": repeats,
+        "repeats_given": [run["run_id"] for run, _ in repeats if run["run_id"] in given_runs],
         "finished": finished,
         "marks": [f"{run['series']}, {run['label']}: {mark}" for run, _ in runs if (mark := logs.mark(run))],
         "tested_on": min(run["started_at"] for run, _ in runs)[:10],
