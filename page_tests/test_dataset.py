@@ -77,6 +77,7 @@ def test_a_table_that_stops_scrolling_keeps_the_focus_until_it_leaves(open_data)
     page, _ = open_data()
     page.set_viewport_size({"width": 320, "height": 800})
     region = page.get_by_role("region", name="What it prints")
+    expect(region).to_have_attribute("tabindex", "0")  # the page sees the new width a moment later
     region.focus()
 
     page.set_viewport_size({"width": 1280, "height": 800})  # all of it is in view now
