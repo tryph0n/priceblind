@@ -5,10 +5,11 @@ nothing. A visitor reads each label, so it is plain English.
 """
 
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from benchmarks import advice, meaning
+from benchmarks import advice, meaning, models
 from benchmarks.stop import Stop
 from results_page.fields import FIELDS
 from results_page.rounds import BOTH, PERSONS, PROVISIONAL
@@ -128,6 +129,25 @@ def from_runs(write=str):
     return list_values
 
 
+def list_models(data, column):
+    """The models of the runs, with the name that a person uses for each."""
+    names = name_models(models.load()["models"].values())
+    return {model: names.get(model, model) for model in from_runs()(data, column)}
+
+
+def name_models(blocks):
+    """{model_id: its name} from the labels of models.toml. A model that is not there has no name but its identifier.
+
+    One model can have a block for each effort, and one for each provider. Its name says no effort: "Claude Haiku 5.5,
+    high effort (Anthropic)" gives "Claude Haiku 5.5 (Anthropic)". When its blocks still differ, one label would be
+    false for the others, so it has no name here.
+    """
+    names = {}
+    for block in blocks:
+        names.setdefault(block["model_id"], set()).add(re.sub(r", \w+ effort\b", "", block["label"]))
+    return {model: found.pop() for model, found in names.items() if len(found) == 1}
+
+
 def write_shop(shop_id):
     """garden_shop: "Garden shop"."""
     return shop_id[:1].upper() + shop_id[1:].replace("_", " ")
@@ -198,7 +218,7 @@ REMOVED = {
 }
 
 FILTERS = (
-    Filter("model", "Model", "run", "model_id", from_runs(), tabs=()),
+    Filter("model", "Model", "run", "model_id", list_models, tabs=()),
     Filter("round", "Rounds", "run", "round", number_rounds, tabs=(EXPLORE,)),
     Filter("result", "Result", "answer", "result", RESULTS, (ANSWERS,), not_shown=(None,), only_if_there=("failed",)),
     Filter("fault", "False or dangerous", "answer", "fault_group", FAULTS, (ANSWERS,), not_shown=("none", None)),

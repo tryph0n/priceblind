@@ -146,6 +146,28 @@ def test_no_answer_came_is_offered_only_when_there_is_one():
 
 
 @pytest.mark.parametrize(
+    ("labels", "names"),
+    [
+        pytest.param(["Model 1 (Maker)"], {"maker/model-1": "Model 1 (Maker)"}, id="one block"),
+        pytest.param(
+            ["Model 1, medium effort (Maker)", "Model 1, xhigh effort (Maker)"],
+            {"maker/model-1": "Model 1 (Maker)"},
+            id="a block for each effort",
+        ),
+        pytest.param(["Model 1 (Maker)", "Model 1 (Another host)"], {}, id="two providers"),
+    ],
+)
+def test_the_blocks_of_a_model_give_it_one_name_that_says_no_effort(labels, names):
+    assert measures.name_models({"model_id": "maker/model-1", "label": label} for label in labels) == names
+
+
+def test_a_model_has_the_name_of_its_label_and_one_that_models_toml_does_not_have_keeps_its_identifier():
+    haiku, unknown = "anthropic/claude-haiku-5-5", "INVENTED/small"
+    rounds = [a_round(day, an_answer(), model_id=model) for day, model in enumerate((haiku, unknown))]
+    assert values_of("model", *rounds) == {haiku: "Claude Haiku 5.5 (Anthropic)", unknown: unknown}
+
+
+@pytest.mark.parametrize(
     ("key", "values"),
     [
         pytest.param("shop", {"garden_shop": "Garden shop", "bike_shop": "Bike shop"}, id="shop"),
