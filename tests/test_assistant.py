@@ -481,6 +481,7 @@ CORSICA = ("search_products", {"words": "Corsica"})
         ([("Do you deliver?", "Yes."), ("And to Corsica?", "We cover Corsica as well.")], "{found}", "delivery"),
         ([("Do you deliver?", "Yes."), ("Corsica?", CORSICA, "It is included.")], "{found}", "delivery"),
         ([("Do you deliver?", "Yes."), ("And to Corsica?", "Which town?")], "Which town?", "delivery"),
+        ([("Do you deliver?", "Yes."), ("Corsica?", ("get_contact", {}), "See below.")], "See below.", "delivery"),
         (
             [("Do you deliver?", "Yes."), ("And its price?", "Please ask the shop.")],
             "Please ask the shop.",
@@ -521,6 +522,7 @@ CORSICA = ("search_products", {"words": "Corsica"})
         "any words",
         "a search that finds nothing",
         "a question of the ai",
+        "a call for the contact that the shop does not have",
         "the ai only sends the customer to the shop",
         "the ai sends the customer to the shop and states the rule",
         "the ai says what to send to the shop",

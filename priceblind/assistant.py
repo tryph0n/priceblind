@@ -681,7 +681,9 @@ class Conversation:
                 if i in catalog and catalog[i].gtin
             },
         ).check(text)
-        if turn.contact:  # "How do I reach you?" after a question on delivery does not ask for the carriers again
+        # "How do I reach you?" after a question on delivery does not ask for the carriers again. In a shop without a
+        # contact line, the call shows nothing: "And to Corsica?" still asks for them.
+        if turn.contact and self.shop.contact:
             self.asked = named
         # Before the program adds its own lines: a line of the shop that goes with the words of the AI is then added.
         advice_is_possible = self.check_safety([said for said, why in checked if not why], turn)
