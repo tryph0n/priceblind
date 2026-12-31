@@ -237,6 +237,7 @@ def test_on_a_phone_the_answer_takes_the_place_of_the_list_and_gives_it_back(ope
     panel = find_panel(visitor)
     expect(panel).to_be_in_viewport()
     expect(visitor.page.get_by_role("table")).to_have_count(0)
+    expect(visitor.page.get_by_role("heading", level=1)).to_have_count(1)
     assert visitor.read_place(panel)[0] >= 0
 
     panel.get_by_role("button", name="Back to the list").click()
