@@ -4,6 +4,8 @@ uv run --group bench python -m benchmarks.fill_form SERIES TEXT --reader 1
 uv run --group bench python -m benchmarks.fill_form SERIES - --reader 1      # the text comes from the keyboard
 
 The text is French, one answer per line, as the page gives it. Nothing is written before the whole text is checked.
+Limit: a deleted line that has a remark and no grade is not seen, and its remark is lost. The text counts only the lines
+that have a grade, and its line à_noter lists that answer like one that nobody opened.
 No message here names a model, a cost, a grade of an AI or a count of right answers: the person who reads it grades.
 """
 
