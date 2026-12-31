@@ -76,16 +76,18 @@ function readScreen(written) {
 }
 
 /**
- * The name of a product can have a " | " of its own: the last three parts are never the name. After them, a web address
- * can come, the link of the title, which a run before 1.9.0 does not have and the page does not draw.
+ * The name of a product can have a " | " of its own: the last three parts before the address are never the name. The
+ * address can come after them, the link of the title, which a run before 1.9.0 does not have and the page does not draw.
+ * It can have a " | " too, so it runs to the end of the line.
  * @param {string} value
  * @returns {Card}
  */
 function readCard(value) {
   const parts = value.split(" | ");
-  if (/^(https?:)?\/\//.test(parts.at(-1) ?? "")) parts.pop();
-  const [price = "", stock = "", why = ""] = parts.slice(-3);
-  return { title: parts.slice(0, -3).join(" | "), price, stock, why, safety: [] };
+  const link = parts.findIndex((part, index) => index >= 4 && /^(https?:)?\/\//.test(part));
+  const fields = link === -1 ? parts : parts.slice(0, link);
+  const [price = "", stock = "", why = ""] = fields.slice(-3);
+  return { title: fields.slice(0, -3).join(" | "), price, stock, why, safety: [] };
 }
 
 /**

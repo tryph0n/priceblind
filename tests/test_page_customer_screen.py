@@ -98,3 +98,18 @@ def test_a_removed_sentence_says_a_product_only_when_its_name_is_just_before(sen
     cards = [{"title": title} for title in ("", "Lock", "Folding lock", "Bêche Taupe")]
     [found] = run_page([call("screens/customer-screen.js", "findProducts", sentences, cards)])
     assert {one["mark"]: one["title"] for one in found} == products
+
+
+@pytest.mark.parametrize("link", ["https://shop.example/drill", "https://shop.example/drill | 18 V | x", ""])
+def test_a_card_is_read_whole_with_the_address_of_its_title_whatever_it_holds(link):
+    [turn] = read_turns(["Tools?"], write_screen({"text": "Drills.", "products": [DRILL | {"link": link}]}))
+
+    assert turn["screen"]["cards"] == [
+        {
+            "title": "Drill | 18 V",
+            "price": "64,83 €",
+            "stock": "In stock. Compared with: Saw",
+            "why": "The cheapest",
+            "safety": ["Warning: Wear glasses."],
+        }
+    ]
