@@ -3,9 +3,31 @@
 This guide is for the person who looks after your site, with a terminal and a small server. The merchant's part is
 to write the texts of `info` and `contact`, and to compare a dozen prices.
 
-Three steps, then a way to measure: give it your catalogue, give it a model, put it on your page. You need Git and
-[uv](https://docs.astral.sh/uv/getting-started/installation/), which downloads the rest: Python, and the
-libraries of the small web server.
+Three steps, then a way to measure: give it your catalogue, give it a model, put it on your page.
+
+## What you need
+
+A try on your computer needs much less than an open shop. Start with the try.
+
+**To try it freely on your computer:**
+
+- Git, and [uv](https://docs.astral.sh/uv/getting-started/installation/). uv downloads the rest: Python, and the
+  libraries of the small web server.
+- A catalogue file: a product feed, an export with our SQL file for PrestaShop or WooCommerce, or a
+  spreadsheet.
+- A model, and its key if it needs one. The command `check` needs no model.
+
+**To open it to customers:**
+
+- First read [when a model can open](going-live.md).
+- A server that is always on. This guide is for Debian and Ubuntu.
+- An address with HTTPS.
+- A way to add two lines, or a module, to the page of your shop.
+- For the hourly SQL task: an access to the database.
+
+[Step 3](#3-put-it-on-your-page) says what to check on the server.
+
+## Try it
 
 ```bash
 git clone https://github.com/tryph0n/priceblind
@@ -36,9 +58,12 @@ commands without `uv run`.
 
 ## 1. Give it your catalogue
 
-![Three ways to give the catalogue](img/catalogue.svg)
+The program reads one file. You give it in one of three ways: a product feed, an export with an SQL file, or a
+spreadsheet.
 
-The program reads one file. It never connects to your database, and it has no code to do so.
+The program never connects to your database, and it has no code to do so. With the SQL file, a task outside the
+program reads the database: `cron` runs `mysql` each hour, with an access to the database (see [Keep it
+fresh](#keep-it-fresh)).
 
 ### You already have a product feed
 
@@ -321,8 +346,8 @@ the reason.
 ### Keep it fresh
 
 Once the program is [on its server](#keep-it-running), `cron` runs the export or the download there every hour, in the
-account of the assistant. Type `sudo crontab -u priceblind -e` and add one line. The program notices the new file by
-itself.
+account of the assistant. Type `sudo crontab -u priceblind -e` and add one line. The program looks at the file when
+the next question comes.
 
 For a feed, 17 minutes past each hour:
 
@@ -342,9 +367,18 @@ refuses this access, run the export where it is allowed, and send `catalog.tsv` 
 For a file made by hand, there is nothing to run: after each change, copy it to the server again. Below, give
 `max_age_hours` more hours than the time between two copies.
 
-Set `max_age_hours` in the settings: if the export stops working, the assistant stops showing prices and sends
-people to the product page instead. With `-R`, the file keeps the date that your site gives to the feed. If
-your site gives none, the file gets the time of the download, and only a download that fails is noticed.
+**What happens to the prices when a new catalogue file comes, is refused, or does not come?**
+
+![State machine: priceblind does not start with a refused file, a later refused file leaves the previous catalogue in use, and a catalogue that is too old hides the prices](diagrams/catalogue-states.drawio.png)
+
+- A good new file is used from the next question.
+- A refused file leaves the previous catalogue in place. The log says why, once.
+- When the shop sets `max_age_hours`, an older file hides the prices and the totals.
+- At the start, a refused file stops the program. It says why.
+
+Set `max_age_hours` in the settings. When the file is too old, the customer reads "See the price on the product page" in
+place of a price. With `-R`, the file keeps the date that your site gives to the feed. If your site gives none, the file
+gets the time of the download, and only a download that fails is noticed.
 
 ## 2. Give it a model
 
@@ -438,6 +472,24 @@ options = { max_tokens = 4000, output_config = { effort = "medium" } }
 ## 3. Put it on your page
 
 Before you open the assistant to customers, read [when a model can open](going-live.md).
+
+**What runs on which machine, which files does it read, and how do the machines talk to each other?**
+
+![Deployment: the browser, the server of the shop, the server of the assistant with nginx, priceblind, cron and their files, and the AI provider](diagrams/where-it-runs.drawio.png)
+
+There are four machines:
+
+- **The browser of the customer** gets the page from the shop, and the chat box from the server of the assistant. It
+  sends each question there, over HTTPS. It keeps the conversation in the tab.
+- **The server of the shop** gives the page, and the product feed or the database.
+- **The server of the assistant** runs three programs. nginx, the web server, passes each question to priceblind. cron,
+  the timer, starts the command that writes the catalogue file each hour. A file made by hand needs no cron: you copy
+  it. priceblind reads the catalogue file and `shop.toml`. It gets the key from `priceblind.env` when it starts. It
+  writes the file `log`, if you set one.
+- **The provider of the AI** gets the question and the products, without their price, over HTTPS. With a model on your
+  own server, no provider gets them.
+
+A try needs no nginx and no cron. Both are for an open shop.
 
 ```bash
 uv run priceblind demo shop.toml       # for you: chat box and back room side by side

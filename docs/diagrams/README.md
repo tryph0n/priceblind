@@ -74,7 +74,7 @@ The words on this picture are large, because GitHub makes it narrow on a phone.
 
 ![Deployment: the browser, the server of the shop, the server of the assistant with nginx, priceblind, cron and their files, and the AI provider](where-it-runs.drawio.png)
 
-- **Shown on:** [docs/setup.md](../setup.md) (planned)
+- **Shown on:** [docs/setup.md](../setup.md#3-put-it-on-your-page)
 - **Code:** [`priceblind/cli.py`](../../priceblind/cli.py),
   [`priceblind/server.py`](../../priceblind/server.py),
   [`priceblind/assistant.py`](../../priceblind/assistant.py),
@@ -93,7 +93,7 @@ nginx, cron and systemd are not in the code: `docs/setup.md` says how to set the
 
 ![State machine: priceblind does not start with a refused file, a later refused file leaves the previous catalogue in use, and a catalogue that is too old hides the prices](catalogue-states.drawio.png)
 
-- **Shown on:** [docs/setup.md](../setup.md#keep-it-fresh) (planned)
+- **Shown on:** [docs/setup.md](../setup.md#keep-it-fresh)
 - **Code:** [`priceblind/catalog.py`](../../priceblind/catalog.py),
   [`priceblind/shop.py`](../../priceblind/shop.py),
   [`priceblind/cli.py`](../../priceblind/cli.py),
