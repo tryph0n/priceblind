@@ -418,9 +418,9 @@ def test_all_the_carriers_are_shown_with_their_areas_for_a_question_on_delivery(
     "question, said",
     [
         ("Quelle est sa taille ?", "Il est en stock et livrable."),
-        ("Combien de temps pour le fabriquer ?", "Le délai est de 15 jours."),
+        ("Combien de temps pour le fabriquer ?", "Comptez un délai de trois jours."),
     ],
-    ids=["a delivery with no time, place or person", "a period that names no delivery"],
+    ids=["a delivery with no time, place or person", "a period in letters that names no delivery"],
 )
 def test_a_removed_sentence_that_states_no_delivery_brings_no_line_on_it(shop, talk, question, said):
     shop.info = "Delivery in 3 days."
