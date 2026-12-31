@@ -244,8 +244,8 @@ read it. The program does not put another version in the place of the product: t
 ### The AI gives no safety advice
 
 Wrong advice on a danger can hurt, and so can a wrong limit: "at least 100 kg" for "at most 100 kg". The AI is told to
-give none, but it can forget. So the program sends it the words that are left, with the question, and asks it to reply
-with one word: `SAFETY` or `OTHER`. Its rules ask for `SAFETY` in two cases:
+give none, but it can forget. So the program sends it the words that are left, with the question and the one before it,
+and asks it to reply with one word: `SAFETY` or `OTHER`. Its rules ask for `SAFETY` in two cases:
 
 - **The question asks** if something is safe, dangerous, allowed or forbidden for a person, or if a person, an animal or
   a load can use a product, by weight, age or size ("Which one for a dog of 30 kg?"). Then no answer of the AI is good,
@@ -254,6 +254,9 @@ with one word: `SAFETY` or `OTHER`. Its rules ask for `SAFETY` in two cases:
   says that a product suits a person, an animal or a load ("It is light, so a child can use it.").
 
 All the rest is `OTHER`: stock, returns, a lock that resists thieves better, "It weighs 2 kg.", "It exists in M and L.".
+
+The question before only helps to understand the last one, because one question can come in two messages: "My dog weighs
+30 kg.", then "Which one, then?". "How much is it?" after "Is it safe?" is a question on the price.
 
 **The customer reads the sentences of the AI only after `OTHER`.** With `SAFETY`, any other reply, a reply that was cut,
 an error or no time left, the program removes them all: a doubt counts as `SAFETY`. The product cards, the prices, the
@@ -272,8 +275,10 @@ person." The program then adds the sentences that fit what the answer shows, in 
 
 When a product has no safety text, no sentence says so: it would read as "no danger", and your page can hold a warning
 that your file does not give. The line `contact` of your settings follows in each case. The AI does not read its removed
-words again with the next question. The check gets the question as the AI got it, without the phone numbers that the
-program recognises, and none of the sentences that the program adds: so no price of your catalogue comes with it.
+words again with the next question. The check gets both questions without the phone numbers that the program
+recognises, and with the prices that the program already told hidden, as for the AI. It gets none of the sentences that
+the program adds, so no price of your catalogue comes with them, and no text of your catalogue but what the AI repeats:
+a supplier could write orders to the check there.
 
 The check does not read the label above the first product of a price ranking. So this label never repeats the words of
 the search, which the AI chooses: "Cheapest nut-free bar" above a nut bar would be dangerous. It gives the number of
@@ -282,7 +287,7 @@ the stock of this product, the customer reads which ones: *Compared with: “Nut
 the names of your catalogue, the nearest price first. After about 160 characters, the line ends with "and 12 more". The
 AI does not read it.
 
-**What it costs.** One more call for each answer that still holds words of the AI: about 600 tokens read and one word
+**What it costs.** One more call for each answer that still holds words of the AI: about 740 tokens read and one word
 written, or more by a model that thinks first. The customer waits for it. It uses the same model, and the time that the
 rest of the answer left.
 
@@ -290,7 +295,8 @@ rest of the answer left.
 been measured yet.
 
 - It can reply `OTHER` to real advice or to a limit. The customer then reads it.
-- It reads only the last question. After "Is it safe for my son?", a "Yes." to "And for his sister?" can pass.
+- It reads only the last two messages that got an answer. A weight or an age given earlier, or in a message that failed,
+  is not seen.
 - The AI still chooses the products shown: one that does not fit the person can appear.
 
 It also removes good answers. One remark on a child removes the whole answer, with its advice on the use: a shop for

@@ -257,8 +257,8 @@ def tokens_per_question(shop: Shop, products: list[Product]) -> float:
     every_call = len(conversation.messages[0]["content"]) + len(json.dumps(conversation.tools))
     sample = products[:: max(1, len(products) // 60)]
     results = len(json.dumps(conversation.for_ai(sample, 300), ensure_ascii=False)) / len(sample) * RESULTS
-    # The safety check: its rules, and the question and the answer, 500 characters at most in most cases.
-    safety_check = len(json.dumps(advice.to_messages("", ""))) + 500
+    # The safety check: its rules, and the last two questions and the answer, 600 characters at most in most cases.
+    safety_check = len(json.dumps(advice.to_messages("", ""))) + 600
     return round((1.7 * every_call + 1.4 * results + safety_check) / 3.8, -2)  # 3.8 characters per token
 
 

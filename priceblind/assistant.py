@@ -790,9 +790,10 @@ class Conversation:
         """Why all these sentences of the AI must go, or None: only a clear "no advice" lets the customer read them."""
         if not kept:
             return None
-        # The words of the AI and the question as the AI got it: no price of the shop, no phone number of the customer.
-        question, answer = hide_told(self.questions[-1], self.told), self.without_references(" ".join(kept))
-        self.safety_check = advice.to_messages(question, answer)
+        # No phone number of the customer, and no price that the program told: the question before can hold one that was
+        # told only after it. Nothing of the catalogue either: a supplier could give orders to the check.
+        *before, question = (hide_told(asked, self.told) for asked in self.questions[-2:])
+        self.safety_check = advice.to_messages(question, self.without_references(" ".join(kept)), *before)
         try:
             message = self.call_model(self.safety_check, [], turn)
         except Exception as error:  # whatever happened, the answer was not checked: the customer keeps the rest of it

@@ -120,9 +120,9 @@ def test_check_gives_what_to_compare_and_what_the_ai_would_read(capsys):
     assert "the file says EUR" in printed and "tokens per question" in printed and "€  " in printed
     shop = Shop(DEMO)
     # Measured: 2,000, see docs/cost.md. More for the safety check and longer instructions, younger than this measure:
-    # those on use, on limits and on what a supplier says of the shop add about 355 tokens, and the
-    # rules of the safety check on limits about 250. Above, correct docs/cost.md.
-    assert 2400 < tokens_per_question(shop, list(shop.catalog.products.values())) < 3500
+    # those on use, on limits and on what a supplier says of the shop add about 355 tokens, the rules
+    # of the safety check on limits 250, and the question before in this check 110. Above, correct docs/cost.md.
+    assert 2400 < tokens_per_question(shop, list(shop.catalog.products.values())) < 3600
 
 
 def test_a_missing_catalogue_is_said_in_plain_words(tmp_path, monkeypatch):

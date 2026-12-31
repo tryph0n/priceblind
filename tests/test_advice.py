@@ -309,6 +309,21 @@ def test_the_check_reads_the_question_and_the_sentences_that_the_customer_would_
     assert tools == []
 
 
+def test_the_check_also_reads_the_question_before_with_no_price_told_since(kettles):
+    """The customer wrote the right price first, then the program told it."""
+    model = ScriptedModel("Hello.", "It is light.", "Take the first one.")
+    conversation = Conversation(kettles, model)
+    conversation.ask("Hello")
+    conversation.ask("Is the Steel kettle 25 €? My son weighs 25 kg.")
+    conversation.ask("Which one for 25 €, then?")
+    messages, _ = json.loads(model.checks[-1])
+    assert json.loads(messages[-1]["content"]) == {
+        "question_before": "Is the Steel kettle [price hidden]? My son weighs 25 kg.",
+        "question": "Which one for [price hidden], then?",
+        "answer": "Take the first one.",
+    }
+
+
 def test_no_check_is_paid_when_no_word_of_the_ai_is_left(kettles):
     model = ScriptedModel("It costs 12 €.")
     Conversation(kettles, model).ask("How much?")

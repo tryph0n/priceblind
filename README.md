@@ -34,7 +34,7 @@ assistant](docs/setup.md#4-measure-what-it-brings).*
 
 **What does it cost?** For 1,000 people a month who ask three questions each, about one to three dollars of AI
 with a small model, and 20 to 70 or more with a large one ([how this was estimated](docs/cost.md)). The safety
-check, newer than this estimate, adds about a seventh, or more if the model thinks before it replies. At a 30 %
+check, newer than this estimate, adds about a sixth, or more if the model thinks before it replies. At a 30 %
 margin, the $274 above leave about $80: with a small model, the server and above all your time weigh more than
 the AI. *So the model is a setting, and the same checks apply to all of them: start with a cheap one.*
 
