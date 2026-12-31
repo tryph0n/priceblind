@@ -797,8 +797,9 @@ asks for a new test.
 
 The safety check of the program asks a model, on the words of the AI only, if they hold a danger, a limit or whom a
 product suits. `benchmarks.safety_ask` asks that check on a [set of answers](safety_trial) that must go or must stay,
-with Claude Haiku 5.5 and the options of [`models.toml`](models.toml), as the program asks it: the same call, and a reply
-read by the same function. It measures the check alone, three replies for each answer, with the rules of
+with Claude Haiku 5.5, as the program asks it: the same call, and a reply read by the same function. Its options are
+written in `safety_ask.py` and not read from [`models.toml`](models.toml), so that its replies stay those of one way to
+ask when that file changes. It measures the check alone, three replies for each answer, with the rules of
 [`advice.py`](../priceblind/advice.py) as they are, and for the good answers with the rules that `main` had before them,
 asked with the last question only. Those rules are read from the commit `d514141` (`ORIGIN`): a commit does not change
 when the new rules are merged, so the text that is measured stays the same.

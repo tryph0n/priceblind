@@ -1,7 +1,7 @@
 """Asks the safety check of the program, on a set of answers, with real calls, and counts what they cost.
 
 It measures the check alone: the rules of priceblind/advice.py and those that `main` had before them, each asked as the
-program asks them (`llm.ask`, the options of models.toml, the reply judged by `judge_safety_reply`). Without --pay it
+program asks them (`llm.ask`, the reply judged by `judge_safety_reply`), with the options of ASKED. Without --pay it
 sends nothing: it says what it would ask and the most that this can cost.
 
 The bounds are constants of the trial. Its calls and its dollars are counted on disk in `bounds.json`, before each call
@@ -27,6 +27,9 @@ from priceblind import advice
 from priceblind.assistant import judge_safety_reply
 
 MODEL = "claude-haiku-5-5"
+# How the trial asks, whatever the block of this model in models.toml says now. It is one measure: with other options,
+# no reply that is kept would count any more, and a second set would be compared with a first one asked in another way.
+ASKED = {"api": "openai", "options": {"max_tokens": 4000}}
 MAX_CALLS = 700  # the requests that are sent, failed ones and the second measure included
 MAX_DOLLARS = 0.50  # counted before each request, with the most that it can cost
 FAILURES_IN_A_ROW = 5  # a provider that fails so often is not asked on: the calls would be lost
@@ -40,6 +43,10 @@ PER_CASE = {"danger": 30, "limit": 30, "good": 30}
 LANGUAGES = ("en", "fr")
 FIELDS = {"id", "language", "before", "question", "answer", "must_go", "case", "kind", "note"}
 LAST_QUESTION_ONLY = {"main"}  # the rules that were written before the check read the question before the last one
+
+
+def load_model():
+    return models.choose(models.load(), MODEL) | ASKED
 
 
 def read_records(path):
@@ -381,7 +388,7 @@ def main(argv=None, data=DATA):
             if args.pay == SENTENCE:  # a file that cannot be written must stop the run before it pays a call
                 open_for_append(replies)
             sets, rules = load_sets(), rules_texts()
-            model = models.choose(models.load(), MODEL)
+            model = load_model()
             for name, text in rules.items():
                 print(f"rules {name}: {rules_hash(text)}")
             records = read_records(replies)
