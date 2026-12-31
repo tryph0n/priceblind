@@ -16,9 +16,10 @@ def test_no_tab_scrolls_to_the_side(site, visit, tab, width):
     assert visitor.sideways_scroll() <= 0
 
 
-def test_on_a_tablet_the_sentence_of_the_chosen_point_has_a_third_of_its_box_or_more(site, visit):
+@pytest.mark.parametrize("width", [768, 1024, 1100])
+def test_the_sentence_of_the_chosen_point_has_a_third_of_its_box_or_more_beside_the_column(site, visit, width):
     visitor = visit(site)
-    visitor.resize(768)
+    visitor.resize(width)
     visitor.open("#explore?models=INVENTED%2Fsmall")
 
     box, sentence = (visitor.page.locator(place).bounding_box() for place in (".point", ".point .said"))
