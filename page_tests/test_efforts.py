@@ -1,6 +1,7 @@
 """The page on data that hold three efforts of one model, and an old round whose run set none."""
 
 import re
+from urllib.parse import quote
 
 import pytest
 from playwright.sync_api import expect
@@ -60,6 +61,32 @@ def test_the_costs_follow_the_efforts_that_are_ticked_and_come_back(visitor):
         visitor.pick(effort)
     expect(table.get_by_role("rowheader")).to_have_count(4)
     assert table.inner_text() == before
+
+
+def test_the_strip_and_the_lists_of_a_comparison_name_the_effort_of_each_round(serve, visit):
+    data = make_site.invented_effort_data()
+    medium, high = (quote(data["rounds"][place]["key"], "") for place in (1, 2))
+    visitor = visit(serve(data))
+    page = visitor.page
+    visitor.open("#explore?models=INVENTED%2Fthinker")
+    said = (
+        "Effort: not set by the run (medium by default) in round 1; medium in round 2; high in round 3; "
+        "extra high in round 4."
+    )
+    rounds = page.get_by_role("group", name="Round")
+    expect(rounds.get_by_text(said, exact=True)).to_be_visible()
+    expect(rounds.get_by_role("checkbox", name="effort: high")).to_have_count(1)
+
+    visitor.pick("INVENTED/thinker")
+    expect(rounds.get_by_text("Effort:")).to_be_hidden()
+    visitor.pick("INVENTED/thinker")
+    expect(rounds.get_by_text(said, exact=True)).to_be_visible()
+
+    thinker = "INVENTED%2Fthinker"
+    visitor.open(f"#answers?model={thinker}&round={high}&against_model={thinker}&against_round={medium}")
+    title = page.get_by_role("heading", level=1)
+    expect(title.locator(".pick > span")).to_contain_text(["round 3, effort: high", "round 2, effort: medium"])
+    expect(title.get_by_role("option", name="round 4, effort: extra high")).to_have_count(2)
 
 
 def test_the_only_effort_of_the_rounds_is_a_sentence_and_an_address_that_chose_it_can_be_undone(serve, visit):

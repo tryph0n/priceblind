@@ -28,6 +28,22 @@ def test_an_effort_that_a_run_did_not_set_is_never_said_as_its_choice(model, rou
     assert run_page([call("screens/effort.js", "nameEffort", EFFORTS, held)]) == [said]
 
 
+@pytest.mark.parametrize(
+    ("efforts", "named"),
+    [
+        pytest.param([None, "high"], ["effort: high"], id="two efforts in the data"),
+        pytest.param(["high", "high"], [], id="the same one everywhere"),
+        pytest.param(["high", None], [], id="one that nobody knows"),
+    ],
+)
+def test_the_name_of_a_round_in_a_list_has_its_effort_when_this_tells_it_from_another(efforts, named):
+    options = [{"model_options": f'{{"output_config":{{"effort":"{one}"}}}}'} if one else {} for one in efforts]
+    data = make_file(*(a_round(day, an_answer(), **held) for day, held in enumerate(options, 1)))
+    assert run_page([call("screens/rounds.js", "tellEffort", data, data["rounds"][-1]["key"], [SMALL])], data) == [
+        named
+    ]
+
+
 THINKER = "INVENTED/thinker"
 SEVERAL = make_file(
     a_round(1, an_answer(), run_id="haiku", model_id=HAIKU, model_options='{"output_config":{"effort":"high"}}'),

@@ -5,7 +5,7 @@ import { findLabel, findMeasure, isRepeat, MODEL, ROUND } from "../calc/view.js"
 import { el } from "../parts/dom.js";
 import { joinWords, say } from "../parts/words.js";
 import { leadToFilter } from "./filters.js";
-import { explainRepeat, namePlace, sayFewerTries } from "./rounds.js";
+import { explainRepeat, namePlaces, sayFewerTries } from "./rounds.js";
 
 /** @typedef {import("../calc/gaps.js").Reason} Reason */
 /** @typedef {import("../data/load.js").Data} Data */
@@ -126,27 +126,4 @@ function listGapsOf(data, state, { chart, gaps, lines, places }) {
       ? say(data.words, "explore.gap", { holes })
       : say(data.words, "explore.gap_of", { holes, names: joinWords(names) }),
   );
-}
-
-/**
- * "round 3", or "rounds 1 to 5 and 8": three rounds that follow each other are written with the first and the last. The
- * shops have no order to follow, so each has its name.
- * @param {Data} data
- * @param {string} along
- * @param {string[]} all the places of the chart
- * @param {string[]} some
- */
-function namePlaces(data, along, all, some) {
-  if (some.length === 1) return namePlace(data, along, some[0]);
-  const names = some.map((at) => findLabel(data, along, at));
-  if (along !== ROUND) return joinWords(names);
-  const starts = some.flatMap((at, index) =>
-    index > 0 && all.indexOf(at) === all.indexOf(some[index - 1]) + 1 ? [] : [index],
-  );
-  const parts = starts.flatMap((start, index) => {
-    const part = names.slice(start, starts[index + 1]);
-    if (part.length < 3) return part;
-    return [say(data.words, "explore.from_to", { first: part[0], last: part[part.length - 1] })];
-  });
-  return say(data.words, "explore.rounds", { rounds: joinWords(parts) });
 }

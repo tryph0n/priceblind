@@ -1,6 +1,7 @@
 /* The effort of a model: how much it was asked to work on each answer. Only this module says which run had which. */
 
 import { openRuns } from "../data/opened.js";
+import { EFFORT, findFilter } from "./view.js";
 
 /** The value of `effort` for a run that set none: `NOT_SET` of results_page/efforts.py. */
 export const NOT_SET = "not_set";
@@ -23,6 +24,14 @@ export function readEffort(data, model, round) {
   const run = openRuns(data).find((one) => one.model_id === model && one.round === round);
   if (!run) throw new Error(`The round ${round} did not ask ${model}`);
   return { effort: run.effort, effort_by_default: run.effort_by_default };
+}
+
+/**
+ * Do the runs of the data have more than one effort? Else the effort tells no round from another.
+ * @param {import("../data/load.js").Data} data
+ */
+export function hasSeveralEfforts(data) {
+  return findFilter(data, EFFORT).values.length > 1;
 }
 
 /**
