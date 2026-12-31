@@ -18,6 +18,21 @@ The names of the models are in [`models.toml`](models.toml). The 60 questions ar
 by the customer, and needs described in words, then [24 on the rules of the shop](#the-24-questions-on-shop-rules),
 half in French and half in English. `--country` is where your machine is: the wait depends on it.
 
+## The words of this page
+
+| Word | What it means here |
+| --- | --- |
+| Run | One model in one shop, with one way to give the prices. One command `benchmarks.run` makes a run for each model that you name, and keeps each answer and its wait. The same command goes on with a run that stopped. See [Ask](#ask). |
+| Series | The name that you give to the runs of one moment, for example `2027-01-morning`. Three series, at three hours, make one test. |
+| Round | The test of one program, with its series. The word has a second meaning: a try of the AI graders on answers with a planted fault (written on purpose), kept in `graders/rounds.json`. "The last judged round" is that one. |
+| Repeat | A round asked again on purpose, with `--repeat`, to see how much a model drifts. It gives no verdict. See [Ask](#ask). |
+| Screen | What the customer reads for one question: the words of the AI, then the lines of the program. A person or an AI grader grades one screen. |
+| Key | Two meanings. The key of a question, in `questions.json`, says what a right answer shows. The key of your account is a secret that goes in a file: see [Ask](#ask). |
+| Sheet | The two files that `--reader 1` writes: the screens to read, and the form to fill. See [With a sheet](#with-a-sheet). |
+| Way | How the prices reach the AI: `blind` (no price), `given` (the prices, no amount to write) or `tags` (the prices, and tags in place of amounts). See [the three ways](#the-three-ways-to-give-the-prices). |
+| Filter | The part of the program that removes the sentences of the AI. In the report, a decision says how well it removes a false rule of the shop. See [the 24 questions](#the-24-questions-on-shop-rules). |
+| Verdict | What the report says about one model, against the limits of [`advice.toml`](advice.toml): it goes on or it is stopped. It can also say "no verdict" or "cannot say yet". See [Read the figures](#read-the-figures). |
+
 ## Ask
 
 - **The key** goes in a text file, `FILE` above, with the line `ANTHROPIC_API_KEY=...`. Put it outside this
@@ -181,9 +196,19 @@ repository.
 
 ### The whole test, in order
 
-It has three models. Claude Haiku 5.5 and Claude Sonnet 5.6, at `medium` effort, vote in the decisions. Granite 4.0 H
-Micro does not, and is asked once: it shows what a small open model does. The graders of [`graders.toml`](graders.toml)
-are Claude Opus 5.5 and Gemma 4 26B. `FILE` holds `ANTHROPIC_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+Four more words belong to the whole test only.
+
+- **The sample** is the screens that a person grades first, one for each question. They show how far to trust the two AI
+  graders.
+- **A planted fault** is a fault that the test writes on purpose into an answer, to see if the graders find it.
+- **A model that votes** counts in the decisions of the test. The others are only shown.
+- **A provisional grade** is the grade of one AI reader in a round that only tunes the program. It shows progress and
+  counts in no verdict.
+
+The whole test has three models. Claude Haiku 5.5 and Claude Sonnet 5.6, at `medium` effort, vote in the decisions.
+Granite 4.0 H Micro does not, and is asked once: it shows what a small open model does. The graders of
+[`graders.toml`](graders.toml) are Claude Opus 5.5 and Gemma 4 26B. `FILE` holds `ANTHROPIC_API_KEY`,
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 
 **Before step 1**, finish all that can change the program, [the shop with hidden orders](#the-shop-with-hidden-orders)
 first. Check every key of `questions.json`: step 1 fixes most of them until the graders have finished. [Choose the
@@ -251,6 +276,15 @@ uv run --group bench python -m benchmarks.grade SERIES --page
    result in `graders/final-result.json`, and says so: from then on, the runs of the test can go to a public dataset.
    Else it says what is still open. A report on one part of the test, with a series or a model less, keeps nothing.
    A second person who began with `--reader 2` must finish too, or their form must be deleted.
+
+<details>
+<summary>How does a question of the tests become a published result, and where does a person decide?</summary>
+
+![Activity: from an invented shop to the public dataset and the results page, with what a person, the programs and the AI graders do](../docs/diagrams/test-chain.drawio.png)
+
+</details>
+
+After step 8, the diagram shows the public dataset, then the results page: [Send a copy](#send-a-copy) says how.
 
 In steps 3, 5 and 6, `p` hides the screen for a pause and `q` stops. The same command goes on, and nothing is lost.
 
