@@ -5,6 +5,7 @@ import { writeFigure } from "../calc/figure.js";
 import { findLabel, findMeasure, ROUND } from "../calc/view.js";
 import { nameQuestions } from "../parts/question-set.js";
 import { say } from "../parts/words.js";
+import { nameEffort } from "./effort.js";
 import { findDay, namePlace } from "./rounds.js";
 
 /** @typedef {import("../calc/changes.js").Change} Change */
@@ -45,7 +46,7 @@ export function makeFigures(data, state, chartView, changes, title) {
       at,
       name: namePlace(data, ROUND, at),
       day: findDay(data, at, false), // the box under the chart gives the year
-      changes: nameChanges(data, changes, at),
+      changes: [...nameNewEfforts(data, changes, at), ...nameChanges(data, changes, at)],
     })),
     lines,
     axis,
@@ -59,7 +60,19 @@ export function makeFigures(data, state, chartView, changes, title) {
 }
 
 /**
- * What changed before a round, for one line or more: "program", "5 questions".
+ * The efforts that begin in a round: "effort: high". The place under a round is narrow, so the one before is not there.
+ * @param {Data} data
+ * @param {Change[]} changes
+ * @param {string} at
+ */
+function nameNewEfforts(data, changes, at) {
+  const now = changes.flatMap((change) => (change.at === at && change.effort ? [change.effort.now] : []));
+  const names = new Set(now.map((held) => nameEffort(data, held).toLowerCase()));
+  return [...names].map((effort) => say(data.words, "explore.now_effort", { effort }));
+}
+
+/**
+ * What changed before a round but for the effort, for one line or more: "program", "5 questions".
  * @param {Data} data
  * @param {Change[]} changes
  * @param {string} at

@@ -11,6 +11,7 @@ import { isRepeat } from "./view.js";
 export const SETTINGS = /** @type {Condition[]} */ ([
   "asked",
   "effort",
+  "api",
   "options",
   "timeout",
   "provider",
@@ -26,6 +27,7 @@ export const OF_RUN = {
   asked: (run) => [run.model_asked],
   served: (run) => run.served,
   effort: (run) => [joinEffort(run)],
+  api: (run) => [run.api],
   options: (run) => [run.other_options],
   timeout: (run) => [run.timeout === null ? "" : String(run.timeout)],
   provider: (run) => [[run.provider, run.host].filter(Boolean).join(", ")],

@@ -2,6 +2,9 @@
 
 import { openRuns } from "../data/opened.js";
 
+/** The value of `effort` for a run that set none: `NOT_SET` of results_page/efforts.py. */
+export const NOT_SET = "not_set";
+
 /**
  * The effort of a run. `effort` is a value of the filter `effort`. `effort_by_default`: the one that the provider uses
  * for a run that set none, or null.

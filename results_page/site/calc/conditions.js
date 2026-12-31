@@ -16,6 +16,7 @@ export const CONDITIONS = /** @type {const} */ ([
   "asked",
   "served",
   "effort",
+  "api",
   "options",
   "timeout",
   "provider",

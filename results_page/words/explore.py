@@ -40,6 +40,8 @@ WORDS = {
     "likely": "Likely between",
     "counted": "Questions",
     "changed": "What changed",
+    "changed_effort": "effort: {effort}; {changes}",
+    "changed_nothing_else": "nothing else",
     "changed_of_repeat": "since {place}: {changes}",
     "no_point": "no point",
     # Under the chart.
@@ -80,6 +82,9 @@ WORDS = {
     "left_out_amount": "{number} more without a value.",
     "asked_on": "Asked on {day}.",
     "since": "Changed since {place}: {changes}.",
+    "since_effort": "Since {place}, effort: {effort}.",
+    "since_effort_only": "Nothing else changed on our side.",
+    "since_effort_too": "Also changed: {changes}.",
     "since_nothing": "Nothing changed on our side since {place}.",
     "changed_1": "1 question changed",
     "changed_n": "{number} questions changed",
@@ -97,6 +102,7 @@ WORDS = {
     "count_of": "{count}: {measure}, {name}, {place}",
     # What can change between two rounds: WORDS of rounds.py.
     "change_program": "program",
+    "change_api": "way of asking",
     "change_options": "options",
     "change_provider": "provider",
     "change_asked": "model asked",
@@ -105,4 +111,6 @@ WORDS = {
     "change_prices": "prices",
     "change_rule": "grading rule",
     "change_graders": "graders",
+    # The effort of a round where it changed. It is no word of rounds.py: site/calc/changes.js reads it from the runs.
+    "now_effort": "effort: {effort}",
 }

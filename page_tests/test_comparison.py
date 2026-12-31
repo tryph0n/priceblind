@@ -17,6 +17,7 @@ OF_LARGE = {
     "provider": "INVENTED other provider",
     "model_options": '{"max_tokens":2000}',
 }
+MEDIUM_EFFORT = '{"output_config":{"effort":"medium"}}'
 # Each question of the two rounds: its name, then its grade in the older and in the newer one.
 ASKED = [
     *[(f"worse-{number}", RIGHT, WRONG) for number in range(5)],
@@ -315,6 +316,35 @@ def test_the_same_settings_are_said_to_be_the_same_and_never_that_nothing_change
     visitor.page.get_by_text("All the conditions", exact=True).click()
     row = visitor.page.get_by_role("row", name="What the provider runs behind this name")
     expect(row.get_by_role("cell")).to_have_text(behind)
+
+
+@pytest.mark.parametrize(
+    ("older", "said", "asked"),
+    [
+        pytest.param(
+            {"api": "anthropic", "model_options": MEDIUM_EFFORT},
+            "medium for round 1 and high for round 2. Nothing else is different on our side.",
+            "in the format of Anthropic",
+            id="only the effort",
+        ),
+        pytest.param(
+            {"api": "openai", "model_options": "{}"},
+            "not set by the run for round 1 and high for round 2. Also not the same: way of asking.",
+            "in the format of OpenAI",
+            id="the way of asking too",
+        ),
+    ],
+)
+def test_two_efforts_are_named_with_what_else_is_not_the_same_or_that_nothing_is(open_comparison, older, said, asked):
+    newer = {"api": "anthropic", "model_options": MEDIUM_EFFORT.replace("medium", "high")}
+    same = {"program_sha256": "a" * 64}
+    visitor = open_comparison(
+        make_file(a_round(1, an_answer(**RIGHT), **older | same), a_round(2, an_answer(**RIGHT), **newer | same))
+    )
+    expect(visitor.page.locator(".result")).to_contain_text(f"The effort of the model is not the same: {said}")
+    visitor.page.get_by_text("All the conditions", exact=True).click()
+    way = visitor.page.get_by_role("row", name="Way of asking").get_by_role("cell")
+    expect(way.first).to_contain_text(asked)
 
 
 def test_the_conditions_that_differ_come_first_and_an_answer_gives_those_of_its_round(open_comparison):

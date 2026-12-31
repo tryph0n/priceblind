@@ -3,11 +3,13 @@
  */
 
 import { keepCells } from "./cells.js";
+import { readEffort } from "./efforts.js";
 import { pairQuestions } from "./pairs.js";
 import { isKept, SHOP } from "./view.js";
 
 /** @typedef {import("../data/opened.js").Answer} Answer */
 /** @typedef {import("../data/opened.js").Opened} Opened */
+/** @typedef {import("./efforts.js").Effort} Effort */
 /** @typedef {import("./view.js").View} View */
 
 /**
@@ -19,6 +21,7 @@ import { isKept, SHOP } from "./view.js";
  * @property {string} at
  * @property {string} since
  * @property {string[]} words of `WORDS` in results_page/rounds.py, in the order of data.json
+ * @property {{ before: Effort, now: Effort } | null} effort null: it is the same
  * @property {{ changed: number[], added: number[], removed: number[] }} questions
  */
 
@@ -49,7 +52,8 @@ export function listChanges(opened, filters) {
         if (since === undefined) return [];
         const words = listWords(opened, { model, since, at }, filters[SHOP]);
         const questions = compareQuestions(opened, rounds.get(since) ?? new Map(), rounds.get(at) ?? new Map());
-        return [{ model, at: names[at].key, since: names[since].key, words, questions }];
+        const change = { model, at: names[at].key, since: names[since].key };
+        return [{ ...change, words, effort: compareEfforts(opened.data, change), questions }];
       }),
   );
 }
@@ -102,6 +106,16 @@ function hasValue({ rounds, runs, sources }, word, { model, shop, upTo }) {
   if (word === "graders") return asked.some((run) => run.sources.length > 0);
   if (word === "rule") return asked.some((run) => run.sources.some((source) => sources[source].rule_sha256 !== null));
   return asked.length > 0;
+}
+
+/**
+ * @param {Opened["data"]} data
+ * @param {Pick<Change, "model" | "at" | "since">} between
+ * @returns {Change["effort"]}
+ */
+function compareEfforts(data, { model, at, since }) {
+  const [before, now] = [since, at].map((round) => readEffort(data, model, round));
+  return before.effort === now.effort ? null : { before, now };
 }
 
 /**

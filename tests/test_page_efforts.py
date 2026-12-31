@@ -2,10 +2,12 @@
 
 import pytest
 from page_bridge import call, run_page
+from test_page_point import FULL, ask, open_chart
 
 from results_page.invented.rows import a_round, an_answer, make_file
 
 HAIKU, SMALL = "anthropic/claude-haiku-5-5", "INVENTED/small"
+PROGRAM = {"program_sha256": "e" * 64}  # the same for each effort, as in one comparison of them
 EFFORTS = make_file(
     a_round(1, an_answer(), run_id="unset", model_id=HAIKU),
     a_round(1, an_answer(), run_id="unknown default", model_id=SMALL),
@@ -24,3 +26,72 @@ EFFORTS = make_file(
 def test_an_effort_that_a_run_did_not_set_is_never_said_as_its_choice(model, round_, said):
     [held] = run_page([call("calc/efforts.js", "readEffort", EFFORTS, model, EFFORTS["rounds"][round_]["key"])])
     assert run_page([call("screens/effort.js", "nameEffort", EFFORTS, held)]) == [said]
+
+
+def an_effort(day, effort, model=HAIKU, **changes):
+    """A round of a model with this effort, or of a run that set none."""
+    options = "{}" if effort is None else f'{{"output_config":{{"effort":"{effort}"}}}}'
+    return a_round(day, *ask(range(6), **FULL), model_id=model, model_options=options, **PROGRAM | changes)
+
+
+OLD = an_effort(1, None, program_sha256="1" * 64, api="openai")
+IN_TURN = make_file(OLD, *[an_effort(day, effort, api="anthropic") for day, effort in ((2, "medium"), (3, "high"))])
+
+
+def say_each(data, model=HAIKU):
+    """For each round: (the box of its point, its texts under the chart, its cell of "What changed")"""
+    state, chart = open_chart(data, models=[model], marks={model: 0})
+    [changes] = run_page([call("state/chart.js", "listLineChanges", chart, opened=True)], data)
+    shown = [{"line": model, "at": one["key"]} for one in data["rounds"]]
+    [figures, rows, *boxes] = run_page(
+        [
+            call("screens/chart-figures.js", "makeFigures", data, state, chart, changes, "INVENTED title"),
+            call("screens/numbers.js", "listNumbers", data, state, chart, changes),
+            *[
+                call("screens/chosen-point.js", "describePoint", data, state, chart | {"shown": one}, changes)
+                for one in shown
+            ],
+        ]
+    )
+    under = [one["changes"] for one in figures["figures"]["rounds"]]
+    return list(zip([box["more"][2:] for box in boxes], under, [row["changed"] for row in rows], strict=True))
+
+
+def test_what_changed_names_both_efforts_and_the_way_of_asking_and_says_when_nothing_else_changed():
+    assert say_each(IN_TURN) == [
+        (["The run did not set the effort of the model: the provider then uses medium."], [], None),
+        (
+            [
+                "Since round 1, effort: not set by the run (medium by default), then medium.",
+                "Also changed: program, way of asking.",
+            ],
+            ["effort: medium", "program", "way of asking"],
+            "effort: not set by the run (medium by default), then medium; program, way of asking",
+        ),
+        (
+            ["Since round 2, effort: medium, then high.", "Nothing else changed on our side."],
+            ["effort: high"],
+            "effort: medium, then high; nothing else",
+        ),
+    ]
+
+
+def test_an_effort_that_did_not_change_is_said_in_the_box_and_is_no_change():
+    data = make_file(an_effort(1, "xhigh"), an_effort(2, "xhigh", program_sha256="f" * 64))
+    of_model = "Effort of the model: extra high."
+    assert say_each(data) == [
+        ([of_model], [], None),
+        ([of_model, "Changed since round 1: program."], ["program"], "program"),
+    ]
+
+
+def test_the_box_says_no_effort_when_nobody_knows_it():
+    [(box, _, _)] = say_each(make_file(an_effort(1, None, SMALL)), SMALL)
+    assert box == []
+
+
+def test_the_effort_is_compared_with_the_round_before_that_the_filter_keeps():
+    [change] = run_page(
+        [call("calc/changes.js", "listChanges", {"effort": ["not_set", "high"]}, opened=True)], IN_TURN
+    )[0]
+    assert [change["effort"][side]["effort"] for side in ("before", "now")] == ["not_set", "high"]

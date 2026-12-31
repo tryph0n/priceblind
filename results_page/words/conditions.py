@@ -10,6 +10,7 @@ WORDS = {
     "asked": "Model asked",
     "served": "Model served",
     "effort": "Effort of the model",
+    "api": "Way of asking",
     "options": "Options",
     "timeout": "Time limit",
     "provider": "Provider",
@@ -19,6 +20,9 @@ WORDS = {
     "questions": "Questions",
     "graders": "Who graded",
     "rule": "Grading rule",
+    # The values of `api`: WAYS of priceblind/llm.py.
+    "api_openai": "a request in the format of OpenAI",
+    "api_anthropic": "a request in the format of Anthropic",
     "seconds": "{number} s",
     "of_shop": "{shop}, {catalogue}",
     "only_here": "{questions}, {number} of them only here",
@@ -31,6 +35,10 @@ WORDS = {
     "behind_unknown": "We cannot see it. It can change with no notice.",
     "behind_pinned": "We cannot see it. The provider writes that this name always gives the same version.",
     "what_differs": "Not the same: {conditions}.",
+    "also_differs": "Also not the same: {conditions}.",
+    "effort_differs": "The effort of the model is not the same: {efforts}.",
+    "effort_for": "{effort} for {side}",
+    "only_effort_differs": "Nothing else is different on our side.",
     "same_settings": "The program, the name of the model and its settings are the same. The provider can change what is"
     " behind the name.",
     "same_settings_pinned": "The program, the name of the model and its settings are the same. The provider writes that"

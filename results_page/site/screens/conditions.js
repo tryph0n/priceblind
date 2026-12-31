@@ -3,13 +3,13 @@
 import { CONDITIONS, readCatalogue, readConditions, readGrader, sortConditions } from "../calc/conditions.js";
 import { splitEffort } from "../calc/efforts.js";
 import { SETTINGS } from "../calc/repeats.js";
-import { findFilter, findLabel, MODEL } from "../calc/view.js";
+import { findFilter, findLabel, MODEL, ROUND } from "../calc/view.js";
 import { breakAfterSlashes, el, loadInHead } from "../parts/dom.js";
 import { nameQuestions } from "../parts/question-set.js";
 import { describeGrader } from "../parts/who-graded.js";
 import { joinWords, say } from "../parts/words.js";
 import { nameEffort } from "./effort.js";
-import { sayRepeat } from "./rounds.js";
+import { namePlace, sayRepeat } from "./rounds.js";
 import { nameSide } from "./view-name.js";
 
 /** @typedef {import("../calc/conditions.js").Condition} Condition */
@@ -44,14 +44,38 @@ export function describeDifference(opened, sides) {
   const [one, other] = sides.map((side) => readConditions(opened, side));
   const { differ } = sortConditions(one, other);
   const isSame = sides[0].model === sides[1].model && !SETTINGS.some((name) => differ.includes(name));
-  const names = differ.map((name) => say(words, `conditions.${name}`).toLowerCase());
+  const hasOtherEffort = differ.includes("effort");
+  const others = differ.filter((name) => name !== "effort");
+  const names = others.map((name) => say(words, `conditions.${name}`).toLowerCase());
   const repeats = new Set(sides.flatMap(({ model, round }) => sayRepeat(opened.data, round, [model])));
   const settings = sides.every((side) => isPinned(opened, side)) ? "same_settings_pinned" : "same_settings";
   return [
     ...repeats,
     ...(isSame ? [say(words, `conditions.${settings}`)] : []),
-    ...(names.length > 0 ? [say(words, "conditions.what_differs", { conditions: joinWords(names) })] : []),
+    ...(hasOtherEffort ? describeEfforts(opened.data, sides, [one, other], names.length === 0) : []),
+    ...(names.length > 0
+      ? [say(words, `conditions.${hasOtherEffort ? "also" : "what"}_differs`, { conditions: joinWords(names) })]
+      : []),
   ].join(" ");
+}
+
+/**
+ * The effort of each side, when it is not the same: "medium for round 2 and high for round 3".
+ * @param {Opened["data"]} data
+ * @param {ReadSide[]} sides
+ * @param {Read[]} reads
+ * @param {boolean} isOnly nothing else is different
+ */
+function describeEfforts(data, sides, reads, isOnly) {
+  const { words } = data;
+  const isOneModel = sides[0].model === sides[1].model;
+  const efforts = sides.map((side, index) => {
+    const effort = reads[index].effort.map((held) => nameEffort(data, splitEffort(held)).toLowerCase());
+    const name = isOneModel ? namePlace(data, ROUND, side.round) : nameSide(data, side);
+    return say(words, "conditions.effort_for", { effort: joinWords(effort), side: name });
+  });
+  const said = say(words, "conditions.effort_differs", { efforts: joinWords(efforts) });
+  return isOnly ? [said, say(words, "conditions.only_effort_differs")] : [said];
 }
 
 /**
@@ -136,6 +160,7 @@ function writeValues({ data }, name, read, other) {
     return values.map((value) => describeGrader(words, readGrader(value), models));
   }
   if (name === "effort") return values.map((value) => nameEffort(data, splitEffort(value)));
+  if (name === "api") return values.map((api) => say(words, `conditions.api_${api}`));
   if (name === "timeout") return values.map((number) => say(words, "conditions.seconds", { number }));
   if (name === "rule") return values.map((hash) => hash.slice(0, SHOWN));
   if (name === "catalogue") {

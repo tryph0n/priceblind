@@ -2,10 +2,12 @@
  * keyboard, and without the drawing, each figure that the chart shows.
  */
 
+import { readEffort } from "../calc/efforts.js";
 import { isShare, writeFigure, writeRange } from "../calc/figure.js";
 import { findPoint } from "../calc/points.js";
 import { findRepeated } from "../calc/repeats.js";
 import { findLabel, findMeasure, isRepeat, KIND, MODEL, ROUND } from "../calc/view.js";
+import { openRuns } from "../data/opened.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
 import { drawMark } from "../parts/marks.js";
 import { drawPickList } from "../parts/pick-list.js";
@@ -16,6 +18,7 @@ import { change } from "../state/change.js";
 import { openPoint } from "../state/chart.js";
 import { compareWith, listSides } from "../state/sides.js";
 import { nameReason, warnOfFewerTries } from "./chart-notes.js";
+import { describeEffort, nameEffortChange } from "./effort.js";
 import { findDay, namePlace, sayRepeat } from "./rounds.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -107,10 +110,12 @@ export function describePoint(data, state, chartView, changes) {
   const isRound = state.along === ROUND;
   const asked = isRound ? [say(words, "explore.asked_on", { day: findDay(data, shown.at) })] : [];
   const models = state.split_by === MODEL ? [shown.line] : state.models;
+  const effort = isRound && models.length === 1 ? describeOwnEffort(data, shown, models[0], changes) : [];
   const repeat = isRound ? sayRepeat(data, shown.at, models) : [];
   const point = findPoint(chartView.chart, shown);
   const see = point ? nameList(data, measure, point) : null;
-  if (!point || point.value === null) return { figure: null, count: null, more: [...why, ...repeat, ...changed], see };
+  if (!point || point.value === null)
+    return { figure: null, count: null, more: [...why, ...effort, ...repeat, ...changed], see };
   return {
     figure: writeFigure(measure, limits, point),
     count: countPoint(data, measure, point),
@@ -119,6 +124,7 @@ export function describePoint(data, state, chartView, changes) {
       ...describeRest(data, measure, point),
       ...(isKind ? [] : why), // the table has a figure for each kind, also of a few questions
       ...asked,
+      ...effort,
       ...repeat,
       ...(isRound ? warnOfFewerTries(data, state.measure, shown.at, models, chartView.chart.series) : []),
       ...changed,
@@ -192,8 +198,30 @@ function describeChange(data, { along }, shown, changes) {
     ...(removed.length > 0 ? [say(words, "explore.removed_n", { number: removed.length })] : []),
   ];
   const place = namePlace(data, along, found.since);
+  if (found.effort) {
+    const effort = nameEffortChange(data, found.effort);
+    const others =
+      parts.length === 0
+        ? say(words, "explore.since_effort_only")
+        : say(words, "explore.since_effort_too", { changes: parts.join(", ") });
+    return [say(words, "explore.since_effort", { place, effort }), others];
+  }
   if (parts.length === 0) return [say(words, "explore.since_nothing", { place })];
   return [say(words, "explore.since", { place, changes: parts.join(", ") })];
+}
+
+/**
+ * The effort of the model in the round of the point, when the sentence on what changed does not give it already. Nothing
+ * for a round that did not ask the model.
+ * @param {Data} data
+ * @param {ChartView["shown"]} shown
+ * @param {string} model
+ * @param {LineChange[]} changes
+ */
+function describeOwnEffort(data, shown, model, changes) {
+  const isAsked = openRuns(data).some((run) => run.model_id === model && run.round === shown.at);
+  if (!isAsked || findChange(shown, changes)?.effort) return [];
+  return describeEffort(data, readEffort(data, model, shown.at));
 }
 
 /**

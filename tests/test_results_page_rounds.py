@@ -135,7 +135,7 @@ def shown(number, shop="tools", model="small", **changes):
         "shop_id": shop,
         "program_sha256": "a" * 64,
         "api": "openai",
-        "model_options": '{"max_tokens":4000}',
+        "other_options": '{"max_tokens":4000}',
         "timeout": None,
         "serving": None,
         "provider": "maker",
@@ -161,9 +161,10 @@ def changed_in(number, *runs):
     ("word", "now", "before", "after"),
     [
         pytest.param("program", {"program_sha256": "c" * 64}, "a" * 64, "c" * 64, id="program"),
+        pytest.param("api", {"api": "anthropic"}, "openai", "anthropic", id="the way of asking"),
         pytest.param(
             "options",
-            {"model_options": '{"max_tokens":2000}'},
+            {"other_options": '{"max_tokens":2000}'},
             '{"max_tokens":4000}',
             '{"max_tokens":2000}',
             id="options",
@@ -202,7 +203,7 @@ def test_each_word_gives_its_two_values_when_it_changed_from_the_round_before(wo
         pytest.param([shown(0, served=["small-2"]), shown(1, served=[])], id="a provider that names no model"),
         pytest.param([shown(0, sources=[0]), shown(1, sources=[]), shown(2, sources=[0])], id="no grade between two"),
         pytest.param([shown(0), shown(0, "flowers"), shown(1)], id="a shop that is not asked again"),
-        pytest.param([shown(0), shown(1), shown(1, "flowers", model_options="{}")], id="a shop that is new"),
+        pytest.param([shown(0), shown(1), shown(1, "flowers", other_options="{}")], id="a shop that is new"),
     ],
 )
 def test_no_change_when_there_is_no_earlier_value_to_differ_from(runs):
@@ -238,17 +239,17 @@ def test_a_model_that_skipped_a_round_is_compared_with_the_last_one_that_asked_i
     ("second", "changed"),
     [
         pytest.param(
-            [shown(1, model_options="{}"), shown(1, "flowers")],
+            [shown(1, other_options="{}"), shown(1, "flowers")],
             [("options", "tools", '{"max_tokens":4000}', "{}")],
             id="one shop of two",
         ),
         pytest.param(
-            [shown(1, model_options="{}"), shown(1, "flowers", model_options="{}")],
+            [shown(1, other_options="{}"), shown(1, "flowers", other_options="{}")],
             [("options", None, '{"max_tokens":4000}', "{}")],
             id="the same in each shop",
         ),
         pytest.param(
-            [shown(1, model_options="{}"), shown(1, "flowers", model_options='{"x":1}')],
+            [shown(1, other_options="{}"), shown(1, "flowers", other_options='{"x":1}')],
             [
                 ("options", "flowers", '{"max_tokens":4000}', '{"x":1}'),
                 ("options", "tools", '{"max_tokens":4000}', "{}"),

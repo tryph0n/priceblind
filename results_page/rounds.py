@@ -116,8 +116,9 @@ def find_final_sources(answers):
 
 # What can change for a model between two rounds, each with its short word for the chart. Together they hold all that
 # begins a new round (SAME_TEST, and `served`), but the questions, which the page counts with its pairs of questions,
-# and `api`, which the data of the page does not hold. They also hold the prices and who graded, which begin none.
-WORDS = ("program", "options", "provider", "asked", "serves", "catalogue", "prices", "rule", "graders")
+# and the effort, which the page reads from the runs: a model has one in each round, so it needs no entry for each shop.
+# They also hold the prices and who graded, which begin none.
+WORDS = ("program", "api", "options", "provider", "asked", "serves", "catalogue", "prices", "rule", "graders")
 # The prices of a run, each with its word: the start of the name of its column.
 PRICES = (("input", "in"), ("output", "out"), ("cache_read", "cache read"), ("cache_write", "cache write"))
 
@@ -160,9 +161,10 @@ def describe_state(runs, sources):
     final = [one for one in held if one["graded_by"] != PROVISIONAL]
     return {
         "program": join(run["program_sha256"] for run in runs),
+        "api": join(run["api"] for run in runs),
         "options": join(
             join_parts(
-                run["model_options"],
+                run["other_options"],
                 run["timeout"] and f"timeout {run['timeout']:g} s",
                 run["serving"] and f"serving {run['serving']}",
             )

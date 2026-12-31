@@ -172,8 +172,9 @@ FIELDS = {
             "STRUCT[]",
             "What changed, for each word: its value now, against the last earlier value that this model had in the same"
             " shop, but for those of the repeats. A model with no earlier value in a shop has no change there. The"
-            " words hold all that begins a new round, but the questions, which the page counts, and also the prices,"
-            " the rule and who graded. An empty list: nothing, or no earlier round",
+            " words hold all that begins a new round, but the questions, which the page counts, and the effort, which"
+            " `runs` gives. They also hold the prices, the rule and who graded. An empty list: nothing, or no earlier"
+            " round",
         ),
     },
     "changes.changed": {
