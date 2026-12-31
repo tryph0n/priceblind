@@ -132,19 +132,6 @@
   details .part {
     margin-top: 1rem;
   }
-  .copy-link label {
-    display: block;
-    margin-top: 0.5rem;
-  }
-  .copy-link input {
-    width: 100%;
-    padding: 0.4rem 0.5rem;
-    color: inherit;
-    background: var(--page);
-    border: 1.5px solid var(--quiet);
-    border-radius: 0;
-    font: inherit;
-  }
 
   @media (max-width: 47.99rem) {
     .removed li {

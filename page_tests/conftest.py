@@ -3,8 +3,8 @@
 import threading
 
 import pytest
-from visitor import Visitor
 
+from page_tests.visitor import Visitor
 from results_page import make_site
 
 

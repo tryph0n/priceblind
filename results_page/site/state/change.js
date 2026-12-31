@@ -7,6 +7,7 @@ import { listChartFilters, NOT_READING } from "./state.js";
 /** @typedef {import("./state.js").Data} Data */
 /** @typedef {import("./state.js").State} State */
 /** @typedef {import("./state.js").Tab} Tab */
+/** @typedef {{ line?: string, round?: string | null, series?: number | null, filters?: State["filters"] }} Figure */
 
 /** The words that are an error after any choice. The names that the choice gives itself are one too. */
 const UNKNOWN = ["tab", "measure", "way", "model", "round", "value"];
@@ -94,16 +95,18 @@ function openExplore(data, state) {
  *
  * A figure gives what it was counted with, so that the list has the same number of questions: `round`, for a chart that
  * shows one round only; `series`; and `filters`, such as the source of the grades, or the fault of a count of faults.
- * For a figure that is no point of the chart, give the state with this point in it.
+ * For another point than the chosen one, give the state with this point in it. For a figure of a whole line, give the
+ * state without a point, and the `line`.
  * @param {Data} data
  * @param {State} state
- * @param {{ round?: string | null, series?: number | null, filters?: Record<string, string[]> }} [figure]
+ * @param {Figure} [figure]
  */
-export function openAnswers(data, state, { round = null, series = null, filters = {} } = {}) {
+export function openAnswers(data, state, { line, round = null, series = null, filters = {} } = {}) {
   const { point, along, split_by, models } = state;
   /** @type {Map<string, string>} */
   const chosen = new Map();
   if (point) chosen.set(split_by, point.line).set(along, point.at);
+  else if (line !== undefined) chosen.set(split_by, line);
   const model = chosen.get(MODEL) ?? (models.length === 1 ? models[0] : null);
   const ofRound = chosen.get(ROUND) ?? round;
   chosen.delete(MODEL);

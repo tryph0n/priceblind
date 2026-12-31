@@ -46,6 +46,7 @@ WORDS = {
     "failed": "No answer came",
     "not_graded": "Not graded",
     "not_checked": "not checked for false statements",
+    "tries_not_read": "another try was not read",
     "tries_not_checked": "not every try checked for false statements",
     "fault_danger": "dangerous advice",
     "fault_price": "false price or total",

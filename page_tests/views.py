@@ -1,0 +1,42 @@
+"""The ways to the main views of the page, with the invented rounds, for what goes through all of them."""
+
+from playwright.sync_api import expect
+
+
+def open_chart(visitor):
+    """Explore, with two models."""
+    visitor.open("#explore?models=INVENTED%2Fsmall&models=INVENTED%2Flarge")
+    expect(visitor.page.locator(".lines svg").first).to_be_visible()
+
+
+def open_answers(visitor):
+    """Answers, with a model and its last round."""
+    visitor.open("#answers?model=INVENTED%2Fsmall")
+    visitor.pick("Round 12, 25 Apr 2027")
+    expect(visitor.find_answers().first).to_be_visible()
+
+
+def open_answer(visitor):
+    """Answers, with the first answer of the list open."""
+    open_answers(visitor)
+    visitor.find_answers().first.get_by_role("link").click()
+    expect(visitor.page.locator("#open-answer")).to_be_visible()
+
+
+def open_comparison(visitor):
+    """The last two rounds of a model, side by side."""
+    open_answers(visitor)
+    visitor.page.get_by_role("link", name="Compare with another round or model").click()
+    expect(visitor.page.locator(".compared")).to_be_visible()
+
+
+def open_compared_answer(visitor):
+    """The same two rounds, with an answer open."""
+    open_comparison(visitor)
+    visitor.page.locator(".compared tbody a").first.click()
+    expect(visitor.page.locator("#open-answer")).to_be_visible()
+
+
+def open_data(visitor):
+    """Data."""
+    visitor.open("#data")

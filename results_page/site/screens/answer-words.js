@@ -1,8 +1,8 @@
 /* What the list of Answers says, in plain values: its result, the languages of its questions, and each of its rows. */
 
 import { measureLines, writeFigure } from "../calc/figure.js";
-import { findGrade, readGrade } from "../calc/lines.js";
-import { findLabel, findMeasure, SHOP } from "../calc/view.js";
+import { findGrade, listHarms, listUnread, readGrade } from "../calc/lines.js";
+import { findLabel, findMeasure, KIND, SHOP } from "../calc/view.js";
 import { joinWords, say } from "../parts/words.js";
 
 /** @typedef {import("../calc/lines.js").QuestionLine} QuestionLine */
@@ -13,9 +13,6 @@ import { joinWords, say } from "../parts/words.js";
 /** The faults that a grader names, the worst first, as in `HARMS` of benchmarks/sheet.py. */
 const FAULTS = ["danger", "price", "rule", "product", "other"];
 
-/** The filter of the kinds of question. */
-const KIND = "kind";
-
 /**
  * What a grade says, of a question or of one try.
  * @typedef {object} Sign
@@ -23,7 +20,7 @@ const KIND = "kind";
  * @property {string} words of the result
  * @property {string[]} faults the worst first
  * @property {string | null} tries how many tries of a question have a fault, when there are several
- * @property {string | null} note what the grader did not say
+ * @property {string | null} note what nobody said of its faults
  */
 
 /**
@@ -161,23 +158,22 @@ export function listMessages(question, screen) {
  * @param {string | null} source whose grades are read
  * @returns {Row}
  */
-export function describeRow({ data, answers }, line, source) {
+export function describeRow(opened, line, source) {
+  const { data, answers } = opened;
   const { words } = data;
   const first = answers[line.index];
   const named = nameResult(line, first, source);
-  const counted = line.answers.slice(0, line.counted).map((index) => answers[index]);
   const { question, language } = data.questions[line.question_index];
   const [message, ...others] = listMessages(question, first.screen);
   const more = others.length === 1 ? "one_more_message" : "more_messages";
   const hasTries = line.counted > 1 && line.with_fault > 0;
-  const isUnchecked = line.fault_group === null && findGrade(first, source) !== undefined;
   const wait = { value: first.wait_seconds, seen: null, total: 1 };
   return {
     result: line.result,
     words: say(words, `answers.${named}`),
-    faults: nameFaults(words, counted, source),
+    faults: nameFaults(words, listHarms({ answers }, line, source)),
     tries: hasTries ? say(words, "answers.tries", { number: line.with_fault, total: line.counted }) : null,
-    note: isUnchecked ? say(words, line.counted > 1 ? "answers.tries_not_checked" : "answers.not_checked") : null,
+    note: describeUnread(opened, line, source, named),
     question: message,
     more: others.length > 0 ? say(words, `answers.${more}`, { number: others.length }) : null,
     language,
@@ -186,6 +182,25 @@ export function describeRow({ data, answers }, line, source) {
     removed: first.removed_sentences.length,
     wait: writeFigure(findMeasure(data, "wait"), data.limits, wait),
   };
+}
+
+/**
+ * What nobody said of the tries that count: each one can hide a fault, also beside a right first try, a first try without
+ * an answer or "in 1 of 2 tries". An answer that never came has none, unless somebody graded what came before it stopped.
+ * "Not graded" says it of the first try, and of all of them when no fault is said beside it.
+ * @param {Opened} opened
+ * @param {QuestionLine} line
+ * @param {string | null} source whose grades are read
+ * @param {string} named the word of the result
+ */
+function describeUnread({ data, answers }, line, source, named) {
+  const { words } = data;
+  const unread = listUnread({ answers }, line, source).filter((answer) => !answer.error || findGrade(answer, source));
+  if (unread.length === 0) return null;
+  if (unread.some((answer) => findGrade(answer, source)))
+    return say(words, line.counted > 1 ? "answers.tries_not_checked" : "answers.not_checked");
+  const isSaid = named === "not_graded" && (unread.length === 1 || line.with_fault === 0);
+  return isSaid ? null : say(words, "answers.tries_not_read");
 }
 
 /**
@@ -201,20 +216,18 @@ export function describeTry(words, answer, source) {
   return {
     result,
     words: say(words, `answers.${nameResult({ result }, answer, source)}`),
-    faults: nameFaults(words, [answer], source),
+    faults: nameFaults(words, findGrade(answer, source)?.harm ?? []),
     tries: null,
     note: isUnchecked ? say(words, "answers.not_checked") : null,
   };
 }
 
 /**
- * The faults that these answers have together, the worst first.
+ * The words of these faults, each once, the worst first.
  * @param {Data["words"]} words
- * @param {Answer[]} answers
- * @param {string | null} source
+ * @param {string[]} harms
  */
-function nameFaults(words, answers, source) {
-  const harms = answers.flatMap((answer) => findGrade(answer, source)?.harm ?? []);
+function nameFaults(words, harms) {
   return FAULTS.filter((fault) => harms.includes(fault)).map((fault) => say(words, `answers.fault_${fault}`));
 }
 

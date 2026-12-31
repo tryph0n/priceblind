@@ -1,9 +1,22 @@
-"""Journey 11, first half: a data file that the page cannot use gives its sentence, never an empty page."""
+"""The data file: the page asks for it at once, and one that it cannot use gives its sentence, never an empty page."""
 
 from playwright.sync_api import expect
 
-from results_page import make_site
+from results_page import check_site, make_site
 from results_page.fields import FORMAT
+
+
+def test_the_data_file_is_asked_for_before_the_code_that_reads_it_and_only_once(page, site):
+    asked, held = [], []
+    page.on("request", lambda request: asked.append(request.url))
+    page.route("**/data/load.js", held.append)
+    with page.expect_request(f"**/{check_site.DATA}"):
+        page.goto(site, wait_until="commit")
+
+    held[0].continue_()
+
+    expect(page.get_by_role("heading", level=1)).to_be_visible()
+    assert asked.count(f"{site}{check_site.DATA}") == 1
 
 
 def test_a_data_file_of_another_format_gives_its_sentence(serve, visit):
@@ -14,8 +27,9 @@ def test_a_data_file_of_another_format_gives_its_sentence(serve, visit):
     assert visitor.read_problem() == "This page and its data do not go together. Reload the page."
 
 
-def test_a_data_file_that_cannot_be_read_gives_the_dataset_in_a_new_tab(site, visit, page):
-    page.route("**/data.json", lambda route: route.fulfill(body="<html>"))
+def test_a_data_file_that_is_cut_gives_the_dataset_in_a_new_tab(site, visit, page):
+    address = f"**/{check_site.DATA}"
+    page.route(address, lambda route: route.fulfill(body=route.fetch().text()[:-8]))
     visitor = visit(site)
 
     visitor.open()

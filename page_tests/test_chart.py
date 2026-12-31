@@ -5,8 +5,8 @@ The page draws them itself: a browser lets a script of a test do what the policy
 
 import pytest
 from playwright.sync_api import expect
-from visitor import ChartsVisitor, find_covered, find_outside
 
+from page_tests.visitor import ChartsVisitor, find_covered, find_outside
 from results_page import charts as forms
 
 pytestmark = pytest.mark.webkit
@@ -65,6 +65,22 @@ def test_a_shop_with_too_few_questions_has_its_words_in_the_weight_of_a_name_and
     charts.open_charts(models=1)
     weights = {text["said"]: text["weight"] for text in charts.read_texts("shops")}
     assert weights["12 questions"] == weights["invented tea shop"] != weights["90%"]
+
+
+@pytest.mark.parametrize(
+    ("chosen", "look", "colour"),
+    [
+        pytest.param("shown", HOLLOW, "var(--shown-band)", id="by the page"),
+        pytest.param("first", BLUE, "var(--chosen-band)", id="by the visitor"),
+    ],
+)
+def test_the_band_behind_a_shop_is_that_of_the_point_that_the_page_describes(charts, chosen, look, colour):
+    charts.open_charts(chosen=chosen)
+    band = charts.find_chart("shops").locator(".mark-rect path")
+    box = band.bounding_box()
+    behind = [one["look"] for one in charts.read_points("shops") if box["y"] < one["y"] < box["y"] + box["height"]]
+
+    assert (behind, band.get_attribute("fill")) == ([look], colour)
 
 
 @pytest.mark.parametrize("chosen", ["none", "shown", "first"])
@@ -191,7 +207,7 @@ def test_the_policy_refuses_the_two_charts_without_the_interpreter(page, site):
     assert "unsafe-eval" in " ".join(visitor.faults)
 
 
-@pytest.mark.parametrize("missing", ["vega-lite.min.js", "vega-interpreter.js", "lines.json"])
+@pytest.mark.parametrize("missing", ["vega.min.js", "vega-interpreter.js", "lines.json"])
 def test_a_file_that_does_not_load_gives_a_sentence_in_place_of_the_chart(page, site, missing):
     page.route(f"**/{missing}", lambda route: route.abort())
     visitor = ChartsVisitor(page, site)

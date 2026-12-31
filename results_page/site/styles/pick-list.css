@@ -1,0 +1,43 @@
+/* A list that shows the name chosen in it: the list itself is over the name, and cannot be seen. */
+.pick {
+  position: relative;
+  display: inline-block;
+  min-width: 0;
+  max-width: 100%;
+  padding-right: 1.6rem;
+  overflow-wrap: anywhere;
+}
+/* The comma after a list stays on its line. */
+h1 .is-whole {
+  white-space: nowrap;
+}
+h1 .pick {
+  border-bottom: 4px solid;
+  white-space: normal;
+}
+h1 .pick.is-chosen {
+  padding-left: 0.35rem;
+  color: var(--on-chosen);
+  background: var(--chosen);
+}
+.pick::after {
+  content: "";
+  position: absolute;
+  right: 0.35rem;
+  bottom: 0.7rem;
+  border: 0.4rem solid transparent;
+  border-top: 0.5rem solid currentcolor;
+  border-bottom: 0;
+}
+.pick select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  font: 400 1rem / 1.5 var(--body);
+  cursor: pointer;
+}
+.pick:focus-within {
+  outline: 3px solid currentcolor;
+  outline-offset: 2px;
+}

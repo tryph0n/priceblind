@@ -7,7 +7,7 @@
  */
 
 import { settle } from "./settle.js";
-import { openPage, TABS } from "./state.js";
+import { openPage } from "./state.js";
 
 /** @typedef {import("./state.js").Data} Data */
 /** @typedef {import("./state.js").State} State */
@@ -52,18 +52,6 @@ export function write(data, state) {
   if (state.answer?.is_against) add("answer_side", OTHER_SIDE);
   const text = query.toString();
   return `#${state.tab}${text && `?${text}`}`;
-}
-
-/**
- * The tab of an address that already has something to show in it: a view, or the tab Data, which has no choice. It needs
- * no data, and `read` still says if the choices are good.
- * @param {string} hash
- * @returns {import("./state.js").Tab | null}
- */
-export function findShownTab(hash) {
-  const [name, query] = hash.replace(/^#/, "").split("?");
-  const tab = TABS.find((one) => one === name);
-  return tab && (query || tab === "data") ? tab : null;
 }
 
 /**

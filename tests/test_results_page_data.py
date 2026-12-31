@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+from functools import partial
 
 import pytest
 
@@ -10,43 +11,25 @@ if "CI" not in os.environ:  # in the CI, a missing tool must fail and not hide t
     pytest.importorskip("duckdb", reason="needs: uv sync --group bench")
 
 import duckdb
+from table_files import write_tables
 
-from benchmarks import schema
 from benchmarks.stop import Stop
 from results_page import data, fields, tables
 
 COMMIT = "0123456789" * 4
 
 
-def is_json(types, column, row):
-    return types[column] == "JSON" and row[column] is not None
-
-
 @pytest.fixture
 def folder(tmp_path):
-    """Write rows in tables of the present schema, as benchmarks.history does. A column that no row says is empty."""
-    place = tmp_path / "tables"
-    place.mkdir()
+    return partial(write_tables, tmp_path / "tables")
 
-    def write(runs, answers, grades=()):
-        loaded = schema.load()
-        with duckdb.connect() as base:
-            for name, rows in (("runs", runs), ("answers", answers), ("grades", grades)):
-                types = {column: facts["type"] for column, facts in loaded[name].items()}
-                query = "SELECT row.* FROM (SELECT unnest(from_json_strict(?, ?)) AS row)"
-                filled = [
-                    dict.fromkeys(types)
-                    | {
-                        column: json.loads(row[column]) if is_json(types, column, row) else row[column]
-                        for column in row
-                    }
-                    for row in rows
-                ]
-                made = base.sql(query, params=[json.dumps(filled, default=str), json.dumps([types])])
-                made.write_parquet(str(place / f"{name}.parquet"))
-        return place
 
-    return write
+def test_the_same_data_give_the_same_file_on_another_day(monkeypatch):
+    monkeypatch.setattr("time.time", lambda: 1_800_000_000)
+    first = data.pack('{"question":"Ça coûte 3 €"}')
+    monkeypatch.setattr("time.time", lambda: 1_900_000_000)
+    assert data.pack('{"question":"Ça coûte 3 €"}') == first
+    assert data.unpack(first) == '{"question":"Ça coûte 3 €"}'
 
 
 def test_the_data_holds_the_rows_with_the_commit_of_their_dataset(folder):

@@ -1,6 +1,6 @@
 /* The questions that the figures of a view stand on: how many each line has, and how many of them have no figure. */
 
-import { makeLines, readLine } from "./lines.js";
+import { isCountable, makeLines, readLine } from "./lines.js";
 import { makeChart } from "./points.js";
 import { findFilter, findLabel, findMeasure, MODEL, ROUND } from "./view.js";
 
@@ -37,7 +37,8 @@ import { findFilter, findLabel, findMeasure, MODEL, ROUND } from "./view.js";
  */
 export function countList(opened, view) {
   const { lines: asked, source } = makeLines(opened, view);
-  const { length: total } = asked.filter(findCountable(opened, view));
+  const measure = findMeasure(opened.data, view.measure);
+  const { length: total } = asked.filter((line) => isCountable(measure, line));
   const persons = asked.filter((one) => one.is_first_by_person).length;
   const line = { name: MODEL, total, asked: asked.length, all: asked.length, persons, isElsewhere: false };
   const isUngraded = asked.length > 0 && asked.every(({ result }) => result === null);
@@ -56,7 +57,7 @@ export function countPoints(opened, view, chart = makeChart(opened, view)) {
   const { source, asked, lines: drawn } = chart;
   const measure = findMeasure(data, view.measure);
   const { column } = findFilter(data, view.split_by);
-  const countable = asked.filter(findCountable(opened, view));
+  const countable = asked.filter((line) => isCountable(measure, line));
   const lines = drawn.flatMap(({ key, points }) => {
     const last = points.findLast(({ total }) => total > 0);
     if (!last) return [];
@@ -82,17 +83,6 @@ export function countPoints(opened, view, chart = makeChart(opened, view)) {
  */
 function add(points, field) {
   return points.reduce((sum, point) => sum + (point[field] ?? 0), 0);
-}
-
-/**
- * Which questions the measure can count: a shop that the source did not grade gives none, when it needs a grade.
- * @param {Opened} opened
- * @param {View} view
- * @returns {(line: QuestionLine) => boolean}
- */
-function findCountable({ data }, view) {
-  const { needs_grade } = findMeasure(data, view.measure);
-  return ({ is_graded }) => is_graded || !needs_grade;
 }
 
 /**

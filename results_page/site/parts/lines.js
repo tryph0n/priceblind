@@ -1,6 +1,6 @@
 /* What the form `lines` of results_page/charts.py needs, worked out from the figures and from the width. */
 
-import { EDGE, findWidest, LEADING, showAxis, showPoint } from "./form.js";
+import { EDGE, findWidest, LEADING, showAxis, showBand, showPoint } from "./form.js";
 import { spreadBlocks, wrapName } from "./names.js";
 
 /** @typedef {import("./form.js").Sizes} Sizes */
@@ -81,7 +81,7 @@ export function layLines({ rounds, lines, axis, chosen, meaning }, place, sizes,
       ...showAxis(axis),
       rounds: rounds.map(({ at }) => at),
       apart,
-      band: chosen?.byReader ? "var(--chosen-band)" : "var(--shown-band)",
+      band: showBand(chosen),
       ring: chosen?.byReader ? "var(--chosen)" : "var(--shown)",
     },
     data: {

@@ -1,4 +1,7 @@
+import base64
 import errno
+import gzip
+import io
 import json
 import os
 import shutil
@@ -17,7 +20,7 @@ from test_bench_repository import commit, git
 from benchmarks import basis, logs
 from benchmarks.stop import Stop
 from results_page import check_site, make_site, tables, viewer, weights
-from results_page.data import make_data, write_json
+from results_page.data import make_data, pack, unpack, write_json
 from results_page.invented.rows import a_round, a_run, an_answer, final, provisional
 
 folder, answered, here = sending.folder, sending.answered, sending.here
@@ -57,6 +60,10 @@ class Site:
     def put(self, name, text):
         (self.folder / name).write_text(text, encoding="utf-8")
 
+    def put_json(self, text):
+        """Write this text as the data of the page."""
+        (self.folder / check_site.DATA).write_bytes(pack(text))
+
     def put_data(self, **changes):
         """Write the data of two runs, with a value in each field, then with these changes."""
         removed_sentences = [f"A longer word: x{socket.gethostname()}x"]
@@ -66,7 +73,7 @@ class Site:
         second = an_answer("Q2", cost_usd=1.5e-05)
         run, answers = a_round(10, first | final(2), second | provisional(1, ["price"]))
         data = make_data([run, a_run("stopped", finished=False)], answers, "c" * 40, grades=0)
-        self.put("data.json", write_json(data | changes))
+        self.put_json(write_json(data | changes))
 
     def change_log(self, change):
         """Write the text of the log again, as Inspect does, after a change of what it holds."""
@@ -128,6 +135,16 @@ def rename_the_folder_of_the_log(site):
     site.log.parent.rename(site.log.parent.with_name(SOMEBODY))
 
 
+def write_a_mail_beside_the_data(site):
+    """In the place that gzip has for the name of a file. The page and its reader pass over it."""
+    file = site.folder / check_site.DATA
+    content = gzip.decompress(base64.b64decode(file.read_bytes()))
+    with io.BytesIO() as held:
+        with gzip.GzipFile(SOMEBODY, "wb", fileobj=held, mtime=0) as out:
+            out.write(content)
+        file.write_bytes(base64.b64encode(held.getvalue()))
+
+
 def add_a_field(site):
     """One that Inspect drops when it reads the log."""
     text = site.log.read_text(encoding="utf-8")
@@ -150,37 +167,41 @@ REFUSED = {
     "another-page-of-the-viewer": (lambda site: site.put("viewer/index.html", "<p>New</p>"), f"index.html: {NOT_OURS}"),
     "another-list-of-the-logs": (lambda site: site.put("viewer/logs/listing.json", "{}"), f"listing.json: {NOT_OURS}"),
     "a-name-of-somebody": (lambda site: site.put(f"{SOMEBODY}.js", ""), "a file whose name holds what must not be"),
-    "the-machine-in-the-data": (lambda site: site.put_data(deployment=MACHINE), f"data.json: {DESCRIBED}"),
+    "the-machine-in-the-data": (lambda site: site.put_data(deployment=MACHINE), f"{check_site.DATA}: {DESCRIBED}"),
     "a-new-field-in-the-data": (
         lambda site: site.put_data(rounds=[MACHINE]),
-        "data.json: it does not have the fields that results_page.data writes",
+        f"{check_site.DATA}: it does not have the fields that results_page.data writes",
     ),
     "a-field-that-is-missing-in-the-data": (
-        lambda site: site.put("data.json", "{}"),
-        "data.json: it does not have the fields that results_page.data writes",
+        lambda site: site.put_json("{}"),
+        f"{check_site.DATA}: it does not have the fields that results_page.data writes",
     ),
     "another-thing-than-the-data": (
-        lambda site: site.put("data.json", '["a laptop"]'),
-        "data.json: it does not have the fields that results_page.data writes",
+        lambda site: site.put_json('["a laptop"]'),
+        f"{check_site.DATA}: it does not have the fields that results_page.data writes",
     ),
     "invented-rounds-in-the-data": (
         lambda site: site.put_data(is_invented=True),
-        "data.json: it holds rounds that nobody measured",
+        f"{check_site.DATA}: it holds rounds that nobody measured",
     ),
     "a-mail-that-only-the-page-shows": (
         lambda site: site.put_data(dataset_commit=OF_THE_PAGE),
-        "data.json: it holds e-mail",
+        f"{check_site.DATA}: it holds e-mail",
     ),
     "a-mail-in-the-first-of-two-fields": (
-        lambda site: site.put("data.json", f'{{"dataset_commit":"{SOMEBODY}","dataset_commit":1}}'),
-        "data.json: results_page.data does not write the same text from it",
+        lambda site: site.put_json(f'{{"dataset_commit":"{SOMEBODY}","dataset_commit":1}}'),
+        f"{check_site.DATA}: results_page.data does not write the same text from it",
+    ),
+    "a-mail-in-the-file-beside-the-data": (
+        write_a_mail_beside_the_data,
+        f"{check_site.DATA}: results_page.data does not write the same file from its text",
     ),
     "a-card-as-a-decimal-number": (lambda site: site.put_data(dataset_commit=4111111111111111.0), "it holds number"),
     "a-key": (lambda site: site.put_data(dataset_commit=os.environ["EXAMPLE_API_KEY"]), "the value of EXAMPLE_API_KEY"),
     "the-folder-of-the-logs": (lambda site: site.put_data(dataset_commit=str(site.data)), "a folder of this machine"),
     "the-name-of-the-machine": (
         lambda site: site.put_data(dataset_commit=f"on_{socket.gethostname()}\n"),
-        f"data.json: {DESCRIBED}",
+        f"{check_site.DATA}: {DESCRIBED}",
     ),
     "a-mail-in-a-log": (
         lambda site: site.change_log(lambda log: log["samples"][0]["metadata"].update(note=SOMEBODY)),
@@ -252,7 +273,7 @@ def test_build_writes_a_site_that_the_check_accepts_with_its_viewer_and_page(sit
     build_from(site, monkeypatch, out)
     assert (out / "index.html").read_bytes() == b"<p>By author@page.org</p>"
     assert (out / site.log.relative_to(site.folder)).is_file()
-    assert json.loads((out / "data.json").read_text(encoding="utf-8"))["is_invented"] is False
+    assert json.loads(unpack((out / check_site.DATA).read_bytes()))["is_invented"] is False
 
 
 @pytest.mark.parametrize(("spare", "warnings"), [pytest.param(0, 0, id="at"), pytest.param(-1, 1, id="one byte over")])
@@ -262,11 +283,11 @@ def test_build_warns_when_the_data_file_passes_its_limit_and_still_writes_it(
     first, out = (site.folder.parent / name for name in ("first", "site-of-the-test"))
     build_from(site, monkeypatch, first)
     capsys.readouterr()
-    size = (first / "data.json").stat().st_size
+    size = (first / check_site.DATA).stat().st_size
     monkeypatch.setattr(weights, "DATA_LIMIT", size + spare)
     build_from(site, monkeypatch, out)
-    assert (out / "data.json").stat().st_size == size
-    assert capsys.readouterr().err.count(f"data.json weighs {size} bytes") == warnings
+    assert (out / check_site.DATA).stat().st_size == size
+    assert capsys.readouterr().err.count(f"{check_site.DATA} weighs {size} bytes") == warnings
 
 
 def test_build_that_the_check_refuses_names_the_file_and_leaves_no_folder_that_it_made(site, monkeypatch):

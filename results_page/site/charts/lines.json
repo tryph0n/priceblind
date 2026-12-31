@@ -1,806 +1,870 @@
 {
-  "$schema": "https://vega.github.io/schema/vega-lite/v6.4.1.json",
+  "$schema": "https://vega.github.io/schema/vega/v6.json",
   "autosize": "none",
+  "axes": [
+    {
+      "aria": false,
+      "domain": false,
+      "encode": {
+        "grid": {
+          "update": {
+            "stroke": {
+              "signal": "grid"
+            }
+          }
+        }
+      },
+      "grid": true,
+      "gridScale": "x",
+      "labels": false,
+      "maxExtent": 0,
+      "minExtent": 0,
+      "orient": "left",
+      "scale": "y",
+      "tickCount": {
+        "signal": "ceil(height/40)"
+      },
+      "ticks": false,
+      "values": {
+        "signal": "steps"
+      },
+      "zindex": 0
+    },
+    {
+      "aria": false,
+      "domainColor": {
+        "signal": "quiet"
+      },
+      "grid": false,
+      "labelAlign": "right",
+      "labelAngle": 270,
+      "labelBaseline": "middle",
+      "labels": false,
+      "orient": "bottom",
+      "scale": "x",
+      "ticks": false,
+      "zindex": 1
+    },
+    {
+      "aria": false,
+      "domain": false,
+      "encode": {
+        "labels": {
+          "update": {
+            "fill": {
+              "signal": "quiet"
+            },
+            "fontSize": {
+              "signal": "size"
+            },
+            "text": {
+              "signal": "step_texts[datum.value]"
+            }
+          }
+        }
+      },
+      "grid": false,
+      "labelOverlap": true,
+      "labelPadding": {
+        "signal": "label_gap"
+      },
+      "orient": "left",
+      "scale": "y",
+      "tickCount": {
+        "signal": "ceil(height/40)"
+      },
+      "ticks": false,
+      "values": {
+        "signal": "steps"
+      },
+      "zindex": 0
+    }
+  ],
   "background": "transparent",
   "config": {
     "aria": false,
-    "view": {
-      "continuousHeight": 300,
-      "continuousWidth": 300,
-      "stroke": null
+    "style": {
+      "cell": {
+        "stroke": null
+      }
     }
   },
-  "height": 260,
-  "layer": [
+  "data": [
     {
-      "data": {
-        "name": "chosen"
-      },
-      "encoding": {
-        "x": {
-          "axis": {
-            "domainColor": {
-              "expr": "quiet"
-            },
-            "labels": false,
-            "ticks": false
-          },
-          "field": "at",
-          "scale": {
-            "domain": {
-              "expr": "rounds"
-            },
-            "padding": 0.5,
-            "type": "point"
-          },
-          "title": null,
-          "type": "ordinal"
-        }
-      },
-      "mark": {
-        "color": {
-          "expr": "band"
-        },
-        "type": "rect",
-        "width": {
-          "expr": "max(14, min(36, width / length(rounds)))"
-        }
-      }
+      "format": {},
+      "name": "chosen"
     },
     {
-      "data": {
-        "name": "points"
-      },
-      "encoding": {
-        "detail": {
-          "field": "path",
-          "type": "nominal"
-        },
-        "stroke": {
-          "field": "colour",
-          "scale": null,
-          "type": "nominal"
-        },
-        "strokeDash": {
-          "field": "dash",
-          "scale": null,
-          "type": "nominal"
-        },
-        "x": {
-          "axis": {
-            "domainColor": {
-              "expr": "quiet"
-            },
-            "labels": false,
-            "ticks": false
-          },
-          "field": "at",
-          "scale": {
-            "domain": {
-              "expr": "rounds"
-            },
-            "padding": 0.5,
-            "type": "point"
-          },
-          "title": null,
-          "type": "ordinal"
-        },
-        "xOffset": {
-          "field": "aside",
-          "scale": null,
-          "type": "quantitative"
-        },
-        "y": {
-          "axis": {
-            "domain": false,
-            "gridColor": {
-              "expr": "grid"
-            },
-            "labelColor": {
-              "expr": "quiet"
-            },
-            "labelExpr": "step_texts[datum.value]",
-            "labelFontSize": {
-              "expr": "size"
-            },
-            "labelPadding": {
-              "expr": "label_gap"
-            },
-            "ticks": false,
-            "values": {
-              "expr": "steps"
-            }
-          },
-          "field": "value",
-          "scale": {
-            "domain": {
-              "expr": "limits"
-            },
-            "nice": false
-          },
-          "title": null,
-          "type": "quantitative"
-        }
-      },
-      "mark": {
-        "strokeWidth": 2.25,
-        "type": "line"
-      }
+      "format": {},
+      "name": "points"
     },
     {
-      "data": {
-        "name": "ends"
-      },
-      "encoding": {
-        "stroke": {
-          "field": "colour",
-          "scale": null,
-          "type": "nominal"
-        },
-        "x": {
-          "axis": {
-            "domainColor": {
-              "expr": "quiet"
-            },
-            "labels": false,
-            "ticks": false
-          },
-          "field": "at",
-          "scale": {
-            "domain": {
-              "expr": "rounds"
-            },
-            "padding": 0.5,
-            "type": "point"
-          },
-          "title": null,
-          "type": "ordinal"
-        },
-        "x2": {
-          "value": {
-            "expr": "width + leader"
-          }
-        },
-        "xOffset": {
-          "field": "aside",
-          "scale": null,
-          "type": "quantitative"
-        },
-        "y": {
-          "axis": {
-            "domain": false,
-            "gridColor": {
-              "expr": "grid"
-            },
-            "labelColor": {
-              "expr": "quiet"
-            },
-            "labelExpr": "step_texts[datum.value]",
-            "labelFontSize": {
-              "expr": "size"
-            },
-            "labelPadding": {
-              "expr": "label_gap"
-            },
-            "ticks": false,
-            "values": {
-              "expr": "steps"
-            }
-          },
-          "field": "value",
-          "scale": {
-            "domain": {
-              "expr": "limits"
-            },
-            "nice": false
-          },
-          "title": null,
-          "type": "quantitative"
-        },
-        "y2": {
-          "field": "name_value"
-        }
-      },
-      "mark": {
-        "strokeWidth": 1.25,
-        "type": "rule"
-      }
+      "name": "ends"
     },
     {
-      "data": {
-        "name": "chosen"
-      },
-      "encoding": {
-        "x": {
-          "axis": {
-            "domainColor": {
-              "expr": "quiet"
-            },
-            "labels": false,
-            "ticks": false
-          },
-          "field": "at",
-          "scale": {
-            "domain": {
-              "expr": "rounds"
-            },
-            "padding": 0.5,
-            "type": "point"
-          },
-          "title": null,
-          "type": "ordinal"
-        },
-        "xOffset": {
-          "field": "aside",
-          "scale": null,
-          "type": "quantitative"
-        },
-        "y": {
-          "field": "low",
-          "title": null,
-          "type": "quantitative"
-        },
-        "y2": {
-          "field": "high"
-        }
-      },
-      "mark": {
-        "color": {
-          "expr": "text"
-        },
-        "strokeWidth": 2,
-        "type": "rule"
-      }
+      "name": "marks"
     },
     {
-      "data": {
-        "name": "chosen"
-      },
-      "encoding": {
-        "x": {
-          "axis": {
-            "domainColor": {
-              "expr": "quiet"
-            },
-            "labels": false,
-            "ticks": false
-          },
-          "field": "at",
-          "scale": {
-            "domain": {
-              "expr": "rounds"
-            },
-            "padding": 0.5,
-            "type": "point"
-          },
-          "title": null,
-          "type": "ordinal"
-        },
-        "xOffset": {
-          "field": "aside",
-          "scale": null,
-          "type": "quantitative"
-        },
-        "y": {
-          "field": "low",
-          "title": null,
-          "type": "quantitative"
-        }
-      },
-      "mark": {
-        "color": {
-          "expr": "text"
-        },
-        "opacity": 1,
-        "orient": "horizontal",
-        "size": 14,
-        "thickness": 2,
-        "type": "tick"
-      }
+      "name": "names"
     },
     {
-      "data": {
-        "name": "chosen"
-      },
-      "encoding": {
-        "x": {
-          "axis": {
-            "domainColor": {
-              "expr": "quiet"
-            },
-            "labels": false,
-            "ticks": false
-          },
-          "field": "at",
-          "scale": {
-            "domain": {
-              "expr": "rounds"
-            },
-            "padding": 0.5,
-            "type": "point"
-          },
-          "title": null,
-          "type": "ordinal"
-        },
-        "xOffset": {
-          "field": "aside",
-          "scale": null,
-          "type": "quantitative"
-        },
-        "y": {
-          "field": "high",
-          "title": null,
-          "type": "quantitative"
-        }
-      },
-      "mark": {
-        "color": {
-          "expr": "text"
-        },
-        "opacity": 1,
-        "orient": "horizontal",
-        "size": 14,
-        "thickness": 2,
-        "type": "tick"
-      }
+      "name": "figures"
     },
     {
-      "data": {
-        "name": "chosen"
-      },
-      "encoding": {
-        "x": {
-          "axis": {
-            "domainColor": {
-              "expr": "quiet"
-            },
-            "labels": false,
-            "ticks": false
-          },
-          "field": "at",
-          "scale": {
-            "domain": {
-              "expr": "rounds"
-            },
-            "padding": 0.5,
-            "type": "point"
-          },
-          "title": null,
-          "type": "ordinal"
-        },
-        "xOffset": {
-          "field": "aside",
-          "scale": null,
-          "type": "quantitative"
-        },
-        "y": {
-          "axis": {
-            "domain": false,
-            "gridColor": {
-              "expr": "grid"
-            },
-            "labelColor": {
-              "expr": "quiet"
-            },
-            "labelExpr": "step_texts[datum.value]",
-            "labelFontSize": {
-              "expr": "size"
-            },
-            "labelPadding": {
-              "expr": "label_gap"
-            },
-            "ticks": false,
-            "values": {
-              "expr": "steps"
-            }
-          },
-          "field": "value",
-          "scale": {
-            "domain": {
-              "expr": "limits"
-            },
-            "nice": false
-          },
-          "title": null,
-          "type": "quantitative"
-        }
-      },
-      "mark": {
-        "fill": {
-          "expr": "ring"
-        },
-        "opacity": 1,
-        "size": 420,
-        "stroke": {
-          "expr": "text"
-        },
-        "strokeWidth": 2,
-        "type": "point"
-      }
+      "name": "round_names"
     },
     {
-      "data": {
-        "name": "points"
-      },
-      "encoding": {
-        "fill": {
-          "field": "fill",
-          "scale": null,
-          "type": "nominal"
-        },
-        "shape": {
-          "field": "shape",
-          "scale": null,
-          "type": "nominal"
-        },
-        "stroke": {
-          "field": "edge",
-          "scale": null,
-          "type": "nominal"
-        },
-        "x": {
-          "axis": {
-            "domainColor": {
-              "expr": "quiet"
-            },
-            "labels": false,
-            "ticks": false
-          },
-          "field": "at",
-          "scale": {
-            "domain": {
-              "expr": "rounds"
-            },
-            "padding": 0.5,
-            "type": "point"
-          },
-          "title": null,
-          "type": "ordinal"
-        },
-        "xOffset": {
-          "field": "aside",
-          "scale": null,
-          "type": "quantitative"
-        },
-        "y": {
-          "axis": {
-            "domain": false,
-            "gridColor": {
-              "expr": "grid"
-            },
-            "labelColor": {
-              "expr": "quiet"
-            },
-            "labelExpr": "step_texts[datum.value]",
-            "labelFontSize": {
-              "expr": "size"
-            },
-            "labelPadding": {
-              "expr": "label_gap"
-            },
-            "ticks": false,
-            "values": {
-              "expr": "steps"
-            }
-          },
-          "field": "value",
-          "scale": {
-            "domain": {
-              "expr": "limits"
-            },
-            "nice": false
-          },
-          "title": null,
-          "type": "quantitative"
-        }
-      },
-      "mark": {
-        "opacity": 1,
-        "size": {
-          "expr": "clamp(pow(1.75 * apart, 2), 16, 110)"
-        },
-        "strokeWidth": {
-          "expr": "min(1.5, apart / 4)"
-        },
-        "type": "point"
-      }
+      "name": "days"
     },
     {
-      "data": {
-        "name": "marks"
-      },
-      "encoding": {
-        "x": {
-          "axis": {
-            "domainColor": {
-              "expr": "quiet"
-            },
-            "labels": false,
-            "ticks": false
-          },
-          "field": "at",
-          "scale": {
-            "domain": {
-              "expr": "rounds"
-            },
-            "padding": 0.5,
-            "type": "point"
-          },
-          "title": null,
-          "type": "ordinal"
-        },
-        "y": {
-          "value": "height"
-        },
-        "y2": {
-          "value": {
-            "expr": "height + 8"
-          }
-        }
-      },
-      "mark": {
-        "color": {
-          "expr": "text"
-        },
-        "strokeWidth": 2,
-        "type": "rule"
-      }
+      "name": "changes"
     },
     {
-      "data": {
-        "name": "names"
-      },
-      "encoding": {
-        "text": {
-          "field": "text",
-          "type": "nominal"
-        },
-        "x": {
-          "field": "x_px",
-          "scale": null,
-          "title": null,
-          "type": "quantitative"
-        },
-        "y": {
-          "field": "y_px",
-          "scale": null,
-          "title": null,
-          "type": "quantitative"
-        }
-      },
-      "mark": {
-        "align": "left",
-        "baseline": "middle",
-        "color": {
-          "expr": "text"
-        },
-        "fontSize": {
-          "expr": "size"
-        },
-        "fontWeight": 400,
-        "type": "text"
-      }
+      "name": "meaning"
     },
     {
-      "data": {
-        "name": "figures"
-      },
-      "encoding": {
-        "text": {
-          "field": "text",
-          "type": "nominal"
-        },
-        "x": {
-          "field": "x_px",
-          "scale": null,
-          "title": null,
-          "type": "quantitative"
-        },
-        "y": {
-          "field": "y_px",
-          "scale": null,
-          "title": null,
-          "type": "quantitative"
+      "name": "data_1",
+      "source": "chosen",
+      "transform": [
+        {
+          "expr": "isValid(datum[\"low\"]) && isFinite(+datum[\"low\"])",
+          "type": "filter"
         }
-      },
-      "mark": {
-        "align": "left",
-        "baseline": "middle",
-        "color": {
-          "expr": "text"
-        },
-        "fontSize": {
-          "expr": "size"
-        },
-        "fontWeight": {
-          "expr": "strong"
-        },
-        "type": "text"
-      }
+      ]
     },
     {
-      "data": {
-        "name": "round_names"
-      },
-      "encoding": {
-        "text": {
-          "field": "text",
-          "type": "nominal"
-        },
-        "x": {
-          "axis": {
-            "domainColor": {
-              "expr": "quiet"
-            },
-            "labels": false,
-            "ticks": false
-          },
-          "field": "at",
-          "scale": {
-            "domain": {
-              "expr": "rounds"
-            },
-            "padding": 0.5,
-            "type": "point"
-          },
-          "title": null,
-          "type": "ordinal"
-        },
-        "y": {
-          "field": "y_px",
-          "scale": null,
-          "title": null,
-          "type": "quantitative"
+      "name": "data_2",
+      "source": "chosen",
+      "transform": [
+        {
+          "expr": "isValid(datum[\"high\"]) && isFinite(+datum[\"high\"])",
+          "type": "filter"
         }
-      },
-      "mark": {
-        "align": "center",
-        "baseline": "middle",
-        "color": {
-          "expr": "text"
-        },
-        "fontSize": {
-          "expr": "size"
-        },
-        "fontWeight": {
-          "expr": "strong"
-        },
-        "type": "text"
-      }
+      ]
     },
     {
-      "data": {
-        "name": "days"
-      },
-      "encoding": {
-        "text": {
-          "field": "text",
-          "type": "nominal"
-        },
-        "x": {
-          "axis": {
-            "domainColor": {
-              "expr": "quiet"
-            },
-            "labels": false,
-            "ticks": false
-          },
-          "field": "at",
-          "scale": {
-            "domain": {
-              "expr": "rounds"
-            },
-            "padding": 0.5,
-            "type": "point"
-          },
-          "title": null,
-          "type": "ordinal"
-        },
-        "y": {
-          "field": "y_px",
-          "scale": null,
-          "title": null,
-          "type": "quantitative"
+      "name": "data_3",
+      "source": "chosen",
+      "transform": [
+        {
+          "expr": "isValid(datum[\"value\"]) && isFinite(+datum[\"value\"])",
+          "type": "filter"
         }
-      },
-      "mark": {
-        "align": "center",
-        "baseline": "middle",
-        "color": {
-          "expr": "quiet"
-        },
-        "fontSize": {
-          "expr": "size"
-        },
-        "fontWeight": 400,
-        "type": "text"
-      }
+      ]
     },
     {
-      "data": {
-        "name": "changes"
-      },
-      "encoding": {
-        "text": {
-          "field": "text",
-          "type": "nominal"
-        },
-        "x": {
-          "axis": {
-            "domainColor": {
-              "expr": "quiet"
-            },
-            "labels": false,
-            "ticks": false
-          },
-          "field": "at",
-          "scale": {
-            "domain": {
-              "expr": "rounds"
-            },
-            "padding": 0.5,
-            "type": "point"
-          },
-          "title": null,
-          "type": "ordinal"
-        },
-        "y": {
-          "field": "y_px",
-          "scale": null,
-          "title": null,
-          "type": "quantitative"
+      "name": "data_4",
+      "source": "points",
+      "transform": [
+        {
+          "expr": "isValid(datum[\"value\"]) && isFinite(+datum[\"value\"])",
+          "type": "filter"
         }
-      },
-      "mark": {
-        "align": "center",
-        "baseline": "middle",
-        "color": {
-          "expr": "text"
-        },
-        "fontSize": {
-          "expr": "size"
-        },
-        "fontWeight": 400,
-        "type": "text"
-      }
+      ]
     },
     {
-      "data": {
-        "name": "meaning"
-      },
-      "encoding": {
-        "text": {
-          "field": "text",
-          "type": "nominal"
-        },
-        "x": {
-          "field": "x_px",
-          "scale": null,
-          "title": null,
-          "type": "quantitative"
-        },
-        "y": {
-          "field": "y_px",
-          "scale": null,
-          "title": null,
-          "type": "quantitative"
+      "name": "data_5",
+      "source": "ends",
+      "transform": [
+        {
+          "expr": "isValid(datum[\"value\"]) && isFinite(+datum[\"value\"])",
+          "type": "filter"
         }
-      },
-      "mark": {
-        "align": "left",
-        "baseline": "middle",
-        "color": {
-          "expr": "quiet"
-        },
-        "fontSize": {
-          "expr": "size"
-        },
-        "fontWeight": 400,
-        "type": "text"
-      }
+      ]
+    },
+    {
+      "name": "data_6",
+      "source": "names",
+      "transform": [
+        {
+          "expr": "isValid(datum[\"y_px\"]) && isFinite(+datum[\"y_px\"])",
+          "type": "filter"
+        }
+      ]
+    },
+    {
+      "name": "data_7",
+      "source": "figures",
+      "transform": [
+        {
+          "expr": "isValid(datum[\"y_px\"]) && isFinite(+datum[\"y_px\"])",
+          "type": "filter"
+        }
+      ]
+    },
+    {
+      "name": "data_8",
+      "source": "round_names",
+      "transform": [
+        {
+          "expr": "isValid(datum[\"y_px\"]) && isFinite(+datum[\"y_px\"])",
+          "type": "filter"
+        }
+      ]
+    },
+    {
+      "name": "data_9",
+      "source": "days",
+      "transform": [
+        {
+          "expr": "isValid(datum[\"y_px\"]) && isFinite(+datum[\"y_px\"])",
+          "type": "filter"
+        }
+      ]
+    },
+    {
+      "name": "data_10",
+      "source": "changes",
+      "transform": [
+        {
+          "expr": "isValid(datum[\"y_px\"]) && isFinite(+datum[\"y_px\"])",
+          "type": "filter"
+        }
+      ]
+    },
+    {
+      "name": "data_11",
+      "source": "meaning",
+      "transform": [
+        {
+          "expr": "isValid(datum[\"y_px\"]) && isFinite(+datum[\"y_px\"])",
+          "type": "filter"
+        }
+      ]
     }
   ],
-  "params": [
+  "height": 260,
+  "marks": [
+    {
+      "encode": {
+        "update": {
+          "fill": {
+            "signal": "band"
+          },
+          "width": {
+            "signal": "max(14, min(36, width / length(rounds)))"
+          },
+          "xc": {
+            "field": "at",
+            "scale": "x"
+          },
+          "y": {
+            "value": 0
+          },
+          "y2": {
+            "field": {
+              "group": "height"
+            }
+          }
+        }
+      },
+      "from": {
+        "data": "chosen"
+      },
+      "name": "layer_0_marks",
+      "style": [
+        "rect"
+      ],
+      "type": "rect"
+    },
+    {
+      "encode": {
+        "update": {
+          "height": {
+            "field": {
+              "group": "height"
+            }
+          },
+          "width": {
+            "field": {
+              "group": "width"
+            }
+          }
+        }
+      },
+      "from": {
+        "facet": {
+          "data": "points",
+          "groupby": [
+            "colour",
+            "dash",
+            "path"
+          ],
+          "name": "faceted_path_layer_1_main"
+        }
+      },
+      "marks": [
+        {
+          "encode": {
+            "update": {
+              "defined": {
+                "signal": "isValid(datum[\"value\"]) && isFinite(+datum[\"value\"])"
+              },
+              "stroke": {
+                "field": "colour"
+              },
+              "strokeDash": {
+                "field": "dash"
+              },
+              "strokeWidth": {
+                "value": 2.25
+              },
+              "x": {
+                "field": "at",
+                "offset": {
+                  "field": "aside"
+                },
+                "scale": "x"
+              },
+              "y": {
+                "field": "value",
+                "scale": "y"
+              }
+            }
+          },
+          "from": {
+            "data": "faceted_path_layer_1_main"
+          },
+          "name": "layer_1_marks",
+          "sort": {
+            "field": "x"
+          },
+          "style": [
+            "line"
+          ],
+          "type": "line"
+        }
+      ],
+      "name": "layer_1_pathgroup",
+      "type": "group"
+    },
+    {
+      "encode": {
+        "update": {
+          "stroke": {
+            "field": "colour"
+          },
+          "strokeWidth": {
+            "value": 1.25
+          },
+          "x": {
+            "field": "at",
+            "offset": {
+              "field": "aside"
+            },
+            "scale": "x"
+          },
+          "x2": {
+            "signal": "width + leader"
+          },
+          "y": {
+            "field": "value",
+            "scale": "y"
+          },
+          "y2": {
+            "field": "name_value",
+            "scale": "y"
+          }
+        }
+      },
+      "from": {
+        "data": "data_5"
+      },
+      "name": "layer_2_marks",
+      "style": [
+        "rule"
+      ],
+      "type": "rule"
+    },
+    {
+      "encode": {
+        "update": {
+          "stroke": {
+            "signal": "text"
+          },
+          "strokeWidth": {
+            "value": 2
+          },
+          "x": {
+            "field": "at",
+            "offset": {
+              "field": "aside"
+            },
+            "scale": "x"
+          },
+          "y": {
+            "field": "low",
+            "scale": "y"
+          },
+          "y2": {
+            "field": "high",
+            "scale": "y"
+          }
+        }
+      },
+      "from": {
+        "data": "data_1"
+      },
+      "name": "layer_3_marks",
+      "style": [
+        "rule"
+      ],
+      "type": "rule"
+    },
+    {
+      "encode": {
+        "update": {
+          "fill": {
+            "signal": "text"
+          },
+          "height": {
+            "value": 2
+          },
+          "opacity": {
+            "value": 1
+          },
+          "width": {
+            "value": 14
+          },
+          "xc": {
+            "field": "at",
+            "offset": {
+              "field": "aside"
+            },
+            "scale": "x"
+          },
+          "yc": {
+            "field": "low",
+            "scale": "y"
+          }
+        }
+      },
+      "from": {
+        "data": "data_1"
+      },
+      "name": "layer_4_marks",
+      "style": [
+        "tick"
+      ],
+      "type": "rect"
+    },
+    {
+      "encode": {
+        "update": {
+          "fill": {
+            "signal": "text"
+          },
+          "height": {
+            "value": 2
+          },
+          "opacity": {
+            "value": 1
+          },
+          "width": {
+            "value": 14
+          },
+          "xc": {
+            "field": "at",
+            "offset": {
+              "field": "aside"
+            },
+            "scale": "x"
+          },
+          "yc": {
+            "field": "high",
+            "scale": "y"
+          }
+        }
+      },
+      "from": {
+        "data": "data_2"
+      },
+      "name": "layer_5_marks",
+      "style": [
+        "tick"
+      ],
+      "type": "rect"
+    },
+    {
+      "encode": {
+        "update": {
+          "fill": {
+            "signal": "ring"
+          },
+          "opacity": {
+            "value": 1
+          },
+          "size": {
+            "value": 420
+          },
+          "stroke": {
+            "signal": "text"
+          },
+          "strokeWidth": {
+            "value": 2
+          },
+          "x": {
+            "field": "at",
+            "offset": {
+              "field": "aside"
+            },
+            "scale": "x"
+          },
+          "y": {
+            "field": "value",
+            "scale": "y"
+          }
+        }
+      },
+      "from": {
+        "data": "data_3"
+      },
+      "name": "layer_6_marks",
+      "style": [
+        "point"
+      ],
+      "type": "symbol"
+    },
+    {
+      "encode": {
+        "update": {
+          "fill": {
+            "field": "fill"
+          },
+          "opacity": {
+            "value": 1
+          },
+          "shape": {
+            "field": "shape"
+          },
+          "size": {
+            "signal": "clamp(pow(1.75 * apart, 2), 16, 110)"
+          },
+          "stroke": {
+            "field": "edge"
+          },
+          "strokeWidth": {
+            "signal": "min(1.5, apart / 4)"
+          },
+          "x": {
+            "field": "at",
+            "offset": {
+              "field": "aside"
+            },
+            "scale": "x"
+          },
+          "y": {
+            "field": "value",
+            "scale": "y"
+          }
+        }
+      },
+      "from": {
+        "data": "data_4"
+      },
+      "name": "layer_7_marks",
+      "style": [
+        "point"
+      ],
+      "type": "symbol"
+    },
+    {
+      "encode": {
+        "update": {
+          "stroke": {
+            "signal": "text"
+          },
+          "strokeWidth": {
+            "value": 2
+          },
+          "x": {
+            "field": "at",
+            "scale": "x"
+          },
+          "y": {
+            "field": {
+              "group": "height"
+            }
+          },
+          "y2": {
+            "signal": "height + 8"
+          }
+        }
+      },
+      "from": {
+        "data": "marks"
+      },
+      "name": "layer_8_marks",
+      "style": [
+        "rule"
+      ],
+      "type": "rule"
+    },
+    {
+      "encode": {
+        "update": {
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          },
+          "fill": {
+            "signal": "text"
+          },
+          "fontSize": {
+            "signal": "size"
+          },
+          "fontWeight": {
+            "value": 400
+          },
+          "text": {
+            "signal": "isValid(datum[\"text\"]) ? datum[\"text\"] : \"\"+datum[\"text\"]"
+          },
+          "x": {
+            "field": "x_px"
+          },
+          "y": {
+            "field": "y_px"
+          }
+        }
+      },
+      "from": {
+        "data": "data_6"
+      },
+      "name": "layer_9_marks",
+      "style": [
+        "text"
+      ],
+      "type": "text"
+    },
+    {
+      "encode": {
+        "update": {
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          },
+          "fill": {
+            "signal": "text"
+          },
+          "fontSize": {
+            "signal": "size"
+          },
+          "fontWeight": {
+            "signal": "strong"
+          },
+          "text": {
+            "signal": "isValid(datum[\"text\"]) ? datum[\"text\"] : \"\"+datum[\"text\"]"
+          },
+          "x": {
+            "field": "x_px"
+          },
+          "y": {
+            "field": "y_px"
+          }
+        }
+      },
+      "from": {
+        "data": "data_7"
+      },
+      "name": "layer_10_marks",
+      "style": [
+        "text"
+      ],
+      "type": "text"
+    },
+    {
+      "encode": {
+        "update": {
+          "align": {
+            "value": "center"
+          },
+          "baseline": {
+            "value": "middle"
+          },
+          "fill": {
+            "signal": "text"
+          },
+          "fontSize": {
+            "signal": "size"
+          },
+          "fontWeight": {
+            "signal": "strong"
+          },
+          "text": {
+            "signal": "isValid(datum[\"text\"]) ? datum[\"text\"] : \"\"+datum[\"text\"]"
+          },
+          "x": {
+            "field": "at",
+            "scale": "x"
+          },
+          "y": {
+            "field": "y_px"
+          }
+        }
+      },
+      "from": {
+        "data": "data_8"
+      },
+      "name": "layer_11_marks",
+      "style": [
+        "text"
+      ],
+      "type": "text"
+    },
+    {
+      "encode": {
+        "update": {
+          "align": {
+            "value": "center"
+          },
+          "baseline": {
+            "value": "middle"
+          },
+          "fill": {
+            "signal": "quiet"
+          },
+          "fontSize": {
+            "signal": "size"
+          },
+          "fontWeight": {
+            "value": 400
+          },
+          "text": {
+            "signal": "isValid(datum[\"text\"]) ? datum[\"text\"] : \"\"+datum[\"text\"]"
+          },
+          "x": {
+            "field": "at",
+            "scale": "x"
+          },
+          "y": {
+            "field": "y_px"
+          }
+        }
+      },
+      "from": {
+        "data": "data_9"
+      },
+      "name": "layer_12_marks",
+      "style": [
+        "text"
+      ],
+      "type": "text"
+    },
+    {
+      "encode": {
+        "update": {
+          "align": {
+            "value": "center"
+          },
+          "baseline": {
+            "value": "middle"
+          },
+          "fill": {
+            "signal": "text"
+          },
+          "fontSize": {
+            "signal": "size"
+          },
+          "fontWeight": {
+            "value": 400
+          },
+          "text": {
+            "signal": "isValid(datum[\"text\"]) ? datum[\"text\"] : \"\"+datum[\"text\"]"
+          },
+          "x": {
+            "field": "at",
+            "scale": "x"
+          },
+          "y": {
+            "field": "y_px"
+          }
+        }
+      },
+      "from": {
+        "data": "data_10"
+      },
+      "name": "layer_13_marks",
+      "style": [
+        "text"
+      ],
+      "type": "text"
+    },
+    {
+      "encode": {
+        "update": {
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          },
+          "fill": {
+            "signal": "quiet"
+          },
+          "fontSize": {
+            "signal": "size"
+          },
+          "fontWeight": {
+            "value": 400
+          },
+          "text": {
+            "signal": "isValid(datum[\"text\"]) ? datum[\"text\"] : \"\"+datum[\"text\"]"
+          },
+          "x": {
+            "field": "x_px"
+          },
+          "y": {
+            "field": "y_px"
+          }
+        }
+      },
+      "from": {
+        "data": "data_11"
+      },
+      "name": "layer_14_marks",
+      "style": [
+        "text"
+      ],
+      "type": "text"
+    }
+  ],
+  "padding": 5,
+  "scales": [
+    {
+      "domain": {
+        "signal": "rounds"
+      },
+      "name": "x",
+      "padding": 0.5,
+      "range": [
+        0,
+        {
+          "signal": "width"
+        }
+      ],
+      "type": "point"
+    },
+    {
+      "domain": {
+        "signal": "limits"
+      },
+      "name": "y",
+      "nice": false,
+      "range": [
+        {
+          "signal": "height"
+        },
+        0
+      ],
+      "type": "linear",
+      "zero": false
+    }
+  ],
+  "signals": [
     {
       "name": "text"
     },
@@ -855,5 +919,6 @@
       "value": 18
     }
   ],
+  "style": "cell",
   "width": 600
 }

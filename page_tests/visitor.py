@@ -27,6 +27,26 @@ READ_COLOURS = """place => [...place.querySelectorAll("svg path, svg text, svg l
 READ_INPUTS = """inputs => inputs.map(({ name, checked, disabled, ariaDisabled }) =>
     [name, checked, disabled, ariaDisabled])"""
 
+# What a person sees of the focus: a ring on the element, or on the label or cell that holds a hidden box, and whether
+# something else (a bar that stays) covers the middle of it.
+READ_FOCUS = """() => {
+    const here = document.activeElement;
+    const holders = [here, here.closest("label, .cell")].filter(Boolean);
+    const shown = holders.find(one => one.getBoundingClientRect().width > 0);
+    const { left, right, top, bottom } = shown.getBoundingClientRect();
+    const top_most = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    const ring = holders.some(one => {
+        const style = getComputedStyle(one);
+        return style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0;
+    });
+    return {
+        name: here.tagName + " " + (here.getAttribute("aria-label") || here.innerText || here.name).slice(0, 40),
+        ring,
+        covered: !shown.contains(top_most) && !top_most?.contains(shown),
+        outside: top < -1 || bottom > innerHeight + 1,
+    };
+}"""
+
 # The names are those of a real Space, and the test answers in their place: no request leaves the machine.
 FRAMED = "https://invented-page.hf.space/"
 
@@ -57,14 +77,14 @@ class Visitor:
         """Open the page, at an address that follows the site, and wait until its view is there."""
         self.page.goto(self.base + address)
         expect(self.page.get_by_text("Loading the rounds")).to_have_count(0)
-        expect(self.page.get_by_text("Loading this tab")).to_have_count(0)
+        expect(self.page.get_by_text("Loading this part of the page")).to_have_count(0)
 
     def go_to_tab(self, name):
         """Click the tab with this name, and wait until it is the present one."""
         tab = self.page.get_by_role("link", name=name, exact=True)
         tab.click()
         expect(tab).to_have_attribute("aria-current", "page")
-        expect(self.page.get_by_text("Loading this tab")).to_have_count(0)
+        expect(self.page.get_by_text("Loading this part of the page")).to_have_count(0)
 
     def find_row(self, name):
         """The row of the column with this name, or the cell of a round: "Round 1, 5 Jan 2027"."""
@@ -84,7 +104,7 @@ class Visitor:
 
     def expect_heard(self, text):
         """Wait until a screen reader is told this text."""
-        expect(self.page.get_by_role("status")).to_have_text(text)
+        expect(self.page.locator("p.unseen").and_(self.page.get_by_role("status"))).to_have_text(text)
 
     def read_view(self):
         """The address, the title of the window, the text of the page and the state of each box: what an undo gives."""
@@ -124,6 +144,24 @@ class Visitor:
         """The sentence that the page gives when it cannot draw the rounds, or follow a link."""
         return self.page.get_by_role("alert").inner_text()
 
+    def read_focus(self):
+        """The element with the focus: its name, whether a ring is on it, whether it is covered or out of the window."""
+        return self.page.evaluate(READ_FOCUS)
+
+    def tab_until(self, found, key="Tab", limit=80):
+        """Press Tab, or `key`, until the focus is on this element.
+
+        Each stop on the way must show a ring, not be covered by something else and be in the window."""
+        for _ in range(limit):
+            self.page.keyboard.press(key)
+            seen = self.read_focus()
+            assert seen["ring"], f"no ring on {seen['name']!r}"
+            assert not seen["covered"], f"{seen['name']!r} is under something else"
+            assert not seen["outside"], f"{seen['name']!r} is out of the window"
+            if found.evaluate("one => one === document.activeElement"):
+                return
+        raise AssertionError(f"the focus did not reach the element in {limit} presses of Tab")
+
     def resize(self, width):
         """Give the window this width, with a height of a phone."""
         self.page.set_viewport_size({"width": width, "height": 800})
@@ -148,7 +186,7 @@ class ChartsVisitor(Visitor):
             self.page.locator(f"select[name={name}]").select_option(str(answer))
         self.answers |= answers
         shown = "Invented shares of {models} models "
-        for label in (shown + "over {rounds} rounds, chosen: {chosen}", shown + "in {shops} shops"):
+        for label in (shown + "over {rounds} rounds, chosen: {chosen}", shown + "in {shops} shops, chosen: {chosen}"):
             chart = self.page.get_by_role("img", name=label.format(**self.answers), exact=True)
             expect(chart).to_be_visible()
 

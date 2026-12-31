@@ -2,6 +2,7 @@
 
 WORDS = {
     "question": "Question {question}",
+    "question_of": "Question {question} of {side}",
     "which": "Question {question}, {shop}, {kind}",
     "previous": "Previous",
     "next": "Next",

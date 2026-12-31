@@ -2,9 +2,9 @@
  * keyboard, and without the drawing, each figure that the chart shows.
  */
 
-import { isShare, writeFigure, writeShare } from "../calc/figure.js";
+import { isShare, writeFigure, writeRange } from "../calc/figure.js";
 import { findPoint } from "../calc/points.js";
-import { findLabel, findMeasure, MODEL, ROUND } from "../calc/view.js";
+import { findLabel, findMeasure, KIND, ROUND } from "../calc/view.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
 import { drawMark } from "../parts/marks.js";
 import { drawPickList } from "../parts/pick-list.js";
@@ -13,13 +13,14 @@ import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
 import { change } from "../state/change.js";
 import { openPoint } from "../state/chart.js";
+import { compareWith, listSides } from "../state/sides.js";
 import { nameReason } from "./chart-notes.js";
 import { findDay, namePlace } from "./rounds.js";
 
-/** @typedef {import("../calc/changes.js").Change} Change */
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
 /** @typedef {import("../state/chart.js").ChartView} ChartView */
+/** @typedef {import("../state/chart.js").LineChange} LineChange */
 /** @typedef {import("../state/state.js").State} State */
 
 const SAID = "point-said"; // the id of the sentences, which each control reads after it moves the point
@@ -28,7 +29,7 @@ const SAID = "point-said"; // the id of the sentences, which each control reads 
  * @param {Opened} opened
  * @param {State} state
  * @param {ChartView} chartView
- * @param {Change[]} changes those of the models of the chart
+ * @param {LineChange[]} changes
  * @param {import("../state/store.js").Show} show
  */
 export function drawPoint(opened, state, chartView, changes, show) {
@@ -38,7 +39,8 @@ export function drawPoint(opened, state, chartView, changes, show) {
   const choose = (/** @type {Partial<typeof shown>} */ part) =>
     show(change(data, state, { point: { ...shown, ...part } }));
   const { figure, count, more, see } = describePoint(data, state, chartView, changes);
-  const href = write(data, openPoint(opened, state, chartView, shown));
+  const answers = openPoint(opened, state, chartView, shown);
+  const href = write(data, answers);
   return el(
     "section",
     { class: state.point ? "point is-chosen" : "point", "aria-label": say(words, "explore.point") },
@@ -54,8 +56,29 @@ export function drawPoint(opened, state, chartView, changes, show) {
       "div",
       { class: "actions" },
       ...(see === null ? [] : [el("a", { class: "action", id: "see-answers", href }, see)]),
+      ...(see === null || state.along !== ROUND
+        ? []
+        : drawRoundOpening(data, answers, findChange(shown, changes)?.since)),
     ),
   );
+}
+
+/**
+ * "Compare with round 7", for a point of the chart: the round before that has its line. Nothing for its first one.
+ * @param {Data} data
+ * @param {State} state that of the answers of the point
+ * @param {string | undefined} since the round before
+ */
+function drawRoundOpening(data, state, since) {
+  const { model, round } = state;
+  if (model === null || round === null || since === undefined) return [];
+  const canCompare = listSides(data, { model, round }).some((side) => {
+    return side.model === model && side.round === since && side.why === null;
+  });
+  if (!canCompare) return [];
+  const href = write(data, compareWith(data, state, { model, round: since }));
+  const name = say(data.words, "comparison.open_round", { round: findLabel(data, ROUND, since) });
+  return [el("a", { class: "action", id: "compare-rounds", href }, name)];
 }
 
 /**
@@ -64,7 +87,7 @@ export function drawPoint(opened, state, chartView, changes, show) {
  * @param {Data} data
  * @param {State} state
  * @param {ChartView} chartView
- * @param {Change[]} changes
+ * @param {LineChange[]} changes
  * @returns {{ figure: string | null, count: string | null, more: string[], see: string | null }}
  */
 export function describePoint(data, state, chartView, changes) {
@@ -74,6 +97,7 @@ export function describePoint(data, state, chartView, changes) {
   const gap = gaps.find(({ line, at }) => line === shown.line && at === shown.at);
   const places = namePlace(data, state.along, shown.at);
   const holes = gap && say(words, "explore.hole", { places, why: nameReason(data, state, gap.why) });
+  const isKind = state.along === KIND;
   const why = holes ? [say(words, "explore.gap", { holes })] : [];
   const changed = describeChange(data, state, shown, changes);
   const asked = state.along === ROUND ? [say(words, "explore.asked_on", { day: findDay(data, shown.at) })] : [];
@@ -83,7 +107,13 @@ export function describePoint(data, state, chartView, changes) {
   return {
     figure: writeFigure(measure, limits, point),
     count: countPoint(data, measure, point),
-    more: [...describeRest(data, measure, point), ...why, ...asked, ...changed],
+    more: [
+      ...(isKind && point.total < limits.few ? [say(words, "explore.few_of_kind")] : []),
+      ...describeRest(data, measure, point),
+      ...(isKind ? [] : why), // the table has a figure for each kind, also of a few questions
+      ...asked,
+      ...changed,
+    ],
     see,
   };
 }
@@ -122,29 +152,27 @@ function countPoint({ words }, measure, { seen, total, answers }) {
  * @param {import("../data/load.js").Measure} measure
  * @param {import("../calc/points.js").Point} point
  */
-function describeRest({ words }, measure, { low, high, persons, total, left_out }) {
-  const isRange = low !== null && high !== null;
+function describeRest({ words }, measure, point) {
+  const { persons, total, left_out } = point;
+  const range = writeRange(measure, point);
   const left = isShare(measure) ? "explore.left_out" : "explore.left_out_amount";
   return [
-    ...(isRange
-      ? [say(words, "explore.range", { low: writeShare(measure, low), high: writeShare(measure, high) })]
-      : []),
+    ...(range ? [say(words, "explore.range", range)] : []),
     ...(persons ? [say(words, "basis.read_questions", { persons, total })] : []),
     ...(left_out > 0 ? [say(words, left, { number: left_out })] : []),
   ];
 }
 
 /**
- * What changed for the model of the point since the round before: the words, then the questions. Nothing for its first.
+ * What changed for the line of the point since the round before: the words, then the questions. Nothing for its first.
  * @param {Data} data
  * @param {State} state
  * @param {import("../state/chart.js").Place} shown
- * @param {Change[]} changes
+ * @param {LineChange[]} changes
  */
-function describeChange(data, { split_by, along, models }, { line, at }, changes) {
+function describeChange(data, { along }, shown, changes) {
   const { words } = data;
-  const model = split_by === MODEL ? line : models[0];
-  const found = changes.find((one) => one.model === model && one.at === at);
+  const found = findChange(shown, changes);
   if (!found) return [];
   const { changed, added, removed } = found.questions;
   const parts = [
@@ -157,6 +185,14 @@ function describeChange(data, { split_by, along, models }, { line, at }, changes
   const place = namePlace(data, along, found.since);
   if (parts.length === 0) return [say(words, "explore.since_nothing", { place })];
   return [say(words, "explore.since", { place, changes: parts.join(", ") })];
+}
+
+/**
+ * @param {ChartView["shown"]} shown
+ * @param {LineChange[]} changes
+ */
+function findChange({ line, at }, changes) {
+  return changes.find((one) => one.line === line && one.at === at);
 }
 
 /**

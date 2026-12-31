@@ -1,10 +1,14 @@
 """What each tab shows comes when the tab opens: early for a link, never over a newer choice, and with a way out."""
 
+import json
 from urllib.parse import quote
 
 import pytest
 from playwright.sync_api import expect
-from visitor import Visitor
+
+from page_tests.visitor import Visitor
+from results_page import check_site
+from results_page.data import unpack
 
 EXPLORE, ANSWERS = "#explore?models=INVENTED%2Fsmall", "#answers?model=INVENTED%2Fsmall"
 READ_BOXES = """main => [...main.querySelectorAll("*:not(svg *)")].map(node => {
@@ -19,7 +23,7 @@ READ_BOXES = """main => [...main.querySelectorAll("*:not(svg *)")].map(node => {
 def test_a_link_to_a_view_loads_its_tab_beside_the_data_and_only_this_one(page, site, address, file):
     asked = []
     page.on("request", lambda request: asked.append(request.url.split("/")[-1]))
-    page.route("**/data.json", lambda route: route.abort())  # the tab does not wait for it
+    page.route(f"**/{check_site.DATA}", lambda route: route.abort())  # the tab does not wait for it
     page.goto(site + address, wait_until="networkidle")
     assert {"explore.js", "answers.js", "dataset.js"} & set(asked) == {file}
 
@@ -31,10 +35,10 @@ def test_a_tab_that_comes_late_shows_the_newest_choice_and_never_covers_another_
     visitor.open()
     result = page.locator(".result")
     visitor.pick("INVENTED/small")
-    expect(result).to_have_text("Loading this tab")
+    expect(result).to_have_text("Loading this part of the page")
     visitor.pick("INVENTED/large")
     visitor.pick("INVENTED/small")
-    expect(result).to_have_text("Loading this tab")
+    expect(result).to_have_text("Loading this part of the page")
     visitor.expect_heard("INVENTED/small removed. 1 model, 10 rounds.")
     chosen = visitor.read_address()
 
@@ -55,7 +59,7 @@ def test_a_tab_that_does_not_load_says_so_and_try_again_gives_the_same_view(page
     visitor = Visitor(page, site)
     visitor.open(EXPLORE)
     problem = page.locator(".result").get_by_role("alert")
-    expect(problem).to_contain_text("This tab could not be loaded.")
+    expect(problem).to_contain_text("This part of the page could not be loaded.")
     visitor.go_to_tab("Answers")
     expect(page.get_by_role("alert")).to_have_count(0)
     visitor.go_back()
@@ -71,7 +75,7 @@ def test_a_tab_that_does_not_load_says_so_and_try_again_gives_the_same_view(page
 
 def test_a_tab_looks_the_same_alone_and_after_each_other_tab(page, visit, site):
     visitor = visit(site)
-    key = quote(page.request.get(f"{site}data.json").json()["rounds"][-1]["key"], safe="")
+    key = quote(json.loads(unpack(page.request.get(f"{site}{check_site.DATA}").body()))["rounds"][-1]["key"], safe="")
     answer = f"{ANSWERS}&round={key}&answer_shop=INVENTED_tool_shop&answer=Q2"
     main = page.locator("main")
     views = {

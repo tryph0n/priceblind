@@ -25,6 +25,6 @@ MEASURES = {one["key"]: one for one in make_file(a_round(1, an_answer()))["measu
 def test_the_axis_goes_from_0_to_a_round_number_over_the_highest_value(measure, highest, texts, is_cut):
     (axis,) = run_page([call("calc/axis.js", "makeAxis", MEASURES[measure], highest)])
 
-    assert [step["text"] for step in axis["steps"]] == texts
+    assert [step["text"].replace("\N{NO-BREAK SPACE}", " ") for step in axis["steps"]] == texts
     assert axis["isCut"] is is_cut
     assert axis["limits"] == [0, axis["steps"][-1]["value"]]
