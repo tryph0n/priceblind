@@ -353,17 +353,22 @@ def test_the_draw_is_the_same_with_a_repeat_that_the_graders_flag(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "refused, first, later",
-    [([], 2, 2), (["right"], None, 2)],
-    ids=["trusted for right answers", "not trusted for right answers"],
+    "model, refused, first, later",
+    [
+        ("granite", [], 2, 2),
+        ("granite", ["right"], None, 2),
+        ("small", [], 2, 2),
+        ("small", ["right"], None, 2),
+    ],
+    ids=["no vote, trusted", "no vote, not trusted", "vote, trusted", "vote, not trusted"],
 )
-def test_the_first_run_of_a_repeat_is_a_first_answer_for_the_trust_in_the_graders(decide, refused, first, later):
+def test_the_first_run_of_a_repeat_is_a_first_answer_for_the_trust_in_the_graders(decide, model, refused, first, later):
     one, two = show("D1"), show("D2")
     verdicts = {"planted": PASSED, "sample": REFUSED | {"refused": refused}}
     runs = [
-        a_run("granite", show("D0")),
-        a_run("granite", one, hour="09", repeat=1),
-        a_run("granite", two, hour="10", repeat=1),
+        a_run(model, show("D0")),
+        a_run(model, one, hour="09", repeat=1),
+        a_run(model, two, hour="10", repeat=1),
     ]
     grades = decide(runs, {name: [RIGHT, RIGHT] for name in ("D0", "D1", "D2")}, verdicts)
     assert [(found and found["answered"]) for found in map(grades.find, (one, two))] == [first, later]
