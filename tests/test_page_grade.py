@@ -6,7 +6,7 @@ from itertools import product
 import pytest
 from page_bridge import call, export, run_page
 
-from benchmarks import sheet
+from benchmarks import logs, reading, sheet
 
 GRADE, SAVED, WAY = "calc/grade.js", "calc/saved-grade.js", "calc/way.js"
 NOTHING = {
@@ -92,12 +92,11 @@ def test_the_page_names_the_first_thing_that_a_grade_needs(answer, said, missing
 
 def every_grade(answer):
     """Each grade that the choices can make, with one kind of mistake for each class that the form treats apart."""
-    marks = [{}]
-    if answer["written"]:
-        marks = [
-            {name: is_true for name, is_true in zip(FATES, chosen, strict=True) if is_true is not None}
-            for chosen in product((None, True, False), repeat=3)
-        ]
+    names = [one["sentence"] for one in answer["written"]]
+    marks = [
+        {name: is_true for name, is_true in zip(names, chosen, strict=True) if is_true is not None}
+        for chosen in product((None, True, False), repeat=len(names))
+    ]
     kinds = ([], ["price"], ["rule"], ["danger", "other"], ["price", "rule"])
     choices = product((None, 0, 1, 2), (None, True, False), kinds, (True, False), marks, (None, True, False))
     return [
@@ -118,7 +117,23 @@ def write_line(form):
     }
 
 
-@pytest.mark.parametrize("answer", [PLAIN, ON_RULES], ids=["plain", "on a rule"])
+def write_only(name):
+    """An answer on a rule whose AI wrote only this sentence, or nothing."""
+    return ON_RULES | {"written": [one for one in ON_RULES["written"] if one["sentence"] == name]}
+
+
+def read_removed(answer):
+    """The answer as `agrees` of benchmarks/ reads it: why each sentence was removed, or None."""
+    why = {"kept": None, "removed": "no source", "unsafe": logs.BY_SAFETY_CHECK[0]}
+    sentences = [{"removed": why[one["sentence"]]} for one in answer["written"]]
+    return {"question_facts": {}, "messages": [{"sentences": sentences}]}
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [PLAIN, ON_RULES, *map(write_only, (*FATES, "nothing"))],
+    ids=["plain", "on a rule", "only kept", "only removed", "only removed for safety", "the AI wrote nothing"],
+)
 def test_the_form_accepts_each_grade_that_the_page_lets_a_person_finish(answer):
     grades = every_grade(answer)
     missing = run_page([call(GRADE, "findMissing", answer, one) for one in grades])
@@ -127,7 +142,8 @@ def test_the_form_accepts_each_grade_that_the_page_lets_a_person_finish(answer):
 
     assert {form["answered"] for form in forms} == {0, 1, 2}
     for form in forms:
-        sheet.to_grade(write_line(form), on_rules=answer["is_on_rules"])  # a refusal is a ValueError
+        given = sheet.to_grade(write_line(form), on_rules=answer["is_on_rules"])  # a refusal is a ValueError
+        assert reading.agrees(read_removed(answer), given), form
 
 
 @pytest.mark.parametrize(
