@@ -435,7 +435,11 @@ def test_no_folder_and_no_address_of_this_machine_stays_in_a_finished_series(com
 @pytest.mark.parametrize(
     "change, words, next_step",
     [
-        (lambda settings, folder: replace(settings, '"new-1"', '"new-2"'), "name changed", "another name of series"),
+        (
+            lambda settings, folder: replace(settings, '"new-1"', '"new-2"'),
+            "name changed",
+            "Put name back: the commit of this series",
+        ),
         (
             lambda settings, folder: replace(folder / "questions.json", "cash", "gold"),
             "the files of the shop changed",
