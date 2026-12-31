@@ -51,6 +51,8 @@ WORDS = {
     "models_on": "On the {questions} that both were asked in the same words",
     "share": "{seen} of {total}, {share}",
     "no_figure": "no figure",
+    # Both sides have known costs, but never for the same question.
+    "no_common_cost": "no figure to compare",
     "list": "The questions of the two sides",
     "head_worse": "{number} worse",
     "head_better": "{number} better",

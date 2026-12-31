@@ -5,7 +5,7 @@ from urllib.parse import quote
 import pytest
 from playwright.sync_api import expect
 
-from results_page.invented.rows import a_round, an_answer, final, make_file
+from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file
 from results_page.invented.story import FLOWERS, LARGE, SMALL
 
 RIGHT, HALF, WRONG = final(2), final(1), final(0)
@@ -137,6 +137,31 @@ def test_from_the_answers_two_models_of_one_round_are_compared_each_name_on_its_
     expect(row.get_by_role("cell").nth(3)).to_contain_text("dangerous advice")
     expect(row.get_by_role("cell").nth(4)).to_contain_text("Right")
     assert read_groups(visitor)[-1] == (f"1 not compared: only {SMALL}, round 1, was asked", 1)
+
+
+@pytest.mark.parametrize(
+    ("of_small", "of_large", "said"),
+    [
+        pytest.param(
+            [0.002, 0.002, 0.05], [0.0024, 0.0024, None], "$2.00, on 2 of the 3$2.40, on 2 of the 3", id="one missing"
+        ),
+        pytest.param([0.002, 0.05], [None, None], "$26.00no figure", id="none on one side"),
+        pytest.param([0.002, None], [None, 0.05], "no figure to compareno figure to compare", id="none in common"),
+    ],
+)
+def test_the_costs_of_two_models_are_read_on_the_same_questions(open_comparison, of_small, of_large, said):
+    """In the first case the large model costs more for each question, and its one dear question failed."""
+    small, large = [
+        [
+            an_answer(f"Q{place}", **(a_failure() if cost is None else {"cost_usd": cost}))
+            for place, cost in enumerate(some)
+        ]
+        for some in (of_small, of_large)
+    ]
+    data = make_file(a_round(1, *small), a_round(1, *large, run_id="run-large", **OF_LARGE))
+    visitor = open_comparison(data, first=(LARGE, 1), against=(SMALL, 1))
+    row = visitor.page.locator(".two-models tr").filter(has_text="Cost of 1,000 questions")
+    expect(row).to_have_text(f"Cost of 1,000 questions{said}")
 
 
 @pytest.mark.parametrize(

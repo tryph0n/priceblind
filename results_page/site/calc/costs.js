@@ -85,8 +85,6 @@ export function listCostSides(opened, filters) {
 }
 
 /**
- * The costs of 1,000 questions are all read on the same questions: those whose cost is known in each round. A dear
- * question that failed in one round would else make this round the cheaper one.
  * @param {Opened} opened
  * @param {Side[]} sides
  * @param {View["filters"]} filters
@@ -100,17 +98,11 @@ export function compareCosts(opened, sides, filters) {
   const times = asked.flat().map((line) => listRuns(line, answers).length);
   const series = times.length > 0 ? Math.min(...times) : 0;
   const counted = asked.map((some) => some.map((line) => keepSeries(line, answers, series)));
-  const hasCost = counted.map((some) => measure(opened, "cost", some).value !== null);
-  const priced = counted.filter((_, index) => hasCost[index]);
-  const compared = priced.length > 0 ? shareAll(priced.map((some) => listQuestions(keepPriced(some, answers)))) : null;
-  const costs = counted.map((some, index) => {
-    const ofRow = some.filter(({ question_index }) => hasCost[index] && compared?.has(question_index));
-    return measure(opened, "cost", ofRow);
-  });
+  const { compared, hasCost, costs } = measureCosts(opened, counted);
   const cheapest = findCheapest(costs.map(({ value }) => value));
   return {
     questions: common.size,
-    compared: compared?.size ?? 0,
+    compared,
     series,
     hasMoreSeries: times.some((one) => one > series),
     rows: counted.map((some, index) => ({
@@ -131,6 +123,24 @@ export function compareCosts(opened, sides, filters) {
             },
     })),
   };
+}
+
+/**
+ * The cost of 1,000 questions of each side, on the same questions: those whose cost is known on every side that has one.
+ * A dear question that failed on one side would else make this side the cheaper one.
+ * @param {Opened} opened
+ * @param {QuestionLine[][]} sides the same questions on each one
+ * @returns {{ compared: number, hasCost: boolean[], costs: Figure[] }} as in `Costs` and `CostRow`
+ */
+export function measureCosts(opened, sides) {
+  const hasCost = sides.map((lines) => measure(opened, "cost", lines).value !== null);
+  const priced = sides.filter((_, index) => hasCost[index]);
+  const compared = priced.length > 0 ? shareAll(priced.map((l) => listQuestions(keepPriced(l, opened.answers)))) : null;
+  const costs = sides.map((lines, index) => {
+    const ofSide = lines.filter(({ question_index }) => hasCost[index] && compared?.has(question_index));
+    return measure(opened, "cost", ofSide);
+  });
+  return { compared: compared?.size ?? 0, hasCost, costs };
 }
 
 /** @param {QuestionLine[]} lines */

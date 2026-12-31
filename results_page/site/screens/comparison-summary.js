@@ -2,6 +2,7 @@
  * same between the two sides. For two models, a small table of their figures comes first.
  */
 
+import { measureCosts } from "../calc/costs.js";
 import { measureLines, writeFigure } from "../calc/figure.js";
 import { findFilter, findLabel, findMeasure, MODEL, SOURCE } from "../calc/view.js";
 import { breakAfterSlashes, el } from "../parts/dom.js";
@@ -165,14 +166,15 @@ function describeFirstOnly({ data }, { filters }, { first, against }) {
 
 /**
  * The figures of two models on the questions that both were asked in the same words. Without grades to count together,
- * the row of the right answers is not there.
+ * the row of the right answers is not there. The costs leave out the same questions on both sides.
  * @param {Opened} opened
  * @param {State} state
  * @param {Comparison} found
  * @param {Sides} sides
  */
-function drawModels({ data, answers }, state, { both, counts }, { first, against }) {
-  const { words, limits } = data;
+function drawModels(opened, state, { both, counts }, { first, against }) {
+  const { data, answers } = opened;
+  const { words } = data;
   const columns = [against, first];
   const marks = giveMarks(
     state.marks,
@@ -182,14 +184,15 @@ function drawModels({ data, answers }, state, { both, counts }, { first, against
   const heads = columns.map(({ model, name }) => {
     return el("th", { scope: "col" }, drawMark(marks[model]), " ", ...breakAfterSlashes(name));
   });
+  const lines = columns.map(({ place }) => both.map((row) => /** @type {QuestionLine} */ (row[place])));
   const measures = MEASURES.filter((key) => counts !== null || !findMeasure(data, key).needs_grade);
   const rows = measures.map((key) => {
     const measure = findMeasure(data, key);
-    const cells = columns.map(({ place }) => {
-      const lines = both.map((row) => /** @type {QuestionLine} */ (row[place]));
-      return el("td", {}, writeCell(words, measureLines(measure, lines, answers), measure, limits));
-    });
-    return el("tr", {}, el("th", { scope: "row" }, measure.label), ...cells);
+    const cells =
+      key === "cost"
+        ? writeCosts(opened, measure, lines)
+        : lines.map((some) => writeCell(data, measureLines(measure, some, answers), measure));
+    return el("tr", {}, el("th", { scope: "row" }, measure.label), ...cells.map((cell) => el("td", {}, cell)));
   });
   const caption = say(words, "comparison.models_on", { questions: nameQuestions(words, both.length) });
   return el(
@@ -202,13 +205,30 @@ function drawModels({ data, answers }, state, { both, counts }, { first, against
 }
 
 /**
+ * "$2.40, on 19 of the 20" when a cost is missing on one side, or the amount alone.
+ * @param {Opened} opened
+ * @param {import("../data/load.js").Measure} measure
+ * @param {QuestionLine[][]} lines of each side
+ */
+function writeCosts(opened, measure, lines) {
+  const { words } = opened.data;
+  const { compared, hasCost, costs } = measureCosts(opened, lines);
+  const questions = lines[0].length;
+  return costs.map((figure, index) => {
+    if (hasCost[index] && compared === 0) return say(words, "comparison.no_common_cost");
+    const written = writeCell(opened.data, figure, measure);
+    if (!hasCost[index] || compared === questions) return written;
+    return `${written}, ${say(words, "costs.of_questions", { total: compared, questions })}`;
+  });
+}
+
+/**
  * "83 of 97, 86%" for a share, or the amount alone.
- * @param {Opened["data"]["words"]} words
+ * @param {Opened["data"]} data
  * @param {import("../calc/figure.js").Figure} figure
  * @param {import("../data/load.js").Measure} measure
- * @param {import("../data/load.js").Limits} limits
  */
-function writeCell(words, figure, measure, limits) {
+function writeCell({ words, limits }, figure, measure) {
   const written = writeFigure(measure, limits, figure);
   if (written === null) return say(words, "comparison.no_figure");
   const { seen, total } = figure;
