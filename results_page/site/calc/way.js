@@ -1,6 +1,6 @@
 /* The way through the answers to grade: which one is next, and how many are left. */
 
-import { findMissing, saysMore } from "./grade.js";
+import { findMissing, isMarked, saysMore } from "./grade.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
 
@@ -37,6 +37,32 @@ export function findState(answer, grades) {
  */
 export function listLeft(answers, grades) {
   return answers.filter((answer) => !isGraded(answer, grades));
+}
+
+/** The answers that the arrows can go through: all, those left to grade, or those with a doubt or a remark. */
+export const WAYS = /** @type {const} */ (["all", "left", "marked"]);
+/** @typedef {typeof WAYS[number]} Way */
+
+/**
+ * @param {Answer[]} answers
+ * @param {Grades} grades
+ * @param {Way} way
+ */
+export function listWay(answers, grades, way) {
+  if (way === "left") return listLeft(answers, grades);
+  if (way === "all") return answers;
+  return answers.filter(({ number }) => grades[number] && isMarked(grades[number]));
+}
+
+/**
+ * The way that the arrows take. One with no answer leads nowhere: they then go through all of them.
+ * @param {Answer[]} answers
+ * @param {Grades} grades
+ * @param {Way} chosen
+ * @returns {Way}
+ */
+export function settleWay(answers, grades, chosen) {
+  return listWay(answers, grades, chosen).length > 0 ? chosen : "all";
 }
 
 /**

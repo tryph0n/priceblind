@@ -16,8 +16,6 @@ export const READ = {
   empty: "Aucune réponse.",
   expected: "Réponse attendue",
   peek: "Attendu\u00a0:",
-  before: "Réponse précédente",
-  after: "Réponse suivante",
   touch: "Touchez la phrase ou le produit qui a l’erreur.",
 };
 
@@ -30,6 +28,7 @@ export const NOTICES = {
   refused: "Ce navigateur ne garde pas vos notes. Elles disparaissent quand la page se ferme.",
   alone: "Ouvrir la page seule (nouvel onglet)",
   end: "La flèche de gauche les montre à nouveau.",
+  marked: "Avec un doute ou une remarque",
   unkept: "notes non gardées",
 };
 
@@ -65,6 +64,22 @@ export const FORM = {
 };
 
 export const NUMBERS = { see: "Voir les numéros", close: "Fermer", go_to: "Aller au numéro", go: "Aller" };
+
+/** The answers that the arrows go through, `WAYS` of calc/way.js, and the names that the arrows then have. */
+export const WAY_WORDS = {
+  title: "Les flèches passent par",
+  all: { name: "Toutes", before: "Réponse précédente", after: "Réponse suivante" },
+  left: {
+    name: "Seulement celles à noter",
+    before: "Réponse précédente à noter",
+    after: "Réponse suivante à noter",
+  },
+  marked: {
+    name: "Seulement avec un doute ou une remarque",
+    before: "Réponse précédente avec un doute ou une remarque",
+    after: "Réponse suivante avec un doute ou une remarque",
+  },
+};
 
 /** What the list of the numbers says of an answer: `findState` of calc/way.js. */
 export const STATES = { graded: "notée", begun: "à finir", left: "à noter" };
@@ -187,6 +202,17 @@ export function writeTotal(total) {
 /** @param {number} left */
 export function writeLeft(left) {
   return left === 0 ? "tout est noté" : `${left} à noter`;
+}
+
+/**
+ * How many answers are left, and in their place what the arrows go through when it is not all of them.
+ * @param {import("../calc/way.js").Way} way
+ * @param {number} left
+ * @param {number} marked
+ */
+export function writeWay(way, left, marked) {
+  if (way === "marked") return `seulement ${marked} avec doute ou remarque`;
+  return way === "left" ? `seulement ${left} à noter` : writeLeft(left);
 }
 
 /** @param {number} number */

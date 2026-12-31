@@ -191,12 +191,19 @@ def test_the_last_grade_leads_to_the_end_and_the_arrow_goes_back(grader, page):
     grade_right(grader)
     grader.press("Aucune règle dans ces phrases")
     grader.press("Continuer")
+    grader.open_remarks()
+    grader.tick("J’ai un doute")
     for _ in QUESTIONS[:8]:
         grade_right(grader)
 
-    expect(page.get_by_role("heading", level=1, name="Les 9 réponses sont notées")).to_be_focused()
+    end = page.get_by_role("heading", level=1, name="Les 9 réponses sont notées")
+    expect(end).to_be_focused()
     grader.press("Réponse précédente")
     grader.expect_at(9, QUESTIONS[8])
+    page.go_back()
+    expect(end).to_be_focused()
+    page.locator("main .read").get_by_role("button", name="1, notée").click()  # the one with a doubt
+    grader.expect_at(1, QUESTIONS[0])
 
 
 @pytest.mark.parametrize("refusal", [REFUSE, NO_STORAGE], ids=["a full disk", "no storage at all"])
@@ -314,6 +321,32 @@ def test_the_list_says_what_is_left_and_no_grade_and_opens_any_number(grader, pa
     field.press("Enter")
     grader.expect_at(2, QUESTIONS[1])
     assert grader.read_grade() == {"on": ["answered-0", "mistake-no"], "touched": []}
+
+
+def test_the_arrows_can_pass_over_the_answers_without_a_doubt_or_a_remark(grader, page):
+    grader.resize(390)
+    for number in (2, 9):
+        grader.open(f"#{number}")
+        grader.open_remarks()
+        grader.tick("J’ai un doute")
+    grader.show_numbers()
+    page.get_by_role("radio", name="Seulement avec un doute ou une remarque").click()
+    grader.press("Fermer")
+    expect(page.get_by_text("seulement 2 avec doute ou remarque")).to_be_visible()
+
+    grader.press("Réponse précédente avec un doute ou une remarque")
+    grader.expect_at(2, QUESTIONS[1])
+    grader.tick("J’ai un doute")
+    grader.press("Réponse suivante avec un doute ou une remarque")
+    grader.expect_at(9, QUESTIONS[8])
+    grader.tick("J’ai un doute")  # the last one: the arrows go through all of them again
+    grader.press("Réponse précédente")
+
+    assert grader.read_address() == "#8"
+    grader.press("Réponse suivante")
+    grader.open_remarks()
+    grader.tick("J’ai un doute")
+    expect(page.get_by_role("button", name="Réponse précédente avec un doute ou une remarque")).to_be_visible()
 
 
 def test_a_window_that_changes_leaves_the_field_to_the_person_who_types(grader, page):

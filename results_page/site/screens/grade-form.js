@@ -6,7 +6,7 @@ import { describeMistake, findMissing, saysMore } from "../calc/grade.js";
 import { findNeighbour } from "../calc/way.js";
 import { el } from "../parts/dom.js";
 import { drawResultMark } from "../parts/marks.js";
-import { FORM, GRADES, MISSING, READ } from "./grade-words.js";
+import { FORM, GRADES, MISSING, WAY_WORDS } from "./grade-words.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
 /** @typedef {import("../calc/grade.js").Grade} Grade */
@@ -93,16 +93,19 @@ export function drawPass(answer, grade, isLastOne, { pass, help }) {
 }
 
 /**
- * The answers before and after, graded or not. The button at an end stays, so that the other never moves.
- * @param {Answer[]} answers
+ * The answers before and after on the way of the arrows. The button at an end stays, so that the other never moves.
+ * @param {Answer[]} answers those of this way
+ * @param {import("../calc/way.js").Way} chosen
  * @param {number} number
  * @param {Gestures} gestures
  */
-export function drawTurns(answers, number, { open }) {
+export function drawTurns(answers, chosen, number, { open }) {
   return /** @type {const} */ ([-1, 1]).map((way) => {
     const next = findNeighbour(answers, number, way);
     const [id, look, name] =
-      way === 1 ? ["after", "turn is-next", READ.after] : ["before", "turn is-back", READ.before];
+      way === 1
+        ? ["after", "turn is-next", WAY_WORDS[chosen].after]
+        : ["before", "turn is-back", WAY_WORDS[chosen].before];
     const button = el("button", { type: "button", class: look, id, "aria-label": name });
     if (next) button.addEventListener("click", () => open(next));
     else button.setAttribute("aria-disabled", "true");

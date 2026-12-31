@@ -34,9 +34,13 @@ export function drawAsked(answer) {
   return el("div", { class: "asked" }, number, el("p", { class: "shop" }, nameShop(answer.shop)), title);
 }
 
-/** @param {number} total */
-export function drawEnd(total) {
-  return el("div", { class: "asked" }, el("h1", {}, writeEnd(total)), el("p", {}, NOTICES.end));
+/**
+ * @param {number} total
+ * @param {HTMLElement[]} marked the buttons of the answers with a doubt or a remark
+ */
+export function drawEnd(total, marked) {
+  const again = marked.length > 0 ? [el("h2", {}, NOTICES.marked), el("ul", { class: "hundred" }, ...marked)] : [];
+  return el("div", { class: "asked" }, el("h1", {}, writeEnd(total)), el("p", {}, NOTICES.end), ...again);
 }
 
 /** @param {Answer} answer */

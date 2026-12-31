@@ -369,6 +369,18 @@ def test_the_list_says_if_an_answer_is_graded_begun_or_left(said, state):
     assert run_page([call(WAY, "findState", answer, {"7": grade(**said)})]) == [state]
 
 
+def test_the_arrows_go_through_the_chosen_answers_or_all_when_there_is_none():
+    answers = [{"number": number, "is_on_rules": False, "written": []} for number in (1, 2, 3)]
+    done = grade(answered=2, hasMistake=False)
+    some, everything = {"1": done, "2": NOTHING | {"remark": "why?"}}, {"1": done, "2": done, "3": done}
+
+    ways = run_page([call(WAY, "listWay", answers, some, way) for way in ("all", "left", "marked")])
+    settled = run_page([call(WAY, "settleWay", answers, *asked) for asked in ((some, "marked"), (everything, "left"))])
+
+    assert [[one["number"] for one in way] for way in ways] == [[1, 2, 3], [2, 3], [2]]
+    assert settled == ["marked", "all"]
+
+
 def test_the_arrows_stop_at_both_ends_of_a_list():
     answers = [{"number": 2}, {"number": 5}]
     found = run_page([call(WAY, "findNeighbour", answers, *asked) for asked in ((2, 1), (5, 1), (5, -1), (2, -1))])

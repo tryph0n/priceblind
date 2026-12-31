@@ -1,7 +1,7 @@
 /* The page to grade: one answer at a time, what each gesture draws again, and the way from one answer to the next. */
 
 import { findMissing, NOTHING } from "../calc/grade.js";
-import { findNextToGrade, isGraded } from "../calc/way.js";
+import { findNextToGrade, isGraded, listWay, settleWay } from "../calc/way.js";
 import { byId, el, focusTitle } from "../parts/dom.js";
 import { makeSheet } from "../parts/sheet.js";
 import { putAddress, readAddress } from "../state/grade-address.js";
@@ -10,7 +10,7 @@ import { drawGrades, drawPass, drawTurns } from "./grade-form.js";
 import { drawKinds } from "./grade-kinds.js";
 import { arrange, DESK, makeParts, WIDE } from "./grade-layout.js";
 import { drawNotices, tellDone } from "./grade-notices.js";
-import { makeNumbers } from "./grade-numbers.js";
+import { drawLink, makeNumbers } from "./grade-numbers.js";
 import { closePeek, drawPeek } from "./grade-peek.js";
 import { drawPlace } from "./grade-place.js";
 import { drawAsked, drawEnd, drawExpected, drawScreen } from "./grade-read.js";
@@ -51,6 +51,8 @@ const PLACES = {
  * @property {import("./grade-layout.js").Parts} parts
  * @property {ReturnType<typeof makeNumbers>} numbers the list of them
  * @property {HTMLDialogElement} sheet where the list is while the window has no room for it
+ * @property {import("../calc/way.js").Way} way what the person chose for the arrows. It ends with the visit: in a week, they
+ *   would not know why some answers are passed over.
  * @property {HTMLElement} main
  * @property {HTMLElement} heard
  */
@@ -64,9 +66,13 @@ export function openPage(data, main, heard) {
   const { answers } = data;
   const notebook = openNotebook(data);
   const sheet = makeSheet(writeAll(answers.length), NUMBERS.close);
-  const numbers = makeNumbers(answers, (answer) => {
+  const go = (/** @type {Answer} */ answer) => {
     move(page, answer);
     ignoreDoubleTap(main); // its second tap would be on what the sheet covered
+  };
+  const numbers = makeNumbers(answers, go, (way) => {
+    page.way = way;
+    update(page);
   });
   /** @type {Page} */
   const page = {
@@ -80,6 +86,7 @@ export function openPage(data, main, heard) {
     parts: makeParts(),
     numbers,
     sheet,
+    way: "all",
     main,
     heard,
   };
@@ -170,7 +177,7 @@ function open(page) {
   const key = answer ? [drawExpected(answer)] : [];
   parts.key.replaceChildren(...key);
   parts.peek.replaceChildren(...(answer ? [drawPeek(answer.key, parts.key)] : []));
-  parts.asked.replaceChildren(answer ? drawAsked(answer) : drawEnd(answers.length));
+  parts.asked.replaceChildren(answer ? drawAsked(answer) : drawEnd(answers.length, drawMarked(page)));
   parts.remarks.replaceChildren(...(answer ? [drawRemarks(readGrade(page), makeGestures(page))] : []));
   update(page);
 }
@@ -182,8 +189,10 @@ function open(page) {
 function update(page) {
   const { answer, answers, notebook, parts } = page;
   const held = document.activeElement?.id;
-  parts.where.replaceChildren(...drawPlace(answers, answer?.number ?? null, notebook, () => page.sheet.showModal()));
-  page.numbers.follow(answer?.number ?? null, notebook);
+  const number = answer?.number ?? null;
+  const way = settleWay(answers, notebook.grades, page.way);
+  parts.where.replaceChildren(...drawPlace(answers, number, notebook, way, () => page.sheet.showModal()));
+  page.numbers.follow(number, notebook, way);
   parts.notices.replaceChildren(...drawNotices(notebook, page, (one) => move(page, one)));
   const [grade, gestures] = [readGrade(page), makeGestures(page)];
   parts.screen.replaceChildren(...(answer ? [drawScreen(answer, grade, gestures)] : []));
@@ -195,10 +204,20 @@ function update(page) {
 }
 
 /** @param {Page} page */
+function drawMarked(page) {
+  const { answers, notebook } = page;
+  return listWay(answers, notebook.grades, "marked").map((one) =>
+    drawLink(one, notebook.grades, (answer) => move(page, answer)),
+  );
+}
+
+/** @param {Page} page */
 function drawForm(page) {
   const { answer, answers, notebook, parts } = page;
   const [grade, gestures] = [readGrade(page), makeGestures(page)];
-  const [before, after] = drawTurns(answers, answer?.number ?? Infinity, gestures);
+  const way = settleWay(answers, notebook.grades, page.way);
+  const turns = listWay(answers, notebook.grades, way);
+  const [before, after] = drawTurns(turns, way, answer?.number ?? Infinity, gestures);
   if (!answer) {
     parts.pass.replaceChildren();
     parts.form.replaceChildren(el("div", { class: "keys" }, before, after));

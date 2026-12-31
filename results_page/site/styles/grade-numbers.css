@@ -112,6 +112,13 @@ html:has(.sheet[open]) {
   outline: 3px solid var(--text);
   outline-offset: 0;
 }
+/* At the end, the few that the person may look at again. */
+.asked .hundred {
+  grid-template-columns: repeat(auto-fill, 2.75rem);
+}
+.asked .hundred button {
+  min-height: 2.75rem;
+}
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -167,6 +174,10 @@ html:has(.sheet[open]) {
 }
 .go-to p:empty {
   display: none;
+}
+
+.index .row:has(:disabled) {
+  color: var(--quiet);
 }
 
 @media (min-width: 76rem) {
