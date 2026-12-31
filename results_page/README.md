@@ -37,7 +37,8 @@ uv run --group page playwright install --with-deps chromium
 Then these three. `see` shows the page with invented rounds, at the address that it prints. It keeps the files as they
 were when it started: after a change, press Ctrl-C and start it again. With `--tables FOLDER/tables`, it shows the real
 rounds of a copy of the dataset (see the end of this page). `charts` writes the forms of the charts after a change of
-`charts.py`, to commit them. `check` runs all that the CI runs, but for the browser WebKit.
+`charts.py`, to commit them. `check` runs what the CI runs for this folder, but for the browser WebKit; the CI also runs
+the tests of the whole project.
 
 ```bash
 uv run --group page python -m results_page see
@@ -77,8 +78,8 @@ for you to look at. The CI keeps those of each run.
 | [site/charts/](site/charts/lines.json) | Written by the command `charts`: never change it by hand |
 | [site/vendor/](site/vendor/libraries.json) | The library that draws the charts, with its versions and licences |
 
-The first lines of each file of `site/` say what it does. The tests are in `tests/`: `test_results_page_*.py` for the
-Python and `test_page_*.py` for the counts. Those in a browser are in `page_tests/`.
+The first lines of each script and style of `site/` say what it does. The tests are in `tests/`:
+`test_results_page_*.py` for the Python and `test_page_*.py` for the counts. Those in a browser are in `page_tests/`.
 
 ## The words of the code
 

@@ -36,8 +36,11 @@ If you forget step 3, a test of `check` fails and gives the command.
 
 ## Change a limit
 
-- From how many questions a figure is shown, how many lines a chart has: the constants of [measures.py](measures.py).
-  The tests with just enough questions then fail: correct their number of questions, not only the result.
+- From how many questions a figure is shown: `FEWEST` and `FEW` in [measures.py](measures.py). The tests with just
+  enough questions then fail: correct their number of questions, not only the result.
+- How many lines a chart has: `MOST_LINES` in [measures.py](measures.py). For more lines, first give each new one its
+  colour and shape, in `LOOKS` and `SHAPES` of [site/parts/marks.js](site/parts/marks.js): without them the page stops.
+  Then correct the tests that count the lines.
 - The weights: [weights.py](weights.py). `check` prints each weight beside its limit. Make the page lighter first.
 - The times: [page_tests/measure.py](../page_tests/measure.py). No check runs it: type
   `uv run --group page python -m page_tests.measure` before and after.
@@ -95,7 +98,8 @@ Do it in one commit: Altair and vl-convert-python write the forms, and Vega draw
    it needs: the file of step 4 must have the same one.
 4. [site/vendor/libraries.json](site/vendor/libraries.json): the version, the address and the `sha256` of Vega and of
    its interpreter. Take the files in the folder `build` of each package. In the interpreter, replace the one line that
-   `changed` gives. Copy the two licences too.
+   `changed` gives, and write in `changed` the `published_sha256` of the file before this change. Copy the two licences
+   too.
 5. Compare the page of the charts before and after, in the two themes, and measure the times again.
 
 If a file is not the one of the list, a test of `check` says so.

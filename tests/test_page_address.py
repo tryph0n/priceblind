@@ -92,10 +92,10 @@ def test_the_state_of_the_test_has_a_value_in_every_key():
 
 
 def test_a_filter_that_is_only_in_the_data_is_in_the_address():
-    language = {"key": "language", "label": "Language", "reads": "run", "column": "shop_language"}
-    language |= {"tabs": ["explore"], "is_more": True, "values": [{"key": "en", "label": "English"}]}
-    state = CHART | {"filters": {"language": ["en"]}}
-    [seen] = send(state, data=DATA | {"filters": [*DATA["filters"], language]})
+    only_in_the_data = {"key": "only_in_the_data", "label": "Language", "reads": "run", "column": "shop_language"}
+    only_in_the_data |= {"tabs": ["explore"], "is_more": True, "values": [{"key": "en", "label": "English"}]}
+    state = CHART | {"filters": {"only_in_the_data": ["en"]}}
+    [seen] = send(state, data=DATA | {"filters": [*DATA["filters"], only_in_the_data]})
     assert seen == {"state": state, "problems": []}
 
 
