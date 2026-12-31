@@ -19,7 +19,7 @@ from results_page import check_site
 
 OPENING_LIMIT = 300_000
 TAB_LIMIT = 150_000  # an eighth of a second on the line of page_tests/measure.py
-LIBRARY_LIMIT = 950_000
+LIBRARY_LIMIT = 650_000
 # The page reads its data before it draws. On the line of page_tests/measure.py, a phone opened it in 0.86 s with 290 kB
 # and in 1.52 s with 910 kB, and a desk in 0.72 s and 1.25 s: with this weight, both open it within a second.
 DATA_LIMIT = 420_000
