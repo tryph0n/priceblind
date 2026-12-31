@@ -1,5 +1,7 @@
 """The tab Data: the version that it links, the code that it gives, and what it says of the grades and of the runs."""
 
+import re
+
 import pytest
 from playwright.sync_api import expect
 
@@ -55,6 +57,22 @@ def test_on_a_phone_the_files_need_no_scroll_and_keep_the_heads_of_their_table(o
     files = page.get_by_role("region", name="Three files")
     assert files.evaluate("frame => frame.scrollWidth - frame.clientWidth") <= 0
     expect(files.get_by_role("table").get_by_role("columnheader")).to_have_count(4)
+    expect(files).not_to_have_attribute("tabindex", "0")  # nothing to scroll, so no stop of the keyboard
+    expect(page.get_by_role("region", name="Load them")).to_have_attribute("tabindex", "0")  # its code scrolls
+
+
+def test_a_table_that_stops_scrolling_keeps_the_focus_until_it_leaves(open_data):
+    page, _ = open_data()
+    page.set_viewport_size({"width": 320, "height": 800})
+    region = page.get_by_role("region", name="What it prints")
+    region.focus()
+
+    page.set_viewport_size({"width": 1280, "height": 800})  # all of it is in view now
+
+    expect(region).to_be_focused()
+    expect(region).to_have_attribute("tabindex", "-1")
+    page.get_by_role("radio", name="SQL").focus()
+    expect(region).not_to_have_attribute("tabindex", re.compile(".*"))
 
 
 def test_the_code_changes_to_sql_and_back(open_data):

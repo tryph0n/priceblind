@@ -6,7 +6,7 @@ import { linkConsole, writePython } from "../calc/queries.js";
 import { writeCsv } from "../calc/rows.js";
 import { ROUND } from "../calc/view.js";
 import { drawCopyLink } from "../parts/copy-link.js";
-import { el } from "../parts/dom.js";
+import { el, makeScrollable } from "../parts/dom.js";
 import { makePicture } from "../parts/picture.js";
 import { say } from "../parts/words.js";
 import { openChart } from "../state/chart.js";
@@ -64,7 +64,7 @@ function drawCode(data, language, write) {
     const code = write();
     const isPublished = data.dataset_commit !== null;
     place.append(
-      el("pre", { role: "region", "aria-label": name, tabindex: "0" }, el("code", {}, code)),
+      makeScrollable(el("pre", { role: "region", "aria-label": name }, el("code", {}, code))),
       el("p", {}, say(words, isPublished ? "dataset.needs" : "dataset.folder")),
       ...(isPublished && language === "sql" ? [drawConsoleLink(words, linkConsole(data, code))] : []),
     );

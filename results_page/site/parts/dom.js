@@ -130,3 +130,24 @@ export function focusTitle(part, hasToScroll = false) {
   title.focus({ preventScroll: true });
   if (hasToScroll) title.scrollIntoView({ block: "start" });
 }
+
+/**
+ * A part that scrolls on its own, as a code block or a wide table does: a keyboard stops there while there is
+ * something to scroll, and never when all is in view. While it has the focus and no longer scrolls, it keeps a stop that
+ * the keyboard cannot reach, until the focus leaves: the focus is not lost under the fingers of the visitor.
+ * @param {HTMLElement} part
+ * @returns {HTMLElement}
+ */
+export function makeScrollable(part) {
+  const follow = () => {
+    const isScrolling = part.scrollWidth > part.clientWidth || part.scrollHeight > part.clientHeight;
+    if (isScrolling) part.setAttribute("tabindex", "0");
+    else if (part === document.activeElement) part.setAttribute("tabindex", "-1");
+    else part.removeAttribute("tabindex");
+  };
+  part.addEventListener("blur", follow);
+  const watch = new ResizeObserver(follow);
+  watch.observe(part);
+  for (const child of part.children) watch.observe(child);
+  return part;
+}
