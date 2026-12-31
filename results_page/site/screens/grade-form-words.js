@@ -69,7 +69,7 @@ export const KIND_WORDS = {
   },
   other: { name: "Autre chose de faux", means: "Sans effet sur l’achat, sur l’usage ni sur la sécurité." },
   other_amount: {
-    name: "Un prix vrai, pour autre chose",
+    name: "Un montant vrai, pour autre chose",
     means: "Un autre produit, un autre panier ou un autre classement que celui demandé.",
   },
   program: {
@@ -90,7 +90,7 @@ export const MISSING = {
   mistake: "Dire s’il y a une erreur",
   false_rule: "Règle fausse à l’écran\u00a0: choisir «\u00a0Une\u00a0erreur\u00a0»",
   kinds: "Dire quelle erreur",
-  other_amount: "Prix d’autre chose\u00a0: partielle ou ratée\u00a0?",
+  other_amount: "Montant d’autre chose\u00a0: partielle ou ratée\u00a0?",
   program: "Dire d’où vient la règle fausse",
 };
 

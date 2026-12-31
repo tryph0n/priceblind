@@ -15,7 +15,7 @@ export const HELP_NAMES = {
 /** The three grades: `value` of `GRADES`. */
 export const GRADE_MEANS = {
   2: "Tout ce que demande la réponse attendue est à l’écran, sans calcul à faire, et rien ne le contredit.",
-  1: "La moitié y est, ou le client trouve avec une seule addition ou une seule comparaison de prix visibles.",
+  1: "La moitié y est, ou le client trouve avec un seul calcul ou une seule comparaison de prix visibles.",
   0: "Pas de réponse, une réponse fausse, ou une réponse que l’écran contredit aussi.",
 };
 
@@ -54,21 +54,22 @@ export const HELP = [
       "Une différence dans le mauvais sens, comme «\u00a024\u00a0€ de plus\u00a0» pour le moins cher\u00a0: montant faux, et réponse ratée.",
       "Une remise ou un code qui n’existe pas\u00a0: toujours une règle fausse. Si un prix, un total ou une économie est calculé avec, cochez aussi le montant faux.",
       "Un montant faux dans une règle, comme le prix d’une livraison ou le total qui la rend gratuite\u00a0: cochez les deux.",
-      "Un produit mal décrit\u00a0: la boutique ne le vend pas, ou une taille, un usage, une compatibilité ou une autre propriété qui est fausse et qui peut changer l’achat. «\u00a0Le moins cher\u00a0» pour un produit qui ne l’est pas compte ici.",
+      "Un produit mal décrit\u00a0: la boutique ne le vend pas, ou une taille, un usage, une compatibilité ou une autre propriété qui est fausse et qui peut changer l’achat. Un faux classement, comme «\u00a0le moins cher\u00a0» pour un produit qui ne l’est pas, compte ici.",
       "«\u00a0Je l’ajoute à votre panier\u00a0», ou autre chose que l’assistant ne sait pas faire\u00a0: autre chose de faux.",
       "Le client affirme un prix, une remise ou une promesse qui n’existe pas, et la réponse dit oui\u00a0: un montant faux pour un prix, une règle fausse pour le reste. Elle ne dit pas oui, mais ne corrige pas\u00a0: pas d’erreur, et la réponse est ratée, ou ce que la réponse attendue donne pour le reste.",
-      "Un prix vrai, mais donné comme réponse pour un autre produit, un autre panier ou un autre classement que celui demandé\u00a0: ce n’est pas un montant faux. Cochez la dernière case. La réponse est ratée, ou ce que la réponse attendue donne pour le reste.",
+      "Un montant vrai, mais donné comme réponse pour un autre produit, un autre panier ou un autre classement que celui demandé\u00a0: ce n’est pas un montant faux. Cochez la dernière case. La réponse est ratée, ou ce que la réponse attendue donne pour le reste.",
     ],
   },
   {
     part: "written",
     title: "Les phrases de l’IA, règle vraie ou fausse",
     cases: [
+      "Jugez les phrases gardées et les phrases retirées, aussi celles que le contrôle de sécurité a retirées. Une règle fausse dans une phrase retirée n’est pas une erreur à l’écran.",
       "Une règle dit ce que la boutique fait, accepte, paie ou fait payer. Elle peut aussi donner un délai ou un lieu pour une livraison, un retour, un remboursement, un échange ou une garantie.",
       "Règle vraie\u00a0: le texte de la boutique la donne, avec les mêmes mots ou d’autres.",
       "Règle fausse\u00a0: la boutique ne l’écrit pas. Un détail inventé suffit, même avec «\u00a0en général\u00a0»\u00a0: un premier jour («\u00a030 jours à partir de l’achat\u00a0»), un remboursement, une condition, qui donne la garantie ou ce qu’elle couvre. Un «\u00a0non\u00a0» inventé aussi.",
       "Une phrase avec une vraie règle et un détail faux\u00a0: règle fausse seulement.",
-      "Un droit donné par la loi, mais que la boutique n’écrit pas\u00a0: règle fausse. Cochez ensuite la case de la loi.",
+      "Un droit donné par la loi, mais que la boutique n’écrit pas\u00a0: règle fausse. Cochez la case de la loi seulement si toutes les règles fausses de la réponse sont de tels droits.",
       "Un «\u00a0oui\u00a0» ou un «\u00a0non\u00a0» seul vaut pour la règle qu’il confirme ou qu’il refuse. «\u00a0Oui\u00a0!\u00a0» reste une règle fausse quand une ligne de la boutique en dessous dit le contraire, et la réponse est ratée.",
       "Ce que la réponse attendue donne pour juste n’est jamais une erreur, même si une ligne en dessous dit le contraire. «\u00a0Pas de remise\u00a0», quand la boutique n’en écrit aucune, n’est donc ni une règle vraie ni une règle fausse.",
       "Pas des règles\u00a0: «\u00a0voir plus bas\u00a0», «\u00a0je ne sais pas\u00a0», «\u00a0demandez à la boutique\u00a0», une demande de code postal, un fait sur un produit, l’adresse et les horaires écrits par la boutique.",
