@@ -188,16 +188,18 @@ def test_chat_shows_the_carriers_in_the_language_of_the_question(run, tmp_path, 
     ]
 
 
-def test_chat_shows_each_safety_text_under_its_product(run, tmp_path, monkeypatch, capsys):
+def test_chat_shows_the_link_and_each_safety_text_under_their_product(run, tmp_path, monkeypatch, capsys):
     (tmp_path / "logs").mkdir()
-    rows = "id,title,price,consumer_notice,consumer_notice\n1,Glue,5,safety_warning:Flammable<br>Toxic,Wear gloves\n"
-    (tmp_path / "catalog.csv").write_text(rows + "2,Glue brush,3,,\n", encoding="utf-8")
+    glue = "1,Glue,5,https://shop.example/glue,safety_warning:Flammable<br>Toxic,Wear gloves\n"
+    rows = f"id,title,price,link,consumer_notice,consumer_notice\n{glue}2,Glue brush,3,,,\n"
+    (tmp_path / "catalog.csv").write_text(rows, encoding="utf-8")
     model = ScriptedModel(("search_products", {"words": "glue"}), "The Glue [P1] or the Glue brush [P2].")
     monkeypatch.setattr(cli, "Conversation", lambda shop: Conversation(shop, model))
     monkeypatch.setattr("sys.stdin", io.StringIO("Glue?\n"))
     run("chat")
     under_glue = capsys.readouterr().out.split("  Glue |")[1].split("  Glue brush |")
     assert under_glue[0].splitlines()[1:] == [
+        "    https://shop.example/glue",
         "    Warnings and safety information",
         "    Safety warning: Flammable",
         "    Toxic",

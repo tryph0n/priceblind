@@ -277,7 +277,7 @@ def chat(arguments: argparse.Namespace) -> None:
                     filter(None, (product["note"], product["title"], product["price"], product["availability"]))
                 )
             )
-            for line in filter(None, (product["versions_in_stock"], product["compared_with"])):
+            for line in filter(None, (product["versions_in_stock"], product["compared_with"], product["link"])):
                 print(f"    {line}")
             if product["safety_texts"]:
                 print(f"    {answer['headings']['safety']}")

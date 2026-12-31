@@ -23,9 +23,10 @@ def lines_to_show(conversation, question):
         logging.error("No answer from the model: %s", type(error).__name__)
         return [shop.labels["error"], shop.contact]
     lines = [answer["text"]]  # advice, checked, sometimes with the real price at the end
-    for product in answer["products"]:  # it also has: id, link, image
+    for product in answer["products"]:  # it also has: id, image
         lines += [product["note"], product["title"], product["price"]]  # note: "Cheapest of the 2 products compared"
         lines += [product["availability"], product["versions_in_stock"], product["compared_with"]]
+        lines.append(product["link"])  # the text can say "Please read the product page."
         for safety in product["safety_texts"]:
             lines += [safety["kind"], safety["text"]]
     lines.append(answer["total"])  # of the products that the customer wants together

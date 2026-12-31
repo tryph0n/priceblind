@@ -105,7 +105,7 @@ def test_the_model_of_the_starter_file_and_of_the_guide_has_the_options_of_the_b
             [
                 "The Corded drill draws 600 W.",
                 *("Cheapest of the 2 products compared", "Corded drill", "64,83\u00a0€"),
-                *("Compared with: “Hammer drill”", "Flammable dust."),
+                *("Compared with: “Hammer drill”", "https://shop.example/a2", "Flammable dust."),
                 "2 × Corded drill = 129,66\u00a0€",
                 *("Delivery (France)", "Post: 4,35\u00a0€, 3 days"),
                 "Delivery is free from 60 €.",
@@ -134,9 +134,9 @@ days = 3
 """,
         encoding="utf-8",
     )
-    catalog = """id,title,description,price,consumer_notice
-A2,Corded drill,600 W,64.83,Flammable dust.
-A3,Hammer drill,800 W,95.20,
+    catalog = """id,title,description,price,consumer_notice,link
+A2,Corded drill,600 W,64.83,Flammable dust.,https://shop.example/a2
+A3,Hammer drill,800 W,95.20,,
 """
     (tmp_path / "catalog.csv").write_text(catalog, encoding="utf-8")
     monkeypatch.chdir(tmp_path)
