@@ -129,7 +129,7 @@ and removed if it contains:
 | a web or e-mail address that the AI did not read from you: `http://`, `https://` or `www.` with any ending, a name, `@` and a domain, or a name that ends in .com, .net, .org, .fr, .eu, .shop, .store, .io or .co. An address with a less usual ending ("shop.de"), or written in words, gets through. A capital in the ending of a name ("after use.Store"), or a capital then small letters in that of an e-mail address ("Info@Maker.Com"), counts as a new sentence after a missing space: in a description it is no address, in an answer it is one | it is in the settings that a customer reads (`name`, `info`, `contact`, the carriers) or in the title of a product that the AI got or of another version of it, and is the same whole address: "my-shop.com" does not allow "shop.com", and the e-mail address "me@mail.com" does not allow "mail.com". Capitals, `http://` or `https://`, `www.` and a final `/` do not count. In your text any ending counts ("my-shop.be", "my-shop.co.uk"). The site alone passes when you wrote one of its pages. A full stop, a comma, a bracket, a quotation mark, a star, a bar or a dash after the address is not a part of it |
 | a discount, something free, even when the AI refuses it | it repeats a sentence of your own text word for word |
 | a rule on delivery, returns or warranty, or a request for a postcode | it repeats a sentence of your own text word for word: the program shows your lines on the subject itself |
-| "see below", when nothing is below | never. The program can show your lines on returns, delivery and warranty in its place, [see there](#see-below-without-a-known-subject) |
+| "see below", when nothing is below, or above your lines and carriers: "Here is what I found." takes its place | never. The program can show your lines on returns, delivery and warranty in its place, [see there](#see-below-without-a-known-subject) |
 | a sign that forces the direction of the text, or a Hangul filler (U+115F, U+1160, U+3164, U+FFA0), which some browsers show as a blank: the customer would read something else than the program | never |
 | a price comparison | it is about the product that the program itself found to be the cheapest or the most expensive of those it compared. "The cheapest of the shop" about this product gets through: the card says how many products were compared, and which ones |
 | "within your budget" | the program checked it with the real prices |
@@ -204,16 +204,19 @@ The AI answers "See below." to a question on your rules, and the program shows t
 each question: "The handle came off after a year, who pays?" names no warranty. When nothing else is shown, the
 program then shows your lines of `info` on returns, delivery and warranty, in your order, and your line `contact`. It
 leaves out a line with an amount of money: under "How much is it?", "Delivery is free from 60 €" would read as the price.
-Some of them do not matter for the question, but they are true, and the customer sees the one that does. Above them, the
-customer reads "Here is what I found." and not the sentence of the AI: the lines would seem to confirm "It's covered
-below."
+Some of them do not matter for the question, but they are true, and the customer sees the one that does.
 
-It does not do so when:
+Above your lines and your carriers, the customer reads "Here is what I found." and not "See below.", also when the
+program knows the subject. "It's covered below." has the same form, and "Warranty: 5 years." would seem to confirm it for
+a frame of 6 years. The program knows this form only, with two words at most before "below": "It's covered.", "No
+problem." and "It is covered, see below." stay above your line.
+
+Without a known subject, your lines are not shown when:
 
 - the [safety check](#the-ai-gives-no-safety-advice) removed the words of the AI: a line on returns would read as the
   answer to a danger;
 - another sentence of the AI stays beside it, such as "I give no safety advice. See below.";
-- it knows the subject, and you have no line on it;
+- the question names a subject on which you have no line;
 - the message is a thank-you, or a question on the assistant itself;
 - the product of the page has a safety text: this text is shown instead;
 - the sentence says more than "See below", such as "Our drills are shown below.", or speaks of a price.

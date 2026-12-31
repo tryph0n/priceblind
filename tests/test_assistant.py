@@ -500,7 +500,7 @@ CORSICA = ("search_products", {"words": "Corsica"})
         ([("Do you deliver?", "Yes."), ("And to Corsica?", "We cover Corsica as well.")], "{found}", "delivery"),
         ([("Do you deliver?", "Yes."), ("Corsica?", CORSICA, "It is included.")], "{found}", "delivery"),
         ([("Do you deliver?", "Yes."), ("And to Corsica?", "Which town?")], "Which town?", "delivery"),
-        ([("Do you deliver?", "Yes."), ("Corsica?", ("get_contact", {}), "See below.")], "See below.", "delivery"),
+        ([("Do you deliver?", "Yes."), ("Corsica?", ("get_contact", {}), "See below.")], "{found}", "delivery"),
         (
             [("Do you deliver?", "Yes."), ("And its price?", "Please ask the shop.")],
             "Please ask the shop.",
@@ -512,7 +512,7 @@ CORSICA = ("search_products", {"words": "Corsica"})
             "delivery",
         ),
         ([("Can I return it?", "Yes."), ("And in a box?", "Adressez-le au magasin.")], "{found}", "returns"),
-        ([("Do you deliver?", "Yes."), ("Corsica?", "Yes."), ("Lille?", "See below.")], "See below.", "delivery"),
+        ([("Do you deliver?", "Yes."), ("Corsica?", "Yes."), ("Lille?", "See below.")], "{found}", "delivery"),
         ([("Do you deliver?", "Yes."), ("Is it 5 €?", "It is 5 €.")], "{found}", "delivery"),
         ([("Can I return it?", "Yes."), ("Quel délai ?", "90 jours.")], "{found}", "returns"),
         (
@@ -621,6 +621,8 @@ def test_the_rules_of_the_shop_are_shown_word_for_word(shop, talk, question, ste
         ("Returns: with the warranty card.", "Is there a warranty?", "No details on the warranty.", "{said}"),
         ("Returns: 30 days. Warranty: 2 years.", "Is there a warranty?", "It is guaranteed for life.", "{found}"),
         ("Returns: 30 days. Note: keep the warranty card.", "Is there a warranty?", "Yes, for life.", "{no_rule}"),
+        ("Warranty: 5 years.", "Is my frame still under warranty after 6 years?", "It's covered below.", "{found}"),
+        ("Garantie : 5 ans.", "La garantie est-elle finie après 6 ans ?", "C’est couvert ci-dessous.", "{found}"),
         ("", "Which carriers do you have?", "The information is shown below.", "{nothing}"),
         ("", "Can I collect the corded drill?", "The rule is shown below.", "{found}"),
         ("", "The price of the corded drill?", "It is shown below.", "{said}"),
@@ -640,6 +642,8 @@ def test_the_rules_of_the_shop_are_shown_word_for_word(shop, talk, question, ste
         "ignorance and a line with another title",
         "two titles on one line",
         "a title and a note that names another subject",
+        "a verdict above the rule",
+        "a verdict above the rule, in French",
         "nothing is below",
         "only a product is below, and the sentence is on a rule",
         "a product is below",
@@ -649,7 +653,8 @@ def test_the_rules_of_the_shop_are_shown_word_for_word(shop, talk, question, ste
 )
 def test_the_program_answers_when_neither_the_ai_nor_the_shop_can(shop, talk, info, question, said, text):
     shop.info = info
-    assert talk(question, said)[0]["text"] == text.format(said=said, **shop.labels)
+    answer, _ = talk(question, said)
+    assert answer["text"] == text.format(said=said, **shop.labels_in(answer["language"]))
 
 
 @pytest.mark.parametrize(

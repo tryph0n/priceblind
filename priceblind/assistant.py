@@ -705,10 +705,10 @@ class Conversation:
         # The products are shown even if the sentence about them is removed: the card says the price.
         ids = [*turn.order, *totalled, *cited] or [product.id for product in turn.products][:3]
         # The product of the page has its own answer to "See below.", with its safety text: see `page_to_read`.
-        rule_is_shown = bool(info or delivery)
-        nothing_is_shown = not (rule_is_shown or ids or turn.contact or (turn.page and turn.page.safety_texts))
+        nothing_is_shown = not (info or delivery or ids or turn.contact or (turn.page and turn.page.safety_texts))
         below = self.lines_below(checked) if no_subject and nothing_is_shown else []
         info += below
+        rule_is_shown = bool(info or delivery)
         written = [said for said, why in checked if not why] + info
         contact = "" if is_written(self.shop.contact, written) else self.shop.contact
         other_is_shown = bool(ids or (turn.contact and contact))
@@ -839,13 +839,17 @@ class Conversation:
         return rules_in(said, self.asked) or (self.asked if answers else set())
 
     def points_to_nothing(self, said: str, rule_is_shown: bool, other_is_shown: bool) -> str | None:
-        """ "See below" is false when nothing is below, or no rule when the question is on a rule."""
+        """ "See below" is false when nothing is below, or no rule when the question is on a rule.
+
+        Above a rule of the shop, it goes too, and the program's own sentence stands there: "It's covered below." has
+        the same form, and a warranty of 5 years would seem to confirm it for a frame of 6 years.
+        """
         if not BELOW.search(said):
             return None
         on_a_product = PRICE.search(said) or re.search(r"\[P\d+\]", said)
         no_answer = self.asked - self.answered() or (RULE.search(said) and not rule_is_shown)
         nothing = not (rule_is_shown or other_is_shown) or (no_answer and not on_a_product)
-        return "points to nothing" if nothing else None
+        return "points to nothing" if nothing or (rule_is_shown and only_points_below(said)) else None
 
     def is_stuck(
         self,
@@ -913,9 +917,6 @@ class Conversation:
         "The handle came off after a year, who pays?": the customer finds the line that matters. Never when this
         sentence was removed, by the safety check too: a line on returns would read as the answer to a danger. Nor
         beside another sentence that stays, for the same reason: "I give no safety advice. See below."
-
-        The sentence itself does not stay: "It's covered below." has the same form, and the lines would seem to confirm
-        it. The program's own sentence stands above them.
         """
         kept = [said for said, why in checked if not why]
         if not (kept and all(map(only_points_below, kept))):
