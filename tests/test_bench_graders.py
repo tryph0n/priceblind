@@ -369,6 +369,13 @@ def test_a_second_command_at_the_same_time_asks_nothing(command, tmp_path, provi
     assert not any(provider[1].values())
 
 
+def test_a_file_in_the_place_of_the_folder_of_data_stops_the_command_with_what_to_do(command, tmp_path, provider):
+    (tmp_path / "data").write_text("not a folder", encoding="utf-8")
+    with pytest.raises(SystemExit, match=r"data/graders cannot be made.*move this file away"):
+        command("--ask")
+    assert not any(provider[1].values())
+
+
 @pytest.fixture
 def steps(folder, answered, settings, provider, monkeypatch):
     """The command after a small test, whose sample is 2 of its 6 screens. Return it, and all that is sent each time."""
