@@ -6,8 +6,8 @@ WORDS = {
     "round": "Round",
     "round_number": "round {number}",
     "round_day": "Round {number}, {day}",
-    "repeat_of": "a repeat of round {round}",
-    "repeat": "a repeat of an older round",  # which is not in the data
+    "repeat_of": "a repeat of {rounds}",
+    "older_round": "an older round",  # which is not in the data
     "is_repeat": "Round {number} is {repeat}.",
     "why_repeat": "It asks the same questions with the same program and settings, to see if the answers change.",
     "fewer_tries": "{models} had fewer tries of each question than in round {round}, so fewer faults can show.",

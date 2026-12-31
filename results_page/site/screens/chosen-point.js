@@ -74,7 +74,7 @@ export function drawPoint(opened, state, chartView, changes, show) {
 function drawRoundOpening(data, state, before) {
   const { model, round } = state;
   if (model === null || round === null) return [];
-  const since = isRepeat(data, round) ? findRepeated(data, round, [model]) : before;
+  const since = isRepeat(data, round) ? findRepeated(data, round, model) : before;
   if (!since) return [];
   const canCompare = listSides(data, { model, round }).some((side) => {
     return side.model === model && side.round === since && side.why === null;

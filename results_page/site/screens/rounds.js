@@ -1,6 +1,6 @@
 /* The rounds: their strip, where Answers chooses one and Explore filters, and their words. */
 
-import { findRepeated } from "../calc/repeats.js";
+import { listRepeated } from "../calc/repeats.js";
 import { formatDay } from "../calc/summary.js";
 import { findFilter, findLabel, isRepeat, MODEL, ROUND } from "../calc/view.js";
 import { el } from "../parts/dom.js";
@@ -12,24 +12,27 @@ import { countSeries } from "../state/settle.js";
 
 /**
  * One cell for each round of the data, with its key. A cell is too small for more than a number, so a sentence under the
- * strip says which ones are repeats.
+ * strip says which ones are repeats. `nameRepeats` writes both for the models that the page shows: a repeat can ask
+ * another round again for another model.
  * @param {Data} data
  * @param {import("../parts/options.js").Type} type
  * @param {string} list the name of the list
  */
 export function makeStrip(data, type, list) {
   const cells = findFilter(data, ROUND).values.map(({ key, label: number }) => {
-    const name = say(data.words, "choices.round_day", { number, day: describeDay(data, key) });
-    return { key, label: say(data.words, "choices.round_number", { number }), ...makeCell(type, list, number, name) };
+    return { key, label: say(data.words, "choices.round_number", { number }), ...makeCell(type, list, number) };
   });
-  const repeats = cells.flatMap(({ key }) => sayRepeat(data, key));
-  return {
-    nodes: [
-      el("div", { class: "strip" }, ...cells.map(({ node }) => node)),
-      ...(repeats.length === 0 ? [] : [el("p", { class: "only" }, repeats.join(" "))]),
-    ],
-    cells,
+  const repeats = el("p", { class: "only" });
+  const nameRepeats = (/** @type {string[]} */ models) => {
+    for (const { key, name } of cells) {
+      const day = describeDay(data, key, models);
+      name.textContent = say(data.words, "choices.round_day", { number: findLabel(data, ROUND, key), day });
+    }
+    repeats.textContent = cells.flatMap(({ key }) => sayRepeat(data, key, models)).join(" ");
   };
+  const hasRepeat = cells.some(({ key }) => isRepeat(data, key));
+  const strip = el("div", { class: "strip" }, ...cells.map(({ node }) => node));
+  return { nodes: [strip, ...(hasRepeat ? [repeats] : [])], cells, nameRepeats };
 }
 
 /**
@@ -56,7 +59,8 @@ export function describeDay(data, key, models) {
 }
 
 /**
- * "Round 3 is a repeat of round 1.", or nothing for a round that is not a repeat.
+ * "Round 3 is a repeat of round 1.", or of "round 1 and round 2" when its models repeat different ones. Nothing for a
+ * round that is not a repeat.
  * @param {Data} data
  * @param {string} key
  * @param {string[]} [models]
@@ -73,8 +77,9 @@ export function sayRepeat(data, key, models) {
  * @param {string[]} [models]
  */
 export function explainRepeat(data, key, models) {
-  const why = findRepeated(data, key, models) === null ? [] : [say(data.words, "choices.why_repeat")];
-  return [...sayRepeat(data, key, models), ...why];
+  const repeated = listRepeated(data, key, models);
+  const isKnown = repeated.length > 0 && repeated.every(([again]) => again !== null);
+  return [...sayRepeat(data, key, models), ...(isKnown ? [say(data.words, "choices.why_repeat")] : [])];
 }
 
 /**
@@ -102,15 +107,16 @@ export function countRounds(words, rounds) {
  * @param {number | null} [series] how many series count in the round. null: all of them
  */
 export function sayFewerTries(data, key, models, series = null) {
-  const again = findRepeated(data, key, models);
-  if (again === null) return [];
-  const fewer = models.filter((model) => {
-    const [asked, before] = [key, again].map((round) => countSeries(data, { model, round }));
-    return asked > 0 && asked < Math.min(before, series ?? before);
+  return listRepeated(data, key, models).flatMap(([again, its]) => {
+    if (again === null) return [];
+    const fewer = its.filter((model) => {
+      const [asked, before] = [key, again].map((round) => countSeries(data, { model, round }));
+      return models.includes(model) && asked < Math.min(before, series ?? before);
+    });
+    if (fewer.length === 0) return [];
+    const names = joinWords(fewer.map((model) => findLabel(data, MODEL, model)));
+    return [say(data.words, "choices.fewer_tries", { models: names, round: findLabel(data, ROUND, again) })];
   });
-  if (fewer.length === 0) return [];
-  const names = joinWords(fewer.map((model) => findLabel(data, MODEL, model)));
-  return [say(data.words, "choices.fewer_tries", { models: names, round: findLabel(data, ROUND, again) })];
 }
 
 /**
@@ -130,10 +136,10 @@ export function introduceRound(data, key, models) {
  * @param {string[]} [models]
  */
 function nameRepeat(data, key, models) {
-  if (!isRepeat(data, key)) return [];
-  const again = findRepeated(data, key, models);
-  if (again === null) return [say(data.words, "choices.repeat")];
-  return [say(data.words, "choices.repeat_of", { round: findLabel(data, ROUND, again) })];
+  const rounds = listRepeated(data, key, models).map(([again]) =>
+    again === null ? say(data.words, "choices.older_round") : namePlace(data, ROUND, again),
+  );
+  return rounds.length === 0 ? [] : [say(data.words, "choices.repeat_of", { rounds: joinWords(rounds) })];
 }
 
 /**

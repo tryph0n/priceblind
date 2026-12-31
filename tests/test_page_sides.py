@@ -87,7 +87,7 @@ def test_a_repeat_of_no_known_round_is_compared_with_the_round_before(changes):
     assert run_page([call("state/other-side.js", "findOther", data, side("again"))]) == [side("r2")]
 
 
-def test_a_repeat_asks_again_the_last_round_that_is_the_same_test_for_the_models_looked_at():
+def test_a_repeat_asks_again_the_last_round_that_is_the_same_test_for_each_model():
     """The second round has other options for the small model alone."""
     same = {"program_sha256": "1" * 64}
     data = make_file(
@@ -99,9 +99,9 @@ def test_a_repeat_asks_again_the_last_round_that_is_the_same_test_for_the_models
         ask(3, "again-large", model_id=LARGE, repeat=1, **same),
         ask(4, "r4", **same),
     )
-    asked = [("again",), ("again", [SMALL]), ("again", [LARGE]), ("r4",)]
+    asked = [("again", SMALL), ("again", LARGE), ("r4", SMALL)]
     found = run_page([call("calc/repeats.js", "findRepeated", data, *one) for one in asked])
-    assert found == ["r1", "r1", "r2", None]
+    assert found == ["r1", "r2", None]
 
 
 def ask_served(day, run_id, served="small-1", **changes):

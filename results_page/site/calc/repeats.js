@@ -25,14 +25,39 @@ export const OF_RUN = {
 };
 
 /**
- * The round that a repeat asks again. null: it is not a repeat, or the data do not have this round.
+ * The rounds that a repeat asks again, each with its models: two models can repeat different ones, when one of them got
+ * other settings in between. Nothing for a round that is not a repeat.
  * @param {import("../data/load.js").Data} data
  * @param {string} round
- * @param {string[]} [models] to look at these alone
+ * @param {string[]} [models] to look at these alone, when the repeat asked one of them
+ * @returns {[round: string | null, models: string[]][]} null: the data do not have this round
  */
-export function findRepeated(data, round, models = []) {
+export function listRepeated(data, round, models = []) {
+  if (!isRepeat(data, round)) return [];
+  const runs = openRuns(data).filter((run) => run.round === round);
+  const asked = [...new Set(runs.map(({ model_id }) => model_id))];
+  const kept = asked.filter((model) => models.includes(model));
+  /** @type {Map<string | null, string[]>} */
+  const found = new Map();
+  for (const model of kept.length > 0 ? kept : asked) {
+    const again = findRepeated(data, round, model);
+    found.set(again, [...(found.get(again) ?? []), model]);
+  }
+  return [...data.rounds.map(({ key }) => key), null].flatMap((key) => {
+    const its = found.get(key);
+    return its ? [[key, its]] : [];
+  });
+}
+
+/**
+ * The round that a repeat asks again for a model. null: it is not a repeat, or the data do not have this round.
+ * @param {import("../data/load.js").Data} data
+ * @param {string} round
+ * @param {string} model
+ */
+export function findRepeated(data, round, model) {
   if (!isRepeat(data, round)) return null;
-  const runs = openRuns(data).filter(({ model_id }) => models.length === 0 || models.includes(model_id));
+  const runs = openRuns(data).filter(({ model_id }) => model_id === model);
   const runsOf = (/** @type {string} */ key) => runs.filter((run) => run.round === key);
   const again = runsOf(round);
   const keys = data.rounds.map(({ key }) => key);
@@ -41,8 +66,8 @@ export function findRepeated(data, round, models = []) {
 }
 
 /**
- * Whether the runs are the same test: the same settings and the same files of the shop, for each model in each shop that
- * both sides asked.
+ * Whether the runs of a model are the same test: the same settings and the same files, in each shop that both sides
+ * asked.
  * @param {Run[]} runs
  * @param {Run[]} others
  */
@@ -50,8 +75,6 @@ function isSameTest(runs, others) {
   const read = (/** @type {Run} */ run) =>
     [...SETTINGS, /** @type {const} */ ("catalogue")].flatMap((name) => OF_RUN[name]?.(run)).join("\n") +
     run.questions_sha256;
-  const pairs = runs.flatMap((run) =>
-    others.filter((one) => one.model_id === run.model_id && one.shop_id === run.shop_id).map((one) => [run, one]),
-  );
+  const pairs = runs.flatMap((run) => others.filter((one) => one.shop_id === run.shop_id).map((one) => [run, one]));
   return pairs.length > 0 && pairs.every(([run, one]) => read(run) === read(one));
 }

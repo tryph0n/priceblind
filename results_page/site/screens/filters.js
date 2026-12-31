@@ -59,6 +59,7 @@ export function buildFilters(opened, tab, { choose, announce }) {
       group.node.hidden = group.picksAnswers && !isChosen(state);
       group.update(state.filters[group.key] ?? []);
       group.nameSide(side);
+      group.nameRepeats?.(state.models);
     }
     if (groups.some(({ isMore, key }) => isMore && state.filters[key])) more.open = true;
     afterDrawing(() => {

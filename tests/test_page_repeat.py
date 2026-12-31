@@ -5,7 +5,7 @@ from page_bridge import a_view, call, run_page
 
 from results_page.invented.rows import a_round, an_answer, final, make_file, provisional
 
-SMALL, LARGE = "INVENTED/small", "INVENTED/large"
+SMALL, LARGE, MEDIUM = "INVENTED/small", "INVENTED/large", "INVENTED/medium"
 ONE, AGAIN = f"{SMALL} one", f"{SMALL} again"  # the round and its repeat, by their first run
 PERSONS, GRADERS = f"persons:{'r' * 64}", f"graders:{'r' * 64}"
 
@@ -210,3 +210,41 @@ def test_the_chart_says_that_a_repeat_has_fewer_tries_only_where_its_share_is_lo
     [opened] = run_page([call("state/chart.js", "openChart", state, opened=True)], data)
     [[note]] = run_page([call("screens/chart-notes.js", "describeRepeats", data, state, opened)])
     assert (f"{SMALL} had fewer tries of each question than in round 1" in note) is is_fewer
+
+
+# Round 2 asked the large model alone, with other options, and the repeat asks it with these.
+OPTIONS = {"model_options": "{}", "program_sha256": "1" * 64}
+TWO_ROUNDS = make_file(
+    *ROUND,
+    a_series(1, "one", MEDIUM),
+    *[a_series(2, name, LARGE, **OPTIONS) for name in ("one more", "two more", "three more")],
+    a_repeat(),
+    a_series(3, "again", LARGE, repeat=1, **OPTIONS),
+)
+REPEATED = ((SMALL, "round 1"), (LARGE, "round 2"))
+
+
+@pytest.mark.parametrize(
+    ("models", "repeated"),
+    [
+        pytest.param([SMALL], "round 1", id="the model of the first round"),
+        pytest.param([LARGE], "round 2", id="the model with other options since"),
+        pytest.param([LARGE, SMALL], "round 1 and round 2", id="both"),
+        pytest.param([], "round 1 and round 2", id="no model chosen"),
+        pytest.param([MEDIUM], "round 1 and round 2", id="a model that the repeat did not ask"),
+    ],
+)
+def test_a_repeat_names_the_round_of_each_model_that_the_page_shows(models, repeated):
+    [said] = run_page([call("screens/rounds.js", "sayRepeat", TWO_ROUNDS, TWO_ROUNDS["rounds"][2]["key"], models)])
+    assert said == [f"Round 3 is a repeat of {repeated}."]
+
+
+def test_the_note_of_a_repeat_of_two_rounds_names_the_model_with_fewer_tries_than_in_each():
+    [opening] = run_page([call("state/state.js", "openPage", TWO_ROUNDS)])
+    state = opening | {"models": [LARGE, SMALL], "measure": "danger"}
+    [opened] = run_page([call("state/chart.js", "openChart", state, opened=True)], TWO_ROUNDS)
+    [notes] = run_page([call("screens/chart-notes.js", "describeRepeats", TWO_ROUNDS, state, opened)])
+    [note] = notes
+    assert note.startswith("Round 3 is a repeat of round 1 and round 2. ")
+    fewer = [f"{model} had fewer tries of each question than in {again}" for model, again in REPEATED]
+    assert [sentence in note for sentence in fewer] == [True, True]

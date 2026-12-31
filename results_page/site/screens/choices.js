@@ -86,6 +86,7 @@ export function buildReading(data, { choose }) {
   const rounds = makeGroup(el("h2", {}, say(words, "choices.round")), ...strip.nodes);
   const update = (/** @type {State} */ { model, round }) => {
     list.update(model === null ? [] : [model]);
+    strip.nameRepeats(model === null ? [] : [model]);
     const asked = model === null ? null : listAsked(data, model);
     for (const { key, input, note } of strip.cells) {
       input.checked = key === round;

@@ -1,10 +1,14 @@
 """The page on data that hold a repeat: round 3 asks round 1 again, and another program is between the two."""
 
+from urllib.parse import quote
+
 import pytest
 from playwright.sync_api import expect
 
 from results_page import make_site
+from results_page.invented.rows import a_round, an_answer, make_file
 
+SMALL, LARGE = "INVENTED/small", "INVENTED/large"
 AGAIN = make_site.invented_repeat_data()["rounds"][2]["key"]
 
 
@@ -42,3 +46,24 @@ def test_a_repeat_is_told_from_its_round_in_the_list_of_rounds_and_in_an_open_an
     visitor.find_answers().first.get_by_role("cell").nth(1).click()
 
     expect(visitor.page.locator("#open-answer").get_by_role("definition").first).to_have_text(named)
+
+
+@pytest.mark.parametrize(
+    "address", [pytest.param("#answers?model=", id="Answers"), pytest.param("#explore?models=", id="Explore")]
+)
+def test_the_list_of_rounds_names_the_round_that_the_repeat_of_the_chosen_model_asks_again(visit, serve, address):
+    """Round 2 asked the large model alone, with other options, and round 3 repeats both models."""
+    options = {"model_id": LARGE, "model_options": "{}", "program_sha256": "1" * 64}
+    data = make_file(
+        a_round(1, an_answer(), run_id="small", model_id=SMALL),
+        a_round(1, an_answer(), run_id="large", model_id=LARGE),
+        a_round(2, an_answer(), run_id="other options", **options),
+        a_round(3, an_answer(), run_id="small again", model_id=SMALL, program_sha256="1" * 64, repeat=1),
+        a_round(3, an_answer(), run_id="large again", **options, repeat=1),
+    )
+    visitor = visit(serve(data))
+    for model, repeated in ((SMALL, "round 1"), (LARGE, "round 2")):
+        visitor.open(f"{address}{quote(model, safe='')}")
+        rounds = visitor.page.get_by_role("group", name="Round")
+        expect(rounds.get_by_label(f"Round 3, 8 Jan 2027, a repeat of {repeated}")).to_be_visible()
+        expect(rounds.get_by_text(f"Round 3 is a repeat of {repeated}.", exact=True)).to_be_visible()

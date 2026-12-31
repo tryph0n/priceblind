@@ -22,7 +22,7 @@ export function findOther(data, side) {
   const rounds = listValues(data, ROUND);
   const rankOf = (/** @type {Side} */ { round }) => rounds.indexOf(round) - rounds.indexOf(side.round);
   const own = known.filter(({ model }) => model === side.model);
-  const repeated = findRepeated(data, side.round, [side.model]);
+  const repeated = findRepeated(data, side.round, side.model);
   const found =
     own.find(({ round }) => round === repeated) ??
     own.find((one) => rankOf(one) < 0) ??
