@@ -1,12 +1,13 @@
-/* The rows of a view, for a file that a reader takes away: exact values, under the column names of the tables. They are
- * made from what the page shows, and nothing is counted again here.
+/* The rows of a view, for a file that a reader takes away: exact values, made from what the page shows. Nothing is counted
+ * again here. The columns have the names of the tables, but for what the page alone has: `round`, and `result` and
+ * `fault_group`, which are those of the source of grades that the view reads.
  */
 
 import { findPoint } from "./points.js";
-import { findFilter, findLabel, ROUND } from "./view.js";
+import { findFilter, findLabel, MODEL, ROUND } from "./view.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
-/** @typedef {import("./compare.js").Row} ComparedRow */
+/** @typedef {import("./compare.js").Comparison} Comparison */
 /** @typedef {import("./lines.js").QuestionLine} QuestionLine */
 
 /** @typedef {string | number | boolean | null} Value */
@@ -16,25 +17,26 @@ import { findFilter, findLabel, ROUND } from "./view.js";
 
 /**
  * One row for each figure of a chart: place by place, and the lines in the order in which they came. A line without a
- * figure at a place has no row there.
+ * figure at a place has no row there. When the lines are not the models, there is one model, and each row names it.
  * @param {Data} data
  * @param {Shown} shown
  * @returns {Table}
  */
 export function listFigures(data, { view, chart, lines, places }) {
-  const { measure, along, split_by } = view;
+  const { measure, along, split_by, filters } = view;
   const isOverRounds = along === ROUND;
   const place = isOverRounds ? [] : [findFilter(data, along).column];
+  const model = split_by === MODEL ? [] : filters[MODEL];
   const rows = places.flatMap((at) =>
     lines.flatMap((line) => {
       const point = findPoint(chart, { line, at });
       if (!point || point.value === null) return [];
       const round = findLabel(data, ROUND, isOverRounds ? at : String(chart.round));
       const { value, low, high, seen, total } = point;
-      return [[round, ...(isOverRounds ? [] : [at]), line, measure, value, low, high, seen, total]];
+      return [[round, ...(isOverRounds ? [] : [at]), ...model, line, measure, value, low, high, seen, total]];
     }),
   );
-  const names = ["round", ...place, findFilter(data, split_by).column];
+  const names = ["round", ...place, ...model.map(() => "model_id"), findFilter(data, split_by).column];
   return { columns: [...names, "measure", "value", "low", "high", "seen", "questions"], rows };
 }
 
@@ -59,14 +61,17 @@ export function listAnswers({ data, answers }, lines) {
 }
 
 /**
- * One row for each question of a comparison, in its order. The question is that of the side after, when it was asked it.
+ * One row for each question of a comparison, in its order. Each row names the two sides, because the file has nothing else
+ * that says them. The question is that of the side after, when it was asked it.
  * @param {Data} data
- * @param {ComparedRow[]} compared
+ * @param {Comparison} found
  * @returns {Table}
  */
-export function listCompared(data, compared) {
-  const rows = compared.map(({ group, before, after, has_new_fault }) => [
+export function listCompared(data, found) {
+  const sides = [found.before, found.after].flatMap(({ model, round }) => [model, findLabel(data, ROUND, round)]);
+  const rows = found.rows.map(({ group, before, after, has_new_fault }) => [
     group,
+    ...sides,
     ...nameQuestion(data, /** @type {QuestionLine} */ (after ?? before)),
     before?.result ?? null,
     before?.fault_group ?? null,
@@ -75,9 +80,10 @@ export function listCompared(data, compared) {
     has_new_fault,
   ]);
   const own = ["result_before", "fault_group_before", "result_after", "fault_group_after", "has_new_fault"];
-  return { columns: ["group", ...OF_QUESTION, ...own], rows };
+  return { columns: ["group", ...OF_SIDES, ...OF_QUESTION, ...own], rows };
 }
 
+const OF_SIDES = ["model_before", "round_before", "model_after", "round_after"];
 const OF_QUESTION = ["shop_id", "question_id", "question_kind", "question"];
 
 /**

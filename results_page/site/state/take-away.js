@@ -29,5 +29,5 @@ export function takeView(opened, state) {
   }
   const found = compare(opened, { first: { model, round }, against, filters });
   if (found.problem !== null) throw new Error(`A comparison that the page refuses has no row: ${found.problem}`);
-  return { table: listCompared(data, found.rows), query: queryCompared(opened, found, filters) };
+  return { table: listCompared(data, found), query: queryCompared(opened, found, filters) };
 }

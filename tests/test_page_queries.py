@@ -62,9 +62,8 @@ def as_the_page_writes(rows):
 def run_query(query, base=duckdb):
     """(the columns, the rows)"""
     found = base.sql(query)
-    rows = found.fetchall()
-    if found.columns[0] == "round":
-        rows = [(str(number), *others) for number, *others in rows]
+    is_round = [name.startswith("round") for name in found.columns]  # the page writes the name of a round, a text
+    rows = [[str(one) if named else one for one, named in zip(row, is_round, strict=True)] for row in found.fetchall()]
     return found.columns, as_the_page_writes(rows)
 
 

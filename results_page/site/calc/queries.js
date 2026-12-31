@@ -40,7 +40,7 @@ export function queryFigures(opened, { view, chart, lines, places }) {
   const measure = findMeasure(data, view.measure);
   const [line, place] = [view.split_by, view.along].map((key) => findFilter(data, key).column);
   const isOverRounds = view.along === ROUND;
-  const names = ["round", ...(isOverRounds ? [] : [place]), line];
+  const names = ["round", ...(isOverRounds ? [] : [place]), ...(view.split_by === MODEL ? [] : ["model_id"]), line];
   const [figure, own] = isShare(measure) ? [writeShare(measure), []] : [writeAmount(measure), [listAmounts(measure)]];
   const source = measure.needs_grade ? chart.source : null;
   const inOrder = [isOverRounds ? "round" : rank(places, place), rank(lines, line)];
@@ -81,6 +81,9 @@ ORDER BY ${orderWorstFirst(data)};`;
 export function queryCompared(opened, found, filters) {
   const { data } = opened;
   const isCounted = found.not_counted === null;
+  const sides = Object.entries({ before: found.before, after: found.after }).map(
+    ([side, { model, round }]) => `${quote(model)} AS model_${side}, ${nameRound(data, round)} AS round_${side}`,
+  );
   const other = found.first === "after" ? "before" : "after";
   const kinds = keep(data, filters, "question", (column) => `coalesce(${found.first}.${column}, ${other}.${column})`);
   const kept = [...kinds, ...keep(data, filters, "answer", (column) => `${found.first}.${column}`)];
@@ -106,7 +109,8 @@ compared AS (
     kept.length > 0 ? `\n  WHERE ${kept.join("\n    AND ")}` : ""
   }
 )
-SELECT "group", asked.shop_id, asked.question_id, asked.question_kind, asked.question,
+SELECT "group", ${sides.join(", ")},
+       asked.shop_id, asked.question_id, asked.question_kind, asked.question,
        result_before, fault_group_before, result_after, fault_group_after, has_new_fault
 FROM compared
 ORDER BY ${rank(GROUPS, '"group"')}, has_new_fault DESC,

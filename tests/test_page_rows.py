@@ -53,6 +53,13 @@ def test_a_chart_along_the_kinds_names_the_round_the_kind_and_the_line():
     ]
 
 
+def test_a_chart_with_a_line_for_each_shop_names_its_model():
+    columns, rows = list_figures(a_round(1, *ask(range(6), **FULL)), split_by="shop")
+
+    assert columns[:3] == ["round", "model_id", "shop_id"]
+    assert [row[:5] for row in rows] == [["1", SMALL, SHOP, "right", 1]]
+
+
 def test_a_list_has_a_row_for_each_question_with_its_words_and_what_became_of_it():
     wrong = an_answer("Q2", question="Un prix ?", removed_sentences=["12 €."], wait_seconds=3.25, **final(0, ["rule"]))
     data = make_file(a_round(1, an_answer("Q1", question="Une clé ?", wait_seconds=2, **FULL), wrong))
@@ -70,7 +77,7 @@ def test_a_list_has_a_row_for_each_question_with_its_words_and_what_became_of_it
     ]
 
 
-def test_a_comparison_has_the_result_of_each_side_and_nothing_for_a_side_that_was_not_asked():
+def test_a_comparison_names_its_sides_with_the_result_of_each_and_nothing_for_a_side_that_was_not_asked():
     older = a_round(1, an_answer("Q1", **FULL), an_answer("Q2", **FULL))
     newer = a_round(2, an_answer("Q1", **a_failure()), an_answer("Q3", **final(0, ["price"])))
     data = make_file(older, newer)
@@ -81,11 +88,12 @@ def test_a_comparison_has_the_result_of_each_side_and_nothing_for_a_side_that_wa
     }
     [found] = run_page([call("calc/compare.js", "compare", chosen, opened=True)], data)
 
-    [table] = run_page([call("calc/rows.js", "listCompared", data, found["rows"])])
+    [table] = run_page([call("calc/rows.js", "listCompared", data, found)])
 
-    of_sides = [name for name in table["columns"] if name.endswith(("_before", "_after"))]
-    assert of_sides == ["result_before", "fault_group_before", "result_after", "fault_group_after"]
     named = [dict(zip(table["columns"], row, strict=True)) for row in table["rows"]]
+    sides = ("model_before", "round_before", "model_after", "round_after")
+    assert [[row[name] for name in sides] for row in named] == [[SMALL, "1", SMALL, "2"]] * 3
+    of_sides = ("result_before", "fault_group_before", "result_after", "fault_group_after")
     assert [(row["group"], row["question_id"], *(row[name] for name in of_sides)) for row in named] == [
         ("worse", "Q1", "right", "none", "failed", "none"),
         ("only_after", "Q3", None, None, "wrong", "price_or_rule"),
