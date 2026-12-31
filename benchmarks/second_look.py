@@ -74,11 +74,16 @@ def list_left(data, grades, runs):
     return [answer for answer in list_differences(grades, runs, grades.find_first) if name_look(answer) not in looked]
 
 
+def of_rounds(runs):
+    """These runs without the repeats: the second look serves the verdict on the graders, and a repeat gives none."""
+    return [found for found in runs if not sample.is_repeat(found[0])]
+
+
 def list_differences(grades, runs, find_mine):
     """The screens where the person and the graders do not see the same faults, with this grade of the person."""
     return [
         answer
-        for answer in sheet.list_screens(runs).values()
+        for answer in sheet.list_screens(of_rounds(runs)).values()
         if (mine := find_mine(answer)) and (forms := grades.read_forms(answer)) and is_other(mine, forms.values())
     ]
 
@@ -94,7 +99,7 @@ def find_last(grades, answer):
 
 def describe(data, grades, runs):
     """How often the graders and the person do not see the same faults, before and after the second look."""
-    pairs = [forms for one in sheet.list_screens(runs).values() if len(forms := grades.read_forms(one)) > 1]
+    pairs = [forms for one in sheet.list_screens(of_rounds(runs)).values() if len(forms := grades.read_forms(one)) > 1]
     differ = sum(is_other(first, [second]) for first, second in (forms.values() for forms in pairs))
     before = list_differences(grades, runs, grades.find_first)
     after = list_differences(grades, runs, partial(find_last, grades))
