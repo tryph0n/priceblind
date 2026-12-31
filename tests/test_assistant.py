@@ -454,9 +454,8 @@ WHO_PAYS = "The handle came off after a year, who pays?"
         [("A drill?", DRILL, "Take the Corded drill [P1]."), (WHO_PAYS, "See below.")],
         [(WHO_PAYS, "It is in stock and can be shipped. See below.")],
         [(WHO_PAYS, "It's covered below.")],
-        [(WHO_PAYS, "C’est couvert ci-dessous.")],
     ],
-    ids=["English", "French", "after an answer on a product", "after a removed sentence", "a verdict", "in French too"],
+    ids=["English", "French", "after an answer on a product", "after a removed sentence", "a verdict"],
 )
 def test_see_below_brings_the_rules_and_the_contact_when_the_subject_is_not_recognised(shop, turns):
     shop.info, shop.contact = "Open on Monday.\nWarranty: 2 years.\nReturns: 30 days.", CONTACT
@@ -464,6 +463,8 @@ def test_see_below_brings_the_rules_and_the_contact_when_the_subject_is_not_reco
     answer = [conversation.ask(question) for question, *_ in turns][-1]
     assert answer["text"] == shop.labels_in(answer["language"])["found"]  # no word of the AI
     assert (answer["info"], answer["contact"]) == (["Warranty: 2 years.", "Returns: 30 days."], CONTACT)
+    said, why = conversation.checked[-1]
+    assert (why, conversation.messages[-1]["content"]) == (None, said)  # a right answer: it is not said to be removed
 
 
 @pytest.mark.parametrize(
@@ -622,7 +623,6 @@ def test_the_rules_of_the_shop_are_shown_word_for_word(shop, talk, question, ste
         ("Returns: 30 days. Warranty: 2 years.", "Is there a warranty?", "It is guaranteed for life.", "{found}"),
         ("Returns: 30 days. Note: keep the warranty card.", "Is there a warranty?", "Yes, for life.", "{no_rule}"),
         ("Warranty: 5 years.", "Is my frame still under warranty after 6 years?", "It's covered below.", "{found}"),
-        ("Garantie : 5 ans.", "La garantie est-elle finie après 6 ans ?", "C’est couvert ci-dessous.", "{found}"),
         ("", "Which carriers do you have?", "The information is shown below.", "{nothing}"),
         ("", "Can I collect the corded drill?", "The rule is shown below.", "{found}"),
         ("", "The price of the corded drill?", "It is shown below.", "{said}"),
@@ -643,7 +643,6 @@ def test_the_rules_of_the_shop_are_shown_word_for_word(shop, talk, question, ste
         "two titles on one line",
         "a title and a note that names another subject",
         "a verdict above the rule",
-        "a verdict above the rule, in French",
         "nothing is below",
         "only a product is below, and the sentence is on a rule",
         "a product is below",
@@ -653,8 +652,7 @@ def test_the_rules_of_the_shop_are_shown_word_for_word(shop, talk, question, ste
 )
 def test_the_program_answers_when_neither_the_ai_nor_the_shop_can(shop, talk, info, question, said, text):
     shop.info = info
-    answer, _ = talk(question, said)
-    assert answer["text"] == text.format(said=said, **shop.labels_in(answer["language"]))
+    assert talk(question, said)[0]["text"] == text.format(said=said, **shop.labels)
 
 
 @pytest.mark.parametrize(

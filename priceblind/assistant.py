@@ -716,11 +716,13 @@ class Conversation:
             (said, why or self.points_to_nothing(said, rule_is_shown, other_is_shown)) for said, why in checked
         ]
         kept = [said for said, why in checked if not why]
+        # Above a rule, the program's own sentence takes the place of "See below.", which is right and is not removed:
+        # "It's covered below." has the same form, and "Warranty: 5 years" would seem to confirm it at 6 years.
         # A guard can write in the sentence that it gives back (benchmarks/ways.py): the customer then reads this one.
         on_screen = [
             written if said == read else said
             for (read, written), (said, why) in zip(sentences, checked, strict=True)
-            if not why
+            if not why and not (rule_is_shown and only_points_below(said))
         ]
         text = " ".join(on_screen).replace("\n ", "\n").strip()
         has_answer = kept or self.asked or self.own_answers(checked, named, True)  # "Can I have it cheaper?"
@@ -747,7 +749,7 @@ class Conversation:
         is_stuck = self.is_stuck(turn, kept, shown, something_shown, own_answers, price)
         needs_contact = turn.contact or is_stuck or bool(on_safety or below)
         # Without the sentence on the price: the AI reads this with the next question.
-        self.add({"role": "assistant", "content": text or "(removed)"})
+        self.add({"role": "assistant", "content": text or " ".join(kept) or "(removed)"})
         return {
             # The price after the AI, which often says "I cannot confirm a price, it is shown below".
             "text": "\n".join(filter(None, [self.without_references(text), price]))
@@ -839,17 +841,13 @@ class Conversation:
         return rules_in(said, self.asked) or (self.asked if answers else set())
 
     def points_to_nothing(self, said: str, rule_is_shown: bool, other_is_shown: bool) -> str | None:
-        """ "See below" is false when nothing is below, or no rule when the question is on a rule.
-
-        Above a rule of the shop, it goes too, and the program's own sentence stands there: "It's covered below." has
-        the same form, and a warranty of 5 years would seem to confirm it for a frame of 6 years.
-        """
+        """ "See below" is false when nothing is below, or no rule when the question is on a rule."""
         if not BELOW.search(said):
             return None
         on_a_product = PRICE.search(said) or re.search(r"\[P\d+\]", said)
         no_answer = self.asked - self.answered() or (RULE.search(said) and not rule_is_shown)
         nothing = not (rule_is_shown or other_is_shown) or (no_answer and not on_a_product)
-        return "points to nothing" if nothing or (rule_is_shown and only_points_below(said)) else None
+        return "points to nothing" if nothing else None
 
     def is_stuck(
         self,

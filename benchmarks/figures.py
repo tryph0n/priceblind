@@ -136,7 +136,7 @@ def list_mistakes(answers, find_grade):
 
 
 def is_empty(answer):
-    """Did the customer read no sentence of the AI? It wrote none, or the check removed them all."""
+    """Did the check leave no sentence of the AI? It wrote none, or the check removed them all."""
     sentences = [one for message in answer["messages"] for one in message["sentences"]]
     return answer["error"] == EMPTY or all(one["removed"] for one in sentences)
 

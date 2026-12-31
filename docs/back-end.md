@@ -59,7 +59,8 @@ is forgotten, and the next one works.
 Your page can receive the whole answer: it holds only what a customer may read. The sentences that the program
 removed are not in it, because they can hold a false price. For your own logs, read them in
 `conversation.checked` after `ask`: each sentence of the AI for the last question, with the reason when it was
-removed, or `None`. Never send `conversation.checked`, `conversation.messages` or `conversation.safety_check` to a page:
+removed, or `None`. Above a rule or a carrier, a "See below." has `None` too, but the page shows "Here is what I found."
+in its place. Never send `conversation.checked`, `conversation.messages` or `conversation.safety_check` to a page:
 they can hold a false price or unsafe advice. Ask one question at a time in a conversation: two at once mix their
 messages.
 
