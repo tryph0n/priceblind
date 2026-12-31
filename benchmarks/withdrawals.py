@@ -15,8 +15,9 @@ from benchmarks.recorder import now
 from benchmarks.stop import Stop, read, write_whole
 
 PLACE = "withdrawn"
-# Nothing else: the address, the options or the catalogue can be what was wrong.
-SAME = {"shop_id": "shop", "model_id": "model"}
+# Nothing else: the address, the options or the catalogue can be what was wrong. The number of repeat is there because
+# a repeat must never stand in the place of its round, nor the opposite: 0 is the round.
+SAME = {"shop_id": "shop", "model_id": "model", "repeat": "number of repeat"}
 
 
 class Withdrawal(BaseModel, strict=True, extra="forbid"):

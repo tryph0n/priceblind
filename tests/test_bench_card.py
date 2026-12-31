@@ -16,6 +16,7 @@ RUN = {
     "model_id": "maker/small",
     "started_at": "2027-06-22T08:00:00+00:00",
     "withdrawn_on": None,
+    "repeat": 0,
 }
 ANSWER = {
     "run_id": "one",
@@ -279,3 +280,35 @@ def test_the_example_query_gives_one_line_for_each_number_of_repeat(write):
         ("maker/small", 0, 1, 1),
         ("maker/small", 1, 2, 1),
     ]
+
+
+def test_a_repeat_changes_only_the_column_of_the_repeats(write):
+    runs = [RUN, RUN | {"run_id": "two", "started_at": "2027-06-23T08:00:00+00:00"}]
+    answers = [ANSWER | FINAL, ANSWER | FAILED | {"run_id": "two"}]
+    before = write(runs, answers)
+    again = [RUN | {"run_id": "again", "repeat": 1, "started_at": "2027-09-01T08:00:00+00:00"}]
+    more = [ANSWER | BY_AI | {"run_id": "again", "question_id": name} for name in "abc"]
+    after = write([*runs, *again], [*answers, *more])
+    assert read_table(before, "Model tested") == [
+        ["`maker/small`", "1", "2", "2027-06-22", "2027-06-23", "2", "1", "0"]
+    ]
+    assert read_table(after, "Model tested") == [
+        ["`maker/small`", "1", "2", "1", "2027-06-22", "2027-06-23", "2", "1", "0"]
+    ]
+    assert "Runs of repeats" not in before and "counted in its own column only" not in before
+    said = lambda page: re.search(r"^\*\*.*$", page, re.MULTILINE)[0]  # noqa: E731
+    assert (
+        said(after)
+        == said(before)
+        == (
+            "**Each answer that came has a final grade.** Final grades by persons: 1."
+            " The provisional grades come from `other/judge`."
+        )
+    )
+    assert "Final grades by two AI graders" not in after
+
+
+def test_a_repeat_whose_round_is_withdrawn_is_not_a_round(write):
+    runs = [RUN | {"withdrawn_on": "2027-07-01"}, RUN | {"run_id": "again", "repeat": 1}]
+    page = write(runs, [ANSWER | {"run_id": "again"}])
+    assert "No round of this dataset is counted" in page and not read_table(page, "Model tested")
