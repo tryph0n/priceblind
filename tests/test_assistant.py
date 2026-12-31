@@ -1030,10 +1030,11 @@ def test_this_one_is_the_product_of_the_page(shop):
 
 
 def test_the_ai_is_not_told_that_the_page_of_the_customer_does_not_exist(shop):
-    """The catalogue gives no link for it."""
-    conversation = Conversation(shop, ScriptedModel(("get_product", {"reference": "P1"}), "Yes."))
-    conversation.ask("Can my son use this one?", "A2")
-    assert ["page" in result["product"] for result in results(conversation)] == [False, False]
+    """The catalogue gives no link for it. The page is also the one of the other versions."""
+    versions = [("get_product", {"reference": name}) for name in ("Red gloves", "Blue gloves")]
+    conversation = Conversation(shop, ScriptedModel(*versions, "Yes."))
+    conversation.ask("Can my son use this one?", "gloves")
+    assert ["page" in result["product"] for result in results(conversation)] == [False, False, False]
 
 
 def test_the_ai_learns_at_each_question_which_page_the_customer_reads(shop):

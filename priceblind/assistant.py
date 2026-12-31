@@ -625,6 +625,8 @@ class Conversation:
         Of a safety text, only that there is one: the AI would shorten it or answer in its place. Nothing when there is
         none: from "no safety text", the AI would tell that there is no danger.
         """
+        catalog = self.shop.catalog.products
+        opened = {catalog[i].group for i in self.pages if i in catalog}  # the versions of a product share its page
         return [
             {
                 "reference": self.reference(p),
@@ -634,7 +636,7 @@ class Conversation:
                 "availability": p.availability or "unknown",
                 **({"price": "on request"} if p.price is None else {}),
                 # Else the AI sends the customer to a page that does not exist. One that he opened exists.
-                **({} if p.has_web_link or p.id in self.pages else {"page": "none"}),
+                **({} if p.has_web_link or p.group in opened else {"page": "none"}),
                 **({"safety_text": "the website shows it under the product"} if p.safety_texts else {}),
                 **({"other_versions": "see get_product"} if self.shop.catalog.group_sizes[p.group] > 1 else {}),
             }
