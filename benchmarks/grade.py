@@ -209,7 +209,7 @@ def serve_reader(runs, grades, folder, number):
     to_read = [name for name in screens if name in chosen or last[name]]
     left = [name for name in to_read if mine[name] is None or name in refused]  # refused: an old grade can still count
     if not left:
-        print(f"All the {len(to_read)} screens are graded")
+        print(f"All the {len(to_read)} screens are graded. The answers are in {text}")
         return
     print(f"{len(left)} of {len(to_read)} screens to grade. Read {text}, fill {form}, then type the same command again")
     if old := [name for name in left if last[name] and mine[name] is None]:
