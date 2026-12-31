@@ -320,7 +320,7 @@ def test_a_shop_that_is_not_compared_is_not_in_the_conditions(open_comparison):
 
 
 @pytest.mark.webkit
-@pytest.mark.parametrize("width", [320, 375])
+@pytest.mark.parametrize("width", [320, 375, 768, 1280])
 def test_on_a_phone_a_comparison_and_an_open_answer_do_not_scroll_to_the_side(open_comparison, width):
     visitor = open_comparison(TWO_MODELS, first=(LARGE, 1), width=width)
     visitor.page.get_by_text("All the conditions", exact=True).click()
