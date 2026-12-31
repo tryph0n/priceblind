@@ -90,6 +90,8 @@ A field that is not a column of the tables is made in [data.py](data.py) and des
   [invented/rows.py](invented/rows.py). To run one file: `uv run --group page pytest tests/test_page_figures.py`.
 - A case to look at with `see`: [invented/story.py](invented/story.py). The tests in a browser read the same rounds.
   `see --invented efforts` shows those of one model with several efforts, `see --invented repeat` those of a repeat.
+- An answer to grade: [invented/answers.py](invented/answers.py). `see` serves them in `to-grade.json.gz.txt`, but not
+  with `--tables`: the site then has no such file.
 - A click, a key, a width: `page_tests/`. These tests are slow: only for what the others cannot see.
 
 ## Update Altair, vl-convert-python and Vega

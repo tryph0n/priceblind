@@ -19,6 +19,7 @@ from pathlib import Path
 from benchmarks.stop import Stop
 from results_page import charts, check_site, viewer, weights
 from results_page.data import make_data, pack, read_data, write_json
+from results_page.invented.answers import tell_answers
 from results_page.invented.story import tell_effort_story, tell_repeat_story, tell_story
 from results_page.rounds import PERSONS
 from results_page.series_to_grade import read_series
@@ -104,11 +105,15 @@ def stop_as_ctrl_c(*_):
 
 
 def see(tables_folder, port, invented="rounds"):
-    """Show the page on this machine until the person stops it. Without tables, it shows this story of INVENTED."""
-    data = INVENTED[invented]() if tables_folder is None else read_data(tables_folder, None)
+    """Show the page on this machine until the person stops it.
+
+    Without tables, it shows this story of INVENTED, and invented answers to grade.
+    """
+    is_invented = tables_folder is None
+    data = INVENTED[invented]() if is_invented else read_data(tables_folder, None)
     with tempfile.TemporaryDirectory(prefix="results-page-see-") as folder:
         site = Path(folder, "site")
-        make_site(site, data)
+        make_site(site, data, to_grade=tell_answers() if is_invented else None)
         charts.write_charts(site / "charts")  # the forms as they are now, before `charts` writes them to be committed
         add_charts_page(site)
         with serve(site, port) as server:

@@ -15,6 +15,7 @@ from test_bench_grade import CONVERSATION, ON_A_RULE
 from benchmarks import grading_set, shops
 from priceblind import advice
 from results_page import to_grade
+from results_page.invented.answers import tell_answers
 
 folder, answered = grading.folder, grading.answered
 
@@ -66,6 +67,21 @@ def test_each_piece_has_the_language_in_which_the_page_shows_it():
     assert [language(kind, "en") for kind in ("sentence", "card", "delivery_title", "delivery")] == ["en"] * 4
     assert language("total", "en") == "fr"
     assert [language("card", None), language("no_answer", "en")] == ["fr", None]
+
+
+def test_the_invented_answers_show_each_case_that_the_view_must_draw():
+    made = tell_answers()
+    answers = made["answers"]
+    assert made["is_invented"] and to_grade.has_form(made)
+    assert all(answer["shop"].startswith("INVENTED") for answer in answers)
+    assert {piece["kind"] for answer in answers for piece in answer["screen"]} == set(to_grade.PIECES)
+    assert {one["fate"] for answer in answers for one in answer["written"]} == {
+        "kept",
+        "removed",
+        "removed by the safety check",
+    }
+    assert {answer["language"] for answer in answers} == {"fr", "en"}
+    assert {len(answer["messages"]) - answer["asked"] for answer in answers} == {0, 1}
 
 
 def test_the_form_of_the_file_changes_with_the_fields_that_describe_it():
