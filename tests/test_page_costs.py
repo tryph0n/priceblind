@@ -235,7 +235,7 @@ def test_a_dear_question_without_a_known_cost_in_one_round_does_not_make_it_the_
 
     assert read_column(told, "Compared with the cheapest") == [
         ["The cheapest"],
-        ["1.2 times the cost", "on the 19 questions with a known cost in each round", right],
+        ["1.2 times the cost", "on 19 of the 20 questions", right],
     ]
     assert read_column(told, "Cost of 1,000 questions") == [["$2.00", "on 19 of the 20"], ["$2.40", "on 19 of the 20"]]
     assert LEFT_OUT in told["notes"]
@@ -261,7 +261,7 @@ def test_rounds_whose_known_costs_are_on_other_questions_are_not_compared():
         a_round(1, an_answer("Q1", cost_usd=0.001), an_answer("Q2", cost_usd=None)),
         a_round(2, an_answer("Q1", cost_usd=None), an_answer("Q2", cost_usd=0.005)),
     )
-    said = ["not compared", "no question with a known cost in each round"]
+    said = ["not compared", "no question whose cost is known in every row that has one"]
     assert read_column(told, "Compared with the cheapest") == [said, said]
     assert read_column(told, "Cost of 1,000 questions") == [["not compared"], ["not compared"]]
 

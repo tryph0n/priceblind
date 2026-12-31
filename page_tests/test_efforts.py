@@ -55,7 +55,8 @@ def test_the_costs_follow_the_efforts_that_are_ticked_and_come_back(visitor):
     for effort in ("Medium", "High", "Extra high"):
         visitor.pick(effort)
     expect(table.get_by_role("rowheader")).to_have_text([re.compile(name) for name in ("Medium", "High", "Extra high")])
-    assert visitor.page.get_by_role("region", name="What each effort costs").get_by_text("33 questions").is_visible()
+    costs = visitor.page.get_by_role("region", name="What each effort costs")
+    expect(costs.get_by_text("On the 33 questions that")).to_be_visible()
 
     for effort in ("Medium", "High", "Extra high"):
         visitor.pick(effort)

@@ -209,8 +209,7 @@ function describeWeighed(data, { questions, compared, rows }, { weighed, hasCost
     const isOfAll = rows.every((row) => row.hasCost);
     return { figure: say(words, isOfAll ? "costs.cheapest" : "costs.cheapest_known"), notes: [] };
   }
-  const word = compared === 1 ? "costs.on_known_one" : "costs.on_known";
-  const known = compared < questions ? [say(words, word, { number: compared })] : [];
+  const known = compared < questions ? [say(words, "costs.on_known", { number: compared, questions })] : [];
   return { figure: writeTimes(words, weighed.times), notes: [...known, compareRight(data, weighed)] };
 }
 

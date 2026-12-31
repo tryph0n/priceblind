@@ -56,10 +56,9 @@ WORDS = {
     "times": "{times} times the cost",
     "same_cost": "About the same cost",
     # When some costs are not known, on which questions it is calculated.
-    "on_known": "on the {number} questions with a known cost in each round",
-    "on_known_one": "on the only question with a known cost in each round",
+    "on_known": "on {number} of the {questions} questions",
     "not_compared": "not compared",
-    "none_known": "no question with a known cost in each round",
+    "none_known": "no question whose cost is known in every row that has one",
     "dearer": "More than the cheapest, which is free",
     # {number} of the {graded} questions with a grade on both sides. The rule: `weigh` of site/calc/compare.js.
     "better": "{number} more right of {graded}: chance alone would rarely give this",
