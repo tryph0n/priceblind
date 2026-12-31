@@ -44,11 +44,24 @@ def write(name, is_public, tables, folder):
     tables = sorted(tables, key=lambda table: table.name != "answers")
     rows = {table.name: table.rows for table in tables}
     columns = schema.load()["answers"]
-    runs, answers = keep_counted(rows["runs"], rows["answers"])
+    kept, answers = keep_counted(rows["runs"], rows["answers"])
+    runs, repeats = [run for run in kept if not run["repeat"]], [run for run in kept if run["repeat"]]
+    answers = keep_answers_of(runs, answers)
+    left_out = ""
     if runs:
-        counted = f"{count(runs, answers)}\n\n{describe_grades(runs, answers, folder)}"
-    else:  # the shops are those of the withdrawn runs: there is nothing else to describe
-        counted, runs, answers = "Each run of this dataset is withdrawn.", rows["runs"], rows["answers"]
+        counted = f"{count(runs, answers, repeats)}\n\n{describe_grades(runs, answers, folder)}"
+        if repeats:
+            left_out = (
+                " A run of a repeat is counted in its own column only: a repeat is a round asked again on purpose,"
+                " to see how much a model drifts, and not one more series of its round."
+            )
+    else:  # the shops are those of the runs that do not count: there is nothing else to describe
+        counted = (
+            "No round of this dataset is counted: the only runs that count are repeats."
+            if kept
+            else "Each run of this dataset is withdrawn."
+        )
+        runs, answers = rows["runs"], rows["answers"]
     page = PUBLIC_ONLY.sub(r"\1" if is_public else "", (FOLDER / "card.md").read_text(encoding="utf-8"))
     return Template(page).substitute(
         dataset=name,
@@ -59,6 +72,7 @@ def write(name, is_public, tables, folder):
         provisional=credit.PROVISIONAL,
         configs=list_subsets([table.name for table in tables if table.rows]),
         counted=counted,
+        left_out=left_out,
         shops=describe_shops(runs, answers),
         shop=choose_shop(runs, answers).replace("'", "''"),
         tables=draw_table(
@@ -104,12 +118,21 @@ def list_subsets(filled):
 def keep_counted(runs, answers):
     """The runs that are not withdrawn, and the first try of each of their questions: what the report counts too."""
     kept = [run for run in runs if not run["withdrawn_on"]]
-    names = {run["run_id"] for run in kept}
-    return kept, [answer for answer in figures.keep_first_tries(answers) if answer["run_id"] in names]
+    return kept, keep_answers_of(kept, figures.keep_first_tries(answers))
 
 
-def count(runs, answers):
-    """One line for each model, for the last ones tested when there are many: this table must stay short."""
+def keep_answers_of(runs, answers):
+    """The answers of these runs."""
+    names = {run["run_id"] for run in runs}
+    return [answer for answer in answers if answer["run_id"] in names]
+
+
+def count(runs, answers, repeats):
+    """One line for each model, for the last ones tested when there are many: this table must stay short.
+
+    runs: the rounds. repeats: the runs of the repeats, counted in a column of their own, which is there only when a
+    repeat is. A repeat adds nothing else: it would make a model look more tested than it is.
+    """
     groups, asked = defaultdict(list), defaultdict(list)
     model_of = {run["run_id"]: run["model_id"] for run in runs}
     for run in runs:
@@ -124,10 +147,20 @@ def count(runs, answers):
         only_provisional = [answer for answer in no_final if answer["provisional_answered"] is not None]
         shops = {run["shop_id"] for run in groups[model]}
         first_day = min(map(day_of, groups[model]))
-        tested = [f"`{model}`", len(shops), len(groups[model]), first_day, last_days[model]]
+        tested = [f"`{model}`", len(shops), len(groups[model])]
+        if repeats:
+            tested.append(sum(run["model_id"] == model for run in repeats))
+        tested += [first_day, last_days[model]]
         lines.append([*tested, len(asked[model]), len(asked[model]) - len(no_final), len(only_provisional)])
-    heads = ["Model tested", "Shops", "Runs", "First day (UTC)", "Last day (UTC)", "Questions asked"]
-    table = draw_table([*heads, "With a final grade", "With a provisional grade only"], lines)
+    heads = ["Model tested", "Shops", "Runs", *(["Runs of repeats"] if repeats else [])]
+    heads += [
+        "First day (UTC)",
+        "Last day (UTC)",
+        "Questions asked",
+        "With a final grade",
+        "With a provisional grade only",
+    ]
+    table = draw_table(heads, lines)
     if not (others := len(groups) - len(shown)):
         return table
     left = "1 model" if others == 1 else f"{others} models"

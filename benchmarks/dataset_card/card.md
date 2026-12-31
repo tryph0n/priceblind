@@ -32,7 +32,7 @@ their customers are invented.
 
 ## What is in it
 
-A withdrawn run and a second try of a question are not counted here.
+A withdrawn run and a second try of a question are not counted here.$left_out
 
 $counted
 
