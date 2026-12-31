@@ -45,7 +45,7 @@ export function listNotes(data, state, { chart, gaps, lines, places }, top) {
     ...(state.along === ROUND && data.rounds.length === 1 ? [say(words, "explore.first_round")] : []),
     ...(top === null ? [] : [say(words, "explore.cut_axis", { top })]),
     ...(breaks ? [say(words, "explore.breaks")] : []),
-    ...listGapsOf(data, state, gaps, lines, places),
+    ...listGapsOf(data, state, { chart, gaps, lines, places }),
     ...describeRepeats(data, state, { chart, places }),
   ];
 }
@@ -84,12 +84,15 @@ export function warnOfFewerTries(data, measure, at, models, series) {
 }
 
 /**
- * The words of a reason, as they come in brackets.
+ * The words of a reason, as they come in brackets. A chart of one round names it: another round can have asked the line.
  * @param {Data} data
  * @param {Pick<State, "measure" | "along">} state
  * @param {Reason} why
+ * @param {string | null} [round] the one of the chart
  */
-export function nameReason(data, { measure, along }, why) {
+export function nameReason(data, { measure, along }, why, round = null) {
+  if (why === "not asked" && round !== null)
+    return say(data.words, "explore.why_not_asked_in", { round: findLabel(data, ROUND, round) });
   const isFewGraded = why === "few" && findMeasure(data, measure).needs_grade;
   return say(data.words, `explore.why_${isFewGraded ? "few_graded" : why.replaceAll(" ", "_")}`, {
     fewest: findFewest(data.limits, along),
@@ -101,11 +104,9 @@ export function nameReason(data, { measure, along }, why) {
  * When these are all the lines, it does not name them.
  * @param {Data} data
  * @param {State} state
- * @param {ChartView["gaps"]} gaps
- * @param {string[]} lines
- * @param {string[]} places
+ * @param {Pick<ChartView, "chart" | "gaps" | "lines" | "places">} chartView
  */
-function listGapsOf(data, state, gaps, lines, places) {
+function listGapsOf(data, state, { chart, gaps, lines, places }) {
   const { along, split_by } = state;
   /** @type {Map<string, string[]>} */
   const said = new Map();
@@ -113,7 +114,8 @@ function listGapsOf(data, state, gaps, lines, places) {
     const missing = gaps.filter((gap) => gap.line === line);
     const holes = [...new Set(missing.map(({ why }) => why))].map((why) => {
       const at = missing.filter((gap) => gap.why === why).map((gap) => gap.at);
-      const values = { places: namePlaces(data, along, places, at), why: nameReason(data, state, why) };
+      const reason = nameReason(data, state, why, chart.round);
+      const values = { places: namePlaces(data, along, places, at), why: reason };
       return say(data.words, "explore.hole", values);
     });
     const text = joinWords(holes);

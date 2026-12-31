@@ -78,3 +78,23 @@ def test_the_only_effort_of_the_rounds_is_a_sentence_and_an_address_that_chose_i
     box.blur()
     expect(effort.get_by_role("checkbox")).to_have_count(0)
     assert visitor.read_view() == before
+
+
+def test_a_view_of_one_round_leads_to_the_round_that_asked_the_model_and_the_last_step_undoes_it(serve, visit):
+    """The first round alone asked the large model, so the last one, which the view shows, has no figure for it."""
+    small, large = "INVENTED/small", "INVENTED/large"
+    asked = [(1, small), (1, large), (2, small)]
+    rounds = [a_round(day, an_answer(), run_id=f"{day}{model}", model_id=model) for day, model in asked]
+    visitor = visit(serve(make_file(*rounds)))
+    visitor.open("#explore?along=shop")
+    visitor.pick(small)
+    visitor.pick(large)
+    link = visitor.page.get_by_role("link", name="Show round 1, which did")
+    expect(link).to_be_visible()
+    before = visitor.read_view()
+    link.click()
+    expect(link).to_have_count(0)
+    expect(visitor.page.get_by_text("Round 1.", exact=True)).to_be_visible()
+    visitor.page.go_back()
+    expect(link).to_be_visible()
+    assert visitor.read_view() == before

@@ -72,6 +72,9 @@
     color: var(--quiet);
     font-size: 0.9375rem;
   }
+  .under-title + .aside {
+    margin-top: 0.4rem;
+  }
 
   .point {
     --ground: var(--shown);

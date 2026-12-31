@@ -56,7 +56,7 @@ export function listNumbers(data, state, chartView, changes) {
         at,
         line,
         value: isFigure ? writeFigure(measure, data.limits, point) : null,
-        why: isMissing ? nameReason(data, state, gap.why) : null,
+        why: isMissing ? nameReason(data, state, gap.why, chartView.chart.round) : null,
         range: range && say(data.words, "explore.from_to", { first: range.low, last: range.high }),
         questions: isFigure ? point.total : null,
         changed: describeChanges(data, ofLine, at),

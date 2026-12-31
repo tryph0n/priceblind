@@ -190,6 +190,37 @@ def test_along_the_kinds_the_box_opens_on_the_weakest_line_of_the_first_kind(mea
     assert chart["shown"] == {"line": weakest, "at": "need"}
 
 
+# The last round asked the small model alone, with another effort or program. The one before had no grade.
+MISSED = make_file(
+    a_round(1, *ask(range(6), **FULL)),
+    ask_large(1, range(6), **FULL),
+    ask_large(2, range(6)),
+    a_round(3, *ask(range(6), **FULL)),
+)
+
+
+@pytest.mark.parametrize("along", ["kind", "shop"])
+@pytest.mark.parametrize(
+    ("models", "filters", "missed"),
+    [
+        pytest.param([SMALL, LARGE], {}, [{"round": "large1", "models": [LARGE]}], id="its last round with a figure"),
+        pytest.param([SMALL, LARGE], {"round": ["run3"]}, [], id="hidden by the filters"),
+        pytest.param([SMALL], {}, [], id="asked"),
+    ],
+)
+def test_a_chart_of_one_round_leads_to_the_round_of_each_model_that_it_did_not_ask(models, filters, missed, along):
+    _, chart = open_chart(MISSED, models=models, filters=filters, along=along)
+    assert chart["chart"]["round"] == "run3"
+    assert run_page([call("state/chart.js", "listMissed", chart, opened=True)], MISSED) == [missed]
+
+
+def test_the_box_of_a_model_that_the_one_round_of_a_chart_did_not_ask_names_this_round():
+    point = {"line": LARGE, "at": "INVENTED_tool_shop"}
+    state, chart = open_chart(MISSED, models=[SMALL, LARGE], along="shop", point=point)
+    [said] = run_page([call("screens/chosen-point.js", "describePoint", MISSED, state, chart, [])])
+    assert said["more"] == ["No point in INVENTED tool shop (not asked in round 3)."]
+
+
 def test_along_the_kinds_the_box_opens_on_the_weakest_one_and_says_when_its_questions_are_too_few():
     warning = "Too few questions of this kind to compare."
     price = ask(range(20), **FULL)

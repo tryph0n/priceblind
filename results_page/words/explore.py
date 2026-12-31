@@ -26,6 +26,8 @@ WORDS = {
     "split_by": "One line for each model, shop or kind of question",
     "taken": "already in the title",
     "one_round_of": "Round {round}.",
+    "missed": "Round {round} did not ask {models}.",
+    "show_missed": "Show round {round}, which did",
     "result_marks": "One mark for each question.",
     "result_marks_of_result": "One mark for each question: it shows the result of the answer, not this measure.",
     # The least good figure of a row decides its place, also one of a single question.
@@ -58,6 +60,7 @@ WORDS = {
     "rounds": "rounds {rounds}",
     "from_to": "{first} to {last}",
     "why_not_asked": "not asked",
+    "why_not_asked_in": "not asked in round {round}",
     "why_other_grader": "graded by others only",
     "why_no_grade": "not graded",
     "why_not_common": "no question that all its rounds asked in the same words",

@@ -86,12 +86,12 @@ export function introduceKinds(data, { view, chart }, hasResultMarks) {
  * @param {KindCell} kind
  * @param {import("../state/store.js").Show} show
  */
-function drawCell(data, state, { shown, gaps }, { line, at, point, isLong, resultMarks }, show) {
+function drawCell(data, state, { chart, shown, gaps }, { line, at, point, isLong, resultMarks }, show) {
   const gap = gaps.find((one) => one.line === line && one.at === at);
   const said =
     point && point.value !== null
       ? describeKind(data, state, point, isLong)
-      : [el("span", { class: "quiet" }, gap ? nameReason(data, state, gap.why) : "")];
+      : [el("span", { class: "quiet" }, gap ? nameReason(data, state, gap.why, chart.round) : "")];
   const drawn = resultMarks.map(({ result, with_fault }) => drawResultMark(result, with_fault > 0));
   const cell = el(
     "td",

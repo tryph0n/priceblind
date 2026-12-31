@@ -3,9 +3,11 @@
 import { findSource } from "../calc/cells.js";
 import { listChanges } from "../calc/changes.js";
 import { listGaps } from "../calc/gaps.js";
+import { makeLines } from "../calc/lines.js";
 import { filterCounted } from "../calc/list.js";
 import { findPoint, makeChart, weighPoint } from "../calc/points.js";
-import { findMeasure, leaveRepeats, ROUND, SHOP, SOURCE } from "../calc/view.js";
+import { findMeasure, leaveRepeats, MODEL, ROUND, SHOP, SOURCE } from "../calc/view.js";
+import { openRuns } from "../data/opened.js";
 import { openAnswers } from "./change.js";
 import { listShown } from "./lines.js";
 import { dropAnswerFilters, makeView } from "./view.js";
@@ -84,6 +86,27 @@ function findUsual(data, { along, measure: key }, chart, lines, places) {
   const last = own.findLast(({ drawn }) => drawn) ?? own.at(-1);
   const others = leaveRepeats(data, places, (at) => at);
   return { line, at: last?.at ?? others[others.length - 1] };
+}
+
+/**
+ * The ticked models that the one round of a chart did not ask, by the round that the chart shows for them alone. A chart
+ * of one round never takes the last round of each model: two rounds can have two programs or other questions, and their
+ * figures side by side would look like those of one test. Nothing for a model of which the filters keep no round.
+ * @param {Opened} opened
+ * @param {Pick<ChartView, "view" | "chart">} chartView
+ * @returns {{ round: string, models: string[] }[]}
+ */
+export function listMissed(opened, { view, chart }) {
+  if (chart.round === null) return [];
+  const runs = openRuns(opened.data).filter(({ round }) => round === chart.round);
+  /** @type {Map<string, string[]>} */
+  const found = new Map();
+  for (const model of view.filters[MODEL] ?? []) {
+    if (runs.some(({ model_id }) => model_id === model)) continue;
+    const { round } = makeLines(opened, { ...view, filters: { ...view.filters, [MODEL]: [model] } });
+    if (round !== null) found.set(round, [...(found.get(round) ?? []), model]);
+  }
+  return [...found].map(([round, models]) => ({ round, models }));
 }
 
 /**

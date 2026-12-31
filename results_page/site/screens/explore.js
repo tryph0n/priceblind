@@ -3,14 +3,14 @@
  * load. With a link that already has a model, early.js asks for it before anything is drawn.
  */
 
-import { findMeasure, KIND, ROUND } from "../calc/view.js";
+import { findLabel, findMeasure, KIND, MODEL, ROUND } from "../calc/view.js";
 import { keepChart, LOADING, NOT_DRAWN } from "../parts/chart.js";
 import { el } from "../parts/dom.js";
 import { drawPickList } from "../parts/pick-list.js";
-import { say } from "../parts/words.js";
+import { joinWords, say } from "../parts/words.js";
 import { write } from "../state/address.js";
 import { change } from "../state/change.js";
-import { listLineChanges, openChart } from "../state/chart.js";
+import { listLineChanges, listMissed, openChart } from "../state/chart.js";
 import { describeBasis, drawBasis } from "./basis.js";
 import { makeFigures } from "./chart-figures.js";
 import { explainNoChart, listNotes } from "./chart-notes.js";
@@ -71,6 +71,7 @@ export function draw(opened, state, show) {
     heading,
     meaning,
     el("div", { class: "under-title" }, under, drawSwitch(data, state)),
+    ...drawMissed(opened, state, chartView),
     ...drawView(),
     drawPoint(opened, state, chartView, changes, show),
     ...drawCosts(opened, state, chartView, changes),
@@ -103,6 +104,24 @@ function drawRounds(data, state, chartView, changes, title) {
   const top = drawn?.isCut ? (drawn.figures.axis.steps.at(-1)?.text ?? null) : null;
   const notes = listNotes(data, state, chartView, top);
   return [...(drawn ? [drawLines(drawn.figures)] : []), ...notes.map((note) => el("p", { class: "aside" }, note))];
+}
+
+/**
+ * For a chart of one round: the ticked models that this round did not ask, with a link to the round that asked them.
+ * @param {Opened} opened
+ * @param {State} state
+ * @param {import("../state/chart.js").ChartView} chartView
+ */
+function drawMissed(opened, state, chartView) {
+  const { data } = opened;
+  const number = (/** @type {string | null} */ round) => findLabel(data, ROUND, String(round));
+  return listMissed(opened, chartView).map(({ round, models }) => {
+    const names = joinWords(models.map((model) => findLabel(data, MODEL, model)));
+    const said = say(data.words, "explore.missed", { round: number(chartView.chart.round), models: names });
+    const href = write(data, change(data, state, { filters: { ...state.filters, [ROUND]: [round] } }));
+    const link = el("a", { href }, say(data.words, "explore.show_missed", { round: number(round) }));
+    return el("p", { class: "aside" }, said, " ", link, ".");
+  });
 }
 
 /**

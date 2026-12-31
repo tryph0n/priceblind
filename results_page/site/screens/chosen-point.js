@@ -99,11 +99,11 @@ function drawRoundOpening(data, state, before) {
  */
 export function describePoint(data, state, chartView, changes) {
   const { words, limits } = data;
-  const { gaps, shown } = chartView;
+  const { chart, gaps, shown } = chartView;
   const measure = findMeasure(data, state.measure);
   const gap = gaps.find(({ line, at }) => line === shown.line && at === shown.at);
   const places = namePlace(data, state.along, shown.at);
-  const holes = gap && say(words, "explore.hole", { places, why: nameReason(data, state, gap.why) });
+  const holes = gap && say(words, "explore.hole", { places, why: nameReason(data, state, gap.why, chart.round) });
   const isKind = state.along === KIND;
   const why = holes ? [say(words, "explore.gap", { holes })] : [];
   const changed = describeChange(data, state, shown, changes);
@@ -112,7 +112,7 @@ export function describePoint(data, state, chartView, changes) {
   const models = state.split_by === MODEL ? [shown.line] : state.models;
   const effort = isRound && models.length === 1 ? describeOwnEffort(data, shown, models[0], changes) : [];
   const repeat = isRound ? sayRepeat(data, shown.at, models) : [];
-  const point = findPoint(chartView.chart, shown);
+  const point = findPoint(chart, shown);
   const see = point ? nameList(data, measure, point) : null;
   if (!point || point.value === null)
     return { figure: null, count: null, more: [...why, ...effort, ...repeat, ...changed], see };
