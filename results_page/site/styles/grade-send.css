@@ -21,16 +21,6 @@
   border: 1.5px dashed var(--quiet);
   cursor: auto;
 }
-.send .link {
-  min-height: 2.75rem;
-  padding: 0;
-  color: var(--link);
-  background: none;
-  border: 0;
-  text-align: start;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
 .send .link:disabled {
   display: none; /* the sentence above says that there is nothing yet */
 }

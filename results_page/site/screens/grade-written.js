@@ -4,6 +4,8 @@ import { asksForLaw, asksForLost, markRule, toggleNoRule } from "../calc/grade.j
 import { el } from "../parts/dom.js";
 import { makeButton, makeButtons } from "./grade-form.js";
 import { FATES, FORM, KIND_WORDS, writeIsLost, writeMessage } from "./grade-form-words.js";
+import { makeAsk } from "./grade-help.js";
+import { HELP_NAMES } from "./grade-help-words.js";
 import { makeChoice } from "./grade-kinds.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
@@ -23,7 +25,13 @@ export function drawWritten(answer, grade, gestures) {
       "section",
       { class: "part written", id: "written", "aria-labelledby": "written-title" },
       el("h2", { id: "written-title" }, FORM.written),
-      el("p", { class: "quiet" }, FORM.look_for_rules),
+      el(
+        "p",
+        { class: "quiet" },
+        FORM.look_for_rules,
+        " ",
+        makeAsk("how-written", HELP_NAMES.written, "written", gestures.explain),
+      ),
       el("ol", {}, ...answer.written.map((_, place) => drawSentence(answer, grade, place, gestures))),
       noRule,
       ...drawLaw(answer, grade, gestures),
@@ -77,7 +85,7 @@ function drawLaw(answer, grade, { change }) {
  * @param {Grade} grade
  * @param {Gestures} gestures
  */
-function drawLost(answer, grade, { change }) {
+function drawLost(answer, grade, { change, explain }) {
   if (!asksForLost(answer, grade)) return [];
   const make = (/** @type {boolean} */ isLost) =>
     makeButton(
@@ -91,7 +99,7 @@ function drawLost(answer, grade, { change }) {
     el(
       "section",
       { class: "part under", id: "lost" },
-      el("p", {}, question),
+      el("p", {}, question, " ", makeAsk("how-lost", HELP_NAMES.lost, "lost", explain)),
       makeButtons(question, "pair", make(false), make(true)),
     ),
   ];

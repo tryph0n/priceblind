@@ -24,6 +24,7 @@ STRAIGHT = re.compile(r"[^\W\d]'(?=[\w<«&$])|&#0*39;|&#x27;|&apos;")
         "results_page/invented/answers.py",
         "results_page/site/noter.html",
         "results_page/site/screens/grade-form-words.js",
+        "results_page/site/screens/grade-help-words.js",
         "results_page/site/screens/grade-send-words.js",
         "results_page/site/screens/grade-words.js",
     ],

@@ -26,6 +26,22 @@
   }
 }
 
+/* A button that looks like a link: what it does leaves the answer as it is. */
+.link {
+  min-height: 2.75rem;
+  padding: 0;
+  color: var(--link);
+  background: none;
+  border: 0;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+p > .link,
+.notice > .link {
+  min-height: 1.75rem; /* in a sentence */
+}
+
 .place {
   position: sticky;
   z-index: 3;
@@ -73,7 +89,20 @@
   color: var(--on-top-quiet);
   font-size: 0.9375rem;
 }
+.place > .of-where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.of-where .link {
+  order: 1;
+  margin-inline: auto var(--edge);
+  color: inherit;
+}
 .rail {
+  order: 2;
+  width: 100%;
   display: flex;
   align-items: end;
   gap: 1px;
@@ -131,6 +160,20 @@
 }
 
 /* From 48rem the expected answer is beside the grades. In a low window nothing stays in front of the text. */
+@media (max-width: 22rem) {
+  .where {
+    gap: 0.45rem; /* the help then stays on the line of the number */
+    padding-right: 0.2rem;
+  }
+  .where::after {
+    margin-right: 0;
+  }
+}
+@media (min-width: 48rem) {
+  .of-where .link {
+    display: none; /* the same one is beside the title of the grades */
+  }
+}
 @media (min-width: 48rem), (max-height: 30rem) {
   .peek {
     display: none;

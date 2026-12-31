@@ -77,7 +77,7 @@ for you to look at. The CI keeps those of each run.
 | [site/data/](site/data/load.js) | Loads the data files, and describes them for the JavaScript |
 | [site/calc/](site/calc/lines.js) | The counts, [what a grade given by hand needs](site/calc/grade.js), and [the text](site/calc/copied-text.js) that `benchmarks/fill_form.py` reads, with no page: a test runs them in Node.js |
 | [site/state/](site/state/state.js) | What the visitor chose, and the address that holds it. [notebook.js](site/state/notebook.js) keeps in the browser the grades given by hand, through [storage.js](site/state/storage.js). [copies.js](site/state/copies.js) keeps what was copied of them, and [former.js](site/state/former.js) finds the grades of the sets of before |
-| [site/screens/](site/screens/tab-content.js) | What each tab shows. The files `grade-*.js` draw the page to grade, with its French words: [those of a grade](site/screens/grade-form-words.js), [those of the copy](site/screens/grade-send-words.js) and [the others](site/screens/grade-words.js) |
+| [site/screens/](site/screens/tab-content.js) | What each tab shows. The files `grade-*.js` draw the page to grade, with its French words: [those of a grade](site/screens/grade-form-words.js), [those of the copy](site/screens/grade-send-words.js), [the rule of grading](site/screens/grade-help-words.js) and [the others](site/screens/grade-words.js) |
 | [site/parts/](site/parts/dom.js) | The pieces that several screens use: a chart, a list, a mark |
 | [site/styles/](site/styles/tokens.css) | The look. Each colour and size is in `tokens.css` |
 | [site/charts/](site/charts/lines.json) | Written by the command `charts`: never change it by hand |

@@ -467,6 +467,39 @@ def test_the_keys_do_nothing_in_a_remark_nor_when_they_are_off(grader, page):
     assert grader.read_grade()["on"] == ["answered-2"]
 
 
+def test_the_keys_do_nothing_while_the_numbers_or_the_help_are_open(grader, page):
+    grader.resize(390)
+    grader.open("#2")
+    for name in ("Voir les numéros", "Comment noter"):
+        page.get_by_role("button", name=name).click()
+        grader.type_keys("c", "a", "ArrowRight")
+        page.keyboard.press("Escape")
+
+    assert (grader.read_address(), grader.read_grade()["on"]) == ("#2", [])
+
+
+def test_each_question_opens_its_part_of_the_help_and_gets_the_keyboard_back(grader, page):
+    grader.open("#9")
+    grader.press("Ratée")
+    grader.press("Une erreur")
+    grader.judge("Un pot ouvert", "Règle vraie")
+
+    def ask(name):
+        grader.press(name)
+        opened = page.locator("dialog details[open] summary").all_inner_texts()
+        page.keyboard.press("Escape")
+        expect(page.get_by_role("button", name=name)).to_be_focused()
+        return opened
+
+    names = ("Comment noter", "Les cas difficiles", "Qu’est-ce qu’une règle\u00a0?", "Comment choisir")
+    assert [ask(name) for name in names] == [
+        ["Complète, partielle ou ratée"],
+        ["Une erreur à l’écran"],
+        ["Les phrases de l’IA, règle vraie ou fausse"],
+        ["Une phrase retirée qui manque"],
+    ]
+
+
 @pytest.mark.parametrize("width", [390, 1280])
 def test_the_keyboard_grades_a_mistake_with_each_stop_in_view(grader, page, width):
     grader.resize(width)

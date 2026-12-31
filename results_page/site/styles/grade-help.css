@@ -1,0 +1,30 @@
+/* "Comment noter", in a sheet over the page to grade. */
+
+.help {
+  padding: 0.5rem var(--edge) 3rem;
+}
+.help details {
+  border-bottom: 1px solid var(--rule);
+}
+.help summary {
+  padding: 0.7rem 0;
+  font: 700 1.25rem / 1.2 var(--signs);
+  cursor: pointer;
+}
+.help :is(dl, ul) {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.help li {
+  margin-bottom: 0.7rem;
+}
+.help dt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+.help dd {
+  margin: 0 0 0.7rem;
+}

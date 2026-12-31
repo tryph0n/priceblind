@@ -10,6 +10,7 @@ import { followTabs, openNotebook } from "../state/notebook.js";
 import { drawAnswer, drawChange, drawForm, readGrade } from "./grade-draw.js";
 import { MISSING } from "./grade-form-words.js";
 import { makeFormer } from "./grade-former.js";
+import { makeHelp } from "./grade-help.js";
 import { followKeys } from "./grade-keys.js";
 import { arrange, DESK, makeParts, WIDE } from "./grade-layout.js";
 import { tellDone } from "./grade-notices.js";
@@ -70,6 +71,7 @@ export function openPage(data, main, heard) {
     send: makeSend(notebook.copies, { set: data.set, total: answers.length }, MINE),
     sendPlace: el("section", { class: "of-send", "aria-label": SEND.title }),
     former: makeFormer(listFormer(data.set)),
+    help: makeHelp(),
     sheet,
     way: "all",
     main,
@@ -77,7 +79,7 @@ export function openPage(data, main, heard) {
   };
   history.scrollRestoration = "manual";
   follow(page);
-  main.after(sheet);
+  main.after(sheet, page.help.sheet);
   sheet.addEventListener("close", () => {
     // The browser gives the focus back to the button that opened the sheet, which may have been drawn again since.
     if (document.activeElement === document.body) document.getElementById("where")?.focus();
@@ -139,6 +141,7 @@ function move(page, answer, done = null) {
 function show(page) {
   const { main, parts, heard, done, answer, answers, notebook } = page;
   page.sheet.close(); // Back can lead here too
+  page.help.sheet.close();
   open(page);
   // The next answer begins where this one did, under the bar, and a header that is out of the window stays out.
   scrollTo(0, Math.min(scrollY, main.offsetTop));
@@ -204,6 +207,7 @@ function makeGestures(page) {
     pass,
     open: (answer) => move(page, answer),
     change,
+    explain: page.help.open,
     copy() {
       if (!DESK.matches) page.sheet.showModal();
       page.send.copy();
@@ -214,7 +218,7 @@ function makeGestures(page) {
       const place = byId(PLACES[missing]);
       const isButton = place instanceof HTMLButtonElement;
       place.scrollIntoView({ block: isButton ? "nearest" : "start" });
-      const first = isButton ? place : place.querySelector("button, input:enabled");
+      const first = isButton ? place : place.querySelector("button:not(.link), input:enabled");
       if (first instanceof HTMLElement) first.focus({ preventScroll: true });
     },
   };

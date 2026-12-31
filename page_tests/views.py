@@ -89,6 +89,13 @@ def open_copy(visitor):
     grader.press("Copier mes notes")
 
 
+def open_help(visitor):
+    """The page to grade, with the rule of grading over it."""
+    grader = Grader(visitor.page, visitor.base)
+    grader.open("#1")
+    grader.press("Comment noter")
+
+
 def open_former(visitor):
     """The page to grade, once other answers took the place of those that have grades."""
     grader = Grader(visitor.page, visitor.base)

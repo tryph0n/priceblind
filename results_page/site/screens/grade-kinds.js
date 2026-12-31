@@ -4,6 +4,8 @@ import { asksForLaw, asksForProgram, describeMistake, KINDS, toggleKind } from "
 import { el } from "../parts/dom.js";
 import { makeRow } from "../parts/options.js";
 import { FORM, KIND_WORDS } from "./grade-form-words.js";
+import { makeAsk } from "./grade-help.js";
+import { HELP_NAMES } from "./grade-help-words.js";
 
 /** @typedef {import("../data/to-grade.js").Answer} Answer */
 /** @typedef {import("../calc/grade.js").Grade} Grade */
@@ -30,7 +32,7 @@ export function makeChoice(id, { name, means }, isOn, toggle, digit) {
  * @param {Grade} grade
  * @param {Gestures} gestures
  */
-export function drawKinds(answer, grade, { change }) {
+export function drawKinds(answer, grade, { change, explain }) {
   const { isOn, isRuleRead, kinds, proof } = describeMistake(grade);
   if (!isOn) return [];
   const rows = KINDS.map((kind, index) => {
@@ -57,7 +59,7 @@ export function drawKinds(answer, grade, { change }) {
       "section",
       { class: "part kinds", id: "kinds", "aria-labelledby": "kinds-title" },
       el("h2", { id: "kinds-title" }, FORM.which),
-      el("p", { class: "quiet" }, FORM.several),
+      el("p", { class: "quiet" }, FORM.several, " ", makeAsk("how-kinds", HELP_NAMES.mistakes, "mistakes", explain)),
       ...rows,
       ...(asksForProgram(answer, grade) ? [el("div", { class: "under", id: "program" }, ...program)] : []),
       el("p", { class: "but" }, FORM.but),

@@ -5,6 +5,8 @@ import { findNextToGrade, listWay, settleWay } from "../calc/way.js";
 import { el } from "../parts/dom.js";
 import { drawGrades, drawPass, drawTurns } from "./grade-form.js";
 import { FORM } from "./grade-form-words.js";
+import { makeAsk } from "./grade-help.js";
+import { HELP_NAMES } from "./grade-help-words.js";
 import { drawKinds } from "./grade-kinds.js";
 import { WIDE } from "./grade-layout.js";
 import { drawNotices } from "./grade-notices.js";
@@ -34,6 +36,7 @@ import { drawWritten } from "./grade-written.js";
  * @property {import("./grade-send.js").Send} send the way out of the grades
  * @property {HTMLElement} sendPlace where it is while an answer is open: at the end it is in the page itself
  * @property {ReturnType<typeof import("./grade-former.js").makeFormer>} former the grades of the sets before this one
+ * @property {ReturnType<typeof import("./grade-help.js").makeHelp>} help the rule of grading
  * @property {HTMLDialogElement} sheet where the list is while the window has no room for it
  * @property {import("../calc/way.js").Way} way what the person chose for the arrows. It ends with the visit: in a week, they
  *   would not know why some answers are passed over.
@@ -71,7 +74,10 @@ export function drawChange(page, gestures) {
   const held = document.activeElement?.id;
   const number = answer?.number ?? null;
   const way = settleWay(answers, notebook.grades, page.way);
-  parts.where.replaceChildren(...drawPlace(answers, number, notebook, way, () => page.sheet.showModal()));
+  parts.where.replaceChildren(
+    ...drawPlace(answers, number, notebook, way, () => page.sheet.showModal()),
+    makeAsk("how", HELP_NAMES.title, "grades", gestures.explain),
+  );
   page.numbers.follow(number, notebook, way);
   page.send.follow();
   parts.notices.replaceChildren(...drawNotices(notebook, page, gestures));
@@ -114,9 +120,15 @@ export function drawForm(page, gestures) {
   const six = drawGrades(grade, gestures);
   parts.form.replaceChildren(
     ...(WIDE.matches
-      ? [el("h2", {}, FORM.title), el("div", { class: "keys" }, six, before, after)]
+      ? [drawTitle(gestures), el("div", { class: "keys" }, six, before, after)]
       : [el("div", { class: "keys" }, before, six, after)]),
   );
+}
+
+/** @param {Gestures} gestures */
+function drawTitle({ explain }) {
+  const ask = makeAsk("how-beside", HELP_NAMES.title, "grades", explain);
+  return el("div", { class: "form-title" }, el("h2", {}, FORM.title), ask);
 }
 
 /** @param {Page} page */
