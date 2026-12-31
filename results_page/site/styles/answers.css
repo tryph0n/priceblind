@@ -15,7 +15,11 @@
     font: 700 2rem / 1 var(--signs);
   }
   .ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.75rem;
     margin: 0 0 0.75rem;
+    overflow-wrap: anywhere;
   }
   section#answer-list:focus {
     outline: none; /* it only holds the list. The links of an empty list have the same id and keep their outline */
@@ -32,25 +36,6 @@
     position: sticky;
     z-index: 2;
     top: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.15rem 1.1rem;
-    margin: 0;
-    padding: 0.5rem 0.75rem;
-    background: var(--column);
-    list-style: none;
-    font-size: 0.9375rem;
-  }
-  .legend li,
-  .sign {
-    display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
-  }
-  :is(.legend, .sign) .square {
-    flex: none;
-    position: relative;
-    top: 0.15em;
   }
 
   /* What the list looks like follows its own width: the column of choices, or an open answer, takes a part of the window. */
@@ -113,6 +98,7 @@
 
   .show-others {
     margin-top: 1rem;
+    scroll-margin-top: calc(var(--legend, 0px) + var(--heads, 0px) + 1rem);
     padding: 0.35rem 0;
     color: var(--link);
     background: none;

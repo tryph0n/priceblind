@@ -7,13 +7,6 @@
     "sha256": "9fbbb8d714450d6a7adbc782d21ce111edbb71ded408567508f6d0a815ff06ac"
   },
   {
-    "name": "vega-lite",
-    "version": "6.4.1",
-    "file": "vega-lite.min.js",
-    "source": "https://registry.npmjs.org/vega-lite/-/vega-lite-6.4.1.tgz",
-    "sha256": "6d5035fdd429b4bc6f91f3754426c3f516f3dbd8e08b105cfc2496bed4ebd254"
-  },
-  {
     "name": "vega-interpreter",
     "version": "2.3.6",
     "file": "vega-interpreter.js",

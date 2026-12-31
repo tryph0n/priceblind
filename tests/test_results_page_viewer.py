@@ -1,6 +1,7 @@
 import json
 import os
 import re
+from pathlib import Path
 from urllib.parse import unquote
 
 import pytest
@@ -42,6 +43,28 @@ def test_the_page_links_to_each_try_of_a_log_of_the_viewer(folder, answered):
     (policy,) = viewer.HEADER.findall(first)
     rules = dict(rule.split(" ", 1) for rule in policy.split("; "))
     assert rules["font-src"] == "'self' https://*.hf.co" and rules["connect-src"] == "'self'"
+
+
+def test_the_same_logs_give_the_same_list_in_whatever_order_inspect_writes_it(tmp_path, monkeypatch):
+    """`check_site` makes the viewer again, and refuses a site that differs by one byte."""
+
+    def write(names):
+        def bundle_log_dir(log_dir, output_dir, overwrite=False, fs_options=None):
+            logs = Path(output_dir, "logs")
+            logs.mkdir(parents=True)
+            Path(output_dir, "index.html").write_text(
+                f'<meta http-equiv="Content-Security-Policy" content="{viewer.POLICY}" />', encoding="utf-8"
+            )
+            (logs / "listing.json").write_text(json.dumps({name: {"model": name} for name in names}), encoding="utf-8")
+
+        monkeypatch.setattr(viewer, "bundle_log_dir", bundle_log_dir)
+        out = tmp_path / names
+        viewer.bundle(tmp_path, out)
+        return (out / "logs/listing.json").read_text(encoding="utf-8")
+
+    listing = write("ab")
+    assert listing == write("ba")
+    assert json.loads(listing) == {"a": {"model": "a"}, "b": {"model": "b"}}
 
 
 def test_a_log_that_hugging_face_would_keep_on_another_host_is_refused(folder, answered, monkeypatch):

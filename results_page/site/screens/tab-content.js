@@ -11,6 +11,11 @@ import { say } from "../parts/words.js";
 /** @typedef {import("../state/store.js").Show} Show */
 
 /**
+ * A tab, the comparison, which Answers shows in place of its list, or what a reader takes away, under each view.
+ * @typedef {Tab | "comparison" | "take_away"} Name
+ */
+
+/**
  * What the module of a tab gives. `prepare` asks for what its first drawing needs more, for a visitor who still has a
  * choice to make. `sayQuestions` is what a screen reader hears after the link to the other set of questions.
  * @typedef {object} Content
@@ -20,21 +25,43 @@ import { say } from "../parts/words.js";
  */
 
 // results_page/weights.py reads these lines, to weigh what each tab adds.
-/** @type {Record<Tab, { code: () => Promise<Content>, styles: string[] }>} */
+/** @type {Record<Name, { code: () => Promise<Content>, styles: string[] }>} */
 const LATER = {
-  explore: { code: () => import("./explore.js"), styles: ["../styles/explore.css"] },
-  answers: { code: () => import("./answers.js"), styles: ["../styles/answers.css", "../styles/answer.css"] },
+  explore: {
+    code: () => import("./explore.js"),
+    styles: [
+      "../styles/signs.css",
+      "../styles/explore.css",
+      "../styles/pick-list.css",
+      "../styles/figure-table.css",
+      "../styles/measures.css",
+      "../styles/kinds.css",
+      "../styles/numbers.css",
+    ],
+  },
+  answers: {
+    code: () => import("./answers.js"),
+    styles: ["../styles/signs.css", "../styles/answers.css", "../styles/answer.css"],
+  },
   data: { code: () => import("./dataset.js"), styles: ["../styles/dataset.css"] },
+  comparison: {
+    code: () => import("./comparison.js"),
+    styles: ["../styles/comparison.css", "../styles/pick-list.css"],
+  },
+  take_away: {
+    code: () => import("./take-away.js"),
+    styles: ["../styles/take-away.css"],
+  },
 };
 
-/** @type {Map<Tab, Promise<Content>>} */
+/** @type {Map<Name, Promise<Content>>} */
 const asked = new Map();
-/** @type {Map<Tab, Content>} */
+/** @type {Map<Name, Content>} */
 const here = new Map();
 
 /**
  * Ask for the content of a tab, once. After a failure, the next call asks again.
- * @param {Tab} name
+ * @param {Name} name
  */
 export function loadTab(name) {
   const before = asked.get(name);
@@ -56,7 +83,7 @@ export function loadTab(name) {
 /**
  * Ask for the content of a tab once the page is drawn, for a choice that comes later. A failure says nothing here: the
  * first drawing asks again, and gives the sentence.
- * @param {Tab} name
+ * @param {Name} name
  */
 export function prepareTab(name) {
   afterDrawing(() =>
@@ -70,7 +97,7 @@ export function prepareTab(name) {
 /**
  * What a tab shows for this state. When its content is still on the way, a sentence holds the place. A newer choice takes
  * this sentence away, so a content that comes late never covers what the visitor chose since.
- * @param {Tab} name
+ * @param {Name} name
  * @param {Opened} opened
  * @param {State} state
  * @param {Show} show
@@ -96,7 +123,7 @@ export function drawTab(name, opened, state, show) {
 
 /**
  * The words for the link to the other set of questions. The link is in the content, so the content is here after a click.
- * @param {Tab} name
+ * @param {Name} name
  * @param {Opened} opened
  * @param {State} state
  */

@@ -1,0 +1,100 @@
+/* The table of every measure, under the chart. It is ruled as a table of figures is. */
+
+.measures {
+  margin-top: 2.25rem;
+
+  h2 {
+    margin: 0 0 0.75rem;
+    font: 600 1.375rem / 1.2 var(--signs);
+  }
+
+  /* Four columns for the lines, also when there are fewer: a model that comes does not move the others. */
+  table {
+    grid-template-columns: minmax(9rem, 14.5rem) repeat(4, minmax(0, 11.5rem));
+  }
+  :is(th, td) {
+    padding: 0.55rem 0 0.55rem 1.25rem;
+    text-align: right;
+  }
+  th:first-child {
+    padding-left: 1rem;
+    font-weight: 400;
+    text-align: left;
+  }
+  .of-rounds {
+    display: block;
+    color: var(--quiet);
+    font-weight: 400;
+  }
+  td svg {
+    display: none;
+  }
+  .from-to span {
+    color: var(--quiet);
+  }
+  .of-count {
+    display: block;
+    font-size: 0.9375rem;
+  }
+  td a {
+    display: inline-block;
+    min-height: 24px;
+  }
+
+  /* The drawn one: a bar of ink at its left. Yellow is for the point that the visitor chose. */
+  tr:has([aria-current]) th {
+    box-shadow: inset 5px 0 var(--text);
+    font-weight: 600;
+  }
+  tbody th a {
+    display: block;
+    min-height: 24px;
+    text-decoration-line: none;
+  }
+  tbody th a:is(:hover, [aria-current]) {
+    color: var(--text);
+  }
+  tbody th a:hover {
+    text-decoration-line: underline;
+  }
+
+  /* A narrow page: the mark of each line before its figures. */
+  @container (max-width: 47.99rem) {
+    .of-rounds {
+      display: inline;
+    }
+    tbody tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.35rem 0.75rem;
+      padding-left: 0.9rem;
+    }
+    tbody tr:has([aria-current]) {
+      box-shadow: inset 5px 0 var(--text);
+    }
+    tbody th:first-child {
+      grid-column: 1 / -1;
+      padding: 0;
+      border: 0;
+      box-shadow: none;
+    }
+    td {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 0.4rem;
+      padding: 0;
+      border: 0;
+      text-align: left;
+    }
+    td:empty {
+      display: none;
+    }
+    td svg {
+      display: block;
+      margin-top: 0.2em;
+    }
+    .of-count {
+      grid-column: 2;
+    }
+  }
+}

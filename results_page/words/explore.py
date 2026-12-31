@@ -2,20 +2,42 @@
 
 WORDS = {
     "title": "Explore",
-    "lead": "Tick a model to see its right answers round by round.",
+    "lead": "Tick a model to see its right answers round by round, and every measure in a table.",
     "one_round": "A model shows one point. Its curve starts with round 2.",
     "first_round": "One round so far: a model shows one point. Its curve starts with round 2.",
     "measure": "Measure",
     "higher": "{unit}, higher is better.",
     "lower": "{unit}, lower is better.",
     # Why there is no chart at all.
-    "one_model": "One line for each {split} needs one model alone. Untick the others.",
-    "fewer_lines": "That is {number} lines, and a chart shows {most} at most. Keep fewer of them with the filters.",
+    "one_model": "Choose one model: two models cannot be added in one line.",
+    "many_shop": "{number} shops.",
+    "many_kind": "{number} kinds of question.",
+    "choose_fewer": "Choose {most} at most",
     "no_question": "The filters keep no question. Take one away to see a chart.",
     # What a chart says, for a person who does not see it.
     "line": "{name}: {figure} in {place}",
     "no_line": "{name}: no point",
     "shown": "Shown: {name}, {place}",
+    # By kind of question.
+    "along": "Over the rounds, by kind of question or by shop",
+    "split_by": "One line for each model, shop or kind of question",
+    "taken": "already in the title",
+    "one_round_of": "Round {round}.",
+    "squares": "One square for each question.",
+    "squares_of_result": "One square for each question: it shows the result of the answer, not this measure.",
+    # The least good figure of a row decides its place, also one of a single question.
+    # See `putInOrder` in site/calc/points.js.
+    "weakest_first": "The kind with the weakest figure comes first, even when few questions give it.",
+    "share_of": "{share} ({low} to {high})",
+    "few_of_kind": "Too few questions of this kind to compare.",
+    # The same figures without the drawing.
+    "view": "Chart or numbers",
+    "view_chart": "Chart",
+    "view_numbers": "Numbers",
+    "likely": "Likely between",
+    "counted": "Questions",
+    "changed": "What changed",
+    "no_point": "no point",
     # Under the chart.
     "changed_since": "changed since",
     "round_before": "the model's round before",
@@ -45,7 +67,7 @@ WORDS = {
     "seen_danger": "{seen} of {total} with dangerous advice.",
     "seen_price_or_rule": "{seen} of {total} with a false price or shop rule.",
     "seen_other": "{seen} of {total} with another false statement.",
-    "seen_removed": "{seen} of {total} with a sentence that the program removed.",
+    "seen_removed": "{seen} of {total} with a sentence that failed a check, so the program removed it.",
     "measured": "Measured on {answers} to {questions}.",
     "one_answer": "1 answer",
     "answers": "{number} answers",
@@ -63,6 +85,12 @@ WORDS = {
     "see_answers": "See these {number} answers",
     "see_question": "See this question",
     "see_questions": "See these {number} questions",
+    # The table of the measures.
+    "every_measure": "Every measure, for the questions and rounds of this chart. Choose one to draw it",
+    "round_to": "round {first} to {last}",
+    "first_to": "{first} to",
+    "first_then": "{first}, then",
+    "count_of": "{count}: {measure}, {name}, {place}",
     # What can change between two rounds: WORDS of rounds.py.
     "change_program": "program",
     "change_options": "options",

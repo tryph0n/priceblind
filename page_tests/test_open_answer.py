@@ -5,9 +5,8 @@ from urllib.parse import quote
 
 import pytest
 from playwright.sync_api import expect
-from visitor import Visitor, open_in_frame
 
-from benchmarks.credit import SPACE
+from page_tests.visitor import FRAMED, Visitor, open_in_frame
 from results_page.invented.rows import a_failure, a_round, an_answer, final, make_file, provisional
 
 RIGHT, WRONG = final(2), final(0)
@@ -64,12 +63,12 @@ def test_a_link_gives_the_open_answer_to_somebody_else_and_one_back_closes_it_af
         expect(panel).to_contain_text(place)
 
     expect(panel.get_by_role("definition").first).to_have_text("1, 5 Jan 2027")
-    address, view = visitor.read_address(), visitor.read_view()
+    address, view = visitor.read_address(), visitor.read_view(can_share=False)
     with browser.new_context(viewport={"width": 1280, "height": 800}) as context:
         other = Visitor(context.new_page(), serve(MANY))
         other.open(address)
         expect(find_panel(other).get_by_role("definition").first).to_be_visible()
-        assert other.read_view() == view
+        assert other.read_view(can_share=False) == view
         assert other.faults == []
     visitor.go_back()
     expect(panel).to_have_count(0)
@@ -295,6 +294,14 @@ def test_the_other_rounds_are_all_those_that_asked_the_question_whatever_the_vie
     expect(others).to_have_text(["Round 3, 7 Jan 2027"])
 
 
+def test_a_link_to_another_round_keeps_the_focus_in_the_panel(open_list):
+    data = make_file(a_round(0, an_answer("Q1", **RIGHT)), a_round(1, an_answer("Q1", **RIGHT)))
+    panel = find_panel(open_list(data, choices=write_choice("Q1")))
+    panel.get_by_role("link", name="Round 1, 5 Jan 2027").press("Enter")
+    expect(panel.get_by_role("definition").first).to_have_text("1, 5 Jan 2027")
+    expect(panel).to_be_focused()
+
+
 @pytest.mark.parametrize("file", ["answer-content.js", "answer-content.css"])
 def test_an_answer_whose_content_does_not_load_says_so_and_still_closes(page, serve, file):
     visitor = Visitor(page, serve(MANY))
@@ -319,12 +326,12 @@ def test_the_link_to_an_answer_is_copied(open_list, context):
     assert visitor.page.evaluate("navigator.clipboard.readText()") == visitor.page.url
 
 
-def test_in_the_frame_of_hugging_face_a_refused_copy_gives_the_address_of_the_space_selected(page, serve):
+def test_in_the_frame_of_hugging_face_a_refused_copy_gives_the_address_of_the_page_selected(page, serve):
     address = write_address(MANY) + write_choice()
     framed = open_in_frame(page, serve(MANY), "https://huggingface.co", address)
 
     framed.get_by_role("button", name="Copy the link").click()
 
     link = framed.get_by_role("textbox", name="The browser refused the copy. The link is")
-    expect(link).to_have_value(f"https://huggingface.co/spaces/{SPACE}{address}")
+    expect(link).to_have_value(f"{FRAMED}{address}")
     assert link.evaluate("one => one.value.slice(one.selectionStart, one.selectionEnd)") == link.input_value()

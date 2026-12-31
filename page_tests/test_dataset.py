@@ -81,8 +81,8 @@ def test_a_measure_added_to_the_declarations_is_in_the_method(open_data, monkeyp
 
 def test_the_measures_that_are_made_in_the_same_way_share_one_entry(open_data):
     page, _ = open_data()
-    expect(page.get_by_role("term").nth(3)).to_have_text("Other false statement")
-    expect(page.locator("dt:nth-of-type(2) + dt + dt + dd")).to_contain_text("whose worst fault")
+    shared = page.locator("dt + dt + dt:text-is('Other false statement') + dd")
+    expect(shared).to_contain_text("whose worst fault")
 
 
 def test_each_run_that_is_left_out_is_there_with_its_reason(open_data):

@@ -1,34 +1,37 @@
 """The limits of weight of the page, from the sizes of its files. No browser is needed.
 
 The opening is what the page loads before its first choice: index.html, the files that it names, the modules that they
-import, and the fonts. It leaves out `data.json`, which grows with the rounds (`build` warns about it), and what a
-module asks for later with `import()` or `fetch`: what each tab shows, the chart library, the JSON and the layouts of
-the charts. A kB is 1000 bytes.
+import, and the fonts. It leaves out the data file, which index.html names too but which grows with the rounds (`build`
+warns about it), and what a module asks for later with `import()` or `fetch`: what each tab shows, the chart library,
+the JSON and the layouts of the charts. A kB is 1000 bytes.
 
 A tab adds what it loads when it opens, with what a module of it asks for later, such as the open answer. Without a
-limit on it, a weight could leave the opening and still make the visitor wait.
+limit on it, a weight could leave the opening and still make the visitor wait. No part counts the layouts of the charts,
+`lines.json` and `shops.json` of site/charts/: Explore asks for them with `fetch`, which `LATER` does not find.
 
-`weigh` gives the weights of the code, whose limits `check` refuses to pass. `weigh_data` gives the one of `data.json`,
-for `build`: more rounds are no fault, so it warns and still writes the site.
+`weigh` gives the weights of the code, whose limits `check` refuses to pass. `weigh_data` gives the one of the data
+file, for `build`: more rounds are no fault, so it warns and still writes the site.
 """
 
 import re
 from typing import NamedTuple
 
+from results_page import check_site
+
 OPENING_LIMIT = 300_000
 TAB_LIMIT = 150_000  # an eighth of a second on the line of page_tests/measure.py
-LIBRARY_LIMIT = 950_000
-# The page reads data.json before it draws, and a static Space does not compress it. On the line of
-# page_tests/measure.py, the opening took 0.78 s with 620 kB and 1.05 s with 910 kB: this is about one second.
-DATA_LIMIT = 850_000
-DATA = "data.json"
+LIBRARY_LIMIT = 650_000
+# The page reads its data before it draws. On the line of page_tests/measure.py, a phone opened it in 0.86 s with 290 kB
+# and in 1.52 s with 910 kB, and a desk in 0.72 s and 1.25 s: with this weight, both open it within a second.
+DATA_LIMIT = 420_000
 # The files that index.html names, and the modules that a module imports at once. The addresses of another site have a
 # colon.
 NAMED = re.compile(r'<(?:link|script)\b[^>]*\b(?:href|src)="([^":]+)"')
 IMPORTED = re.compile(r'^(?:import|export)\b[^"();]*"(\.[^"]+)"', re.MULTILINE)
-# The file that asks for what each tab shows. A line for each: `explore: { code: () => import("./a.js"), styles: [...`
+# The file that asks for what each tab shows. An entry for each, on one line or more:
+# `explore: { code: () => import("./a.js"), styles: [...`
 TABS = "screens/tab-content.js"
-TAB = re.compile(r"^  (\w+): \{ code: (.*)$", re.MULTILINE)
+TAB = re.compile(r"^  (\w+): \{\s*code: (.*?)\},$", re.MULTILINE | re.DOTALL)
 # What a module asks for later: another module, but not the name of its types, or the address of a stylesheet.
 LATER = re.compile(r'import\("(\.[^"]+)"\)(?!\.)|"(\.[^"]+\.css)"')
 
@@ -82,16 +85,20 @@ def list_later(module, text):
 def list_opening(site):
     """The files of the opening, but the fonts: the styles name them, and all of them are counted."""
     first = site / "index.html"
-    named = [site / name for name in NAMED.findall(first.read_text(encoding="utf-8"))]
-    return follow([first, *named], list_imports)
+    named = set(NAMED.findall(first.read_text(encoding="utf-8"))) - {str(check_site.DATA)}
+    return follow([first, *(site / name for name in named)], list_imports)
 
 
 def list_tabs(site):
     """The files that each tab adds to the opening, from the name of the tab."""
     module, opening = site / TABS, list_opening(site)
+
+    def list_added(file, text):
+        # A tab can show another one, through the module that asks for each: that one is weighed on its own line.
+        return [] if file in opening else list_imports(file, text) + list_later(file, text)
+
     return {
-        name: follow(list_later(module, asked), lambda file, text: list_imports(file, text) + list_later(file, text))
-        - opening
+        name: follow(list_later(module, asked), list_added) - opening
         for name, asked in TAB.findall(module.read_text(encoding="utf-8"))
     }
 
@@ -113,12 +120,12 @@ def weigh(site, fonts):
 
 
 def weigh_data(file):
-    """The sentence for a data.json over its limit, or None. file: the one of a site that is made."""
+    """The sentence for a data file over its limit, or None. file: the one of a site that is made."""
     size = file.stat().st_size
     if size <= DATA_LIMIT:
         return None
     return (
-        f"{DATA} weighs {size} bytes, over the limit of {DATA_LIMIT}. The site is written, but it may take more than a"
-        " second to open. What to do: put the texts of the answers in a file for each round, which the page loads when"
-        " they are read. After many rounds this is not enough: what stays in the file is then over the limit too."
+        f"{file.name} weighs {size} bytes, over the limit of {DATA_LIMIT}. The site is written, but it may take more"
+        " than a second to open. What to do: put the texts of the answers, which are most of this weight, in a file for"
+        " each round, which the page loads when they are read."
     )

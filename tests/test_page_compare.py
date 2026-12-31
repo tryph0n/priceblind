@@ -104,6 +104,50 @@ def test_a_second_series_without_a_grade_hides_a_fault_only_when_the_first_answe
     assert count(compare(make_file(*series), side("run2"), side("run1"))) == {group: 1}
 
 
+def test_a_new_fault_is_one_that_the_side_before_does_not_have():
+    older = {
+        "right": provisional(2),
+        "one more": provisional(0, ["price"]),
+        "another of the group": provisional(0, ["price"]),
+        "still there": DANGER,
+        "nobody named it": provisional(1, None),
+        "one try not read": provisional(0, ["price"]),
+        "no grade": {},
+    }
+    newer = {
+        "right": provisional(0, ["price"]),
+        "one more": provisional(0, ["price", "danger"]),
+        "another of the group": provisional(0, ["rule"]),
+        "still there": DANGER,
+        "nobody named it": DANGER,
+        "one try not read": DANGER,
+        "no grade": DANGER,
+    }
+    found = set_against(
+        [*(an_answer(name, **grade) for name, grade in older.items()), an_answer("one try not read", attempt=2)],
+        [an_answer(name, **grade) for name, grade in newer.items()],
+    )
+    flagged = {(row["group"], row["after"]["question_id"]) for row in found["rows"] if row["has_new_fault"]}
+    assert flagged == {("worse", "right"), ("moved", "one more"), ("same", "another of the group")}
+    assert found["new_faults"] == 3
+
+
+def test_a_question_with_a_new_fault_comes_first_in_its_group():
+    found = set_against(
+        [an_answer("Q1", **DANGER), an_answer("Q2", **provisional(1))],
+        [an_answer("Q1", **provisional(1, ["danger"])), an_answer("Q2", **provisional(1, ["other"]))],
+    )
+    assert list_rows(found) == [("moved", "Q2", "Q2"), ("moved", "Q1", "Q1")]
+
+
+def test_a_filter_on_the_answers_leaves_all_the_questions_in_the_total_and_in_the_two_models():
+    asked = [an_answer("Q1", **FULL), an_answer("Q2", **NONE)]
+    found = set_against([*asked, an_answer("Q3")], [*asked, an_answer("Q4")], result=["right"])
+    assert list_rows(found) == [("same", "Q1", "Q1")]
+    assert found["asked"] == 4
+    assert [row["after"]["question_id"] for row in found["both"]] == ["Q1", "Q2"]
+
+
 def test_a_question_that_is_changed_or_asked_on_one_side_is_apart_and_never_tested():
     older = [
         an_answer("Q1", **FULL),
@@ -216,23 +260,21 @@ TWO_MODELS = [
 
 
 @pytest.mark.parametrize(
-    ("first", "against", "first_is", "is_one_round", "counts"),
+    ("first", "against", "first_is", "counts"),
     [
-        pytest.param(side("run2"), side("run1"), "after", False, {"worse": 1}, id="against an older round"),
-        pytest.param(side("run1"), side("run2"), "before", False, {"worse": 1}, id="against a newer round"),
-        pytest.param(side("run2", LARGE), side("run2"), "after", True, {"better": 1}, id="two models of one round"),
-        pytest.param(side("run2"), side("run2", LARGE), "after", True, {"worse": 1}, id="the two models, turned"),
-        pytest.param(side("run1", LARGE), side("run2"), "before", False, {"worse": 1}, id="two models, two rounds"),
+        pytest.param(side("run2"), side("run1"), "after", {"worse": 1}, id="against an older round"),
+        pytest.param(side("run1"), side("run2"), "before", {"worse": 1}, id="against a newer round"),
+        pytest.param(side("run2", LARGE), side("run2"), "after", {"better": 1}, id="two models of one round"),
+        pytest.param(side("run2"), side("run2", LARGE), "after", {"worse": 1}, id="the two models, turned"),
+        pytest.param(side("run1", LARGE), side("run2"), "before", {"worse": 1}, id="two models, two rounds"),
     ],
 )
-def test_the_older_round_is_before_and_in_one_round_the_side_that_is_read_is_after(
-    first, against, first_is, is_one_round, counts
-):
+def test_the_older_round_is_before_and_in_one_round_the_side_that_is_read_is_after(first, against, first_is, counts):
     found = compare(make_file(*TWO_MODELS), first, against)
     places = {place: {name: found[place][name] for name in ("model", "round")} for place in ("before", "after")}
     [other] = {"before", "after"} - {first_is}
     assert places == {first_is: first, other: against}
-    assert (found["first"], found["is_one_round"], count(found)) == (first_is, is_one_round, counts)
+    assert (found["first"], count(found)) == (first_is, counts)
 
 
 @pytest.mark.parametrize("first", [SMALL, LARGE])

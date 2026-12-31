@@ -2,7 +2,8 @@
 
 import pytest
 from playwright.sync_api import expect
-from visitor import FRAMED, open_in_frame
+
+from page_tests.visitor import FRAMED, open_in_frame
 
 VIEW = "?measure=cost&models=INVENTED%2Fsmall&mark.0=INVENTED%2Fsmall"
 LISTEN = "window.got = []; addEventListener('message', ({ data }) => got.push(data))"
@@ -47,6 +48,7 @@ def test_only_hugging_face_gets_each_change_of_the_address_from_its_frame(page, 
     page.frame(url=f"{FRAMED}**").evaluate("parent.postMessage('end', '*')")
     page.wait_for_function("got.includes('end')")
     assert page.evaluate("got") == [*messages, "end"]
+    page.unroute_all(behavior="ignoreErrors")  # the frame can still ask for a file when the test ends
 
 
 def test_a_page_that_is_in_no_frame_sends_no_message(visit, page, site):

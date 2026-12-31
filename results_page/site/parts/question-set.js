@@ -24,8 +24,8 @@ export function nameQuestions(words, number) {
 }
 
 /**
- * "On the 21 questions that can be compared between these rounds", or "On all 33 questions". For several lines, the
- * number of each: they can have other questions, also when the numbers are the same.
+ * "On the questions that can be compared between these rounds, 21 in round 12", or "On all 33 questions". For several
+ * lines, the number of each: they can have other questions, also when the numbers are the same.
  * @param {Words} words
  * @param {Total[]} totals
  * @param {Kind} kind
@@ -46,7 +46,7 @@ export function describeQuestions(words, totals, kind) {
  * "use all 33", or "use only the 21 that can be compared". Without the number for several lines, and when it is the one
  * that the sentence has already.
  * @param {Words} words
- * @param {Total[]} totals the questions of each line in the other set. None: it has too many lines for a chart
+ * @param {Total[]} totals the questions of each line in the other set
  * @param {{ isAll: boolean, present: Total[] }} set is the other set the one of all the questions?
  */
 export function nameOtherSet(words, totals, { isAll, present }) {

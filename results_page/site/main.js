@@ -5,18 +5,14 @@ import { openData } from "./data/opened.js";
 import { byId, keepFocus, setChildren } from "./parts/dom.js";
 import { say } from "./parts/words.js";
 import { drawBand, drawLinkProblems, drawLoading, drawProblem, drawTabs } from "./screens/frame.js";
-import { loadTab } from "./screens/tab-content.js";
 import { SCREENS } from "./screens/tabs.js";
 import { describeView } from "./screens/view-name.js";
-import { findShownTab } from "./state/address.js";
 import { start } from "./state/store.js";
 
 const [nav, band, main] = ["tabs", "band", "main"].map(byId);
 
 async function run() {
   main.replaceChildren(...drawLoading());
-  const shown = findShownTab(location.hash);
-  if (shown) loadTab(shown); // beside the data, so that a link to a view does not wait for one after the other
   const loaded = await loadData();
   if (loaded.problem) {
     main.replaceChildren(...drawProblem(loaded.problem));

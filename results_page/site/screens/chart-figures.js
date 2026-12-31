@@ -17,7 +17,7 @@ import { findDay, namePlace } from "./rounds.js";
  * @param {Data} data
  * @param {State} state
  * @param {ChartView} chartView
- * @param {Change[]} changes those of its models
+ * @param {Change[]} changes those of its lines
  * @param {string} title what the chart shows
  */
 export function makeFigures(data, state, chartView, changes, title) {
@@ -59,12 +59,12 @@ export function makeFigures(data, state, chartView, changes, title) {
 }
 
 /**
- * What changed before a round, for one model or more: "program", "5 questions".
+ * What changed before a round, for one line or more: "program", "5 questions".
  * @param {Data} data
  * @param {Change[]} changes
  * @param {string} at
  */
-function nameChanges({ words }, changes, at) {
+export function nameChanges({ words }, changes, at) {
   const here = changes.filter((change) => change.at === at);
   const named = [...new Set(here.flatMap((change) => change.words))];
   const { size } = new Set(here.flatMap(({ questions }) => Object.values(questions).flat()));

@@ -1,6 +1,6 @@
 /* The list of the answers, the number beside each value of a filter, and the list that a figure opens. */
 
-import { listFaultGroups, listOf, makeLines, pickLines } from "./lines.js";
+import { listOf, makeLines, pickLines } from "./lines.js";
 import { findFilter, findMeasure } from "./view.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
@@ -30,11 +30,8 @@ export function listQuestions(opened, view) {
  * @returns {T[]}
  */
 export function sortWorstFirst(data, lines) {
-  /** @type {(string | null)[]} */
-  const groups = [...listFaultGroups(data), "none"];
-  /** @type {(string | null)[]} */
-  const results = ["failed", ...listOf(data, "result").filter((key) => key !== "failed")];
-  const rank = (/** @type {(string | null)[]} */ order, /** @type {string | null} */ value) =>
+  const { groups, results } = rankWorstFirst(data);
+  const rank = (/** @type {string[]} */ order, /** @type {string | null} */ value) =>
     value === null ? order.length : order.indexOf(value);
   const findGroup = (/** @type {T} */ { fault_group, result }) => fault_group ?? (result === null ? null : "none");
   return [...lines].sort(
@@ -46,23 +43,33 @@ export function sortWorstFirst(data, lines) {
 }
 
 /**
- * The number beside each value of a filter: how many questions the view has after a click on it, in its last round. A
- * question counts once, whatever the number of models. In a view of one round and one model, it is the length of the
- * list.
- * @param {Opened} opened
- * @param {View} view
- * @param {string} key of the filter
- * @returns {Record<string, number>}
+ * The groups of faults and the results, each from the worst to the best.
+ * @param {Data} data
  */
-export function countValues(opened, view, key) {
-  const { values } = findFilter(opened.data, key);
-  return Object.fromEntries(
-    values.map((value) => [value.key, countQuestions(opened, chooseValue(view, key, value.key))]),
-  );
+export function rankWorstFirst(data) {
+  return {
+    groups: [...listOf(data, "fault_group"), "none"],
+    results: ["failed", ...listOf(data, "result").filter((key) => key !== "failed")],
+  };
 }
 
 /**
- * The view after a click on a value. The number of series of a figure goes with the first change of a filter.
+ * The number beside each value of a filter: how many questions there are with this value alone, in the last round that
+ * this value has in the view. A click on a second value adds its questions to those of the first one. A question counts
+ * once, whatever the number of models. In a view of one round and one model, it is the length of the list.
+ * @param {Opened} opened
+ * @param {View} view
+ * @param {string} key of the filter
+ * @param {(opened: Opened, view: View) => number} [count] another way to count the questions of a view
+ * @returns {Record<string, number>}
+ */
+export function countValues(opened, view, key, count = countQuestions) {
+  const { values } = findFilter(opened.data, key);
+  return Object.fromEntries(values.map((value) => [value.key, count(opened, chooseValue(view, key, value.key))]));
+}
+
+/**
+ * The view with this value alone. The number of series of a figure goes with the first change of a filter.
  * @param {View} view
  * @param {string} key of the filter
  * @param {string} value
@@ -86,14 +93,14 @@ export function countQuestions(opened, view) {
 }
 
 /**
- * The list behind a point, with only the questions that the share counts.
+ * The filter that keeps, in the list behind a share, only the questions that the share counts.
  * @param {Data} data
- * @param {View} view of the list behind a point
- * @returns {View}
+ * @param {string} measure the key of a share
+ * @returns {View["filters"]}
  */
-export function openCount(data, view) {
-  const { column, values } = findMeasure(data, view.measure);
+export function filterCounted(data, measure) {
+  const { column, values } = findMeasure(data, measure);
   const filter = data.filters.find((one) => one.reads === "answer" && one.column === column);
-  if (!filter) throw new Error(`The measure "${view.measure}" counts no question`);
-  return { ...view, filters: { ...view.filters, [filter.key]: values } };
+  if (!filter) throw new Error(`The measure "${measure}" counts no question`);
+  return { [filter.key]: values };
 }

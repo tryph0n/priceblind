@@ -79,9 +79,10 @@ function makeLines(models, count, chosen) {
 /**
  * @param {number} models
  * @param {number} count
+ * @param {string} chosen
  * @returns {import("../parts/chart.js").ShopsFigures}
  */
-function makeShops(models, count) {
+function makeShops(models, count, chosen) {
   const shops = SHOPS.slice(0, count).map(({ name, questions, value }) => ({
     name,
     points: MODELS.slice(0, models).map((_, look) => {
@@ -90,14 +91,19 @@ function makeShops(models, count) {
       return { look, value: share, ...giveRange(share), text: writeShare(share), hollow: look === 3 };
     }),
   }));
-  return { form: "shops", label: `Invented shares of ${models} models in ${count} shops`, shops, axis: SHARES };
+  const picked = {
+    shown: { shop: 0, point: models - 1, byReader: false },
+    first: { shop: 0, point: 0, byReader: true },
+  }[chosen];
+  const label = `Invented shares of ${models} models in ${count} shops, chosen: ${chosen}`;
+  return { form: "shops", label, shops, axis: SHARES, chosen: picked };
 }
 
 function readAnswers() {
   const { models, rounds, shops, chosen } = Object.fromEntries(new FormData(form));
   return {
     lines: makeLines(Number(models), Number(rounds), String(chosen)),
-    shops: makeShops(Number(models), Number(shops)),
+    shops: makeShops(Number(models), Number(shops), String(chosen)),
   };
 }
 

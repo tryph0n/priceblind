@@ -14,6 +14,7 @@ import { write } from "../state/address.js";
 import { keepAllAnswers, makeView } from "../state/view.js";
 import { drawSign } from "./answer-sign.js";
 import { describeRow, describeTry, listMessages } from "./answer-words.js";
+import { drawConditions } from "./conditions.js";
 import { drawTurns, findProducts, readTurns } from "./customer-screen.js";
 import { findDay } from "./rounds.js";
 import { linkToRecord } from "./viewer-link.js";
@@ -50,6 +51,7 @@ export function drawContent(opened, line, { source, state }) {
       words,
       "about",
       drawFacts(words, { ...describePlace(data, line), ...(isOne && describeAmounts(data, only)) }),
+      drawConditions(opened, [{ model: line.model_id, round: line.round, source }]),
     ),
     drawPart(words, "other_rounds", drawOtherRounds(opened, line, state)),
     ...(isOne ? [drawRecord(opened, only)] : []),
@@ -220,7 +222,8 @@ function describeRound(data, round) {
 
 /**
  * The result of the same question in each other round that asked it of this model, with the link to its answer there.
- * The question is what the reader follows, so what picks some rounds, questions or answers leaves.
+ * The question is what the reader follows, so what picks some rounds, questions or answers leaves, and so does the other
+ * side of a comparison.
  * @param {Opened} opened
  * @param {QuestionLine} line
  * @param {State} state
@@ -229,7 +232,7 @@ function drawOtherRounds(opened, line, state) {
   const { data, rounds } = opened;
   const found = [...rounds.keys()].flatMap((round) => {
     if (round === line.round) return [];
-    const there = { ...keepAllAnswers(state), round };
+    const there = { ...keepAllAnswers(state), model: line.model_id, round, against: null };
     const { lines, source } = listQuestions(opened, makeView(data, there));
     const same = lines.find((one) => one.question_index === line.question_index);
     if (!same) return [];

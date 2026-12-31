@@ -2,14 +2,15 @@
  * phone, they are behind one button.
  */
 
-import { countQuestions, countValues } from "../calc/list.js";
-import { afterDrawing, el } from "../parts/dom.js";
+import { afterDrawing, byId, el } from "../parts/dom.js";
 import { nameQuestions } from "../parts/question-set.js";
 import { say } from "../parts/words.js";
 import { write } from "../state/address.js";
+import { countEachValue, countListed } from "../state/counts.js";
 import { openPage } from "../state/state.js";
-import { isChosen, makeView } from "../state/view.js";
+import { isChosen } from "../state/view.js";
 import { buildFilter } from "./filter.js";
+import { nameSide } from "./view-name.js";
 
 /** @typedef {import("../data/load.js").Data} Data */
 /** @typedef {import("../data/opened.js").Opened} Opened */
@@ -35,34 +36,60 @@ export function buildFilters(opened, tab, { choose, announce }) {
     news = said; // told with the number of questions, which comes after the drawing
   };
   const groups = data.filters.filter(({ tabs }) => tabs.includes(tab)).map((filter) => buildFilter(data, filter, pick));
+  for (const { key, node } of groups) node.id = nameNode(key);
   const { nodes, more, showChosen, showTotal, clear } = buildPanel(data, groups);
   clear.addEventListener("click", () => {
     choose(opening, () => say(words, "choices.cleared"));
     nodes.title.focus(); // the button is gone
   });
 
+  const ofLines = tab === "explore" ? groups.filter(({ key }) => data.split_by.some((way) => way.filter === key)) : [];
   const countGroups = countInTurn(opened, groups);
   // The numbers of a list are counted only when it is seen, and it is seen when a part opens or the window grows.
-  new ResizeObserver(() => countGroups(present)).observe(nodes.panel);
+  // The numbers can change its size: written in the notice itself, this is an error of the page in WebKit.
+  new ResizeObserver(() => requestAnimationFrame(() => countGroups(present))).observe(nodes.panel);
   const update = (/** @type {State} */ state) => {
     present = state;
     news = "";
     showChosen(state);
     clear.hidden = write(data, state) === write(data, opening);
+    for (const group of ofLines) group.showMarks(state.split_by === group.key ? state.marks : {});
+    const { model, round, against } = state;
+    const side = against && model && round ? nameSide(data, { model, round }) : null;
     for (const group of groups) {
       group.node.hidden = group.picksAnswers && !isChosen(state);
       group.update(state.filters[group.key] ?? []);
+      group.nameSide(side);
     }
     if (groups.some(({ isMore, key }) => isMore && state.filters[key])) more.open = true;
     afterDrawing(() => {
       if (state !== present) return;
-      const questions = nameQuestions(words, countQuestions(opened, makeView(data, state)));
+      const questions = nameQuestions(words, countListed(opened, state));
       showTotal(questions);
       if (news) announce(say(words, "choices.filtered", { change: news, questions }));
       countGroups(state);
     });
   };
   return { nodes: [nodes.part], update };
+}
+
+/**
+ * Leads a visitor from a sentence of the page to a filter: opens the panel of a phone, and gives the focus to the first
+ * value that has a question.
+ * @param {string} key of the filter
+ */
+export function leadToFilter(key) {
+  const node = byId(nameNode(key));
+  if (!node.checkVisibility()) node.closest(".optional")?.querySelector("button")?.click();
+  /** @type {HTMLInputElement | null} */ (node.querySelector("input:enabled"))?.focus();
+}
+
+/**
+ * The id of a filter in the page, which shows the filters of one tab at a time.
+ * @param {string} key
+ */
+function nameNode(key) {
+  return `filter-${key}`;
 }
 
 /**
@@ -82,13 +109,15 @@ function countInTurn(opened, groups) {
     const group = groups.find((one) => !counted.has(one) && one.node.checkVisibility());
     if (!group) return;
     counted.add(group);
-    group.showNumbers(countValues(opened, makeView(opened.data, counting), group.key));
+    group.showNumbers(countEachValue(opened, counting, group.key));
     isWaiting = true;
     setTimeout(next);
   };
   return (/** @type {State} */ state) => {
-    if (state !== counting) counted = new Set();
-    counting = state;
+    if (state !== counting) {
+      counted = new Set();
+      counting = state;
+    }
     if (!isWaiting) next();
   };
 }

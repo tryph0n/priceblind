@@ -44,11 +44,11 @@ def test_a_filter_that_names_what_does_not_exist_stops_the_command(monkeypatch, 
         make_file(a_round(0, an_answer()))
 
 
-@pytest.mark.parametrize(("entries", "key"), [("FILTERS", "The filter model"), ("MEASURES", "The measure right")])
-def test_two_entries_with_one_key_stop_the_command(monkeypatch, entries, key):
+@pytest.mark.parametrize(("entries", "kind"), [("FILTERS", "filter"), ("MEASURES", "measure")])
+def test_two_entries_with_one_key_stop_the_command(monkeypatch, entries, kind):
     held = getattr(measures, entries)
     monkeypatch.setattr(measures, entries, (*held, dataclasses.replace(held[0], label="A copy")))
-    with pytest.raises(Stop, match=f"{key} is there twice"):
+    with pytest.raises(Stop, match=f"The {kind} {held[0].key} is there twice"):
         make_file(a_round(0, an_answer()))
 
 

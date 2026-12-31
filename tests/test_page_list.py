@@ -50,35 +50,64 @@ def find_faults(places, numbers, lists):
     ]
 
 
-def test_the_number_of_each_point_is_the_length_of_the_list_that_it_opens(invented):
-    ways = [(along["filter"], line["filter"]) for along in invented["along"] for line in invented["split_by"]]
-    [opening] = run_page([call("state/state.js", "openPage", invented)])
-    states = [
+def make_states(data, measures):
+    """One state for each way to draw, with each choice of CHOICES, on all the questions or on the common ones."""
+    ways = [(along["filter"], line["filter"]) for along in data["along"] for line in data["split_by"]]
+    [opening] = run_page([call("state/state.js", "openPage", data)])
+    return [
         opening
-        | {"measure": measure["key"], "along": along, "split_by": split_by, "all_questions": all_questions}
+        | {"measure": measure, "along": along, "split_by": split_by, "all_questions": all_questions}
         | {"models": models, "filters": filters}
         for measure, (along, split_by), all_questions, (models, filters) in product(
-            invented["measures"], ways, (False, True), CHOICES
+            measures, ways, (False, True), CHOICES
         )
         if along != split_by and (split_by == "model" or len(models) == 1)
     ]
+
+
+def open_all(data, function, asked):
+    """The lists behind some figures, each given with the arguments of its function of state/chart.js."""
+    opened = run_each(data, "state/chart.js", function, asked)
+    names = {name: data[name] for name in ("measures", "filters")}
+    return list_all(data, run_page([call("state/view.js", "makeView", names, state) for state in opened]))
+
+
+def test_the_number_of_each_point_is_the_length_of_the_list_that_it_opens(invented):
+    states = make_states(invented, [measure["key"] for measure in invented["measures"]])
     charts = run_each(invented, "state/chart.js", "openChart", [[state] for state in states])
     points = [
-        (state, chart, {"line": line["key"], "at": point["at"]}, point)
+        (state, chart, {"line": line["key"], "at": point["at"]}, point["questions"])
         for state, chart in zip(states, charts, strict=True)
         for line in chart["chart"]["lines"]
         for point in line["points"]
     ]
-    opened = run_each(invented, "state/chart.js", "openPoint", [given for *given, _ in points])
-    names = {name: invented[name] for name in ("measures", "filters")}
-    views = run_page([call("state/view.js", "makeView", names, state) for state in opened])
-    of_shares = [index for index, (*_, point) in enumerate(points) if point["seen"] is not None]
-    counted = run_page([call("calc/list.js", "openCount", names, views[index]) for index in of_shares])
-    lists = list_all(invented, views + counted)
+    lists = open_all(invented, "openPoint", [given for *given, _ in points])
     places = [f"{state}, {place}" for state, _, place, _ in points]
-    numbers = [point["questions"] for *_, point in points] + [points[index][-1]["seen"] for index in of_shares]
-    assert {along for (along, _) in ways} == {state["along"] for state, *_ in points}
-    assert find_faults(places + [places[index] for index in of_shares], numbers, lists) == []
+    assert {state["along"] for state, *_ in points} == {along["filter"] for along in invented["along"]}
+    assert find_faults(places, [number for *_, number in points], lists) == []
+
+
+@pytest.mark.parametrize("last", [12, pytest.param(8, id="nobody graded the last round")])
+def test_the_count_of_each_share_in_the_table_is_the_length_of_the_list_that_it_opens(invented, last):
+    chosen = {"round": [one["key"] for one in invented["rounds"][:last]]}
+    states = [
+        state | {"filters": chosen | state["filters"]} for state in make_states(invented, ["right", "danger", "cost"])
+    ]
+    charts = run_each(invented, "state/chart.js", "openChart", [[state] for state in states])
+    given = [[chart["view"], chart["chart"], chart["lines"]] for chart in charts]
+    counts = [
+        (state, chart, {"measure": key, "line": one["line"], "round": one["rounds"][-1]}, told[-1]["seen"])
+        for state, chart, table in zip(
+            states, charts, run_each(invented, "calc/measures.js", "measureAll", given), strict=True
+        )
+        for one in table
+        for key, told in one["figures"].items()
+        if told and told[-1]["seen"] is not None
+    ]
+    lists = open_all(invented, "openCount", [asked for *asked, _ in counts])
+    places = [f"{state}, {place}" for state, _, place, _ in counts]
+    assert len({place["measure"] for *_, place, _ in counts}) > 1
+    assert find_faults(places, [number for *_, number in counts], lists) == []
 
 
 def test_the_number_beside_each_value_of_a_filter_is_the_length_of_the_list_after_the_click(invented):
@@ -211,4 +240,4 @@ def test_a_filter_on_the_removed_sentences_keeps_the_answers_that_lost_one_for_t
 def test_an_amount_opens_no_list_of_the_questions_that_it_counts():
     data = make_file(a_round(1, an_answer()))
     with pytest.raises(AssertionError, match='"cost" counts no question'):
-        run_page([call("calc/list.js", "openCount", data, a_view(measure="cost"))])
+        run_page([call("calc/list.js", "filterCounted", data, "cost")])

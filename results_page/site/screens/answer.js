@@ -31,16 +31,16 @@ export function prepareAnswer() {
 }
 
 /**
- * The state that shows this answer, or none.
+ * The state that shows this answer, or none. In a comparison, the line says of which side it is.
  * @param {State} state
  * @param {QuestionLine | null} line
  * @returns {State}
  */
 export function openAnswer(state, line) {
-  return {
-    ...state,
-    answer: line && { shop_id: line.shop_id, question_id: line.question_id, is_against: false },
-  };
+  if (line === null) return { ...state, answer: null };
+  const { shop_id, question_id, model_id, round } = line;
+  const is_against = model_id === state.against?.model && round === state.against?.round;
+  return { ...state, answer: { shop_id, question_id, is_against } };
 }
 
 /**
@@ -50,9 +50,10 @@ export function openAnswer(state, line) {
  * @param {Opened} opened
  * @param {{ lines: QuestionLine[], source: string | null }} listed the list, in its order
  * @param {QuestionLine} line
- * @param {{ state: State, show: Show }} page
+ * @param {{ state: State, show: Show, sides?: Node[] }} page sides: in a comparison, of which side the answer is, and the
+ *   way to the other one
  */
-export function drawAnswer(opened, { lines, source }, line, { state, show }) {
+export function drawAnswer(opened, { lines, source }, line, { state, show, sides = [] }) {
   const { words } = opened.data;
   const row = describeRow(opened, line, source);
   const which = { question: line.question_id, shop: row.shop, kind: row.kind };
@@ -67,6 +68,7 @@ export function drawAnswer(opened, { lines, source }, line, { state, show }) {
       "aria-describedby": `${RESULT} ${PLACE}`,
     },
     drawSteps(words, lines, line, (next, isStep) => show(openAnswer(state, next), { isStep })),
+    ...sides,
     el("p", { class: "quiet" }, say(words, "answer.which", which)),
     el(
       "h2",
@@ -135,12 +137,16 @@ function drawSteps(words, lines, line, go) {
 }
 
 /**
- * The focus goes to an answer that opens, and stays where it is when the same one is drawn again.
+ * The focus goes to an answer that opens, and stays where it is when the same one is drawn again. A link of the panel to
+ * another round goes with the old drawing, so the panel gets its focus.
  * @param {HTMLElement} panel
  * @param {string} id
  */
 function enterPanel(panel, id) {
-  if (shown === id) return;
+  if (shown === id) {
+    if (document.activeElement === document.body) panel.focus({ preventScroll: true });
+    return;
+  }
   shown = id;
   document.getElementById(id)?.scrollIntoView({ block: "nearest" });
   if (!panel.contains(document.activeElement)) panel.focus({ preventScroll: true });

@@ -36,6 +36,19 @@ export function listShops(opened, first, filters) {
 }
 
 /**
+ * The two sides in the order of their rounds. In one round neither is newer, and the first side comes last.
+ * @param {Opened} opened
+ * @param {Side} first what the visitor reads
+ * @param {Side} against
+ * @returns {{ order: [Side, Side], isFirstAfter: boolean }}
+ */
+export function orderSides({ data }, first, against) {
+  const last = data.rounds.findLast(({ key }) => key === first.round || key === against.round);
+  const isFirstAfter = last?.key === first.round;
+  return { order: isFirstAfter ? [against, first] : [first, against], isFirstAfter };
+}
+
+/**
  * The question lines of each side, with the same number of series, so that a model that was asked more often does not
  * have more faults.
  * @param {Opened} opened

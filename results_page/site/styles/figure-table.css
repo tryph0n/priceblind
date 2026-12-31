@@ -1,0 +1,81 @@
+/* What the figures of Explore share: the rules of the tables, the names of the lines, and the look of the shown point. */
+
+:is(.kinds, .measures, .numbers, .shops) {
+  container-type: inline-size;
+
+  table {
+    line-height: 1.35;
+  }
+  :is(th, td) {
+    border-bottom: 1px solid var(--rule);
+    font-weight: 400;
+    text-align: left;
+  }
+  thead th {
+    border-bottom: 2px solid var(--text);
+    font-weight: 600;
+  }
+  :is(th, .of-lines) .mark {
+    margin-right: 0.4rem;
+    vertical-align: -0.1em;
+  }
+  .of-line {
+    overflow-wrap: anywhere;
+  }
+  .quiet {
+    color: var(--quiet);
+  }
+}
+
+/* A column for each line. On a narrow page, the names come first, then each row is a block. */
+:is(.kinds, .measures) {
+  table {
+    display: grid;
+  }
+  :is(thead, tbody, tr) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  thead th {
+    align-content: end;
+  }
+
+  @container (max-width: 47.99rem) {
+    table,
+    :is(thead, tbody, tr) {
+      display: block;
+    }
+    thead {
+      padding-bottom: 0.75rem;
+      border-bottom: 2px solid var(--text);
+    }
+    thead th {
+      display: block;
+      padding: 0 0 0.15rem;
+      border: 0;
+      text-align: left;
+    }
+    thead th:first-child {
+      display: none;
+    }
+    tbody tr {
+      padding: 0.7rem 0;
+      border-bottom: 1px solid var(--rule);
+    }
+  }
+}
+
+/* The point that the box describes has the ground of the box. In the numbers, a round is beside all its lines, so only
+ * the cells of the shown line have it.
+ */
+:is(.kinds .is-shown, .numbers .is-shown > :not(.of-place)) {
+  background: var(--shown);
+}
+:is(.kinds .is-chosen, .numbers .is-chosen > :not(.of-place)) {
+  color: var(--on-chosen);
+  background: var(--chosen);
+}
+:is(.kinds .is-shown, .numbers .is-shown td) .quiet {
+  color: inherit;
+}

@@ -1,11 +1,28 @@
 """The limits of weight of the page: the opening, what each tab adds, and the chart library."""
 
+import re
+
 import pytest
 
-from results_page import weights
+from results_page import check_code, weights
 
-PAGE = '<link rel="stylesheet" href="a.css"><script type="module" src="main.js"></script>'
+PAGE = (
+    '<link rel="stylesheet" href="a.css"><link rel="preload" href="data.json.gz.txt" as="fetch">'
+    '<script type="module" src="main.js"></script>'
+)
 ONE_TAB = '  data: { code: () => import("./data.js"), styles: ["../styles/data.css"] },\n'
+
+
+# A second tab, as the formatter writes a long one, and a first one that can show it.
+TWO_TABS = """import { a } from "../parts/a.js";
+const LATER = {
+  data: { code: () => import("./data.js"), styles: ["../styles/data.css"] },
+  answers: {
+    code: () => import("./answers.js"),
+    styles: ["../styles/answers.css"],
+  },
+};
+"""
 
 
 def make_files(root, files):
@@ -28,12 +45,12 @@ def make_site(root, **sizes):
         pytest.param("main.js", "The opening: 300001 bytes, for a limit of 300000. OVER", id="the opening"),
         pytest.param("screens/data.js", "The tab data: 150001 bytes, for a limit of 150000. OVER", id="a tab"),
         pytest.param(
-            "vendor/vega.js", "The chart library: 950001 bytes, for a limit of 950000. OVER", id="the library"
+            "vendor/vega.js", "The chart library: 650001 bytes, for a limit of 650000. OVER", id="the library"
         ),
     ],
 )
 def test_one_byte_over_a_limit_names_the_part_and_its_biggest_file(tmp_path, file, said):
-    sizes = {"a.css": 50_000, "main.js": 200_000 - len(PAGE), "vendor/vega.js": 950_000}
+    sizes = {"a.css": 50_000, "main.js": 200_000 - len(PAGE), "vendor/vega.js": 650_000}
     sizes |= {"styles/data.css": 50_000, "screens/data.js": 100_000}
     make_site(tmp_path / "site", **{name: size + (name == file) for name, size in sizes.items()})
     make_files(tmp_path / "fonts", {"a.woff2": 50_000})
@@ -47,10 +64,30 @@ def test_the_opening_is_what_the_page_names_and_imports_at_once_and_nothing_that
     imports = 'import { a } from "./parts/a.js";\nimport {\n  b,\n} from "./parts/b.js";\n'
     later = '/** @typedef {import("../type.js").Type} Type */\nconst load = () => import("./later.js");\n'
     texts = {"main.js": imports, "parts/a.js": later, "parts/b.js": 'export { a } from "./a.js";\n'}
-    left_out = dict.fromkeys(["data.json", "README.md", "type.js", "parts/later.js", "charts/lines.json"], 1)
+    left_out = dict.fromkeys(["data.json.gz.txt", "README.md", "type.js", "parts/later.js", "charts/lines.json"], 1)
     make_site(tmp_path, **texts, **left_out)
     opening = {str(file.relative_to(tmp_path)) for file in weights.list_opening(tmp_path)}
     assert opening == {"index.html", "a.css", "main.js", "parts/a.js", "parts/b.js"}
+
+
+def test_the_page_asks_at_once_for_each_module_of_its_opening():
+    """Else a module comes only after the one that imports it, and the opening waits for each of them in turn."""
+    site = check_code.PAGE / "site"
+    asked = re.findall(r'<link rel="modulepreload" href="([^"]+)">', (site / "index.html").read_text(encoding="utf-8"))
+    opening = {file.relative_to(site).as_posix() for file in weights.list_opening(site)}
+    assert sorted(asked) == sorted(file for file in opening if file.endswith(".js"))
+
+
+def test_each_tab_is_weighed_alone_when_one_can_show_the_other(tmp_path):
+    texts = {
+        "main.js": f'import {{ draw }} from "./{weights.TABS}";\n',
+        weights.TABS: TWO_TABS,
+        "screens/data.js": 'import { draw } from "./tab-content.js";\n',
+    }
+    others = dict.fromkeys(["parts/a.js", "screens/answers.js", "styles/data.css", "styles/answers.css"], 1)
+    make_site(tmp_path, **texts, **others)
+    added = {name: {file.name for file in files} for name, files in weights.list_tabs(tmp_path).items()}
+    assert added == {"data": {"data.js", "data.css"}, "answers": {"answers.js", "answers.css"}}
 
 
 def test_a_tab_adds_what_it_loads_when_it_opens_or_later_and_nothing_of_the_opening(tmp_path):

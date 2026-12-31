@@ -1,3 +1,5 @@
+/* The base of the page: its fonts and the base of the elements. */
+
 @font-face {
   font-family: "Barlow";
   font-weight: 400;
@@ -121,7 +123,7 @@ a {
   grid-area: about;
   align-self: center;
   justify-self: end;
-  max-width: 48ch;
+  max-width: 52ch;
   margin: 0 0 0 1.5rem;
   color: var(--on-top-quiet);
   font-size: 0.9375rem;

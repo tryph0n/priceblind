@@ -45,7 +45,7 @@ def open_page(serve, visit):
             MANY,
             "Explore",
             [
-                "Tick a model to see its right answers round by round.",
+                "Tick a model to see its right answers round by round, and every measure in a table.",
                 "3 rounds so far, from 5 Jan 2027 to 7 Jan 2027, and 5 models.",
             ],
             id="Explore, many rounds",
@@ -54,7 +54,7 @@ def open_page(serve, visit):
             ONE,
             "Explore",
             [
-                "Tick a model to see its right answers round by round.",
+                "Tick a model to see its right answers round by round, and every measure in a table.",
                 "One round so far, 5 Jan 2027, and 1 model. A model shows one point. Its curve starts with round 2.",
             ],
             id="Explore, one round and one model",
@@ -96,7 +96,7 @@ def test_with_the_keyboard_a_model_is_ticked_and_unticked_and_the_focus_stays(op
     visitor = open_page()
     page = visitor.page
     visitor.expect_number("Safety", 1)
-    opening = visitor.read_view()
+    opening = visitor.read_view(can_share=False)
     page.get_by_role("link", name="Data", exact=True).focus()
 
     page.keyboard.press("Tab")
@@ -110,7 +110,7 @@ def test_with_the_keyboard_a_model_is_ticked_and_unticked_and_the_focus_stays(op
     page.keyboard.press("Space")
     visitor.expect_heard("Model B removed. No model is ticked.")
     expect(visitor.find_option("Model B")).to_be_focused()
-    assert visitor.read_view() == opening
+    assert visitor.read_view(can_share=False) == opening
 
 
 def test_a_fifth_model_cannot_be_ticked_until_another_is_unticked_and_says_why(open_page):
@@ -197,7 +197,7 @@ def test_answers_offers_only_the_rounds_of_the_model_and_asks_again_when_the_new
 def test_clear_all_gives_the_opening_again(open_page):
     visitor = open_page()
     visitor.expect_number("Safety", 1)
-    opening = visitor.read_view()
+    opening = visitor.read_view(can_share=False)
     visitor.pick("Model A")
     visitor.pick("Price")
     visitor.expect_heard("Price added. 2 questions.")
@@ -207,7 +207,7 @@ def test_clear_all_gives_the_opening_again(open_page):
     visitor.expect_heard("All cleared. Nothing is chosen.")
     expect(visitor.page.get_by_role("heading", name="4 questions")).to_be_focused()
     visitor.expect_number("Safety", 1)
-    assert visitor.read_view() == opening
+    assert visitor.read_view(can_share=False) == opening
 
 
 def test_more_filters_open_with_their_numbers(open_page):
@@ -269,6 +269,6 @@ def test_the_link_to_the_other_questions_says_which_ones_it_gives_and_the_next_o
     visitor.expect_heard("On the questions of each round, 3 in round 2.")
     visitor.expect_number("Price", 3)
     visitor.page.get_by_role("link", name="use only the 2 that can be compared").click()
-    visitor.expect_heard("On the 2 questions that can be compared between these rounds.")
+    visitor.expect_heard("On the questions that can be compared between these rounds, 2 in round 2.")
     visitor.expect_number("Price", 2)
     assert visitor.read_view() == before
