@@ -28,7 +28,7 @@ WORDS = {
 }
 # J'ai, qu'il, jusqu'à. Not l', d', c', m', n', s' and t': Italian has them (M'interessa), and brands (L'Oréal, S'well).
 ELISIONS = {"j", "qu", "jusqu"}
-HYPHENATED = re.compile(r"[^\W_]+(?:-[^\W_]+)+")
+HYPHENATED = re.compile(r"[^\W_]+(?:[-\u2010\u2011][^\W_]+)+")  # U+2010 and U+2011: the hyphens of a pasted text
 
 
 def language_of(question: str, names: str = "") -> str | None:
