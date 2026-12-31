@@ -57,8 +57,10 @@ NOT_OVER = (
 
 UNGRADED = (
     "an answer waits for a grade, and a run is public only once all its answers have one. To grade them, type"
-    " benchmarks.grade with this series and --reader 1. For the answers that only a repeat shows, benchmarks.waiting"
-    " with the series of the test and --read-repeats gives them one by one"
+    " benchmarks.grade with this series and --reader 1, or benchmarks.provisional for the grades of an AI. For the"
+    " answers that only a repeat shows, benchmarks.waiting with the series of the test and --read-repeats gives them"
+    " one by one. If a whole test judged this run, type its report again, with the series of every whole test of this"
+    " folder"
 )
 
 

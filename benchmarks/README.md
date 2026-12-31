@@ -644,9 +644,9 @@ The person who grades must see no result before their grades, so a public datase
   folder `graders` in the data, and this folder is enough for the refusal, whatever it holds.
 - **After its last report**, which keeps the final result, the runs of this test go. The result is about the files that
   it judged. After one more run, a withdrawal, a changed grade, a new reply of a grader or a new form of a second
-  reader, in this data folder, nothing goes any more: type the report again, with all the series of the test. A
-  corrected key, or a change of `advice.toml` or of the grading rule, does not cancel the result. A series that was not
-  in the test, or a repeat, goes by the rule below.
+  reader, in this data folder, nothing goes any more. If a whole test judged this run, type its report again, with the
+  series of every whole test of this folder. A corrected key, or a change of `advice.toml` or of the grading rule, does
+  not cancel the result. A series that was not in the test, or a repeat, goes by the rule below.
 - **Before the whole test**, a series goes once each of its answers has a grade of a person, or a provisional one that
   `benchmarks.provisional` wrote. An answer that never came waits for nothing, nor does a run that you withdrew. The
   other series can still wait for their grades: they stay on your machine, and the command names their runs. If the

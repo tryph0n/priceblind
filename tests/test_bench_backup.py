@@ -273,7 +273,12 @@ def refused_in_public(folder):
 
 def is_waiting(line, series):
     """Is it the refusal of a run of this series whose answers have no grade, with the commands that give them one?"""
-    words = ("an answer waits for a grade", "benchmarks.grade with this series and --reader 1", "--read-repeats")
+    words = (
+        "an answer waits for a grade",
+        "benchmarks.grade with this series and --reader 1",
+        "--read-repeats",
+        "benchmarks.provisional",
+    )
     return line.startswith(f"runs/{series}/") and all(one in line for one in words)
 
 
