@@ -294,6 +294,14 @@ def test_the_other_rounds_are_all_those_that_asked_the_question_whatever_the_vie
     expect(others).to_have_text(["Round 3, 7 Jan 2027"])
 
 
+def test_a_link_to_another_round_keeps_the_focus_in_the_panel(open_list):
+    data = make_file(a_round(0, an_answer("Q1", **RIGHT)), a_round(1, an_answer("Q1", **RIGHT)))
+    panel = find_panel(open_list(data, choices=write_choice("Q1")))
+    panel.get_by_role("link", name="Round 1, 5 Jan 2027").press("Enter")
+    expect(panel.get_by_role("definition").first).to_have_text("1, 5 Jan 2027")
+    expect(panel).to_be_focused()
+
+
 @pytest.mark.parametrize("file", ["answer-content.js", "answer-content.css"])
 def test_an_answer_whose_content_does_not_load_says_so_and_still_closes(page, serve, file):
     visitor = Visitor(page, serve(MANY))
