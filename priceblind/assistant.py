@@ -152,8 +152,12 @@ THOUGHTS = re.compile(r"^.*</think>|<think>.*", re.DOTALL)
 MARKDOWN = re.compile(r"\*\*|__|^\s*(?:[-*#]+|\d{1,2}[.)]) ", re.MULTILINE)
 REFERENCE = re.compile(r"\s*[(\[]*(?:(?:reference|référence) )?\[?\b(P\d+)\b[)\]]*")
 HIDDEN = rf"(?:{CURRENCY}\s*)*\[price hidden\](?:\s*{CURRENCY})*"
-# With the brackets around it, or the signs before it: "Pan (99 €)", "Pan - 99 €"
-HIDDEN_IN_TITLE = re.compile(rf"\s*[(\[]\s*{HIDDEN}\s*[)\]]|[\s,;:/|–—-]*{HIDDEN}", re.IGNORECASE)
+# With the brackets around it, or the signs before it: "Pan (99 €)", "Pan - 99 €". Each row of signs is read once, so a
+# long one takes no time: the group is a row of currencies with no amount after it, which stays.
+HIDDEN_IN_TITLE = re.compile(
+    rf"[(\[]\s*{HIDDEN}\s*[)\]]|(?<![\s,;:/|–—-])[\s,;:/|–—-]*{HIDDEN}|({CURRENCY}(?:\s*{CURRENCY})*+)",
+    re.IGNORECASE,
+)
 
 
 def title_for_ai(product: Product) -> str:
@@ -165,7 +169,8 @@ def title_for_ai(product: Product) -> str:
     title = hide_amounts(product.name, product.regular_price, product.sale_price)
     if title == product.name:
         return title
-    name = " ".join(HIDDEN_IN_TITLE.sub(" ", title).split()).replace(" ,", ",").replace(" )", ")")
+    name = HIDDEN_IN_TITLE.sub(lambda found: found[1] or " ", title)
+    name = " ".join(name.split()).replace(" ,", ",").replace(" )", ")")
     return name.strip(" ,;:/|–—-") or title
 
 

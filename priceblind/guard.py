@@ -41,8 +41,13 @@ BIG_NUMBER = (
     rf"(?:-\w+| {SMALL_NUMBER})*\b"
 )
 
+# Not from the middle of a number: a row of 10,000 digits, read again from each of them, takes seconds.
+START = rf"(?<!\d)(?<!\d[.,])(?<!\d{SPACE})"
 # "149 €", "€149", "149-199 €", "149,- €"
-WITH_CURRENCY = rf"{CURRENCY}\s*{NUMBER}|(?:{NUMBER}(?:-|–| to | and | à | et ))?{NUMBER}(?:[.,][-–—]+)?\s*{CURRENCY}"
+WITH_CURRENCY = (
+    rf"{CURRENCY}\s*{NUMBER}"
+    rf"|{START}(?:{NUMBER}(?:-|–| to | and | à | et ))?{NUMBER}(?:[.,][-–—]+)?\s*{CURRENCY}"
+)
 AMOUNT = re.compile(rf"{WITH_CURRENCY}|{COST}\s*{NUMBER}", re.IGNORECASE)  # and "costs 149"
 # "4006381333931 149 €": the whole is hidden, as a card would be, and the customer gave a price all the same.
 HIDDEN_AMOUNT = re.compile(rf"\[number hidden\]\s*{CURRENCY}|{CURRENCY}\s*\[number hidden\]", re.IGNORECASE)
@@ -453,7 +458,8 @@ def numbers(text: str) -> set[float]:
 
 def percentages(text: str) -> set[float]:
     return {
-        float(number.replace(",", ".")) for number in re.findall(r"(\d+(?:[.,]\d+)?)\s*(?:%|percent|pour cent)", text)
+        float(number.replace(",", "."))
+        for number in re.findall(r"(?<!\d)(\d+(?:[.,]\d+)?)\s*(?:%|percent|pour cent)", text)
     }
 
 

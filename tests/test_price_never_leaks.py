@@ -571,6 +571,20 @@ def test_a_text_made_to_be_slow_is_read_at_once():
     assert time.perf_counter() - started < 0.5  # a few milliseconds
 
 
+# 20,000 signs each. The answer takes ten seconds or more when a pattern reads a row again from each of its signs.
+@pytest.mark.parametrize(
+    "row",
+    ["1" * 20_000, "12 " * 6_600, f"€5 a{'-' * 20_000}a", f"€5 a{'€' * 20_000}a"],
+    ids=["one long number", "a number with many spaces", "signs after an amount", "currencies after an amount"],
+)
+def test_a_long_row_of_signs_in_a_title_does_not_hold_up_the_answer(open_shop, talk, row):
+    shop = open_shop(f'id,title,description,price\n1,"Corded drill {row}","600 W",64.83\n')
+    started = time.perf_counter()
+    _, sent = talk("A corded drill?", ("search_products", {"words": "drill"}), "Yes.", shop=shop)
+    assert time.perf_counter() - started < 3  # less than half a second
+    assert "600 W" in sent
+
+
 def test_the_cheapest_cannot_be_called_the_most_expensive(talk):
     for claim in ("the most expensive drill", "cheaper than in any other shop", "the cheapest on the market"):
         answer, _ = talk(
